@@ -53,6 +53,10 @@ set(SOURCES
     ${SRC_RADIO}
 )
 
+if(CONFIG_CAT_SHARES_LOG_PORT)
+    list(APPEND SOURCES "log_over_cat.cpp")
+endif()
+
 # Define include directories for the main component.
 # These paths are relative to this CMakeLists.txt file.
 set(INCLUDE_DIRS

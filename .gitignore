@@ -1,5 +1,7 @@
 # Build output
 build/
+build_usb_cat/
+__pycache__/
 *.d
 *.o
 *.obj

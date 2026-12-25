@@ -1,0 +1,11 @@
+# Test build for the Waveshare ESP32-P4-WIFI6 without CAT wiring: CAT and log share the USB port.
+# Use a build folder of its own, and tools/usb_cat_link.py on the PC:
+#   idf.py -B build_usb_cat -DIDF_TARGET=esp32p4 -DSDKCONFIG=build_usb_cat/sdkconfig
+#          -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.usb_cat" build
+# The build rewrites dependencies.lock in the project folder for this chip. Do not commit that change.
+CONFIG_CAT_UART_PORT_UART0=y
+CONFIG_CAT_SHARES_LOG_PORT=y
+CONFIG_CAT_UART_TX_PIN=37
+CONFIG_CAT_UART_RX_PIN=38
+# The same speed as the boot messages, so the PC can read those too
+CONFIG_CAT_UART_BAUD=115200
