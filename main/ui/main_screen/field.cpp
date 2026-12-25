@@ -78,8 +78,9 @@ void Field::show(const FieldData &data) {
     if (data.typed != nullptr) {
         main_.show_typed(data.typed, color::kValue);
     } else {
-        main_.show(data.main_hz, link_lost ? color::kOff : color::kValue);
-        main_.show_step(link_lost ? -1 : data.step_digit, data.radio == RadioState::Transmit ? color::kTransmit : color::kValue);
+        const bool known = !link_lost && data.main_hz != 0;
+        main_.show(data.main_hz, known ? color::kValue : color::kOff);
+        main_.show_step(known ? data.step_digit : -1, data.radio == RadioState::Transmit ? color::kTransmit : color::kValue);
     }
     if (second_shown) second_.show(data.second_hz, link_lost ? color::kOff : color::kIdle);
     show_mark(data);
@@ -94,7 +95,8 @@ void Field::show_mark(const FieldData &data) {
         text[0] = 'M';
         std::to_chars(text + 1, text + sizeof text - 1, data.memory_channel);
     }
-    const lv_color_t color = data.radio == RadioState::NoLink     ? color::kKey
+    const bool known = data.main_hz != 0 || data.memory_channel >= 0;
+    const lv_color_t color = data.radio == RadioState::NoLink || !known ? color::kKey
                              : data.radio == RadioState::Transmit ? color::kTransmit
                                                                   : color::kMeasure;
     if (strcmp(text, mark_) == 0 && lv_color_eq(color, mark_color_)) return;

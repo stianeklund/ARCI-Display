@@ -39,17 +39,23 @@ constexpr State kStates[] = {
     {"Hidden_second_VFO", {.radio = Receive, .main_hz = 14195000, .second_hz = 14200000, .second_shown = false}},
     {"Locked", {.radio = Receive, .locked = true, .main_hz = 14195000, .second_hz = 14200000}},
     {"Refused_when_locked", {.radio = Receive, .locked = true, .main_hz = 14195000, .second_hz = 14200000}},
+    {"Choose_tuner_refused_when_locked", {.radio = Receive, .locked = true, .main_hz = 14195000, .second_hz = 14200000}},
+    {"Choose_tuner_while_tuning", {.radio = Transmit, .main_hz = 14195000, .second_hz = 14200000}},
+    {"Choose_tuner_refused_on_air", {.radio = Transmit, .main_hz = 14195000, .second_hz = 14200000}},
     {"Refused_on_air", {.radio = Transmit, .main_hz = 14195000, .second_hz = 14200000}},
     {"Refused_without_link", {.radio = RadioState::NoLink, .main_hz = 14195000, .second_hz = 14200000}},
     {"Link_lost", {.radio = RadioState::NoLink, .main_hz = 14195000, .second_hz = 14200000}},
     {"Radio_off", {}},
+    {"Nothing_known", {.radio = Receive, .second_shown = false}},
 };
 
 }  // namespace
 
 ui::FieldData field_state(const char *state) {
+    ui::FieldData data = kStates[0].data;
     for (const State &one : kStates) {
-        if (strcmp(one.name, state) == 0) return one.data;
+        if (strcmp(one.name, state) == 0) data = one.data;
     }
-    return kStates[0].data;
+    data.strip_open = strip_open(state);
+    return data;
 }

@@ -46,7 +46,8 @@ void LevelBox::set(const Gains &gains, const TurnedValue *turned) {
     }
     af_.track.set(gains.af);
     rf_.track.set(gains.rf);
-    lv_obj_set_hidden(af_.track.obj(), gains.muted);
+    lv_obj_set_hidden(af_.track.obj(), gains.muted || gains.af < 0);
+    lv_obj_set_hidden(rf_.track.obj(), gains.rf < 0);
     lv_obj_set_hidden(mute_.obj(), !gains.muted);
 }
 

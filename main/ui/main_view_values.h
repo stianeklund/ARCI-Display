@@ -1,10 +1,12 @@
 // The values of the radio that a tap on the main screen depends on and changes
 #pragma once
 
+#include <optional>
+
 #include "radio/touch_policy.h"
 
-// split: as the screen shows it. It has no subject of its own
-radio::TouchState touch_state(bool split);
+// split: as the screen shows it, empty when it is not known. It has no subject of its own
+radio::TouchState touch_state(std::optional<bool> split);
 
 // As if the radio had reported them, until its answer comes. Without split
 void show_at_once(const radio::RadioValues &values);

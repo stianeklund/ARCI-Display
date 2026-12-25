@@ -24,11 +24,14 @@ constexpr const char *kXit[] = {"XT0;", "XT1;"};
 constexpr const char *kAntenna[] = {"AN099;", "AN199;"};  // 9: leave the receive antenna and the drive output
 
 constexpr int kAutoNotch = 1;
+constexpr int kReceivePath = 1, kTransmitPath = 2;  // Bits of RadioValues::tuner
 
 bool is_fsk(int cat_mode) { return cat_mode == 6 || cat_mode == 9; }
 
-bool refused_on_air(Touch touch) {
+bool refused_on_air(Touch touch, const TouchState &state) {
+    if (!state.transmitting && !state.tuning) return false;
     switch (touch) {
+        case Touch::Tune: return !state.tuning;  // While the tuner works it means stop
         case Touch::Band:
         case Touch::Mode:
         case Touch::Data:
@@ -115,6 +118,14 @@ TouchResult touch_filter(const TouchState &state) {
     return result;
 }
 
+// The radio ignores the first digit when it is set. Tuning is shown when the radio says so, not before
+TouchResult set_tuner(const RadioValues &values, bool in, std::string_view commands) {
+    TouchResult result = send(values, commands);
+    const int receive_path = values.tuner < 0 ? 0 : values.tuner & kReceivePath;
+    result.values.tuner = receive_path | (in ? kTransmitPath : 0);
+    return result;
+}
+
 }  // namespace
 
 bool is_cw(int cat_mode) { return cat_mode == 3 || cat_mode == 7; }
@@ -126,6 +137,12 @@ bool processor_available(int cat_mode, bool data) {
 }
 
 bool notch_available(int cat_mode) { return cat_mode > 0 && cat_mode != 4 && cat_mode != 5; }
+
+bool tuner_in(int tuner) { return tuner > 0 && (tuner & kTransmitPath) != 0; }
+
+bool choice_stays_open(Touch key, const TouchState &state) {
+    return state.link && !refused_on_air(key, state);
+}
 
 const char *refusal_text(Kind kind) {
     switch (kind) {
@@ -140,7 +157,7 @@ TouchResult touch(Touch touch, const TouchState &state) {
     const RadioValues &values = state.values;
     if (!state.link) return {.kind = Kind::LinkLost, .values = values};
     if (state.locked) return {.kind = Kind::Locked, .values = values};
-    if ((state.transmitting || state.tuning) && refused_on_air(touch)) return {.kind = Kind::OnAir, .values = values};
+    if (refused_on_air(touch, state)) return {.kind = Kind::OnAir, .values = values};
 
     switch (touch) {
         case Touch::Vox: return step(values, &RadioValues::vox, kVox, "VX;");
@@ -156,11 +173,13 @@ TouchResult touch(Touch touch, const TouchState &state) {
         case Touch::Xit: return step(values, &RadioValues::xit, kXit, "XT;");
         case Touch::Antenna: return step(values, &RadioValues::antenna, kAntenna, "AN;");
         case Touch::Filter: return touch_filter(state);
+        case Touch::Tuner: return {.kind = Kind::Open, .values = values};
+        case Touch::TunerOut: return set_tuner(values, false, "AC000;AC;");
+        case Touch::TunerIn: return set_tuner(values, true, "AC010;AC;");
+        case Touch::Tune: return set_tuner(values, true, state.tuning ? "AC010;AC;" : "AC111;AC;");
         // The console's key also switches the drive output and the receive antenna. No command starts all that
         case Touch::Xvtr:
-        // Its only command would transmit
-        case Touch::Tuner:
-        // These open a choice
+        // Their choices do not exist yet
         case Touch::Mode:
         case Touch::Band:
         case Touch::Agc:

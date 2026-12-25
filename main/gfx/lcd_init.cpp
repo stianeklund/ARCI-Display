@@ -479,9 +479,3 @@ bool lcd_is_backlight_enabled(void)
 {
     return current_backlight_level > 0;
 }
-
-void lcd_force_display_refresh(void)
-{
-    lv_obj_invalidate(lv_screen_active());
-    ESP_LOGD(TAG, "Display refresh forced after NVS operation");
-}

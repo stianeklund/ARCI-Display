@@ -39,7 +39,8 @@ Data ssb() {
     data.functions[FunctionKey::Tuner].state = data.functions[FunctionKey::Preamp].state = LampState::On;
     data.functions[FunctionKey::NoiseReduction] = {LampState::On, "NR1"};
     data.functions[FunctionKey::NoiseBlanker] = {LampState::On, "NB1"};
-    data.bottom = {.mode = "USB", .band = "20 m", .agc = "SLOW", .antenna = "Triband", .data_available = true};
+    data.bottom = {.mode = "USB", .band = "20 m", .agc = "SLOW", .antenna = "Triband", .data_available = true,
+                   .data = false, .split = false, .rit = false, .xit = false};
     data.names.names = {"20M FT8", "10M FT8", "30M CW", "CQ CALL", "TNX 73", nullptr};
     data.radio(RadioState::Receive);
     return data;
@@ -57,8 +58,8 @@ Data cw() {
     data.field.split = data.field.locked = true;
     data.functions.words = {{{LampState::On, "BK-IN"}, {LampState::On}, {}, {LampState::Off, "CARR"}, {}, {LampState::On},
                              {LampState::On}, {}, {}}};
-    data.bottom = {.mode = "CW", .band = "40 m", .agc = "FAST", .antenna = "Inverted V", .split = true, .rit = true, .xit = true,
-                   .split_offset = "+4.6", .offset = "+0.12"};
+    data.bottom = {.mode = "CW", .band = "40 m", .agc = "FAST", .antenna = "Inverted V", .data = false,
+                   .split = true, .rit = true, .xit = true, .split_offset = "+4.6", .offset = "+0.12"};
     data.names.names = {"CQ", "TEST", "599", "AGN", "QRZ", "TU"};
     data.radio(RadioState::Receive);
     return data;

@@ -75,7 +75,8 @@ Data receiving() {
     data.functions[FunctionKey::Preamp].state = LampState::On;
     data.functions[FunctionKey::NoiseReduction] = {LampState::On, "NR1"};
     data.functions[FunctionKey::NoiseBlanker] = {LampState::On, "NB1"};
-    data.bottom = {.mode = "USB", .band = "20 m", .agc = "SLOW", .antenna = "Triband", .data_available = true};
+    data.bottom = {.mode = "USB", .band = "20 m", .agc = "SLOW", .antenna = "Triband", .data_available = true,
+                   .data = false, .split = false, .rit = false, .xit = false};
     data.names.names = {"20M FT8", "10M FT8", "30M CW", "CQ CALL", "TNX 73", nullptr};
     data.radio(RadioState::Receive);
     return data;
@@ -150,6 +151,14 @@ void check_updates(Rows &rows) {
          {word_column(FunctionKey::Tuner), word_column(FunctionKey::Notch), word_column(FunctionKey::NoiseReduction),
           word_column(FunctionKey::NoiseBlanker)});
     step(rows, "Back to the start", start, {kEverything});
+
+    data = start;
+    data.bottom.split.reset();
+    data.bottom.xit.reset();
+    step(rows, "SPLIT and XIT are not known", data, {field_column(6), field_column(8)});
+    data.bottom.split = false;
+    step(rows, "SPLIT is known", data, {field_column(6)});
+    step(rows, "XIT is known", start, {field_column(8)});
 
     data = start;
     data.bottom.offset = "+0.12";

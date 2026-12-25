@@ -17,7 +17,7 @@ struct FieldData {
     bool strip_open = false;  // The frequency does not answer to touch then
 
     // The caller decides which VFO is the main one, and adds RIT or XIT
-    uint32_t main_hz = 0;
+    uint32_t main_hz = 0;  // 0: not known yet
     uint32_t second_hz = 0;
     char main_vfo = 'A';
     char second_vfo = 'B';
@@ -37,14 +37,6 @@ public:
     void show_message(const char *message);
 
 private:
-    class TouchArea : public Part {
-    public:
-        void create(lv_obj_t *parent, const Rect &area) { create_part(parent, area); }
-
-    private:
-        void draw(Painter &) const override {}
-    };
-
     void show_mark(const FieldData &data);
     void show_second_letter(const FieldData &data, bool shown);
     void show_name(const char *name);

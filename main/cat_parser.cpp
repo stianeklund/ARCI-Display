@@ -25,7 +25,7 @@
 #include "uart.h"        // For uart_write_raw()
 #include "cat_polling.h" // For AI mode updates
 #include "cat_state.hpp"  // For radio_set_ssb_filter_mode, etc.
-#include "screensaver.h"  // For screensaver_update_backlight
+#include "screensaver.h"
 
 #ifndef CAT_PARSER_DEBUG
 #define CAT_PARSER_DEBUG 0
@@ -77,6 +77,9 @@ static int s_memory_channel = -1;          // From IF, -1 until the first one
 static int g_current_rx_vfo_function = 0; // 0=VFO A, 1=VFO B, 2=MEM
 static int g_current_tx_vfo_function = 0; // 0=VFO A, 1=VFO B, 2=MEM (for split mode)
 static bool g_current_split_on = false;
+// IF tells both roles, FR and FT one each. The split is not known before both are
+static bool s_rx_vfo_known = false;
+static bool s_tx_vfo_known = false;
 // Track current antenna state for handling AN commands with '9' (no change)
 static int g_current_antenna_select = 0; // 0=ANT1, 1=ANT2
 static bool g_current_rx_ant_used = false;
@@ -320,8 +323,6 @@ int parse_ps_status(const char *response) {
 
         ESP_LOGV(TAG, "Parsed PS status: %s", ps_status ? "ON" : "OFF");
         s_power_report.store(ps_status ? CatPowerReport::On : CatPowerReport::Off);
-        // Notify polling manager to start boot sequence when PS1 observed
-        cat_polling_handle_ps_status(ps_status);
         return ps_status ? 1 : 0; // Return 1 for ON, 0 for OFF
     }
 }
@@ -345,15 +346,6 @@ bool parse_rit_status(const char *response) {
     return rit_status;
 }
 
-int parse_rit_frequency(const char *response) {
-    // RU + 5 digits = 7 chars minimum; prefix verified by dispatcher
-    if (response[2] == '\0' || response[6] == '\0') return 0;
-    int rit_freq = parse_int(response + 2, 5);
-    ESP_LOGV(TAG, "Parsed RIT frequency: %d", rit_freq);
-    radio_subject_set_int_async(&radio_rit_freq_subject, rit_freq);
-    return rit_freq;
-}
-
 bool parse_xit_status(const char *response) {
     // Prefix verified by dispatcher; just check minimum length
     if (response[2] == '\0') return false;
@@ -361,15 +353,6 @@ bool parse_xit_status(const char *response) {
     ESP_LOGV(TAG, "Parsed XIT status: %d", xit_status);
     radio_subject_set_int_async(&radio_xit_status_subject, xit_status ? 1 : 0);
     return xit_status;
-}
-
-int parse_xit_frequency(const char *response) {
-    // XU + 5 digits = 7 chars minimum; prefix verified by dispatcher
-    if (response[2] == '\0' || response[6] == '\0') return 0;
-    int xit_freq = parse_int(response + 2, 5);
-    ESP_LOGV(TAG, "Parsed XIT frequency: %d", xit_freq);
-    radio_subject_set_int_async(&radio_xit_freq_subject, xit_freq);
-    return xit_freq;
 }
 
 bool parse_split_operation_status(const char *response) {
@@ -413,7 +396,6 @@ int parse_agc_mode(const char *response) {
         int agc_mode = p1_char - '0';
         ESP_LOGV(TAG, "Parsed AGC mode: %d", agc_mode);
         radio_subject_set_int_async(&radio_agc_subject, agc_mode);
-        cat_polling_handle_agc_response();
         return agc_mode;
     }
     ESP_LOGW(TAG, "Invalid AGC mode character: %c", p1_char);
@@ -557,15 +539,6 @@ int parse_nr_status(const char *response) {
     return nr_mode;
 }
 
-bool parse_bc_status(const char *response) {
-    // Prefix verified by dispatcher; just check minimum length
-    if (response[2] == '\0') return false;
-    bool bc_status = (response[2] == '1');
-    ESP_LOGV(TAG, "Parsed BC status: %d", bc_status);
-    radio_subject_set_int_async(&radio_bc_subject, bc_status ? 1 : 0);
-    return bc_status;
-}
-
 notch_mode_t parse_notch_status(const char *response) {
     // NT + P1 + P2 = 4 chars minimum; prefix verified by dispatcher
     if (response[2] == '\0' || response[3] == '\0') return NOTCH_OFF;
@@ -697,6 +670,7 @@ static void update_frequency_displays(int rx_vfo_function, int tx_vfo_function, 
         .receive = to_vfo(rx_vfo_function),
         .transmit = to_vfo(tx_vfo_function),
         .split = split_on,
+        .split_known = s_rx_vfo_known && s_tx_vfo_known,
         .tf_set = g_tfset_active,
         .memory_channel = s_memory_channel,
     };
@@ -1039,6 +1013,7 @@ void parse_if_command(const char *response) {
                  if_data_payload.split_on ? "ON" : "OFF");
     }
     g_current_split_on = if_data_payload.split_on;
+    s_rx_vfo_known = s_tx_vfo_known = true;
 
     ESP_LOGD(IF_TAG, "IF parsed: tx=%d, split=%d, updating IF data subject",
              if_data_payload.tx_rx, if_data_payload.split_on);
@@ -1348,39 +1323,22 @@ void parse_xi_command(const char *response) {
     // P4: Always "00" (2 digits)
     // Minimum length: "XI" + 11 + 1 + 1 + 2 = 17 chars (excluding optional semicolon)
     if (strncmp(response, "XI", 2) == 0 && strlen(response) >= 17) {
-        static kenwood_xi_data_t xi_data_payload; // Static struct for the message payload
-        memset(&xi_data_payload, 0, sizeof(kenwood_xi_data_t));
-
-        // Parse P1: Transmit Frequency (11 digits)
-        // response + 2 points to the start of P1
-        xi_data_payload.transmit_frequency = (uint32_t) parse_long(response + 2, 11);
-        ESP_LOGV(TAG, "Parsed XI Transmit Frequency: %" PRIu32, xi_data_payload.transmit_frequency);
-        // VFO B often used for TX freq in split
-
         // Parse P2: Transmission Mode (1 digit)
         // response + 2 + 11 points to P2
         if (response[13] >= '0' && response[13] <= '9') {
-            xi_data_payload.transmission_mode = response[13] - '0';
-            ESP_LOGV(TAG, "Parsed XI Mode: %d", xi_data_payload.transmission_mode);
-            radio_subject_set_int_async(&radio_mode_subject, xi_data_payload.transmission_mode);
+            radio_subject_set_int_async(&radio_mode_subject, response[13] - '0');
         } else {
             ESP_LOGW(TAG, "Invalid XI mode character: %c", response[13]);
-            xi_data_payload.transmission_mode = -1; // Indicate error
         }
 
         // Parse P3: Data Mode (1 digit)
         // response + 2 + 11 + 1 points to P3
-        xi_data_payload.data_mode_on = (response[14] == '1');
-        ESP_LOGV(TAG, "Parsed XI Data Mode: %s", xi_data_payload.data_mode_on ? "ON" : "OFF");
-        radio_subject_set_int_async(&radio_data_mode_subject, xi_data_payload.data_mode_on ? 1 : 0);
+        radio_subject_set_int_async(&radio_data_mode_subject, response[14] == '1' ? 1 : 0);
 
         // P4: Always "00" per TS-590SG specification - validate this
         if (response[15] != '0' || response[16] != '0') {
             ESP_LOGW(TAG, "XI: Invalid P4 '%.2s', expected '00'", response + 15);
         }
-
-        // Send the consolidated XI data message
-        radio_subject_set_pointer_async(&radio_xi_data_subject, &xi_data_payload, sizeof(xi_data_payload));
     } else {
         ESP_LOGD(TAG, "XI command too short or not XI: %s", response);
     }
@@ -1425,11 +1383,7 @@ void parse_fr_ft_command(const char *response) {
 
         // Update global TX VFO state
         g_current_tx_vfo_function = p1_val;
-
-        // Update polling manager with TX VFO information
-        cat_vfo_t tx_vfo = (p1_val == 0) ? VFO_A : VFO_B;
-        cat_polling_update_tx_vfo(tx_vfo);
-
+        s_tx_vfo_known = true;
     } else {
         // FR commands set RX VFO
         // FR0 = RX on VFO A, FR1 = RX on VFO B, FR2 = RX on Memory
@@ -1437,20 +1391,7 @@ void parse_fr_ft_command(const char *response) {
 
         // Update global RX VFO state
         g_current_rx_vfo_function = p1_val;
-
-        // Update polling manager with RX VFO information
-        cat_vfo_t rx_vfo = VFO_UNKNOWN;
-        if (p1_val == 0) {
-            rx_vfo = VFO_A;
-        } else if (p1_val == 1) {
-            rx_vfo = VFO_B;
-        } else if (p1_val == 2) {
-            rx_vfo = VFO_MEM;
-        }
-
-        if (rx_vfo != VFO_UNKNOWN) {
-            cat_polling_update_rx_vfo(rx_vfo);
-        }
+        s_rx_vfo_known = true;
     }
 
     // Detect split mode by comparing RX vs TX VFO (for ARCI button support)
@@ -2216,9 +2157,6 @@ void parse_cat_command(const char *response) {
     }
 
     s_message_received.store(true);
-    
-    // Mark CAT activity for polling manager
-    cat_polling_mark_activity();
 
     // An IF frame may follow the remains of another message whose terminator was lost
     if (response[0] == 'I' && response[1] == 'F') {
@@ -2256,14 +2194,8 @@ void parse_cat_command(const char *response) {
         case ((uint16_t) 'R' << 8) | 'T': // RT
             parse_rit_status(response);
             break;
-        case ((uint16_t) 'R' << 8) | 'U': // RU
-            parse_rit_frequency(response);
-            break;
         case ((uint16_t) 'X' << 8) | 'T': // XT
             parse_xit_status(response);
-            break;
-        case ((uint16_t) 'X' << 8) | 'U': // XU
-            parse_xit_frequency(response);
             break;
         case ((uint16_t) 'S' << 8) | 'P': // SP - split frequency operation (NOT split mode)
             parse_split_operation_status(response);
@@ -2291,9 +2223,6 @@ void parse_cat_command(const char *response) {
             break;
         case ((uint16_t) 'N' << 8) | 'R': // NR
             parse_nr_status(response);
-            break;
-        case ((uint16_t) 'B' << 8) | 'C': // BC
-            parse_bc_status(response);
             break;
         case ((uint16_t) 'N' << 8) | 'T': // NT
             parse_notch_status(response);
@@ -2410,9 +2339,7 @@ void parse_cat_command(const char *response) {
                         if (level < 0 || level > 255) {
                             ESP_LOGW(TAG, "UIBL out of range: %d", level);
                         } else {
-                            uint8_t level_u8 = (uint8_t) level;
-                            lcd_set_backlight_level(level_u8);
-                            screensaver_update_backlight(level_u8);
+                            screensaver_request_backlight((uint8_t) level);
                             ESP_LOGD(TAG, "UIBL set level: %d", level);
                         }
                     }
@@ -2457,7 +2384,7 @@ void parse_cat_command(const char *response) {
                     static int64_t last_uips1_log_time = 0;
                     constexpr int64_t UIPS1_LOG_INTERVAL_US = 5000000; // 5 seconds
 
-                    screensaver_trigger_activity();
+                    screensaver_request_wake();
 
                     int64_t now = esp_timer_get_time();
                     if (now - last_uips1_log_time > UIPS1_LOG_INTERVAL_US) {

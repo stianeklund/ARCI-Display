@@ -13,26 +13,6 @@ typedef enum {
     AI_MODE_ON_BACKUP = 4 // AI4 - Auto info on (with backup)
 } cat_ai_mode_t;
 
-// VFO selection values
-typedef enum {
-    VFO_A = 0,
-    VFO_B = 1,
-    VFO_MEM = 2,
-    VFO_UNKNOWN = -1
-} cat_vfo_t;
-
-// Polling manager state
-typedef struct {
-    bool polling_enabled;           // Manual polling enable/disable
-    bool user_polling_override;     // User override for polling
-    cat_ai_mode_t ai_mode;         // Current AI mode
-    cat_ai_mode_t expected_ai_mode; // Expected AI mode for persistence monitoring
-    cat_vfo_t rx_vfo;              // Current RX VFO (from FR command)
-    cat_vfo_t tx_vfo;              // Current TX VFO (from FT command)
-    bool cat_connection_active;    // CAT connection is active
-    uint64_t last_cat_activity;   // Timestamp of last CAT activity (ms since boot)
-} cat_polling_state_t;
-
 // Function declarations
 
 /**
@@ -46,12 +26,6 @@ esp_err_t cat_polling_init(void);
  * @param enabled true to enable polling, false to disable
  */
 void cat_polling_set_user_override(bool enabled);
-
-/**
- * Get current polling enabled state
- * @return true if polling is active, false otherwise
- */
-bool cat_polling_is_enabled(void);
 
 /**
  * Get current user override state
@@ -85,52 +59,14 @@ void cat_polling_update_ai_mode(cat_ai_mode_t mode);
 void cat_polling_set_expected_ai_mode(cat_ai_mode_t mode);
 
 /**
- * Update RX VFO from FR command response
- * @param vfo RX VFO selection
+ * Ask the radio for everything the display shows, one question each 40 ms. LVGL task only
  */
-void cat_polling_update_rx_vfo(cat_vfo_t vfo);
+void cat_polling_ask_everything(void);
 
 /**
- * Update TX VFO from FT command response  
- * @param vfo TX VFO selection
+ * The radio is off or the link is lost: stop asking. LVGL task only
  */
-void cat_polling_update_tx_vfo(cat_vfo_t vfo);
-
-/**
- * Get current RX VFO
- * @return Current RX VFO
- */
-cat_vfo_t cat_polling_get_rx_vfo(void);
-
-/**
- * Get current TX VFO
- * @return Current TX VFO  
- */
-cat_vfo_t cat_polling_get_tx_vfo(void);
-
-
-/**
- * Mark CAT connection as active (called on successful CAT response)
- */
-void cat_polling_mark_activity(void);
-
-/**
- * Get timestamp of last CAT activity (for screensaver/inactivity detection)
- * @return Milliseconds since boot, from esp_timer_get_time()
- */
-uint64_t cat_polling_get_last_activity_time(void);
-
-/**
- * Get polling state for debugging
- * @return Pointer to polling state structure
- */
-const cat_polling_state_t* cat_polling_get_state(void);
-
-// Boot/initialization helpers
-// Called by parser when a PS answer is received. If ps_on=true and not yet booted,
-// sends a short boot sequence of CAT queries to populate internal state.
-void cat_polling_handle_ps_status(bool ps_on);
-void cat_polling_handle_agc_response(void);
+void cat_polling_stop_asking(void);
 
 /**
  * Request memory channel data via MR command

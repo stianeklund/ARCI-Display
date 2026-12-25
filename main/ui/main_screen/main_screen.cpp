@@ -17,6 +17,7 @@ lv_obj_t *MainScreen::create(const Actions &actions) {
     functions_.create(screen_, actions.function_key);  // On top of the panel and the field: its touch areas reach into both
     bottom_.create(screen_, actions.bottom_key);
     key_names_.create(screen_);
+    strip_.create(screen_, actions.choose, actions.close_strip);
 
     show_top({});
     show_field({});

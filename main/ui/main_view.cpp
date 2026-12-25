@@ -19,8 +19,10 @@ constexpr uint32_t kClockMs = 200;          // The clock of the chip changes at 
 constexpr uint32_t kSplitAnswerMs = 1000;  // The radio answers within a tenth of this
 
 using Parts = uint8_t;
-constexpr Parts kTop = 1, kField = 2, kFunctions = 4, kBottom = 8, kKeyNames = 16;
-constexpr Parts kAllParts = kTop | kField | kFunctions | kBottom | kKeyNames;
+constexpr Parts kTop = 1, kField = 2, kFunctions = 4, kBottom = 8, kKeyNames = 16, kStrip = 32;
+constexpr Parts kAllParts = kTop | kField | kFunctions | kBottom | kKeyNames | kStrip;
+constexpr Parts kBehindStrip = kBottom | kKeyNames;
+constexpr Parts kFirst = kTop | kField;
 
 // Which parts of the screen show a value
 struct Source {
@@ -36,7 +38,7 @@ constexpr Source kSources[] = {
     {&radio_att_subject, kFunctions},
     {&radio_nr_subject, kFunctions},
     {&radio_nb_subject, kFunctions},
-    {&radio_at_status_subject, kFunctions},
+    {&radio_at_status_subject, kFunctions | kStrip},
     {&radio_transverter_ex056_subject, kFunctions},
     {&radio_transverter_enabled_subject, kFunctions},
     {&radio_notch_subject, kTop | kFunctions},
@@ -113,15 +115,26 @@ private:
     void on_clock_tick();
 
     void on_touch(radio::Touch touch);
-    bool split() const { return touched_split_.value_or(radio_model().vfo().split); }
+    void on_option(int option);
+    void set_choice(std::optional<radio::Touch> key);
+    void close_choice();
+    void check_choice();
+    std::optional<bool> split() const {
+        if (touched_split_ || !radio_model().vfo().split_known) return touched_split_;
+        return radio_model().vfo().split;
+    }
     void end_touched_split();
 
     ui::MainScreen screen_;
     lv_timer_t *frame_timer_ = nullptr;  // Paused while nothing changed
     Parts changed_ = 0;
+    bool rest_waits_ = false;  // The first half of a large change is on the screen
 
     time_t shown_time_ = 0;
     AntennaSwitch shown_switch_;
+
+    std::optional<radio::Touch> choice_;  // The key whose strip is open
+    bool choice_while_tuning_ = false;    // TUNE stops the tuner then
 
     // The split as it was touched. The parser does not repeat an equal state, so a radio that refuses is only
     // seen by the time that went by
@@ -166,10 +179,13 @@ void MainView::observe(lv_obj_t *screen) {
     lv_subject_add_observer_obj(
         macro_library_changed_subject(), [](lv_observer_t *, lv_subject_t *) { main_view().changed(kKeyNames); }, screen,
         nullptr);
+    // The next touch could be meant to wake the display, so TUNE must not wait for it
+    lv_subject_add_observer_obj(
+        &radio_backlight_subject, [](lv_observer_t *, lv_subject_t *) { main_view().close_choice(); }, screen, nullptr);
     observe<kTop>(Part::Meters, screen);
     observe<kTop>(Part::TurnedValue, screen);
     observe<kField | kBottom>(Part::Vfo, screen);
-    observe<kAllParts>(Part::Transmit, screen);
+    observe<kAllParts & ~kStrip>(Part::Transmit, screen);
     observe<kAllParts>(Part::Link, screen);
 }
 
@@ -181,6 +197,8 @@ ui::MainScreen::Actions MainView::actions() {
         .open_filter = {[](void *view) { static_cast<MainView *>(view)->on_touch(Touch::Filter); }, this},
         .open_settings = {[](void *) { ui_show_settings(); }, nullptr},
         .open_bands = {[](void *view) { static_cast<MainView *>(view)->on_touch(Touch::Frequency); }, this},
+        .choose = {[](void *view, int option) { static_cast<MainView *>(view)->on_option(option); }, this},
+        .close_strip = {[](void *view) { static_cast<MainView *>(view)->close_choice(); }, this},
     };
 }
 
@@ -191,14 +209,22 @@ void MainView::changed(Parts parts) {
 
 void MainView::update() {
     end_touched_split();
-    const Parts parts = changed_;
-    changed_ = 0;
-    lv_timer_pause(frame_timer_);
-    if (parts & kTop) show_top(screen_);
-    if (parts & kField) show_field(screen_, split());
-    if (parts & kFunctions) show_functions(screen_);
+    check_choice();
+    const bool strip_open = choice_.has_value();
+    const Parts later = strip_open ? kBehindStrip : 0;  // Until it closes: nobody sees them
+    Parts parts = changed_ & ~later;
+    // A transmission changes nearly all: too much for one picture, so its rows follow in the next one.
+    // With a strip that opens or closes all belongs together
+    rest_waits_ = !rest_waits_ && (parts & kField) && (parts & kFunctions) && !(parts & kStrip);
+    if (rest_waits_) parts &= kFirst;
+    changed_ &= ~parts;
+    if (!rest_waits_) lv_timer_pause(frame_timer_);
+    if (parts & kTop) show_top(screen_, strip_open);
+    if (parts & kField) show_field(screen_, split(), strip_open);
+    if (parts & kFunctions) show_functions(screen_, strip_open);
     if (parts & kBottom) show_bottom(screen_, split());
     if (parts & kKeyNames) show_key_names(screen_);
+    if (parts & kStrip) show_strip(screen_, choice_);
 }
 
 void MainView::on_clock_tick() {
@@ -220,6 +246,7 @@ void MainView::on_touch(radio::Touch touch) {
     const radio::TouchResult result = radio::touch(touch, touch_state(split()));
     switch (result.kind) {
         case Kind::Nothing: return;
+        case Kind::Open: set_choice(touch); return;
         case Kind::Locked:
         case Kind::OnAir:
         case Kind::LinkLost: screen_.show_message(radio::refusal_text(result.kind)); return;
@@ -236,6 +263,36 @@ void MainView::on_touch(radio::Touch touch) {
         touched_split_ = result.values.split != 0;
         split_touched_at_ = lv_tick_get();
         changed(kField | kBottom);
+    }
+    close_choice();
+}
+
+void MainView::on_option(int option) {
+    // The tuner has started or stopped since the strip was drawn. A touch that means stop must not start it
+    if (radio_model().transmit().tuner_active() != choice_while_tuning_) return;
+    on_touch(touch_of_option(option));
+}
+
+void MainView::set_choice(std::optional<radio::Touch> key) {
+    choice_ = key;
+    choice_while_tuning_ = radio_model().transmit().tuner_active();
+    changed(kAllParts);
+    update();
+}
+
+void MainView::close_choice() {
+    if (choice_) set_choice({});
+}
+
+void MainView::check_choice() {
+    if (!choice_) return;
+    const radio::TouchState state = touch_state(split());
+    if (!radio::choice_stays_open(*choice_, state)) {
+        choice_.reset();
+        changed_ = kAllParts;
+    } else if (state.tuning != choice_while_tuning_) {
+        choice_while_tuning_ = state.tuning;
+        screen_.ignore_strip_touch();
     }
 }
 

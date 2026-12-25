@@ -9,6 +9,8 @@
 #include <utility>
 
 #include "antenna_control.h"
+#include "cat_polling.h"
+#include "gfx/lcd_init.h"
 #include "macro_library.h"
 #include "main_screen/layout.h"
 #include "main_screen/top_layout.h"
@@ -16,6 +18,7 @@
 #include "radio/radio_subjects.h"
 #include "radio_model.h"
 #include "screen.h"
+#include "screensaver.h"
 #include "settings_boot.h"
 #include "states.h"
 #include "uart.h"
@@ -36,12 +39,16 @@ bool s_arci_answers = true;
 bool s_can_send = true;
 CatPowerReport s_power = CatPowerReport::None;
 radio::ConsoleMessage s_console;
+int s_asks = 0;  // For all values of the radio
 user_settings_t s_settings = {};
 bool s_switch_connected = true;
 int s_bottom_fills = 0;  // The name of the antenna is read once each time the bottom row is filled
 int s_settings_opened = 0;
+uint8_t s_backlight = 200, s_last_backlight = 200;
 radio::MacroStore s_macros;
 lv_subject_t s_macros_changed;
+
+int s_tunes_sent = 0, s_tunes_wanted = 0;  // AC111; makes the radio transmit
 
 int s_failures = 0;
 lv_obj_t *s_screen = nullptr;
@@ -75,12 +82,14 @@ void run_with_messages(uint32_t ms) {
 
 void frequencies(uint32_t a, uint32_t b, bool split = false) {
     post(radio_vfo_consolidated_subject,
-         radio::VfoState{.a_hz = a, .b_hz = b, .transmit = split ? radio::Vfo::B : radio::Vfo::A, .split = split});
+         radio::VfoState{.a_hz = a, .b_hz = b, .transmit = split ? radio::Vfo::B : radio::Vfo::A, .split = split,
+                         .split_known = true});
 }
 
 void antenna(int active) {
     antenna_system_state_t state = {};
     state.active_antenna = static_cast<uint8_t>(active);
+    state.reported = true;
     post(radio_antenna_state_subject, state);
 }
 
@@ -145,6 +154,7 @@ void check_picture(const char *state, const std::string &what, const char *messa
     expected.show_functions(function_row_state(state));
     expected.show_bottom(bottom_row_state(state));
     expected.show_key_names(key_names_state(state));
+    expected.show_strip(strip_state(state));
     expected.show_message(message);
     sim_refresh_us();
     const auto wanted = picture();
@@ -182,6 +192,18 @@ void tap_filter() { tap(ui::top_layout::kFilterX + 40, 50); }
 void tap_gear() { tap(ui::kWidth - 20, 20); }
 void tap_frequency() { tap(ui::kWidth / 2, 220); }
 
+constexpr int kOut = 0, kIn = 1, kTune = 2;
+constexpr ui::Point kOptions[] = {{120, 425}, {ui::kWide ? 365 : 336, 425}, {ui::kWide ? 610 : 568, 425}};
+constexpr ui::Point kClose = {ui::kWidth - 50, 440};
+void finger(bool down, ui::Point at, uint32_t ms) {
+    sim_touch(down, px(at.x), px(at.y));
+    sim_run(ms);
+}
+void open_tuner() {
+    tap(FunctionKey::Tuner);
+    run_with_messages(500);
+}
+
 // ---- Tests
 
 void test_nothing_known() {
@@ -193,17 +215,29 @@ void test_nothing_known() {
     tap_gear();
     check(std::exchange(s_settings_opened, 0) == 1, "the settings open without a link");
 
-    run_with_messages(1200);
-    take_sent();
+    run_with_messages(4200);
+    check(take_sent() == "PS;PS;", "the power is asked until the radio answers");
     check(radio_state() == ui::RadioState::Receive, "the first message shows the screen");
-    sim_save_png(ui::kWide ? "main_view_unknown_1280x720.png" : "main_view_unknown_800x480.png");
+    check_picture("Nothing_known", "what is not known is not shown as known");
     tap(FunctionKey::Preamp);
     check(take_sent() == "PA;", "a value that is not known is asked, not changed");
     tap(BottomKey::Split);
     check(take_sent() == "FR;FT;", "the split is asked too");
+    // FA and FB come before the answer to IF
+    post(radio_vfo_consolidated_subject, radio::VfoState{.a_hz = 14'195'000, .b_hz = 14'200'000});
+    run_with_messages(100);
+    tap(BottomKey::Split);
+    check(take_sent() == "FR;FT;", "the frequencies do not tell the split");
     tap(BottomKey::Data);
     tap(FunctionKey::Notch);
     check(take_sent().empty(), "without a mode DATA and NOTCH do nothing");
+    check(s_asks == 0, "a radio that did not say that it is on is not asked for everything");
+    s_power = CatPowerReport::On;
+    run_with_messages(1200);
+    check(std::exchange(s_asks, 0) == 1, "PS1 starts the questions for everything");
+    run_with_messages(12'000);
+    check(std::exchange(s_asks, 0) == 1, "and they are asked once again later");
+    take_sent();
 }
 
 void test_receive() {
@@ -247,6 +281,35 @@ void test_one_update_for_many_values() {
     check_picture("SSB_receive", "receive after many changes");
 }
 
+void test_cuts_that_meet() {
+    set(radio_sh_filter_subject, 0);   // 1000
+    set(radio_sl_filter_subject, 11);  // 1000
+    check_picture("Equal_cuts", "a filter without width is known, too");
+    ssb_again();
+}
+
+// The most pixels in one picture
+unsigned largest_picture(uint32_t ms) {
+    uint64_t largest = 0;
+    for (uint32_t i = 0; i < ms; i++) {
+        sim_reset_stats();
+        sim_run(1);
+        largest = std::max(largest, sim_stats.pixels);
+    }
+    return static_cast<unsigned>(largest);
+}
+
+void test_large_changes_are_spread() {
+    constexpr unsigned kMost = ui::kWide ? 57'000 : 24'000;
+    for (const Kind kind : {Kind::Tx, Kind::Rx}) {
+        event(kind);
+        const unsigned most = largest_picture(300);
+        std::printf("%s draws at most %u pixels in a picture\n", kind == Kind::Tx ? "Transmit" : "Receive", most);
+        check(most <= kMost, "too much is drawn in one picture");
+    }
+    ssb_again();
+}
+
 void test_transmit() {
     event(Kind::Tx);
     event(Kind::MainMeter, 24);
@@ -283,15 +346,228 @@ void test_transmit() {
 
 void test_tuning() {
     tap(FunctionKey::Tuner);
-    check(take_sent().empty(), "a tap on AT never sends anything: its command transmits");
+    check(take_sent().empty(), "a tap on AT sends nothing");
+    check_picture("Choose_tuner", "a tap on AT opens the strip");
+    run_with_messages(500);
+    s_redrawn = 0;
+    ssb_receive();
+    lv_subject_notify(&radio_at_status_subject);
+    sim_run(100);
+    check(s_redrawn == 0, "equal data is drawn again with the strip open");
+
+    tap(kOptions[kOut].x, 425);
+    check(take_sent() == "AC000;AC;", "OUT is sent");
+    set(radio_at_status_subject, 1);  // ARCI's answer: the receive path cannot be set
+    open_tuner();
+    check_picture("Choose_tuner_out", "the tuner is out");
+    tap(kOptions[kIn].x, 425);
+    check(take_sent() == "AC010;AC;", "IN is sent");
+    check_picture("SSB_receive", "the strip closes, and the tuner is in at once");
+    run_with_messages(500);
+
+    open_tuner();
+    finger(true, kOptions[kTune], 1500);
+    check(take_sent().empty(), "TUNE is sent before the finger is lifted");
+    s_tunes_wanted++;
+    finger(false, kOptions[kTune], 35);
+    check(take_sent() == "AC111;AC;", "TUNE is sent");
+    for (int i = 0; i < 20; i++) tap(kOptions[kTune].x, 425);
+    check(take_sent().find("AC") == std::string::npos, "TUNE is sent again by the next touches");
+    ssb_again();
+    check_picture("SSB_receive", "the tuner does not work before the radio says so");
+
     event(Kind::Tuner, 1);
     event(Kind::TxTune);
     event(Kind::MainMeter, 6);
+    set(radio_at_status_subject, 7);
     run_with_messages(300);
     check_picture("Tuning", "the tuner works");
+    open_tuner();
+    check_picture("Choose_tuner_while_tuning", "the strip opens while the tuner works");
+    take_sent();
+    tap(kOptions[kTune].x, 425);
+    check(take_sent() == "AC010;AC;", "TUNE stops the tuner");
     event(Kind::Tuner, 0);
     event(Kind::Rx);
+    event(Kind::MainMeter, 21);
     ssb_again();
+}
+
+void test_tune_when_its_meaning_changes() {
+    for (int i = 0; i < 10; i++) {
+        const int before = i % 2;
+        event(Kind::Tuner, before);
+        run_with_messages(100);
+        open_tuner();
+        take_sent();
+        finger(true, kOptions[kTune], 100 + 4 * i);
+        set(radio_af_gain_subject, 100 + i);
+        sim_run(1);  // The screen is filled now, and not again in the next 33 ms
+        event(Kind::Tuner, 1 - before);
+        finger(false, kOptions[kTune], 35);
+        for (int i = 0; i < 4; i++) tap(kOptions[kTune].x, 425);
+        check(take_sent().find("AC") == std::string::npos, "TUNE is sent when its meaning has just changed");
+        run_with_messages(500);
+        if (before == 1) s_tunes_wanted++;
+        tap(kOptions[kTune].x, 425);
+        check(take_sent().starts_with(before == 1 ? "AC111;AC;" : "AC010;AC;"), "TUNE does the other thing later");
+        event(Kind::Tuner, 0);
+        run_with_messages(500);
+    }
+    ssb_again();
+}
+
+void test_tune_is_refused_on_air() {
+    const auto receive_again = [] {
+        event(Kind::Rx);
+        event(Kind::MainMeter, 21);
+        ssb_again();
+    };
+    open_tuner();
+    event(Kind::Tx);
+    run_with_messages(500);
+    take_sent();
+    tap(kOptions[kTune].x, 425);
+    check(take_sent().find("AC") == std::string::npos, "TUNE is sent on air");
+    check_picture("Choose_tuner_refused_on_air", "TUNE on air", "ON AIR");
+    receive_again();
+
+    // The transmission starts under the finger
+    for (const uint32_t held : {1, 20, 100, 1000}) {
+        open_tuner();
+        take_sent();
+        finger(true, kOptions[kTune], 200);
+        event(Kind::Tx);
+        finger(true, kOptions[kTune], held);
+        finger(false, kOptions[kTune], 35);
+        check(take_sent().find("AC") == std::string::npos,
+              "TUNE is sent " + std::to_string(held) + " ms after the transmission started under the finger");
+        receive_again();
+    }
+}
+
+void test_tuner_strip_stays_and_closes() {
+    open_tuner();
+    s_can_send = false;
+    for (const ui::Point &option : kOptions) tap(option.x, option.y);
+    s_can_send = true;
+    run_with_messages(3000);
+    check(take_sent().find("AC") == std::string::npos, "what could not be sent is tried again");
+    check_picture("Choose_tuner", "the strip stays when nothing could be sent");
+
+    set(radio_lock_subject, 1);
+    run_with_messages(100);
+    tap(kOptions[kTune].x, 425);
+    check(take_sent().empty(), "TUNE is sent while locked");
+    check_picture("Choose_tuner_refused_when_locked", "refused in the strip", "LOCKED");
+    run_with_messages(500);
+    tap(kClose.x, kClose.y);
+    run_with_messages(1500);
+    check_picture("Locked", "CLOSE works while locked");
+    tap(FunctionKey::Tuner);
+    check_picture("Refused_when_locked", "AT opens nothing while locked", "LOCKED");
+    set(radio_lock_subject, 0);
+    run_with_messages(1600);
+    open_tuner();
+
+    event(Kind::Tx);
+    run_with_messages(300);
+    event(Kind::Rx);
+    event(Kind::MainMeter, 21);
+    run_with_messages(2500);
+    check_picture("Choose_tuner", "a transmission leaves the strip open");
+
+    s_bottom_fills = 0;
+    set(radio_agc_subject, 3);
+    frequencies(14'195'000, 14'200'000);
+    run_with_messages(300);
+    check(s_bottom_fills == 0, "the row behind the strip is filled");
+    tap(kClose.x, kClose.y);
+    check(s_bottom_fills > 0, "the row is not filled when the strip closes");
+    ssb_again();
+    check(take_sent().empty(), "CLOSE sends something");
+    check_picture("SSB_receive", "CLOSE closes the strip");
+}
+
+// A double tap to wake the display: only its first contact is taken by the screensaver
+void test_tuner_strip_closes_in_the_dark() {
+    const ui::Point tune = kOptions[kTune];
+    const auto by_console = [] {
+        screensaver_request_backlight(0);
+        run_with_messages(200);
+    };
+    const auto by_time = [] {
+        screensaver_set_timeout(SCREENSAVER_5_MIN);
+        run_with_messages(302'000);
+        screensaver_set_timeout(SCREENSAVER_DISABLED);
+    };
+    for (const bool console : {true, false}) {
+        for (const uint32_t gap : {35, 100, 300, 900}) {
+            const std::string what = std::string(console ? "console" : "time") + ", gap " + std::to_string(gap);
+            open_tuner();
+            const int before = s_tunes_sent;
+            console ? by_console() : by_time();
+            check(s_backlight == 0, "dark: " + what);
+            finger(true, tune, 35);
+            finger(false, tune, gap);
+            check(s_backlight != 0, "the first contact wakes: " + what);
+            finger(true, tune, 35);
+            finger(false, tune, 100);
+            check(s_tunes_sent == before, "a double tap to wake starts the tuner: " + what);
+            ssb_again();
+            check_picture("SSB_receive", "the strip is closed after the dark: " + what);
+        }
+    }
+
+    // It goes dark, or so dim that it may look dark, while the finger is on TUNE
+    for (const uint8_t level : {0, 1}) {
+        for (const uint32_t held : {20, 200, 1000}) {
+            const std::string what = "level " + std::to_string(level) + ", held for " + std::to_string(held);
+            open_tuner();
+            const int before = s_tunes_sent;
+            finger(true, tune, 100);
+            screensaver_request_backlight(level);
+            sim_run(41);
+            finger(true, tune, held);
+            finger(false, tune, 100);
+            check(s_tunes_sent == before, "TUNE is sent after the display went dark under the finger: " + what);
+            screensaver_request_backlight(200);
+            ssb_again();
+            check_picture("SSB_receive", "the strip is closed: " + what);
+        }
+    }
+
+    // Lifted in the same moment. TUNE counts only while the display is lit
+    for (uint32_t delay = 0; delay <= 45; delay++) {
+        open_tuner();
+        const int before = s_tunes_sent;
+        finger(true, tune, 100);
+        screensaver_request_backlight(0);
+        sim_run(delay);
+        const int most = s_backlight != 0 ? 1 : 0;
+        finger(false, tune, 100);
+        const int sent = s_tunes_sent - before;
+        check(sent <= most, "lifted " + std::to_string(delay) + " ms after the request for dark");
+        s_tunes_wanted += sent;
+        screensaver_request_wake();
+        ssb_again();
+    }
+
+    // Dark and touch in the same moment, and woken by the console between two contacts
+    for (uint32_t delay = 0; delay <= 80; delay += 5) {
+        open_tuner();
+        const int before = s_tunes_sent;
+        screensaver_request_backlight(0);
+        sim_run(delay);
+        const bool lit = s_backlight != 0;
+        finger(true, tune, 45);
+        finger(false, tune, 35);
+        screensaver_request_wake();
+        finger(true, tune, 45);
+        finger(false, tune, 35);
+        check(s_tunes_sent == before, "dark " + std::to_string(delay) + " ms before the touch" + (lit ? ", still lit" : ""));
+        ssb_again();
+    }
 }
 
 void test_split() {
@@ -383,6 +659,7 @@ void test_cw_with_rit() {
     set(radio_cw_pitch_hz_subject, 700);
     set(radio_vox_subject, 1);
     set(radio_nr_subject, 0);
+    set(radio_data_mode_subject, -1);  // Never answered in CW: there is no DATA, so OFF is right
     antenna(2);
     frequencies(7'025'300, 7'030'000);
     event(Kind::MainMeter, 15);
@@ -413,7 +690,7 @@ void test_memory_channel() {
     antenna(3);
     post(radio_vfo_consolidated_subject,
          radio::VfoState{.a_hz = 14'195'000, .b_hz = 14'200'000, .memory_hz = 51'810'000, .receive = radio::Vfo::Memory,
-                         .transmit = radio::Vfo::Memory, .memory_channel = 12});
+                         .transmit = radio::Vfo::Memory, .split_known = true, .memory_channel = 12});
     memory_channel_data_t answer = {};
     answer.valid = true;
     answer.channel = 12;
@@ -471,11 +748,13 @@ void test_antenna_switch() {
 }
 
 void test_link_lost() {
+    open_tuner();
     s_arci_answers = false;
     s_message = false;
     sim_run(40'000);
     check(radio_state() == ui::RadioState::NoLink, "the link is lost");
     take_sent();
+    tap(kOptions[kTune].x, 425);
     tap(FunctionKey::Preamp);
     tap(BottomKey::Rit);
     tap_filter();
@@ -491,6 +770,7 @@ void test_link_lost() {
 }
 
 void test_radio_off() {
+    open_tuner();
     s_power = CatPowerReport::Off;
     run_with_messages(1200);
     check_picture("Radio_off", "the radio is off");
@@ -501,6 +781,7 @@ void test_radio_off() {
     check(take_sent().empty(), "a radio that is off gets nothing");
     tap_gear();
     check(s_settings_opened == 1, "the settings open with the radio off");
+    run_with_messages(1000);  // "On" is ignored for 2 s after "off"
     s_power = CatPowerReport::On;
     event(Kind::MainMeter, 21);
     run_with_messages(1200);
@@ -518,10 +799,13 @@ esp_err_t uart_write_message(const char *message) {
         return ESP_OK;
     }
     if (!s_can_send) return ESP_FAIL;
+    if (std::string_view(message).find("AC111;") != std::string_view::npos) s_tunes_sent++;
     s_sent += message;
     return ESP_OK;
 }
 void cat_request_transverter_display_refresh(void) {}
+void cat_polling_ask_everything(void) { s_asks++; }
+void cat_polling_stop_asking(void) {}
 bool cat_check_and_reset_activity_flag(void) { return std::exchange(s_message, false); }
 CatPowerReport cat_take_power_report() { return std::exchange(s_power, CatPowerReport::None); }
 radio::ConsoleMessage cat_take_console_message() { return std::exchange(s_console, {}); }
@@ -534,6 +818,13 @@ const char *antenna_get_name(uint8_t id) {
     return id == 1 ? "Triband" : id == 2 ? "Inverted V" : "Fan Dipole";
 }
 void ui_show_settings(void) { s_settings_opened++; }
+void lcd_set_backlight_level(uint8_t level) {
+    s_backlight = level;
+    if (level > 0) s_last_backlight = level;
+}
+void lcd_set_backlight_enabled(bool enabled) { s_backlight = enabled ? s_last_backlight : 0; }
+uint8_t lcd_get_backlight_level(void) { return s_backlight; }
+esp_err_t uart_write_raw(const char *, size_t) { return ESP_OK; }
 
 int main() {
     lv_display_t *display = start_display();
@@ -551,6 +842,8 @@ int main() {
     check(radio_model().start() == ESP_OK, "the model");
     s_screen = main_view_create();
     lv_screen_load(s_screen);
+    screensaver_set_timeout(SCREENSAVER_DISABLED);
+    check(screensaver_init() == ESP_OK, "the screensaver");
     lv_display_add_event_cb(
         display,
         [](lv_event_t *event) {
@@ -563,8 +856,14 @@ int main() {
     test_receive();
     test_equal_data();
     test_one_update_for_many_values();
+    test_cuts_that_meet();
+    test_large_changes_are_spread();
     test_transmit();
     test_tuning();
+    test_tune_when_its_meaning_changes();
+    test_tune_is_refused_on_air();
+    test_tuner_strip_stays_and_closes();
+    test_tuner_strip_closes_in_the_dark();
     test_split();
     test_keys_show_at_once();
     test_cw_with_rit();
@@ -574,6 +873,8 @@ int main() {
     test_antenna_switch();
     test_link_lost();
     test_radio_off();
+
+    check(s_tunes_sent == s_tunes_wanted, "TUNE was sent " + std::to_string(s_tunes_sent) + " times, not " + std::to_string(s_tunes_wanted));
 
     if (s_failures == 0) std::printf("ok\n");
     return s_failures == 0 ? 0 : 1;

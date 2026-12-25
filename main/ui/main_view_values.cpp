@@ -22,10 +22,11 @@ constexpr Place kPlaces[] = {
     {&radio::RadioValues::xit, &radio_xit_status_subject},
     {&radio::RadioValues::antenna, &radio_antenna_select_subject},
     {&radio::RadioValues::filter, &radio_filter_subject},
+    {&radio::RadioValues::tuner, &radio_at_status_subject},
 };
 }  // namespace
 
-radio::TouchState touch_state(bool split) {
+radio::TouchState touch_state(std::optional<bool> split) {
     const RadioModel &model = radio_model();
     const auto &turned = model.turned_value();
     radio::TouchState state = {
@@ -38,8 +39,7 @@ radio::TouchState touch_state(bool split) {
         .carrier_open = turned && turned->control == radio::Control::CwCarrier,
     };
     for (const Place &place : kPlaces) state.values.*place.value = lv_subject_get_int(place.subject);
-    // Before the first frequency the split is not known either
-    if (model.vfo().main_hz != 0) state.values.split = split;
+    if (split) state.values.split = *split;
     return state;
 }
 

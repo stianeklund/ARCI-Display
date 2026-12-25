@@ -21,28 +21,15 @@ typedef struct {
 typedef struct {
     antenna_info_t antennas[MAX_ANTENNA_RELAYS];
     uint8_t active_antenna;  // Currently selected antenna (1-8, 0 = none)
+    bool reported;           // The server has told which antenna is selected
     bool transmitting;       // Current TX state
 } antenna_system_state_t;
 
 esp_err_t antenna_control_init(void);
 
-esp_err_t antenna_set_relay(uint8_t relay_id, bool state);
-
-esp_err_t antenna_get_relay_state(uint8_t relay_id, bool *state);
-
-esp_err_t antenna_select(uint8_t antenna_id);
-
-uint8_t antenna_get_active(void);
-
-esp_err_t antenna_get_info(uint8_t antenna_id, antenna_info_t *info);
-
 esp_err_t antenna_set_name(uint8_t antenna_id, const char *name);
 
 esp_err_t antenna_get_system_state(antenna_system_state_t *state);
-
-esp_err_t antenna_next(void);
-
-esp_err_t antenna_previous(void);
 
 const char* antenna_get_name(uint8_t antenna_id);
 

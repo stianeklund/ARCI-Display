@@ -37,6 +37,7 @@ const Scene kScenes[] = {
      .nb_text = nullptr, .agc = "FAST", .data = true},
     {.name = "High_SWR", .radio = RadioState::Transmit, .preamp = Idle, .nr = Idle, .nb = Idle},
     {.name = "Tuning", .radio = RadioState::Transmit, .tuner = Busy, .preamp = Idle, .nr = Idle, .nb = Idle},
+    {.name = "Choose_tuner_out", .tuner = Off},
     {.name = "Everything_on", .vox = On, .xvtr = On, .proc = Blocked, .attenuator = On, .notch = On, .notch_text = "A.NOTCH",
      .nr_text = "NR2", .nb_text = "NB3", .mode = "FSK-R", .band = "6 m", .antenna = "Fan Dipole", .data_available = false,
      .rit = true, .xit = true, .split = "+10.0", .offset = "\u22121.23"},
@@ -44,6 +45,8 @@ const Scene kScenes[] = {
     {.name = "FSK_receive", .proc = Blocked, .mode = "FSK", .data_available = false},
     {.name = "Link_lost", .radio = RadioState::NoLink},
     {.name = "Radio_off", .radio = RadioState::Off},
+    {.name = "Nothing_known", .tuner = Off, .preamp = Off, .nr = Off, .nb = Off, .nr_text = nullptr, .nb_text = nullptr,
+     .mode = "---", .band = "\u2013", .agc = "---", .antenna = "---", .data_available = false},
     {.name = "Memory_channel", .notch = Blocked, .mode = "FM", .band = "6 m", .antenna = "Fan Dipole"},
     {.name = "Largest_offsets", .antenna = "2", .rit = true, .xit = true, .split = "+198", .offset = "\u22129.99"},
     {.name = "Lowest_frequency", .mode = "LSB", .band = "\u2013"},
@@ -58,7 +61,9 @@ constexpr const char *kSame[][2] = {
     {"PROC_level_on_transmit", "Transmit_with_PROC"},
     {"Turn_RF_power_at_high_SWR", "High_SWR"},
     {"Refused_on_air", "SSB_transmit"},
+    {"Choose_tuner_refused_on_air", "SSB_transmit"},
     {"Refused_without_link", "Link_lost"},
+    {"Choose_tuner_while_tuning", "Tuning"},
 };
 
 const Scene &find_scene(const char *name) {
@@ -84,11 +89,15 @@ ui::FunctionRowValues function_row_state(const char *state) {
                        {s.notch, s.notch_text},
                        {s.nr, s.nr_text},
                        {s.nb, s.nb_text}}},
-            .radio = s.radio};
+            .radio = s.radio,
+            .strip_open = strip_open(state)};
 }
 
 ui::BottomRowValues bottom_row_state(const char *state) {
     const Scene &s = find_scene(state);
+    if (std::strcmp(state, "Nothing_known") == 0) {
+        return {.radio = s.radio, .mode = s.mode, .band = s.band, .agc = s.agc, .antenna = s.antenna};
+    }
     return {.radio = s.radio,
             .mode = s.mode,
             .band = s.band,

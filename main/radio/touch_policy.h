@@ -8,7 +8,8 @@
 
 namespace radio {
 
-// Everything the function row, the bottom row, the field and the filter can report. Settings is not here: it always opens
+// Everything the function row, the bottom row, the field, the filter and the strips can report. Settings is not here: it
+// always opens
 enum class Touch : uint8_t {
     Vox,  // Break-in in CW
     Xvtr,
@@ -29,6 +30,10 @@ enum class Touch : uint8_t {
     Antenna,
     Filter,
     Frequency,
+    // What the choice behind Tuner offers
+    TunerOut,
+    TunerIn,
+    Tune,  // Transmits. The only one that does. Refused on air, but stops the tuner while it works
 };
 
 // As the CAT commands and the subjects have them: 0 off and 1 on, where nothing else is said.
@@ -47,6 +52,7 @@ struct RadioValues {
     int xit = -1;
     int antenna = -1;          // 0 is ANT 1, 1 is ANT 2
     int filter = -1;           // 1 is A, 2 is B
+    int tuner = -1;            // Bits: 1 in the receive path, 2 in the transmit path, 4 tuning
 
     bool operator==(const RadioValues &) const = default;
 };
@@ -66,6 +72,7 @@ struct TouchResult {
     enum class Kind : uint8_t {
         Nothing,
         Send,
+        Open,          // The choice behind this key
         CloseCarrier,  // RadioModel::close_turned_value() does it, and sends UIMN0; itself
         Locked,
         OnAir,
@@ -78,6 +85,9 @@ struct TouchResult {
 
 TouchResult touch(Touch touch, const TouchState &state);
 
+// Whether the choice behind this key still makes sense. Locked it does: a touch there says why nothing happens
+bool choice_stays_open(Touch key, const TouchState &state);
+
 const char *refusal_text(TouchResult::Kind kind);  // LOCKED, ON AIR or LINK LOST. Empty when nothing was refused
 
 // The same rules for the lamps. All false while the mode is not known
@@ -85,5 +95,8 @@ bool data_available(int cat_mode);
 bool processor_available(int cat_mode, bool data);  // Its key is the carrier level in CW, and works there
 bool notch_available(int cat_mode);
 bool is_cw(int cat_mode);
+
+// Only the transmit path counts: OUT and IN cannot set the receive path
+bool tuner_in(int tuner);
 
 }  // namespace radio

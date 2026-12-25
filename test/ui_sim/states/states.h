@@ -10,6 +10,8 @@ ui::FieldData field_state(const char *state);
 ui::FunctionRowValues function_row_state(const char *state);
 ui::BottomRowValues bottom_row_state(const char *state);
 ui::KeyNamesValues key_names_state(const char *state);
+ui::StripData strip_state(const char *state);
+bool strip_open(const char *state);
 
 // Every state of the main screen that has a picture in reference/
 extern const std::span<const char *const> kMainScreenStates;

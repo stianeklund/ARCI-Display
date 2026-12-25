@@ -46,10 +46,10 @@ void BottomRow::show(const BottomRowValues &values) {
     antenna_.show(values.antenna,
                   {.name_color = link ? color::kIdle : color::kOff, .value_color = value_color, .touch = link});
 
-    const auto show_lamp = [&](BottomField &field, bool on, const char *on_text, bool available = true) {
-        const bool lit = on && link;
+    const auto show_lamp = [&](BottomField &field, std::optional<bool> on, const char *on_text, bool available = true) {
+        const bool lit = on.value_or(false) && link;
         const auto bar = !available ? BottomField::Bar::None : lit ? BottomField::Bar::Lit : BottomField::Bar::Unlit;
-        field.show(on ? on_text : "OFF", {.name_color = lit ? color::kOn : color::kOff,
+        field.show(!on ? "---" : *on ? on_text : "OFF", {.name_color = lit ? color::kOn : color::kOff,
                                           .value_color = lit ? color::kValue : color::kOff,
                                           .bar = bar,
                                           .touch = link && available});

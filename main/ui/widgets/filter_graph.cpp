@@ -16,7 +16,8 @@ constexpr float kNotchMarkRise = 4;  // The amber line starts this much above th
 constexpr float kSideRoom = 16;      // For a notch at one of the ends
 constexpr TextStyle kFigureStyle = {.size = kFigureSize, .color = color::kValue, .align = Align::Center};
 
-constexpr bool has_width(const FilterGraph::Values &v) { return v.high_hz > v.low_hz; }
+// Equal edges are possible: the radio lets the two cuts meet
+constexpr bool known(const FilterGraph::Values &v) { return v.high_hz >= v.low_hz; }
 }  // namespace
 
 void FilterGraph::create(lv_obj_t *parent, const Rect &shape) {
@@ -34,7 +35,7 @@ FilterGraph::Geometry FilterGraph::measure(const Values &v) const {
     g.right = at(v.high_hz);
     g.slope = std::min(shape_.h * 0.45f, std::max(2.0f, (v.high_hz - v.low_hz) * (shape_.w / scale) * 0.25f));
 
-    if (!has_width(v)) return g;
+    if (!known(v)) return g;
 
     const float notch = at(v.notch_hz), width = (v.notch_wide ? 1.7f : 1.0f) * std::max(5.0f, shape_.w * 0.018f);
     if (v.notch_hz > 0 && notch > g.left - width && notch < g.right + width) {
@@ -69,10 +70,12 @@ void FilterGraph::set(const Values &values) {
     const bool notch_moved = now.notch != old.notch || now.notch_width != old.notch_width;
     if (notch_moved) make_notch();
 
-    if (values.solid != old_values.solid || values.dimmed != old_values.dimmed) {
+    if (values.solid != old_values.solid || known(values) != known(old_values)) {
         redraw();
         return;
     }
+    // Only the colour of the shape. A transmission starts with this, together with most of the screen
+    if (values.dimmed != old_values.dimmed) redraw_edge(now.left, now.left + now.slope, now.right - now.slope, now.right);
     if (left_moved) redraw_edge(old.left, old.left + old.slope, now.left, now.left + now.slope);
     if (right_moved) redraw_edge(old.right, old.right - old.slope, now.right, now.right - now.slope);
     if (notch_moved || values.notch_marked != old_values.notch_marked) {
@@ -109,11 +112,14 @@ void FilterGraph::redraw_figure(const Figure &figure) {
 void FilterGraph::make_filled() {
     const Geometry &g = geometry_;
     const float bottom = shape_.y + shape_.h;
-    const Point corners[] = {{g.left, bottom}, {g.left + g.slope, shape_.y}, {g.right - g.slope, shape_.y}, {g.right, bottom}};
+    const float a = g.left + g.slope, b = g.right - g.slope;
+    const Point corners[] = {{g.left, bottom}, {a, shape_.y}, {b, shape_.y}, {g.right, bottom}};
     const bool narrow = g.right - g.left < 2 * g.slope + 4;  // The slopes would share pixels
-    left_.reset({g.left, shape_.y, narrow ? g.right - g.left : g.slope, shape_.h});
+    // The slopes of a very narrow filter cross, and its top is wider than its foot
+    const float from = narrow ? std::min(g.left, b) : g.left, to = narrow ? std::max(g.right, a) : a;
+    left_.reset({from, shape_.y, to - from, shape_.h});
     left_.add_polygon(corners, 4);
-    right_.reset({g.right - g.slope, shape_.y, narrow ? 0 : g.slope, narrow ? 0 : shape_.h});
+    right_.reset({b, shape_.y, narrow ? 0 : g.slope, narrow ? 0 : shape_.h});
     right_.add_polygon(corners, 4);
     top_.reset({});
 }
@@ -166,7 +172,7 @@ void FilterGraph::draw_shape(Painter &painter) const {
 }
 
 void FilterGraph::draw(Painter &painter) const {
-    if (has_width(values_)) draw_shape(painter);
+    if (known(values_)) draw_shape(painter);
     painter.rect({shape_.x, shape_.y + shape_.h, shape_.w, 2}, color::kIdle);
     const Figure &low = geometry_.low, &high = geometry_.high;
     painter.text(low.text.data(), low.x, shape_.y + shape_.h + kFigureY, kFigureStyle);

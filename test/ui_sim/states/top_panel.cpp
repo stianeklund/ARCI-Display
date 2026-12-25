@@ -27,6 +27,8 @@ constexpr Filter kOutline = {
     "2.6k", {.low_hz = 200, .high_hz = 2800, .notch_hz = 1150, .notch_wide = true, .solid = false}};
 constexpr Filter kNotch = {"2.6k", {.low_hz = 200, .high_hz = 2800, .notch_hz = 1150, .notch_marked = true}};
 
+constexpr Filter kEqualCuts = {"0", {.low_hz = 1000, .high_hz = 1000}};
+
 struct State {
     const char *name;
     Radio radio;
@@ -48,13 +50,17 @@ constexpr State kStates[] = {
     {"FT8_transmit", Radio::Transmit, kFt8, kData},
     {"High_SWR", Radio::Transmit, kBadSwr},
     {"Tuning", Radio::Transmit, kTune},
+    {"Choose_tuner_while_tuning", Radio::Transmit, kTune},
     {"Everything_on", Radio::Receive, signal(0.7f), kFsk},
     {"FM_receive", Radio::Receive, signal(0.7f), kFm},
     {"FSK_receive", Radio::Receive, signal(0.7f), kFsk},
     {"Refused_on_air", Radio::Transmit, kVoice},
+    {"Choose_tuner_refused_on_air", Radio::Transmit, kVoice},
     {"Refused_without_link", Radio::NoLink, {}},
     {"Link_lost", Radio::NoLink, {}},
     {"Radio_off", Radio::Off, {}},
+    {"Nothing_known", Radio::Receive, {}, {"", {}}},
+    {"Equal_cuts", Radio::Receive, signal(0.7f), kEqualCuts},
     {"Memory_channel", Radio::Receive, signal(0.7f), kFm},
     {"Lowest_frequency", Radio::Receive, signal(0.3f)},
     {"Turn_notch", Radio::Receive, signal(0.7f), kNotch, false, true},
@@ -74,13 +80,14 @@ ui::TopPanelData top_panel_state(const char *name) {
     for (const State &s : kStates) {
         if (std::strcmp(s.name, name) == 0) state = &s;
     }
+    const bool known = std::strcmp(name, "Nothing_known") != 0;
     return {.radio = state->radio,
             .processor = state->processor,
             .meters = state->meters,
             .clock = "11:26:34",
-            .filter = {'A', state->filter.width, state->filter.graph},
-            .gains = {115 / 255.0f, 1, false},
+            .filter = {known ? 'A' : '\0', state->filter.width, state->filter.graph},
+            .gains = known ? ui::LevelBox::Gains{115 / 255.0f, 1, false} : ui::LevelBox::Gains{-1, -1, false},
             .turned = state->turned.label[0] != 0 ? &state->turned : nullptr,
             .large_filter_open = state->large_filter,
-            .strip_open = false};
+            .strip_open = strip_open(name)};
 }

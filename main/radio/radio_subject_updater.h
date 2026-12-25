@@ -34,7 +34,6 @@ extern "C" {
 /** Subject update type */
 typedef enum {
     SUBJECT_UPDATE_INT,      /**< Update INT subject value */
-    SUBJECT_UPDATE_FLOAT,    /**< Update FLOAT subject value */
     SUBJECT_UPDATE_POINTER,  /**< Update POINTER subject (copy data to buffer) */
     SUBJECT_UPDATE_NOTIFY,   /**< Notify POINTER subject (data already in buffer) */
 } subject_update_type_t;
@@ -74,15 +73,6 @@ typedef struct {
 bool radio_subject_set_int_async(lv_subject_t* subject, int32_t value);
 
 /**
- * @brief Queue a FLOAT subject update from a non-LVGL task
- *
- * @param subject Pointer to the subject to update
- * @param value New value
- * @return true if queued successfully, false if queue full
- */
-bool radio_subject_set_float_async(lv_subject_t* subject, float value);
-
-/**
  * @brief Queue a POINTER subject update with data copy
  *
  * Data is copied to an intermediate buffer and then to the subject's
@@ -114,41 +104,6 @@ bool radio_subject_set_pointer_async_wait(lv_subject_t* subject, const void* dat
  * @return true if queued successfully, false if queue full
  */
 bool radio_subject_notify_async(lv_subject_t* subject);
-
-// ============================================================================
-// Direct Update Functions (LVGL Task Only)
-// ============================================================================
-
-/**
- * @brief Set INT subject value directly (must be called from LVGL task)
- *
- * @param subject Pointer to the subject to update
- * @param value New value
- */
-void radio_subject_set_int_direct(lv_subject_t* subject, int32_t value);
-
-/**
- * @brief Set FLOAT subject value directly (must be called from LVGL task)
- *
- * @param subject Pointer to the subject to update
- * @param value New value
- */
-void radio_subject_set_float_direct(lv_subject_t* subject, float value);
-
-/**
- * @brief Set POINTER subject data directly (must be called from LVGL task)
- *
- * @param subject Pointer to the subject to update
- * @param data Pointer to new data (will be set as subject's pointer value)
- */
-void radio_subject_set_pointer_direct(lv_subject_t* subject, void* data);
-
-/**
- * @brief Notify subject observers directly (must be called from LVGL task)
- *
- * @param subject Pointer to the subject to notify
- */
-void radio_subject_notify_direct(lv_subject_t* subject);
 
 // ============================================================================
 // Queue Management

@@ -49,6 +49,15 @@ private:
     Trigger trigger_ = Trigger::Press;
 };
 
+// Shows nothing and only takes touch
+class TouchArea final : public Part {
+public:
+    void create(lv_obj_t *parent, const Rect &area) { create_part(parent, area); }
+
+private:
+    void draw(Painter &) const override {}
+};
+
 // A plain filled rectangle, or a container when it is given the colour of what is behind it
 lv_obj_t *create_panel(lv_obj_t *parent, const Rect &area, lv_color_t color);
 

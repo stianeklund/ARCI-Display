@@ -25,16 +25,6 @@ extern "C" {
 #endif
 
 // ============================================================================
-// Metering Subjects (INT type)
-// ============================================================================
-
-/** Power meter reading (0-30 raw value) */
-extern lv_subject_t radio_power_subject;
-
-/** RI meter reading (0-30 raw value) */
-extern lv_subject_t radio_ri_subject;
-
-// ============================================================================
 // TX State Subjects (boolean as INT, 0/1)
 // ============================================================================
 
@@ -49,12 +39,6 @@ extern lv_subject_t radio_rit_status_subject;
 
 /** XIT status (0=OFF, 1=ON, -1=not known yet) */
 extern lv_subject_t radio_xit_status_subject;
-
-/** RIT frequency offset (Hz, signed) */
-extern lv_subject_t radio_rit_freq_subject;
-
-/** XIT frequency offset (Hz, signed) */
-extern lv_subject_t radio_xit_freq_subject;
 
 // ============================================================================
 // Radio Configuration Subjects (INT type)
@@ -83,9 +67,6 @@ extern lv_subject_t radio_nb_subject;
 
 /** NR mode (0=OFF, 1=NR1, 2=NR2, -1=not known yet) */
 extern lv_subject_t radio_nr_subject;
-
-/** Beat cancel status (0=OFF, 1=ON) */
-extern lv_subject_t radio_bc_subject;
 
 /** Notch mode (0=OFF, 1=AUTO, 2=MANUAL, 3=MANUAL_WIDE, -1=not known yet) */
 extern lv_subject_t radio_notch_subject;
@@ -121,21 +102,12 @@ extern lv_subject_t radio_filter_subject;
 /** Frequencies and roles of the VFOs (pointer to radio::VfoState) */
 extern lv_subject_t radio_vfo_consolidated_subject;
 
-/** VFO A frequency (uint32_t direct, fits in INT) */
-extern lv_subject_t radio_freq_a_subject;
-
-/** VFO B frequency (uint32_t direct, fits in INT) */
-extern lv_subject_t radio_freq_b_subject;
-
 // ============================================================================
-// IF/XI Data Subjects (POINTER to static buffers)
+// IF Data Subjects (POINTER to static buffers)
 // ============================================================================
 
 /** IF command data (pointer to kenwood_if_data_t) */
 extern lv_subject_t radio_if_data_subject;
-
-/** XI command data (pointer to kenwood_xi_data_t) */
-extern lv_subject_t radio_xi_data_subject;
 
 /** Memory channel data (pointer to memory_channel_data_t) */
 extern lv_subject_t radio_memory_channel_subject;
@@ -226,7 +198,7 @@ extern lv_subject_t radio_peak_hold_duration_subject;
 /** S-meter averaging enabled (0=OFF, 1=ON) */
 extern lv_subject_t radio_smeter_averaging_subject;
 
-/** Backlight level (0-255) */
+/** Backlight level now (0-255, 0=dark). Everything that changes the light sets it */
 extern lv_subject_t radio_backlight_subject;
 
 /** Filter graph style (0=outlined and tinted, 1=solid) */
@@ -244,9 +216,6 @@ extern lv_subject_t radio_auto_filter_b_split_cw_subject;
 // ============================================================================
 // Notification Subjects (increment counter to notify)
 // ============================================================================
-
-/** Force display refresh (increment to trigger) */
-extern lv_subject_t radio_force_refresh_subject;
 
 /** Antenna names updated (increment to trigger) */
 extern lv_subject_t radio_antenna_names_subject;
@@ -278,9 +247,6 @@ bool radio_subjects_initialized(void);
 // ============================================================================
 // Static Buffer Accessors (for producers that need to update data in-place)
 // ============================================================================
-
-/** Get pointer to XI data buffer (for in-place modification) */
-kenwood_xi_data_t* radio_get_xi_data_buffer(void);
 
 /** Get pointer to transverter state buffer (for in-place modification) */
 transverter_state_t* radio_get_transverter_state_buffer(void);

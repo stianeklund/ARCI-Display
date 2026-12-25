@@ -52,29 +52,21 @@ void screensaver_set_timeout(screensaver_timeout_t timeout);
 screensaver_timeout_t screensaver_get_timeout(void);
 
 /**
- * @brief Check if screensaver is currently active
- *
- * @return true if screensaver is showing, false otherwise
+ * @brief Check if the display is dark, or will be when the last request is done. From any task
  */
 bool screensaver_is_active(void);
 
 /**
- * @brief Manually trigger activity to wake screensaver
- *
- * Call this when radio data is received to reset inactivity timer.
- * Touch input is handled automatically by LVGL.
+ * @brief The console is in use: wake the display and start the inactivity time again. From any task
  */
-void screensaver_trigger_activity(void);
+void screensaver_request_wake(void);
 
 /**
- * @brief Notify screensaver of external backlight change
+ * @brief The console sets the backlight. From any task
  *
- * Call this when backlight level is changed externally (e.g., UIBL command)
- * to update saved backlight level and wake screensaver if active.
- *
- * @param new_level New backlight level (0-255)
+ * @param level 1-255 also wakes the display, 0 turns it off until it is touched or woken
  */
-void screensaver_update_backlight(uint8_t new_level);
+void screensaver_request_backlight(uint8_t level);
 
 /**
  * @brief Enable/disable waking the display on RX->TX transitions

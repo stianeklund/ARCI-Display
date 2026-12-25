@@ -136,37 +136,6 @@ esp_err_t websocket_client_cleanup(void)
     return ESP_OK;
 }
 
-ws_client_state_t websocket_client_get_state(void)
-{
-    return g_client_state;
-}
-
-esp_err_t websocket_client_set_relay(uint8_t relay_id, bool state)
-{
-    if (!websocket_client_is_connected()) {
-        ESP_LOGW(TAG, "WebSocket not connected, cannot set relay");
-        return ESP_ERR_INVALID_STATE;
-    }
-
-    cJSON *message = cJSON_CreateObject();
-    cJSON *data = cJSON_CreateObject();
-
-    char request_id[16];
-    snprintf(request_id, sizeof(request_id), "req-%lu", generate_request_id());
-
-    cJSON_AddStringToObject(message, "id", request_id);
-    cJSON_AddStringToObject(message, "type", "request");
-    cJSON_AddStringToObject(message, "action", "relay_control");
-    cJSON_AddNumberToObject(data, "relay", relay_id);
-    cJSON_AddBoolToObject(data, "state", state);
-    cJSON_AddItemToObject(message, "data", data);
-
-    esp_err_t ret = send_cjson_message(message);
-
-    cJSON_Delete(message);
-    return ret;
-}
-
 esp_err_t websocket_client_select_antenna(const char *radio, uint8_t antenna_id)
 {
     if (!websocket_client_is_connected()) {
@@ -279,68 +248,6 @@ esp_err_t websocket_client_subscribe_events(void)
     cJSON_AddItemToObject(data, "events", events);
     cJSON_AddItemToObject(message, "data", data);
 
-    esp_err_t ret = send_cjson_message(message);
-
-    cJSON_Delete(message);
-    return ret;
-}
-
-esp_err_t websocket_client_antenna_switch_next(const char *radio)
-{
-    if (!websocket_client_is_connected()) {
-        return ESP_ERR_INVALID_STATE;
-    }
-
-    if (!radio || (strcmp(radio, "A") != 0 && strcmp(radio, "B") != 0)) {
-        ESP_LOGE(TAG, "Invalid radio parameter: %s (must be 'A' or 'B')", radio ? radio : "NULL");
-        return ESP_ERR_INVALID_ARG;
-    }
-
-    cJSON *message = cJSON_CreateObject();
-    cJSON *data = cJSON_CreateObject();
-
-    char request_id[16];
-    snprintf(request_id, sizeof(request_id), "req-%lu", generate_request_id());
-
-    cJSON_AddStringToObject(message, "id", request_id);
-    cJSON_AddStringToObject(message, "type", "request");
-    cJSON_AddStringToObject(message, "action", "antenna_switch");
-    cJSON_AddStringToObject(data, "radio", radio);
-    cJSON_AddStringToObject(data, "action", "next");
-    cJSON_AddItemToObject(message, "data", data);
-
-    ESP_LOGI(TAG, "Sending antenna switch next command for radio %s", radio);
-    esp_err_t ret = send_cjson_message(message);
-
-    cJSON_Delete(message);
-    return ret;
-}
-
-esp_err_t websocket_client_antenna_switch_prev(const char *radio)
-{
-    if (!websocket_client_is_connected()) {
-        return ESP_ERR_INVALID_STATE;
-    }
-
-    if (!radio || (strcmp(radio, "A") != 0 && strcmp(radio, "B") != 0)) {
-        ESP_LOGE(TAG, "Invalid radio parameter: %s (must be 'A' or 'B')", radio ? radio : "NULL");
-        return ESP_ERR_INVALID_ARG;
-    }
-
-    cJSON *message = cJSON_CreateObject();
-    cJSON *data = cJSON_CreateObject();
-
-    char request_id[16];
-    snprintf(request_id, sizeof(request_id), "req-%lu", generate_request_id());
-
-    cJSON_AddStringToObject(message, "id", request_id);
-    cJSON_AddStringToObject(message, "type", "request");
-    cJSON_AddStringToObject(message, "action", "antenna_switch");
-    cJSON_AddStringToObject(data, "radio", radio);
-    cJSON_AddStringToObject(data, "action", "prev");
-    cJSON_AddItemToObject(message, "data", data);
-
-    ESP_LOGI(TAG, "Sending antenna switch previous command for radio %s", radio);
     esp_err_t ret = send_cjson_message(message);
 
     cJSON_Delete(message);
@@ -779,20 +686,10 @@ esp_err_t websocket_client_trigger_reconnection(void)
     return ESP_OK;
 }
 
-// Convenience functions that default to radio "A" for backward compatibility
+// Defaults to radio "A"
 esp_err_t websocket_client_select_antenna_default(uint8_t antenna_id)
 {
     return websocket_client_select_antenna("A", antenna_id);
-}
-
-esp_err_t websocket_client_antenna_switch_next_default(void)
-{
-    return websocket_client_antenna_switch_next("A");
-}
-
-esp_err_t websocket_client_antenna_switch_prev_default(void)
-{
-    return websocket_client_antenna_switch_prev("A");
 }
 
 // Map error type to readable string for logging clarity

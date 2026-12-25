@@ -6,6 +6,9 @@
  * configurable period of touch inactivity.
  */
 #include "screensaver.h"
+
+#include <atomic>
+
 #include "gfx/lcd_init.h"
 #include "esp_log.h"
 #include "esp_lvgl_port.h"
@@ -19,26 +22,38 @@ static const char *TAG = "SCREENSAVER";
 // settings_boot() sets the timeout and wake on TX before the screens are built
 static struct {
     screensaver_timeout_t timeout;
-    bool active;
-    uint8_t saved_backlight;
+    std::atomic<bool> active;  // Also read by the parser task
     lv_obj_t *overlay_screen;
     lv_timer_t *check_timer;
     bool wake_on_tx_enabled;
 } g_screensaver = {
     .timeout = SCREENSAVER_15_MIN,
     .active = false,
-    .saved_backlight = 255,
     .overlay_screen = NULL,
     .check_timer = NULL,
     .wake_on_tx_enabled = true
 };
 
+// What the console asked for: a backlight level (0-255), or one of these. The parser task writes it, a timer in the
+// LVGL task does it
+static constexpr int kNoRequest = -1;
+static constexpr int kWakeRequest = 256;
+static constexpr uint32_t kRequestCheckMs = 40;
+static std::atomic<int> s_request{kNoRequest};
+
 // Forward declarations
 static void screensaver_check_cb(lv_timer_t *timer);
+static void screensaver_request_cb(lv_timer_t *timer);
+static void screensaver_wake(void);
 static void screensaver_activate(void);
 static void screensaver_deactivate(void);
 static void screensaver_overlay_pressed_cb(lv_event_t *e);
 static void screensaver_tx_status_observer_cb(lv_observer_t *observer, lv_subject_t *subject);
+
+// For the settings, and for the main screen: a choice that is open there closes when the light changes
+static void tell_backlight_level(void) {
+    lv_subject_set_int(&radio_backlight_subject, lcd_get_backlight_level());
+}
 
 /**
  * @brief Activate screensaver (blank screen + backlight off)
@@ -49,9 +64,6 @@ static void screensaver_activate(void) {
     }
 
     ESP_LOGI(TAG, "Activating screensaver");
-
-    // Save current backlight level
-    g_screensaver.saved_backlight = lcd_get_backlight_level();
 
     // Create fullscreen black overlay on current screen
     lv_obj_t *active_screen = lv_screen_active();
@@ -81,7 +93,8 @@ static void screensaver_activate(void) {
     lv_obj_move_foreground(g_screensaver.overlay_screen);
 
     // Turn off backlight
-    lcd_set_backlight_level(0);
+    lcd_set_backlight_enabled(false);
+    tell_backlight_level();
 
     g_screensaver.active = true;
     ESP_LOGI(TAG, "Screensaver active - backlight off");
@@ -107,13 +120,19 @@ static void screensaver_deactivate(void) {
     }
 
     // Restore backlight
-    lcd_set_backlight_level(g_screensaver.saved_backlight);
+    lcd_set_backlight_enabled(true);
+    tell_backlight_level();
 
     g_screensaver.active = false;
     ESP_LOGI(TAG, "Screensaver deactivated - display restored");
 
     // Notify panel that display is now awake
     (void) uart_write_raw("UIPS1;", 6);
+}
+
+static void screensaver_wake(void) {
+    lv_display_trigger_activity(NULL);
+    screensaver_deactivate();
 }
 
 /**
@@ -130,17 +149,13 @@ static void screensaver_overlay_pressed_cb(lv_event_t *e) {
 /**
  * @brief LVGL timer callback to check for inactivity
  *
- * Runs at 1 Hz to check if screensaver should activate/deactivate.
+ * Runs at 1 Hz to check if screensaver should activate. A touch, a transmission or the console ends it.
  * Only tracks touch/display inactivity via LVGL.
  */
 static void screensaver_check_cb(lv_timer_t *timer) {
     (void)timer;
 
-    // Screensaver disabled - nothing to do
-    if (g_screensaver.timeout == SCREENSAVER_DISABLED) {
-        if (g_screensaver.active) {
-            screensaver_deactivate(); // Disabled while active - deactivate
-        }
+    if (g_screensaver.timeout == SCREENSAVER_DISABLED || g_screensaver.active) {
         return;
     }
 
@@ -154,17 +169,35 @@ static void screensaver_check_cb(lv_timer_t *timer) {
     ESP_LOGV(TAG, "Inactivity check: idle=%lu ms, threshold=%lu ms", idle_ms, threshold_ms);
 
     if (idle_ms >= threshold_ms) {
-        if (!g_screensaver.active) {
-            ESP_LOGI(TAG, "Inactivity timeout reached (%lu ms >= %lu ms) - activating screensaver",
-                     idle_ms, threshold_ms);
-            screensaver_activate();
-        }
-    } else {
-        if (g_screensaver.active) {
-            ESP_LOGI(TAG, "Touch activity detected - deactivating screensaver");
-            screensaver_deactivate();
-        }
+        ESP_LOGI(TAG, "Inactivity timeout reached (%lu ms >= %lu ms) - activating screensaver",
+                 idle_ms, threshold_ms);
+        screensaver_activate();
     }
+}
+
+/**
+ * @brief Do what the console asked for
+ */
+static void screensaver_request_cb(lv_timer_t *timer) {
+    LV_UNUSED(timer);
+
+    int request = s_request.load();
+    if (request == kNoRequest) {
+        return;
+    }
+
+    if (request == 0) {
+        // With the overlay, so that the touch that wakes the display does not reach a key nobody sees
+        screensaver_activate();
+    } else {
+        if (request != kWakeRequest) {
+            lcd_set_backlight_level(static_cast<uint8_t>(request));
+            tell_backlight_level();
+        }
+        screensaver_wake();
+    }
+    // A newer request stays for the next time
+    s_request.compare_exchange_strong(request, kNoRequest);
 }
 
 /**
@@ -179,7 +212,7 @@ static void screensaver_tx_status_observer_cb(lv_observer_t *observer, lv_subjec
 
     if (lv_subject_get_int(subject) != 0) {
         ESP_LOGD(TAG, "RX->TX transition - waking display");
-        screensaver_trigger_activity();
+        screensaver_wake();
     }
 }
 
@@ -191,7 +224,6 @@ esp_err_t screensaver_init(void) {
     ESP_LOGI(TAG, "Initializing screensaver module");
 
     g_screensaver.active = false;
-    g_screensaver.saved_backlight = lcd_get_backlight_level();
     g_screensaver.overlay_screen = NULL;
 
     // Create LVGL timer to check inactivity at 1 Hz
@@ -201,7 +233,7 @@ esp_err_t screensaver_init(void) {
     }
 
     g_screensaver.check_timer = lv_timer_create(screensaver_check_cb, 1000, NULL);
-    if (!g_screensaver.check_timer) {
+    if (!g_screensaver.check_timer || !lv_timer_create(screensaver_request_cb, kRequestCheckMs, NULL)) {
         lvgl_port_unlock();
         ESP_LOGE(TAG, "Failed to create screensaver check timer");
         return ESP_FAIL;
@@ -219,14 +251,6 @@ esp_err_t screensaver_init(void) {
 void screensaver_set_timeout(screensaver_timeout_t timeout) {
     ESP_LOGI(TAG, "Setting screensaver timeout to %d minutes", (int)timeout);
     g_screensaver.timeout = timeout;
-
-    // If disabled, deactivate immediately
-    if (timeout == SCREENSAVER_DISABLED && g_screensaver.active) {
-        if (lvgl_port_lock(100)) {
-            screensaver_deactivate();
-            lvgl_port_unlock();
-        }
-    }
 }
 
 screensaver_timeout_t screensaver_get_timeout(void) {
@@ -234,54 +258,19 @@ screensaver_timeout_t screensaver_get_timeout(void) {
 }
 
 bool screensaver_is_active(void) {
-    return g_screensaver.active;
+    const int request = s_request.load();
+    return request == kNoRequest ? g_screensaver.active.load() : request == 0;
 }
 
-void screensaver_trigger_activity(void) {
-    // Trigger LVGL activity to reset inactivity timer
-    lv_display_trigger_activity(NULL);
-
-    // If screensaver is active, deactivate it immediately
-    if (g_screensaver.active) {
-        if (lvgl_port_lock(100)) {
-            ESP_LOGD(TAG, "Manual activity trigger - waking screensaver");
-            screensaver_deactivate();
-            lvgl_port_unlock();
-        }
-        return;
-    }
-
-    // Also restore backlight if it was manually dimmed via UIBL000
-    // (screensaver not active, but backlight is off)
-    uint8_t current_backlight = lcd_get_backlight_level();
-    if (current_backlight == 0 && g_screensaver.saved_backlight == 0) {
-        // Backlight was manually turned off - restore to full brightness
-        ESP_LOGI(TAG, "Panel activity detected - restoring backlight from manual dim");
-        lcd_set_backlight_level(255);
-        g_screensaver.saved_backlight = 255;
+void screensaver_request_wake(void) {
+    // A level that waits also wakes the display
+    int waiting = s_request.load();
+    while (waiting <= 0 && !s_request.compare_exchange_weak(waiting, kWakeRequest)) {
     }
 }
 
-void screensaver_update_backlight(uint8_t new_level) {
-    // Update saved backlight level so screensaver restores correct value
-    if (!g_screensaver.active) {
-        // Not active - just update saved level
-        g_screensaver.saved_backlight = new_level;
-        ESP_LOGD(TAG, "Backlight level updated: %u (screensaver inactive)", new_level);
-    } else {
-        // Active - this is an external change, wake up and apply new level
-        if (lvgl_port_lock(100)) {
-            ESP_LOGI(TAG, "External backlight change detected - waking screensaver");
-            screensaver_deactivate();
-            // Deactivate will restore saved_backlight, but we want the new level
-            lcd_set_backlight_level(new_level);
-            g_screensaver.saved_backlight = new_level;
-            lvgl_port_unlock();
-        }
-    }
-
-    // Trigger LVGL activity to reset inactivity timer
-    lv_display_trigger_activity(NULL);
+void screensaver_request_backlight(uint8_t level) {
+    s_request.store(level);
 }
 
 void screensaver_set_wake_on_tx(bool enabled) {

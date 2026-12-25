@@ -49,7 +49,8 @@ static const uart_port_t s_uart_port = UART_NUM_1; // Fallback
 
 #define UART_TX_TASK_STACK_SIZE 4096
 #define UART_TX_TASK_PRIORITY 5
-#define UART_TX_QUEUE_SIZE 20
+// Nobody waits for a free place: the LVGL task would draw nothing in that time
+#define UART_TX_QUEUE_SIZE 40
 #define CAT_CMD_QUEUE_SIZE 50  // Room for bursts, such as the answers for ten macros
 
 static QueueHandle_t uart_tx_queue = NULL;
@@ -122,6 +123,35 @@ static uart_pipeline_queue_stats_t reset_metrics(queue_metrics_t& metrics, Queue
     return result;
 }
 
+// Only once: after a recovery the same task still waits on the same queue
+static esp_err_t start_sending() {
+    if (uart_tx_task_handle != NULL) return ESP_OK;
+
+    // 3 KB in PSRAM. Only tasks use this queue, as cat_cmd_queue
+    static StaticQueue_t queue_buffer;
+    uint8_t *storage = static_cast<uint8_t *>(
+        heap_caps_malloc(UART_TX_QUEUE_SIZE * sizeof(uart_tx_item_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    if (storage != NULL) {
+        uart_tx_queue = xQueueCreateStatic(UART_TX_QUEUE_SIZE, sizeof(uart_tx_item_t), storage, &queue_buffer);
+    }
+    if (uart_tx_queue == NULL) {
+        ESP_LOGE(TAG, "Failed to create UART TX queue");
+        return ESP_FAIL;
+    }
+
+    BaseType_t task_created = xTaskCreatePinnedToCore(uart_tx_task, "uart_tx_task", UART_TX_TASK_STACK_SIZE, NULL, UART_TX_TASK_PRIORITY, &uart_tx_task_handle, 0);
+    if (task_created != pdPASS) {
+        ESP_LOGE(TAG, "Failed to create UART TX task");
+        // Clean up queue if task creation failed
+        if (uart_tx_queue != NULL) {
+            vQueueDelete(uart_tx_queue);
+            uart_tx_queue = NULL;
+        }
+        return ESP_FAIL;
+    }
+    return ESP_OK;
+}
+
 esp_err_t init_uart() {
     ESP_LOGI(TAG, "Initializing UART: port=%d tx=%d rx=%d baud=%d", s_uart_port, CAT_UART_TX_PIN, CAT_UART_RX_PIN, CONFIG_CAT_UART_BAUD);
     const uart_config_t uart_config = {
@@ -153,22 +183,7 @@ esp_err_t init_uart() {
         return ret;
     }
 
-    uart_tx_queue = xQueueCreate(UART_TX_QUEUE_SIZE, sizeof(uart_tx_item_t));
-    if (uart_tx_queue == NULL) {
-        ESP_LOGE(TAG, "Failed to create UART TX queue");
-        return ESP_FAIL;
-    }
-
-    BaseType_t task_created = xTaskCreatePinnedToCore(uart_tx_task, "uart_tx_task", UART_TX_TASK_STACK_SIZE, NULL, UART_TX_TASK_PRIORITY, &uart_tx_task_handle, 0);
-    if (task_created != pdPASS) {
-        ESP_LOGE(TAG, "Failed to create UART TX task");
-        // Clean up queue if task creation failed
-        if (uart_tx_queue != NULL) {
-            vQueueDelete(uart_tx_queue);
-            uart_tx_queue = NULL;
-        }
-        return ESP_FAIL;
-    }
+    ESP_RETURN_ON_ERROR(start_sending(), TAG, "Nothing can be sent");
 
 #if CONFIG_CAT_SHARES_LOG_PORT
     ESP_RETURN_ON_ERROR(log_over_cat_start(s_uart_port), TAG, "Failed to share the port with the log");
@@ -241,7 +256,7 @@ esp_err_t uart_write_message(const char *message) {
     tx_item.len = original_len + 2; // The actual length of the string to send
     tx_item.queued_at_us = esp_timer_get_time();
 
-    if (xQueueSend(uart_tx_queue, &tx_item, pdMS_TO_TICKS(100)) != pdPASS) {
+    if (xQueueSend(uart_tx_queue, &tx_item, 0) != pdPASS) {
         s_tx_metrics.dropped.fetch_add(1, std::memory_order_relaxed);
         ESP_LOGE(TAG, "Failed to queue UART message: %s", message);
         // No free(data) needed here as it's stack-allocated within tx_item
@@ -261,13 +276,6 @@ esp_err_t uart_write_raw(const char *data, size_t len) {
     return (written >= 0) ? ESP_OK : ESP_FAIL;
 }
 
-void uart_write_message_handler(void *arg, void *data) {
-    const char *message = (const char *)data;
-    esp_err_t ret = uart_write_message(message);
-    if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to write UART message: %s", message);
-    }
-}
 #define READ_BUFFER_SIZE 256
 
 // Create a command processing queue to offload parsing from the UART task
@@ -645,10 +653,6 @@ TaskHandle_t get_cat_parser_task_handle(void) {
 
 TaskHandle_t get_read_uart_task_handle(void) {
     return read_uart_task_current_handle;
-}
-
-int uart_get_port(void) {
-    return s_uart_port;
 }
 
 uart_pipeline_queue_stats_t uart_reset_tx_queue_stats(void) {

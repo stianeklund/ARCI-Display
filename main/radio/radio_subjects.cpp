@@ -21,19 +21,11 @@ static bool s_initialized = false;
 static radio::RadioEvent s_event_buffer;
 static radio::VfoState s_vfo_buffer;
 static kenwood_if_data_t s_if_data_buffer = {0};
-static kenwood_xi_data_t s_xi_data_buffer = {0};
 static transverter_state_t s_transverter_state_buffer = {0};
 static transverter_xo_data_t s_xo_buffer = {0};
 static transverter_ex056_data_t s_ex056_buffer = {0};
 static antenna_system_state_t s_antenna_state_buffer = {0};
 static memory_channel_data_t s_memory_channel_buffer = {0};
-
-// ============================================================================
-// Subject Definitions - Metering
-// ============================================================================
-
-lv_subject_t radio_power_subject;
-lv_subject_t radio_ri_subject;
 
 // ============================================================================
 // Subject Definitions - TX State
@@ -43,8 +35,6 @@ lv_subject_t radio_event_subject;
 lv_subject_t radio_tx_status_subject;
 lv_subject_t radio_rit_status_subject;
 lv_subject_t radio_xit_status_subject;
-lv_subject_t radio_rit_freq_subject;
-lv_subject_t radio_xit_freq_subject;
 
 // ============================================================================
 // Subject Definitions - Radio Configuration
@@ -58,7 +48,6 @@ lv_subject_t radio_preamp_subject;
 lv_subject_t radio_att_subject;
 lv_subject_t radio_nb_subject;
 lv_subject_t radio_nr_subject;
-lv_subject_t radio_bc_subject;
 lv_subject_t radio_notch_subject;
 lv_subject_t radio_notch_freq_subject;
 lv_subject_t radio_proc_subject;
@@ -74,15 +63,12 @@ lv_subject_t radio_filter_subject;
 // ============================================================================
 
 lv_subject_t radio_vfo_consolidated_subject;
-lv_subject_t radio_freq_a_subject;
-lv_subject_t radio_freq_b_subject;
 
 // ============================================================================
-// Subject Definitions - IF/XI Data
+// Subject Definitions - IF Data
 // ============================================================================
 
 lv_subject_t radio_if_data_subject;
-lv_subject_t radio_xi_data_subject;
 lv_subject_t radio_memory_channel_subject;
 
 // ============================================================================
@@ -141,7 +127,6 @@ lv_subject_t radio_auto_filter_b_split_cw_subject;
 // Subject Definitions - Notifications
 // ============================================================================
 
-lv_subject_t radio_force_refresh_subject;
 lv_subject_t radio_antenna_names_subject;
 lv_subject_t radio_cat_polling_state_subject;
 
@@ -158,18 +143,12 @@ esp_err_t radio_subjects_init(void)
 
     ESP_LOGI(TAG, "Initializing radio subjects");
 
-    // Metering subjects (INT, 0-30 range)
-    lv_subject_init_int(&radio_power_subject, 0);
-    lv_subject_init_int(&radio_ri_subject, 0);
-
     // TX state subjects (INT as bool)
     lv_subject_init_pointer(&radio_event_subject, &s_event_buffer);
     lv_subject_init_int(&radio_tx_status_subject, 0);
     // -1 where 0 is a real answer: observers only hear a change, and a tap must not change what is not known
     lv_subject_init_int(&radio_rit_status_subject, -1);
     lv_subject_init_int(&radio_xit_status_subject, -1);
-    lv_subject_init_int(&radio_rit_freq_subject, 0);
-    lv_subject_init_int(&radio_xit_freq_subject, 0);
 
     // Radio configuration subjects
     lv_subject_init_int(&radio_mode_subject, 0);
@@ -180,7 +159,6 @@ esp_err_t radio_subjects_init(void)
     lv_subject_init_int(&radio_att_subject, -1);
     lv_subject_init_int(&radio_nb_subject, -1);
     lv_subject_init_int(&radio_nr_subject, -1);
-    lv_subject_init_int(&radio_bc_subject, 0);
     lv_subject_init_int(&radio_notch_subject, -1);
     lv_subject_init_int(&radio_notch_freq_subject, -1);
     lv_subject_init_int(&radio_proc_subject, -1);
@@ -192,14 +170,10 @@ esp_err_t radio_subjects_init(void)
     lv_subject_init_int(&radio_filter_subject, 0);
 
     // VFO/Frequency subjects
-    // Note: uint32_t fits in int32_t for frequencies up to ~2.1 GHz
     lv_subject_init_pointer(&radio_vfo_consolidated_subject, &s_vfo_buffer);
-    lv_subject_init_int(&radio_freq_a_subject, 14200000);  // Default 20m
-    lv_subject_init_int(&radio_freq_b_subject, 14200000);
 
-    // IF/XI data subjects (POINTER)
+    // IF data subjects (POINTER)
     lv_subject_init_pointer(&radio_if_data_subject, &s_if_data_buffer);
-    lv_subject_init_pointer(&radio_xi_data_subject, &s_xi_data_buffer);
     lv_subject_init_pointer(&radio_memory_channel_subject, &s_memory_channel_buffer);
 
     // Filter subjects
@@ -240,7 +214,6 @@ esp_err_t radio_subjects_init(void)
     lv_subject_init_int(&radio_auto_filter_b_split_cw_subject, 0);  // OFF by default
 
     // Notification subjects (counter-based)
-    lv_subject_init_int(&radio_force_refresh_subject, 0);
     lv_subject_init_int(&radio_antenna_names_subject, 0);
     lv_subject_init_int(&radio_cat_polling_state_subject, 0);
 
@@ -257,11 +230,6 @@ bool radio_subjects_initialized(void)
 // ============================================================================
 // Static Buffer Accessors
 // ============================================================================
-
-kenwood_xi_data_t* radio_get_xi_data_buffer(void)
-{
-    return &s_xi_data_buffer;
-}
 
 transverter_state_t* radio_get_transverter_state_buffer(void)
 {

@@ -18,7 +18,7 @@ struct TurnedValue {
 class LevelBox {
 public:
     struct Gains {
-        float af = 0, rf = 0;  // 0 to 1
+        float af = 0, rf = 0;  // 0 to 1. Below 0: not known, without a marker
         bool muted = false;
     };
 

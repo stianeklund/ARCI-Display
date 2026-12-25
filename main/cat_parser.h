@@ -23,10 +23,8 @@ typedef struct {
 } filter_usb_width_t;
 
 // kenwood_if_data_t is now defined in cat_shared_types.h
-// kenwood_xi_data_t is now defined in cat_shared_types.h
 
 bool cat_get_split_status(void); // Getter for split status
-esp_err_t parse_command(void);
 void parse_if_command(const char* response);
 void parse_ri_command(const char* response);
 void parse_rm_command(const char* response);
@@ -37,18 +35,14 @@ esp_err_t parse_frequency(const char *freq_str, uint32_t *frequency);
 int parse_mode(const char* response);
 int parse_filter(const char* response);
 bool parse_rit_status(const char* response);
-int parse_rit_frequency(const char* response);
 bool parse_xit_status(const char* response);
-int parse_xit_frequency(const char* response);
 bool parse_split_operation_status(const char* response);  // SP cmd: split freq operation, NOT split mode
 uint32_t parse_tx_frequency(const char* response);
-int parse_agc(const char* response);
 int parse_power(const char* response);
 int parse_preamp(const char* response);
 int parse_att(const char* response);
 bool parse_nb_status(const char* response);
 int parse_nr_status(const char* response); // Returns NR level: 0 (OFF), 1 (NR1), 2 (NR2), -1 (error)
-bool parse_bc_status(const char* response);
 notch_mode_t parse_notch_status(const char* response);
 int parse_notch_frequency(const char* response);
 int parse_cw_speed(const char* response);
@@ -82,8 +76,5 @@ radio::ConsoleMessage cat_take_console_message(void);   // The newest value turn
 
 // Initialize CAT parser subsystem (call early in app_main)
 esp_err_t cat_parser_init(void);
-
-// Initialize UI message bridge (called from LVGL context, e.g., ui_init)
-void cat_ui_bridge_start(void);
 
 #endif // CAT_PARSER_H 
