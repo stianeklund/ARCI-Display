@@ -104,8 +104,11 @@ esp_err_t lvgl_init(esp_lcd_panel_handle_t panel_handle, esp_lcd_touch_handle_t 
         .io_handle = NULL,
         .panel_handle = panel_handle,
         .control_handle = NULL,
-        .buffer_size = DSI_LCD_H_RES * 50,  // 50 lines (~72KB at RGB565) - P4 has 32MB PSRAM
-        .double_buffer = true,
+        // 50 lines, 72 KB, plus the same again for rotation. Measured on the board: internal RAM with
+        // the DMA2D copy draws a full screen in 75 ms, against 223 ms from PSRAM without it. A second
+        // draw buffer gains only 6 ms.
+        .buffer_size = DSI_LCD_H_RES * 50,
+        .double_buffer = false,
         .trans_size = 0,
         .hres = DSI_LCD_H_RES,   // Native 720
         .vres = DSI_LCD_V_RES,   // Native 1280
@@ -117,8 +120,8 @@ esp_err_t lvgl_init(esp_lcd_panel_handle_t panel_handle, esp_lcd_touch_handle_t 
         },
         .color_format = LV_COLOR_FORMAT_RGB565,
         .flags = {
-            .buff_dma = false,
-            .buff_spiram = true,   // P4 has 32MB PSRAM, use it for buffers
+            .buff_dma = true,      // Internal RAM
+            .buff_spiram = false,
             .sw_rotate = true,     // SW rotation for landscape
             .swap_bytes = false,
             .full_refresh = false,
