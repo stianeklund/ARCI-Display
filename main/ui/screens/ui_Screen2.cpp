@@ -1,8 +1,10 @@
 #include "lcd_init.h"
 #include "../ui.h"
 #include "../ui_scale.h"
+#include "ui_Screen2.h"
 #include "../../cat_parser.h"
 #include "../../cat_polling.h"
+#include "../../cat_state.hpp"
 #include "../../macro_library.h"
 #include "../../settings_boot.h"
 #include "../../task_handles.h"
@@ -22,7 +24,7 @@ static const char *TAG = "ui_Screen2";
 // DEBUG: Include menu private header to inspect storage pointer
 #include "lvgl_private.h"
 
-// Color definitions from Screen1 for consistent UI theming
+// Colors of the settings screen
 #define COLOR_BLUE_PRIMARY         0x2095F6  // Main theme blue
 #define COLOR_ORCHID_PINK          0xE667DE  // Accent pink
 #define COLOR_EMERALD_GREEN        0x4BC97B  // Success green
@@ -37,8 +39,6 @@ static const char *TAG = "ui_Screen2";
 #define COLOR_BG_DARK_GRAY_BUTTON  0x414141  // Darker gray for antenna buttons
 
 lv_obj_t * ui_Screen2;
-lv_obj_t * ui_ReturnToScreen1Button;
-lv_obj_t * ui_ReturnToScreen1BtnLabel;
 lv_obj_t * ui_SettingsPageTitle;
 lv_obj_t * ui_BrightnessLabel;
 lv_obj_t * ui_BrightnessSlider;
@@ -114,18 +114,12 @@ static ui_macro_editor_t macro_editor = {0};
 static lv_timer_t *macro_refresh_timer = NULL;
 static const uint32_t MACRO_REFRESH_DEBOUNCE_MS = 400;
 
-// Theme colors for menu icons (from ui_Screen1.c)
+// Theme colors for menu icons
 #define COLOR_AQUA_LIGHT     0x2DD6C7  // middle icon glow
 #define COLOR_SELECTIVE_YELLOW 0xFFBC1F  // golden yellow accent
 #define COLOR_SUCCESS_GREEN      0x57C25F  // success messages
 #define COLOR_ARGENTINIAN_BLUE   0x4DAAFF  // lighter, for hovers or highlights
 #define COLOR_PURPLE_ACCENT      0x9C27B0  // for antenna menu icon
-
-// Static variable to track XVTR offset mix toggle state
-static bool xvtr_offset_mix_enabled = false;
-
-// Static variable to track Transverter (UIXD) enabled state
-static bool transverter_enabled = false;
 
 // Static variable to track Panel Data (UIDE) enabled state (default: enabled)
 static bool panel_data_enabled = true;
@@ -230,7 +224,7 @@ static void back_event_handler(lv_event_t * e)
 
     if(code == LV_EVENT_CLICKED) {
         if (lv_menu_back_button_is_root(menu, obj)) {
-            _ui_screen_change(&ui_Screen1, LV_SCR_LOAD_ANIM_NONE, 0, 0, &ui_Screen1_screen_init);
+            ui_show_main();
         }
     }
 }
@@ -433,15 +427,6 @@ static void ui_send_ex_menu_value(uint16_t menu, int value, int max_val)
 }
 
 // event funtions
-void ui_event_ReturnToScreen1Button(lv_event_t * e)
-{
-    lv_event_code_t event_code = lv_event_get_code(e);
-
-    if(event_code == LV_EVENT_CLICKED) {
-        _ui_screen_change(&ui_Screen1, LV_SCR_LOAD_ANIM_NONE, 0, 0, &ui_Screen1_screen_init);
-    }
-}
-
 static void event_handler_brightness_slider(lv_event_t * e)
 {
     lv_obj_t * slider = (lv_obj_t*)lv_event_get_target(e);
@@ -477,7 +462,6 @@ static void ui_event_PlaceholderButton1_clicked(lv_event_t * e)
         lv_obj_t *switch_obj = (lv_obj_t*)lv_event_get_target(e);
         bool is_checked = lv_obj_has_state(switch_obj, LV_STATE_CHECKED);
 
-        xvtr_offset_mix_enabled = is_checked;
         settings_in_use().xvtr_offset_mix_enabled = is_checked;
         settings_in_use_save();
 
@@ -489,15 +473,8 @@ static void ui_event_PlaceholderButton1_clicked(lv_event_t * e)
     }
 }
 
-// Getter function for XVTR offset mix toggle state
-bool ui_get_xvtr_offset_mix_enabled(void) {
-    return xvtr_offset_mix_enabled;
-}
-
-// Setter function for XVTR offset mix toggle state (called from CAT parser)
-void ui_set_xvtr_offset_mix_enabled(bool enabled) {
-    xvtr_offset_mix_enabled = enabled;
-
+// Setter function for XVTR offset mix toggle state
+static void ui_set_xvtr_offset_mix_enabled(bool enabled) {
     // Update UI toggle state (must be called from LVGL task with mutex held)
     if (lv_obj_is_valid(ui_PlaceholderButton1)) {
         if (enabled) {
@@ -519,30 +496,22 @@ static void ui_event_TransverterButton_clicked(lv_event_t * e)
         lv_obj_t *switch_obj = (lv_obj_t*)lv_event_get_target(e);
         bool is_checked = lv_obj_has_state(switch_obj, LV_STATE_CHECKED);
 
-        transverter_enabled = is_checked;
-
-        // Send UIXD command to ARCI firmware
-        // When enabled, ARCI presents frequency already mixed with transverter offset
-        const char *cmd = is_checked ? "UIXD1;" : "UIXD0;";
+        // When enabled, ARCI presents frequency already mixed with transverter offset.
+        // ARCI does not repeat a command of the display, so ask for the result
+        const char *cmd = is_checked ? "UIXD1;UIXD;" : "UIXD0;UIXD;";
         uart_write_message(cmd);
+        radio_set_transverter_enabled(is_checked);  // The parser must not add the offset a second time
 
         ESP_LOGI("UI_Screen2", "Transverter toggled: %s (sent %s to ARCI)",
                  is_checked ? "ON" : "OFF", cmd);
 
-        // Trigger frequency display refresh
-        cat_request_transverter_display_refresh();
+        // The radio model asks for the frequencies again
+        lv_subject_set_int(&radio_transverter_enabled_subject, is_checked);
     }
 }
 
-// Getter function for Transverter toggle state
-bool ui_get_transverter_enabled(void) {
-    return transverter_enabled;
-}
-
-// Setter function for Transverter toggle state (called from CAT parser)
-void ui_set_transverter_enabled(bool enabled) {
-    transverter_enabled = enabled;
-
+// Setter function for Transverter toggle state
+static void ui_set_transverter_enabled(bool enabled) {
     // Update UI toggle state (must be called from LVGL task with mutex held)
     if (lv_obj_is_valid(ui_TransverterButton)) {
         if (enabled) {
@@ -908,8 +877,9 @@ static void ui_auto_filter_b_split_cw_observer_cb(lv_observer_t *observer, lv_su
 // Core transverter state display update logic
 static void ui_update_transverter_display(void) {
     // Update button appearance based on transverter availability
-    transverter_state_t* state = get_transverter_state();
-    if (state && state->xo_data.valid && state->ex056_data.valid) {
+    const auto *state = static_cast<const transverter_state_t *>(
+        lv_subject_get_pointer(&radio_transverter_state_subject));
+    if (state->xo_data.valid && state->ex056_data.valid) {
         // Transverter data is available, enable the button functionality
         lv_obj_remove_state(ui_PlaceholderButton1, LV_STATE_DISABLED);
     } else {
@@ -1215,7 +1185,7 @@ void ui_event_PeakHoldDurationSlider(lv_event_t * e)
             lv_label_set_text(ui_PeakHoldDurationValueLabel, value_text);
         }
         
-        // Update Screen1 peak hold timing via observer
+        // The radio model takes the new time from the subject
         lv_subject_set_int(&radio_peak_hold_duration_subject, (int32_t)duration_ms);
 
         ESP_LOGI("UI_Screen2", "Peak Hold Duration changed to: %lu ms", duration_ms);
@@ -1252,11 +1222,10 @@ void ui_Screen2_screen_init(void) {
     // Base screen
     ui_Screen2 = lv_obj_create(NULL);
     lv_obj_remove_flag(ui_Screen2, (lv_obj_flag_t)(LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_SCROLL_ELASTIC | LV_OBJ_FLAG_SCROLL_MOMENTUM));
-    // Match Screen1 palette: keep a deep background for content area
     lv_obj_set_style_bg_color(ui_Screen2, lv_color_hex(0x101418), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_opa(ui_Screen2, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_DEFAULT);
 
-    // Create a full-screen opaque background panel to prevent Screen1 bleed-through
+    // Create a full-screen opaque background panel to prevent bleed-through of the main screen
     // This sits behind the menu and ensures complete coverage without modifying menu styling
     lv_obj_t *bg_panel = lv_obj_create(ui_Screen2);
     lv_obj_remove_style_all(bg_panel);
@@ -1900,39 +1869,6 @@ static void ui_event_AntennaButton_clicked(lv_event_t * e)
     }
 }
 
-void ui_Screen2_screen_destroy(void) {
-    if (macro_refresh_timer) {
-        lv_timer_delete(macro_refresh_timer);
-        macro_refresh_timer = NULL;
-    }
-    if(ui_Screen2) lv_obj_delete(ui_Screen2);
-
-    // NULL screen variables
-    ui_Screen2 = NULL;
-    // ui_TextArea1 = NULL; // Removed
-    // ui_DebugLabel = NULL; // Removed
-    ui_ReturnToScreen1Button = NULL;
-    ui_ReturnToScreen1BtnLabel = NULL;
-    ui_SettingsPageTitle = NULL;
-    ui_BrightnessLabel = NULL;
-    ui_BrightnessSlider = NULL;
-    ui_PlaceholderButton1 = NULL;
-    ui_PlaceholderButton2 = NULL;
-    ui_PlaceholderButton3 = NULL;
-    ui_PlaceholderLabel3 = NULL;
-    ui_PeakHoldLabel = NULL;
-    ui_PeakHoldSwitch = NULL;
-    ui_PeakHoldDurationSlider = NULL;
-    ui_PeakHoldDurationValueLabel = NULL;
-    ui_BrightnessValueLabel = NULL;
-    ui_PepToggleLabel = NULL;
-    ui_PepToggleSwitch = NULL;
-    ui_SMeterAveragingSwitch = NULL;
-    ui_WakeOnTxSwitch = NULL;
-    ui_SolidFilterGraphSwitch = NULL;
-    ui_RebootButton = NULL;
-}
-
 
 void ui_event_SMeterAveragingSwitch(lv_event_t * e)
 {
@@ -1946,7 +1882,7 @@ void ui_event_SMeterAveragingSwitch(lv_event_t * e)
         settings_in_use().smeter_averaging_enabled = is_checked;
         settings_in_use_save();
 
-        // Update Screen1 averaging behavior via observer
+        // The radio model takes the new setting from the subject
         lv_subject_set_int(&radio_smeter_averaging_subject, is_checked ? 1 : 0);
 
         ESP_LOGI("UI_Screen2", "S-Meter Averaging toggled: %s", is_checked ? "ON" : "OFF");

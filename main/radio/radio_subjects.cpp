@@ -65,6 +65,8 @@ lv_subject_t radio_proc_subject;
 lv_subject_t radio_at_status_subject;
 lv_subject_t radio_af_gain_subject;
 lv_subject_t radio_rf_gain_subject;
+lv_subject_t radio_lock_subject;
+lv_subject_t radio_fine_step_subject;
 lv_subject_t radio_filter_subject;
 
 // ============================================================================
@@ -144,12 +146,6 @@ lv_subject_t radio_antenna_names_subject;
 lv_subject_t radio_cat_polling_state_subject;
 
 // ============================================================================
-// Subject Definitions - Time
-// ============================================================================
-
-lv_subject_t radio_time_subject;
-
-// ============================================================================
 // Initialization
 // ============================================================================
 
@@ -169,27 +165,30 @@ esp_err_t radio_subjects_init(void)
     // TX state subjects (INT as bool)
     lv_subject_init_pointer(&radio_event_subject, &s_event_buffer);
     lv_subject_init_int(&radio_tx_status_subject, 0);
-    lv_subject_init_int(&radio_rit_status_subject, 0);
-    lv_subject_init_int(&radio_xit_status_subject, 0);
+    // -1 where 0 is a real answer: observers only hear a change, and a tap must not change what is not known
+    lv_subject_init_int(&radio_rit_status_subject, -1);
+    lv_subject_init_int(&radio_xit_status_subject, -1);
     lv_subject_init_int(&radio_rit_freq_subject, 0);
     lv_subject_init_int(&radio_xit_freq_subject, 0);
 
     // Radio configuration subjects
     lv_subject_init_int(&radio_mode_subject, 0);
-    lv_subject_init_int(&radio_data_mode_subject, 0);
-    lv_subject_init_int(&radio_vox_subject, 0);
-    lv_subject_init_int(&radio_agc_subject, 0);
-    lv_subject_init_int(&radio_preamp_subject, 0);
-    lv_subject_init_int(&radio_att_subject, 0);
-    lv_subject_init_int(&radio_nb_subject, 0);
-    lv_subject_init_int(&radio_nr_subject, 0);
+    lv_subject_init_int(&radio_data_mode_subject, -1);
+    lv_subject_init_int(&radio_vox_subject, -1);
+    lv_subject_init_int(&radio_agc_subject, -1);
+    lv_subject_init_int(&radio_preamp_subject, -1);
+    lv_subject_init_int(&radio_att_subject, -1);
+    lv_subject_init_int(&radio_nb_subject, -1);
+    lv_subject_init_int(&radio_nr_subject, -1);
     lv_subject_init_int(&radio_bc_subject, 0);
-    lv_subject_init_int(&radio_notch_subject, 0);
+    lv_subject_init_int(&radio_notch_subject, -1);
     lv_subject_init_int(&radio_notch_freq_subject, -1);
-    lv_subject_init_int(&radio_proc_subject, 0);
-    lv_subject_init_int(&radio_at_status_subject, 0);
-    lv_subject_init_int(&radio_af_gain_subject, 128);  // Mid-range default
-    lv_subject_init_int(&radio_rf_gain_subject, 128);  // Mid-range default
+    lv_subject_init_int(&radio_proc_subject, -1);
+    lv_subject_init_int(&radio_at_status_subject, -1);
+    lv_subject_init_int(&radio_af_gain_subject, -1);
+    lv_subject_init_int(&radio_rf_gain_subject, -1);
+    lv_subject_init_int(&radio_lock_subject, 0);
+    lv_subject_init_int(&radio_fine_step_subject, 0);
     lv_subject_init_int(&radio_filter_subject, 0);
 
     // VFO/Frequency subjects
@@ -227,7 +226,7 @@ esp_err_t radio_subjects_init(void)
 
     // Antenna subjects
     lv_subject_init_pointer(&radio_antenna_state_subject, &s_antenna_state_buffer);
-    lv_subject_init_int(&radio_antenna_select_subject, 0);
+    lv_subject_init_int(&radio_antenna_select_subject, -1);
 
     // UI settings subjects
     lv_subject_init_int(&radio_peak_hold_enabled_subject, 0);
@@ -244,9 +243,6 @@ esp_err_t radio_subjects_init(void)
     lv_subject_init_int(&radio_force_refresh_subject, 0);
     lv_subject_init_int(&radio_antenna_names_subject, 0);
     lv_subject_init_int(&radio_cat_polling_state_subject, 0);
-
-    // Time subject
-    lv_subject_init_int(&radio_time_subject, 0);
 
     s_initialized = true;
     ESP_LOGI(TAG, "Radio subjects initialized successfully");

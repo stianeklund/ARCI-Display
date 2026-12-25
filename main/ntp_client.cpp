@@ -6,34 +6,12 @@
 #include <sys/time.h>
 #include <time.h>
 
-// LVGL and UI includes
-#include "lvgl.h"
-#include "ui/ui.h"
-#include "radio/radio_subjects.h"
-#include "radio/radio_subject_updater.h"
-
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 static const char *TAG = "NTP_CLIENT";
 
-// Static buffer to hold the formatted time string for LVGL.
-// It needs to be static or global because lv_async_call is asynchronous.
-static char ntp_time_buffer_for_lvgl[10]; // "HH:MM:SS\0"
 static volatile bool s_ntp_synced = false; // Set true in sync callback
-
-/**
- * @brief LVGL task to update the UTC time label.
- * This function is called by lv_async_call from the LVGL task context.
- */
-// ReSharper disable once CppParameterMayBeConstPtrOrRef
-void _lvgl_update_utc_time_label_task(void *data) { // Made non-static
-    if (ui_UtcTime) {
-        // Ensure the UI element is initialized
-        // ui_UtcTime is now an lv_label, so use lv_label_set_text
-        lv_label_set_text(ui_UtcTime, (const char *) data);
-    } else {
-        ESP_LOGW(TAG, "ui_UtcTime not initialized when trying to update time.");
-    }
-}
 
 #define NTP_SERVER "pool.ntp.org"
 #define RETRY_COUNT 5
@@ -114,27 +92,8 @@ esp_err_t ntp_get_time(struct tm *timeinfo) {
     return ESP_OK;
 }
 
-// ReSharper disable once CppParameterMayBeConstPtrOrRef
 void ntp_sync_callback(struct timeval *tv) {
+    (void) tv;  // SNTP has set the clock of the system already
     s_ntp_synced = true;
-    struct tm timeinfo;
-
-    // Use the timeval parameter provided by the NTP callback
-    // instead of calling time() again
-    if (tv != NULL) {
-        // Convert the timeval to tm structure
-        localtime_r(&tv->tv_sec, &timeinfo);
-
-        // Format the time string specifically for the ui_UtcTime label ("HH:MM:SS")
-        strftime(ntp_time_buffer_for_lvgl, sizeof(ntp_time_buffer_for_lvgl),
-                 "%H:%M:%S", &timeinfo);
-
-        ESP_LOGI(TAG, "NTP Time synchronized. Updating display to: %s",
-                 ntp_time_buffer_for_lvgl);
-
-        // Notify UI via LVGL 9 native observer
-        radio_subject_set_int_async(&radio_time_subject, (int32_t)tv->tv_sec);
-    } else {
-        ESP_LOGW(TAG, "NTP callback received NULL timeval pointer");
-    }
+    ESP_LOGI(TAG, "Time synchronized");
 }

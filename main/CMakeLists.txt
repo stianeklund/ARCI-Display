@@ -5,23 +5,10 @@ file(GLOB_RECURSE SRC_UI_CPP "ui/*.cpp")
 file(GLOB_RECURSE SRC_UI_FONTS "ui/fonts/*.c")
 # P4 scaled font variants (explicit list so cmake picks them up without reconfigure)
 set(P4_FONTS
-    "ui/fonts/ui_font_FrequencyFont_P4.c"
-    "ui/fonts/ui_font_FrequencyFontSmall_P4.c"
-    "ui/fonts/ui_font_Glyphs70_P4.c"
     "ui/fonts/ui_font_Font16_P4.c"
-    "ui/fonts/ui_font_Font18_P4.c"
     "ui/fonts/ui_font_Font30_P4.c"
-    "ui/fonts/ui_font_Font48_P4.c"
-    "ui/fonts/ui_font_Frequency_P4.c"
-    "ui/fonts/ui_font_ButtonFont_P4.c"
-    "ui/fonts/ui_font_ButtonFontLargeBold_P4.c"
     "ui/fonts/ui_font_ButtonFontSmallMedium_P4.c"
     "ui/fonts/ui_font_ButtonSmallRegular_P4.c"
-    "ui/fonts/ui_font_MeterFont_P4.c"
-    "ui/fonts/ui_font_UTCTime_P4.c"
-    "ui/fonts/ui_font_Glyphs24_P4.c"
-    "ui/fonts/ui_font_Glyphs30_P4.c"
-    "ui/fonts/ui_font_Glyphs58_P4.c"
 )
 list(APPEND SRC_UI_FONTS ${P4_FONTS})
 list(REMOVE_DUPLICATES SRC_UI_FONTS)

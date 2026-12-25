@@ -15,7 +15,6 @@
 #include "freertos/task.h"
 #include "freertos/event_groups.h"
 #include "lvgl.h"
-#include "ui.h"
 #include <stdlib.h>
 #include <string.h>
 

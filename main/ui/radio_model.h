@@ -43,9 +43,6 @@ public:
     bool close_turned_value();
 
 private:
-    // A quiet radio on an unused band sends nothing for minutes
-    static constexpr uint32_t kLinkLostMs = 190'000;
-
     bool create_timers();
     bool observe_radio();
     template <auto Method>
@@ -59,6 +56,10 @@ private:
     void on_mode();
     void on_if_mode();
     void on_data_mode();
+    void on_transverter();
+    void on_notch();
+    void on_af_gain();
+    void on_rf_gain();
     void on_options();
 
     void on_meter_tick();
@@ -76,7 +77,7 @@ private:
 
     radio::MeterBallistics meters_;
     radio::TxTracker tx_;
-    radio::LinkMonitor link_{kLinkLostMs, 0};
+    radio::LinkMonitor link_{0};
     radio::AdjustState adjust_;
     radio::VfoView vfo_;
     radio::ModeQueries mode_queries_;

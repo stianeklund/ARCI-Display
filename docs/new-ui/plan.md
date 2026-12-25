@@ -243,7 +243,7 @@ Every command is checked against `spec/ts590sg_cat_commands_v3.json` when it is 
 | AF and RF lines | Ask `AG0;` and `RG;` at start. Without that they show a false 50 %. ARCI sends no "being turned" message for these, so the large value opens when the number changes and closes after 2 s. | 3 |
 | Lock | Parse `LK`, ask at start. ARCI's lock does not stop commands from the display, so the display must refuse touch itself. | 3 |
 | ANT 1 / ANT 2 | Ask `AN;` at start. The touch key uses its own copy today and can send the wrong antenna. | 3 |
-| Link lost | Ask `UIDE;` every 10 s. ARCI answers it even when "Updates from ARCI" is off. No answer for 25 s means the ARCI cable is lost. Today the limit is 190 s. | 3 |
+| Link lost | Ask `UIDE;` every 10 s. ARCI answers it even when "Updates from ARCI" is off. No answer for 25 s means the ARCI cable is lost. | 3 |
 | Step line under the frequency | Read `FS` (fine tuning) to put the line under the 10 Hz or the 1 Hz digit. Check the steps on the radio. | 3 |
 | RIT and XIT in the large frequency | The mockup adds the offset. Check first on the radio whether the reported frequency already includes it, or it is counted twice. | 3 |
 | Mode, DATA, AGC, band, filter A/B, RIT, XIT, split, VOX, typed frequency | New set commands | 3, 4 |

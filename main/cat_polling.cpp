@@ -138,28 +138,27 @@ static bool boot_seq_done = false;
 static bool agc_query_active = false;
 static bool agc_state_known = false;
 
-// Periodic re-polling state (every ~5 minutes)
-#define PERIODIC_REPOLLING_INTERVAL_MS 300000  // 5 minutes
-#define PERIODIC_POLL_SPACING_MS 40            // 40ms between commands (~25Hz)
-static lv_timer_t *periodic_poll_timer = NULL;
-static lv_timer_t *periodic_poll_spacing_timer = NULL;
-static bool periodic_poll_sequence_running = false;
-static size_t periodic_poll_sequence_index = 0;
+// ARCI and the radio tell these only when they change, and the menu (EX) not even then. Asking them again
+// corrects the display after a lost message. One each time, so each of them once a minute
+#define ASK_AGAIN_INTERVAL_MS 10000
+static const char *const asked_again[] = {"UIXD;", "EX0560000;", "FR;", "FT;", "LK;", "FS;"};
+static const size_t asked_again_len = sizeof(asked_again) / sizeof(asked_again[0]);
+static size_t asked_again_index = 0;
 
 static void boot_seq_timer_cb(lv_timer_t *timer);
-static void periodic_poll_timer_cb(lv_timer_t *timer);
-static void periodic_poll_spacing_cb(lv_timer_t *timer);
+static void ask_again_timer_cb(lv_timer_t *timer);
 static void agc_query_timer_cb(lv_timer_t *timer);
 static void start_agc_query(void);
 static void stop_agc_query(void);
 
 // Commands to populate initial state once radio responsiveness is verified (PS1)
 static const char *boot_sequence[] = {
+    // First whether ARCI adds the transverter offset: it tells what the frequencies after it mean
+    "UIXD;",
     // Query key status/state so parser updates internal/UI state
     "AI;", "IF;", "TS;", "TP;", "PR;", "FR;", "FT;", "MD;", "ML;", "FA;", "FB;",
-    "FL;", "GC;", "NT;", "XT;", "MC;", "RT;", "SH;", "SL;", "SP;", "SQ0;", "TO;", "TP;", "PC;",
-    // Additional state queries for periodic re-polling
-    "NR;", "NB;", "PA;", "RA;", "AC;", "VX;",
+    "FL;", "GC;", "NT;", "XT;", "MC;", "RT;", "SH;", "SL;", "SP;", "SQ0;", "TO;", "PC;",
+    "NR;", "NB;", "PA;", "RA;", "AC;", "VX;", "AG0;", "RG;", "LK;", "AN;", "FS;",
     // Query filter mode settings (EX028=SSB, EX029=SSB-DATA)
     // These determine if SH/SL are High/Low cut or Width/Shift
     "EX0280000;", "EX0290000;",
@@ -186,8 +185,6 @@ static void start_polling_timers(void);
 static void stop_polling_timers(void);
 static void start_ai_status_monitoring(void);
 static void stop_ai_status_monitoring(void);
-static void start_periodic_polling(void);
-static void stop_periodic_polling(void);
 
 esp_err_t cat_polling_init(void) {
     ESP_LOGI(TAG, "Initializing CAT polling manager");
@@ -209,43 +206,16 @@ esp_err_t cat_polling_init(void) {
 
     // Query AGC until we get a valid response
     start_agc_query();
-    
+
+    if (safe_lv_timer_create_with_retry(ask_again_timer_cb, ASK_AGAIN_INTERVAL_MS, NULL) == NULL) {
+        ESP_LOGE(TAG, "No timer to ask again: a lost message can leave the display wrong");
+    }
+
     // Check if polling should start immediately (in case user override is already enabled)
     update_polling_state();
     
     ESP_LOGI(TAG, "CAT polling manager initialized");
     return ESP_OK;
-}
-
-esp_err_t cat_polling_start(void) {
-    ESP_LOGI(TAG, "Starting CAT polling");
-
-    g_polling_state.cat_connection_active = true;
-    g_polling_state.last_cat_activity = esp_timer_get_time() / 1000;
-
-    start_agc_query();
-
-    // Coalesced initial probe: PS checks radio, AI+FA+FB get initial state
-    // TS-590SG supports multiple commands in single UART transaction
-    (void) uart_write_message("PS;AI;FA;FB;");
-
-    // Start periodic state refresh (runs independently of polling toggle)
-    start_periodic_polling();
-
-    update_polling_state();
-    return ESP_OK;
-}
-
-void cat_polling_stop(void) {
-    ESP_LOGI(TAG, "Stopping CAT polling");
-
-    stop_polling_timers();
-    stop_periodic_polling();
-    stop_ai_status_monitoring();
-    stop_agc_query();
-    agc_state_known = false;
-    g_polling_state.polling_enabled = false;
-    g_polling_state.cat_connection_active = false;
 }
 
 void cat_polling_set_user_override(bool enabled) {
@@ -484,30 +454,6 @@ static void stop_polling_timers(void) {
     safe_lv_timer_pause(timer_ft);
 }
 
-static void start_periodic_polling(void) {
-    ESP_LOGI(TAG, "Starting periodic re-polling timer (5 min interval)");
-    periodic_poll_sequence_running = false;
-    periodic_poll_sequence_index = 0;
-
-    if (periodic_poll_timer == NULL) {
-        periodic_poll_timer = safe_lv_timer_create(periodic_poll_timer_cb, PERIODIC_REPOLLING_INTERVAL_MS, NULL);
-        if (periodic_poll_timer == NULL) {
-            ESP_LOGE(TAG, "Failed to create periodic polling timer");
-            return;
-        }
-    } else {
-        safe_lv_timer_set_period(periodic_poll_timer, PERIODIC_REPOLLING_INTERVAL_MS);
-        safe_lv_timer_resume(periodic_poll_timer);
-    }
-}
-
-static void stop_periodic_polling(void) {
-    ESP_LOGI(TAG, "Stopping periodic re-polling timer");
-    safe_lv_timer_pause(periodic_poll_timer);
-    safe_lv_timer_pause(periodic_poll_spacing_timer);
-    periodic_poll_sequence_running = false;
-}
-
 // Timer callback functions
 
 static void polling_timer_if_cb(lv_timer_t *timer) {
@@ -599,10 +545,10 @@ static void polling_timer_ai_check_cb(lv_timer_t *timer) {
 
     ESP_LOGI(TAG, "Initial AI mode check");
 
-    // Coalesced: AI mode + VFO status queries in single transaction
-    esp_err_t ret = uart_write_message("AI;FR;FT;");
+    // The answer to PS; starts the boot sequence. Nothing else asks when only the display restarted
+    esp_err_t ret = uart_write_message("PS;AI;FR;FT;");
     if (ret != ESP_OK) {
-        ESP_LOGW(TAG, "Failed to send initial AI/VFO query: %s", esp_err_to_name(ret));
+        ESP_LOGW(TAG, "Failed to send initial PS/AI/VFO query: %s", esp_err_to_name(ret));
     }
 }
 
@@ -704,49 +650,17 @@ static void stop_agc_query(void) {
     agc_query_active = false;
 }
 
-// Periodic state refresh callback - triggers every 5 minutes
-// Runs independently of the polling toggle to keep state in sync
-static void periodic_poll_timer_cb(lv_timer_t *timer) {
+static void ask_again_timer_cb(lv_timer_t *timer) {
     LV_UNUSED(timer);
 
-    // Only requires active CAT connection, NOT the polling toggle
-    if (!g_polling_state.cat_connection_active) {
-        return;
-    }
+    // Not before the radio said that it is on, and not while transmitting: the meters need the line more
+    if (!boot_seq_done || lv_subject_get_int(&radio_tx_status_subject) != 0) return;
 
-    ESP_LOGI(TAG, "Periodic state refresh - querying radio state");
-
-    // Start the periodic polling sequence
-    periodic_poll_sequence_running = true;
-    periodic_poll_sequence_index = 0;
-
-    if (periodic_poll_spacing_timer == NULL) {
-        periodic_poll_spacing_timer = safe_lv_timer_create(periodic_poll_spacing_cb, PERIODIC_POLL_SPACING_MS, NULL);
-        if (periodic_poll_spacing_timer == NULL) {
-            ESP_LOGE(TAG, "Failed to create periodic poll spacing timer");
-            periodic_poll_sequence_running = false;
-            return;
-        }
-    } else {
-        safe_lv_timer_set_period(periodic_poll_spacing_timer, PERIODIC_POLL_SPACING_MS);
-        safe_lv_timer_resume(periodic_poll_spacing_timer);
-    }
-}
-
-// Helper callback for spacing out periodic re-poll commands (~40ms apart)
-static void periodic_poll_spacing_cb(lv_timer_t *timer) {
-    if (!periodic_poll_sequence_running || periodic_poll_sequence_index >= boot_sequence_len) {
-        // Sequence complete
-        periodic_poll_sequence_running = false;
-        safe_lv_timer_pause(timer);
-        ESP_LOGI(TAG, "Periodic re-polling sequence completed (%zu commands sent)", boot_sequence_len);
-        return;
-    }
-
-    const char *cmd = boot_sequence[periodic_poll_sequence_index++];
-    esp_err_t ret = uart_write_message(cmd);
+    const char *cmd = asked_again[asked_again_index];
+    asked_again_index = (asked_again_index + 1) % asked_again_len;
+    const esp_err_t ret = uart_write_message(cmd);
     if (ret != ESP_OK) {
-        ESP_LOGW(TAG, "Periodic poll cmd failed (%s): %s", esp_err_to_name(ret), cmd);
+        ESP_LOGW(TAG, "%s not asked again: %s", cmd, esp_err_to_name(ret));
     }
 }
 

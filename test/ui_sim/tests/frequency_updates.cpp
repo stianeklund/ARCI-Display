@@ -26,9 +26,8 @@ void check(bool good, const char *step, const char *what) {
     std::printf("FAILED  %s: %s\n", step, what);
 }
 
-// Shows the data, checks the cost, and checks that nothing old is left on the screen
+// Shows the data, checks the cost of everything since the last step, and checks that nothing old is left on the screen
 void step(ui::Field &field, const char *name, const ui::FieldData &data, uint64_t most_pixels, uint32_t most_areas) {
-    sim_reset_stats();
     field.show(data);
     sim_refresh_us();
     const sim_stats_t cost = sim_stats;
@@ -46,6 +45,7 @@ void step(ui::Field &field, const char *name, const ui::FieldData &data, uint64_
     field.show(data);
     sim_refresh_us();
     check(sim_stats.pixels == 0, name, "the same data draws again");
+    sim_reset_stats();
 }
 
 void tap(float x, float y) {
@@ -102,11 +102,14 @@ int main() {
     step(field, "receive in split", data, kMainCell * 3, 3);
     data.locked = true;
     step(field, "lock", data, kMainCell, 1);
-    data.message = "LOCKED";
+    field.show_message("LOCKED");
     step(field, "message", data, kMainCell, 1);
-    data.message = "A MESSAGE THAT IS MUCH TOO LONG FOR THIS PLACE";
+    data.locked = false;
+    step(field, "unlocked behind the message", data, 0, 0);
+    data.locked = true;
+    field.show_message("A MESSAGE THAT IS MUCH TOO LONG FOR THIS PLACE");
     step(field, "long message", data, 2 * kMainCell, 1);
-    data.message = "";
+    field.show_message("");
     data.locked = false;
     step(field, "no message", data, 2 * kMainCell, 1);
 
@@ -148,6 +151,7 @@ int main() {
     tap(x, y);
     check(opened == 2, "touch", "no answer when locked");
     data.strip_open = true;
+    sim_reset_stats();
     step(field, "a strip opens", data, 0, 0);
     tap(x, y);
     data.strip_open = false;

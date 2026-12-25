@@ -41,6 +41,14 @@ bool radio_get_tfset_active(void) {
     return radio_state().tfset_active.load(std::memory_order_acquire);
 }
 
+bool radio_get_transverter_enabled(void) {
+    return radio_state().transverter_enabled.load(std::memory_order_acquire);
+}
+
+bool radio_get_xvtr_offset_mix_enabled(void) {
+    return radio_state().xvtr_offset_mix_enabled.load(std::memory_order_acquire);
+}
+
 // === C-compatible setter implementations ===
 
 void radio_set_transmit_status(bool tx) {
@@ -89,4 +97,12 @@ void radio_set_rx_ant_used(bool used) {
 
 void radio_set_drive_out_on(bool on) {
     radio_state().drive_out_on.store(on, std::memory_order_release);
+}
+
+void radio_set_transverter_enabled(bool enabled) {
+    radio_state().transverter_enabled.store(enabled, std::memory_order_release);
+}
+
+void radio_set_xvtr_offset_mix_enabled(bool enabled) {
+    radio_state().xvtr_offset_mix_enabled.store(enabled, std::memory_order_release);
 }

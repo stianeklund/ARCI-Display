@@ -1,6 +1,5 @@
 #include <cstring>
 
-#include "main_screen/field.h"
 #include "states.h"
 
 namespace {
@@ -38,18 +37,19 @@ constexpr State kStates[] = {
     {"Lowest_frequency", {.radio = Receive, .main_hz = 475500, .second_hz = 1840000}},
     {"Memory_channel", {.radio = Receive, .main_hz = 51810000, .second_hz = 14200000, .memory_channel = 12, .memory_name = "RV48"}},
     {"Hidden_second_VFO", {.radio = Receive, .main_hz = 14195000, .second_hz = 14200000, .second_shown = false}},
+    {"Locked", {.radio = Receive, .locked = true, .main_hz = 14195000, .second_hz = 14200000}},
+    {"Refused_when_locked", {.radio = Receive, .locked = true, .main_hz = 14195000, .second_hz = 14200000}},
+    {"Refused_on_air", {.radio = Transmit, .main_hz = 14195000, .second_hz = 14200000}},
+    {"Refused_without_link", {.radio = RadioState::NoLink, .main_hz = 14195000, .second_hz = 14200000}},
     {"Link_lost", {.radio = RadioState::NoLink, .main_hz = 14195000, .second_hz = 14200000}},
     {"Radio_off", {}},
 };
 
 }  // namespace
 
-void show_field(lv_obj_t *screen, const char *state) {
-    static ui::Field field;
-    field.create(screen, {[](void *) {}, nullptr});
-    const State *shown = kStates;
+ui::FieldData field_state(const char *state) {
     for (const State &one : kStates) {
-        if (strcmp(one.name, state) == 0) shown = &one;
+        if (strcmp(one.name, state) == 0) return one.data;
     }
-    field.show(shown->data);
+    return kStates[0].data;
 }

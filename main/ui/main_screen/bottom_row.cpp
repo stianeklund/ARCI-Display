@@ -14,7 +14,7 @@ void BottomRow::create(lv_obj_t *screen, Callback<BottomKey> on_press) {
     data_.create_key(obj(), "DATA", 1, BottomKey::Data, on_press);
     band_.create_key(obj(), "BAND", 2, BottomKey::Band, on_press);
     agc_.create_key(obj(), "AGC", 3, BottomKey::Agc, on_press);
-    antenna_.create_wide(obj(), "ANT", 4);
+    antenna_.create_wide(obj(), "ANT", 4, BottomKey::Antenna, on_press);
     split_.create_key(obj(), "SPLIT", 6, BottomKey::Split, on_press);
     rit_.create_key(obj(), "RIT", 7, BottomKey::Rit, on_press);
     xit_.create_key(obj(), "XIT", 8, BottomKey::Xit, on_press);
@@ -42,7 +42,9 @@ void BottomRow::show(const BottomRowValues &values) {
     if (transmit) opens.value_color = color::kIdle;
     agc_.show(values.agc, opens);
 
-    antenna_.show(values.antenna, {.name_color = link ? color::kIdle : color::kOff, .value_color = value_color});
+    // Looks as if it only shows, as in the design. Until the antenna strip exists a touch changes ANT 1 and 2
+    antenna_.show(values.antenna,
+                  {.name_color = link ? color::kIdle : color::kOff, .value_color = value_color, .touch = link});
 
     const auto show_lamp = [&](BottomField &field, bool on, const char *on_text, bool available = true) {
         const bool lit = on && link;

@@ -26,7 +26,6 @@ typedef struct {
 // kenwood_xi_data_t is now defined in cat_shared_types.h
 
 bool cat_get_split_status(void); // Getter for split status
-int cat_get_rx_vfo_function(void); // Getter for RX VFO function
 esp_err_t parse_command(void);
 void parse_if_command(const char* response);
 void parse_ri_command(const char* response);
@@ -66,7 +65,6 @@ void parse_mr_command(const char* response);
 bool transverter_is_enabled(void);
 uint64_t apply_transverter_offset_for_display(uint64_t radio_frequency);
 uint64_t compute_radio_frequency_from_display(uint64_t display_frequency);
-transverter_state_t* get_transverter_state(void);
 // Request fresh VFO frequencies from radio (sends FA; and FB; commands)
 void cat_request_transverter_display_refresh(void);
 // Request fresh transverter configuration from radio (XO and EX056 commands)

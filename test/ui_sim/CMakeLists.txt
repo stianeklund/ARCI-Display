@@ -56,3 +56,14 @@ target_link_libraries(radio_model PRIVATE lvgl)
 target_compile_options(radio_model PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti -Wall -Wextra -Werror
   -Wno-deprecated-declarations -Wno-missing-field-initializers -Wno-missing-braces>)
 add_test(NAME radio_model COMMAND radio_model)
+
+# The main screen on top of that state
+foreach(size 800x480 1280x720)
+  add_executable(main_view_${size} model/main_view.cpp ${UI}/main_view.cpp ${UI}/main_view_parts.cpp ${UI}/main_view_values.cpp
+    ${UI}/radio_model.cpp ${UI}/components/passband_from_radio.cpp ${RADIO_UNITS})
+  target_include_directories(main_view_${size} PRIVATE model/esp tests ${MAIN})
+  target_link_libraries(main_view_${size} PRIVATE ui_${size})
+  target_compile_options(main_view_${size} PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Werror
+    -Wno-deprecated-declarations -Wno-missing-field-initializers -Wno-missing-braces)
+  add_test(NAME main_view_${size} COMMAND main_view_${size})
+endforeach()

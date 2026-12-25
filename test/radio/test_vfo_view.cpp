@@ -98,7 +98,7 @@ void test_tf_set_shows_the_transmit_frequency_in_split_only() {
 void test_impossible_frequency_is_not_taken_over() {
     VfoView view;
     view.set_state(kVfoA);
-    for (uint32_t bad : {0u, 29999u, 300000001u, 4294967295u}) {
+    for (uint32_t bad : {0u, 29999u, 1000000000u, 4294967295u}) {
         VfoState state = kVfoA;
         state.a_hz = state.b_hz = bad;
         view.set_state(state);
@@ -107,7 +107,7 @@ void test_impossible_frequency_is_not_taken_over() {
         view.set_state(state);
         expect(view, 'B', 14200000, 'A', 14195000);
     }
-    for (uint32_t good : {30000u, 300000000u}) {
+    for (uint32_t good : {30000u, 432100000u, 999999999u}) {
         VfoState state = kVfoA;
         state.a_hz = good;
         view.set_state(state);
@@ -260,7 +260,7 @@ void test_memory_frequency_is_not_taken_for_a_vfo() {
 void test_impossible_memory_frequency_is_not_taken_over() {
     VfoView view;
     view.set_state(on_memory(5));
-    for (const uint32_t hz : {0u, 300'000'001u, UINT32_MAX}) {
+    for (const uint32_t hz : {0u, 1'000'000'000u, UINT32_MAX}) {
         VfoState state = on_memory(5);
         state.memory_hz = hz;
         view.set_state(state);

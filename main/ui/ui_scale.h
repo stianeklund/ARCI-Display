@@ -36,22 +36,9 @@ static inline lv_coord_t ui_sy(int y) {
 // --- P4 font declarations (all guarded) ---
 #if CONFIG_IDF_TARGET_ESP32P4
 LV_FONT_DECLARE(ui_font_Font16_P4);
-LV_FONT_DECLARE(ui_font_Font18_P4);
 LV_FONT_DECLARE(ui_font_Font30_P4);
-LV_FONT_DECLARE(ui_font_Font48_P4);
-LV_FONT_DECLARE(ui_font_Frequency_P4);
-LV_FONT_DECLARE(ui_font_FrequencyFont_P4);
-LV_FONT_DECLARE(ui_font_FrequencyFontSmall_P4);
-LV_FONT_DECLARE(ui_font_ButtonFont_P4);
-LV_FONT_DECLARE(ui_font_ButtonFontLargeBold_P4);
 LV_FONT_DECLARE(ui_font_ButtonFontSmallMedium_P4);
 LV_FONT_DECLARE(ui_font_ButtonSmallRegular_P4);
-LV_FONT_DECLARE(ui_font_MeterFont_P4);
-LV_FONT_DECLARE(ui_font_UTCTime_P4);
-LV_FONT_DECLARE(ui_font_Glyphs24_P4);
-LV_FONT_DECLARE(ui_font_Glyphs30_P4);
-LV_FONT_DECLARE(ui_font_Glyphs58_P4);
-LV_FONT_DECLARE(ui_font_Glyphs70_P4);
 #endif
 
 // --- Font accessor functions ---
@@ -75,28 +62,11 @@ LV_FONT_DECLARE(ui_font_Glyphs70_P4);
 
 // Text fonts
 UI_FONT_ACCESSOR(ui_font16,              ui_font_Font16,              ui_font_Font16_P4)
-UI_FONT_ACCESSOR(ui_font18,              ui_font_Font18,              ui_font_Font18_P4)
 UI_FONT_ACCESSOR(ui_font30,              ui_font_Font30,              ui_font_Font30_P4)
-UI_FONT_ACCESSOR(ui_font48,              ui_font_Font48,              ui_font_Font48_P4)
-UI_FONT_ACCESSOR(ui_frequency_font,      ui_font_Frequency,           ui_font_Frequency_P4)
-UI_FONT_ACCESSOR(ui_freq_font,           ui_font_FrequencyFont,       ui_font_FrequencyFont_P4)
-UI_FONT_ACCESSOR(ui_freq_small_font,     ui_font_FrequencyFontSmall,  ui_font_FrequencyFontSmall_P4)
 
 // Button fonts
-UI_FONT_ACCESSOR(ui_btn_font,            ui_font_ButtonFont,            ui_font_ButtonFont_P4)
-UI_FONT_ACCESSOR(ui_btn_large_bold_font, ui_font_ButtonFontLargeBold,   ui_font_ButtonFontLargeBold_P4)
 UI_FONT_ACCESSOR(ui_btn_small_med_font,  ui_font_ButtonFontSmallMedium, ui_font_ButtonFontSmallMedium_P4)
 UI_FONT_ACCESSOR(ui_btn_small_reg_font,  ui_font_ButtonSmallRegular,    ui_font_ButtonSmallRegular_P4)
-
-// Meter / UTC
-UI_FONT_ACCESSOR(ui_meter_font,          ui_font_MeterFont,  ui_font_MeterFont_P4)
-UI_FONT_ACCESSOR(ui_utc_font,            ui_font_UTCTime,    ui_font_UTCTime_P4)
-
-// Glyph fonts
-UI_FONT_ACCESSOR(ui_glyph24_font,        ui_font_Glyphs24,   ui_font_Glyphs24_P4)
-UI_FONT_ACCESSOR(ui_glyph30_font,        ui_font_Glyphs30,   ui_font_Glyphs30_P4)
-UI_FONT_ACCESSOR(ui_glyph58_font,        ui_font_Glyphs58,   ui_font_Glyphs58_P4)
-UI_FONT_ACCESSOR(ui_glyph70_font,        ui_font_Glyphs70,   ui_font_Glyphs70_P4)
 
 // Built-in Montserrat fonts for LV_SYMBOL_* rendering (custom fonts lack 0xF000+ glyphs)
 static inline const lv_font_t *ui_symbol_font_sm(void) {

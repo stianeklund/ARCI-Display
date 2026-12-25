@@ -44,10 +44,10 @@ extern lv_subject_t radio_event_subject;
 /** Transmit status (0=RX, 1=TX). Written by RadioModel only */
 extern lv_subject_t radio_tx_status_subject;
 
-/** RIT status (0=OFF, 1=ON) */
+/** RIT status (0=OFF, 1=ON, -1=not known yet) */
 extern lv_subject_t radio_rit_status_subject;
 
-/** XIT status (0=OFF, 1=ON) */
+/** XIT status (0=OFF, 1=ON, -1=not known yet) */
 extern lv_subject_t radio_xit_status_subject;
 
 /** RIT frequency offset (Hz, signed) */
@@ -63,49 +63,55 @@ extern lv_subject_t radio_xit_freq_subject;
 /** Operating mode (0-9, maps to mode enum) */
 extern lv_subject_t radio_mode_subject;
 
-/** Data mode status (0=OFF, 1=ON) */
+/** Data mode status (0=OFF, 1=ON, -1=not known yet) */
 extern lv_subject_t radio_data_mode_subject;
 
-/** VOX status (0=OFF, 1=ON) */
+/** VOX status (0=OFF, 1=ON, -1=not known yet) */
 extern lv_subject_t radio_vox_subject;
 
-/** AGC mode (0=OFF, 1=SLOW, 2=FAST) */
+/** AGC mode (0=OFF, 1=SLOW, 2=FAST, -1=not known yet) */
 extern lv_subject_t radio_agc_subject;
 
-/** Preamp level (0=OFF, 1=ON) */
+/** Preamp level (0=OFF, 1=ON, -1=not known yet) */
 extern lv_subject_t radio_preamp_subject;
 
-/** Attenuator level (0=OFF, 1=6dB, 2=12dB, 3=18dB) */
+/** Attenuator (0=OFF, 1=ON, -1=not known yet) */
 extern lv_subject_t radio_att_subject;
 
-/** NB mode (0=OFF, 1=NB1, 2=NB2) */
+/** NB mode (0=OFF, 1=NB1, 2=NB2, 3=NB3, -1=not known yet) */
 extern lv_subject_t radio_nb_subject;
 
-/** NR mode (0=OFF, 1=NR1, 2=NR2) */
+/** NR mode (0=OFF, 1=NR1, 2=NR2, -1=not known yet) */
 extern lv_subject_t radio_nr_subject;
 
 /** Beat cancel status (0=OFF, 1=ON) */
 extern lv_subject_t radio_bc_subject;
 
-/** Notch mode (0=OFF, 1=AUTO, 2=MANUAL, 3=MANUAL_WIDE) */
+/** Notch mode (0=OFF, 1=AUTO, 2=MANUAL, 3=MANUAL_WIDE, -1=not known yet) */
 extern lv_subject_t radio_notch_subject;
 
 /** Manual notch position (BP, 0-127, no published Hz mapping), -1 until reported */
 extern lv_subject_t radio_notch_freq_subject;
 
-/** Processor status (0=OFF, 1=ON) */
+/** Processor status (0=OFF, 1=ON, -1=not known yet) */
 extern lv_subject_t radio_proc_subject;
 
-/** Auto tuner status (0=OFF, 1=ON) */
+/** Auto tuner (bit 0: in the receive path, bit 1: in the transmit path, bit 2: tuning), -1 until reported */
 extern lv_subject_t radio_at_status_subject;
 
-/** AF gain level (0-255) */
+/** AF gain level (0-255). -1: not known yet */
 extern lv_subject_t radio_af_gain_subject;
 
-/** RF gain level (0-255) */
+/** RF gain level (0-255). -1: not known yet */
 extern lv_subject_t radio_rf_gain_subject;
 
-/** Filter selection */
+/** Panel lock of ARCI (LK, 0=OFF, 1=ON) */
+extern lv_subject_t radio_lock_subject;
+
+/** Fine tuning (FS, 0=OFF, 1=ON) */
+extern lv_subject_t radio_fine_step_subject;
+
+/** IF filter (FL, 1=A, 2=B), 0 until reported */
 extern lv_subject_t radio_filter_subject;
 
 // ============================================================================
@@ -201,7 +207,7 @@ extern lv_subject_t radio_transverter_ex056_subject;
 /** Antenna system state (pointer to antenna_system_state_t) */
 extern lv_subject_t radio_antenna_state_subject;
 
-/** Antenna selection (1-8, 0=none) */
+/** Antenna of the radio (AN, 0=ANT 1, 1=ANT 2), -1 until reported */
 extern lv_subject_t radio_antenna_select_subject;
 
 // ============================================================================
@@ -247,13 +253,6 @@ extern lv_subject_t radio_antenna_names_subject;
 
 /** CAT polling state changed (increment to trigger) */
 extern lv_subject_t radio_cat_polling_state_subject;
-
-// ============================================================================
-// Time Subject
-// ============================================================================
-
-/** Time update (time_t cast to int32_t for low 32 bits) */
-extern lv_subject_t radio_time_subject;
 
 // ============================================================================
 // Initialization

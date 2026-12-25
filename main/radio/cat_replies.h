@@ -36,4 +36,9 @@ constexpr int fm_mic_gain_for_radio(int shown) {
     return shown - 1;
 }
 
+// True for on. No value for a question, and for a damaged answer
+std::optional<bool> parse_lock(std::string_view text);                // LK, the panel lock
+std::optional<bool> parse_fine_step(std::string_view text);           // FS, fine tuning
+std::optional<bool> parse_transverter_enabled(std::string_view text); // UIXD, ARCI adds the transverter offset
+
 }  // namespace radio

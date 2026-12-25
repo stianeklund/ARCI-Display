@@ -290,7 +290,7 @@ void check_touch(Rows &rows) {
     expect("Radio off", data, [](const Touch &) { return false; });
 
     rows.show(receiving());
-    check(tap({"ANT", column_x(5), 404}).empty(), "ANT", "answers");
+    check(tap({"ANT", column_x(5), 404}) == "field 7;", "ANT", "does not answer");
     check(tap({"F1", 80, 465}).empty(), "F1", "answers");
 }
 

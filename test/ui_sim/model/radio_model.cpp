@@ -3,6 +3,7 @@
 
 #include <cstdio>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "cat_parser.h"
@@ -19,6 +20,8 @@ using Link = radio::LinkMonitor::State;
 // The other side of the model
 std::string s_sent;
 bool s_message = false;
+bool s_arci_answers = true;  // False: the cable is lost
+int s_link_questions = 0;   // UIDE;
 CatPowerReport s_power = CatPowerReport::None;
 radio::ConsoleMessage s_console;
 
@@ -175,27 +178,38 @@ void test_link() {
     event(Kind::MainMeter, 15);
     sim_run(3000);
     take_notified(Part::Link);
-    sim_run(180'000);
+    s_link_questions = 0;
+    sim_run(300'000);
     check(model().link() == Link::Connected && take_notified(Part::Link) == 0, "a quiet radio stays connected");
-    sim_run(10'000);
-    check(model().link() == Link::Lost && take_notified(Part::Link) == 1, "the link is lost after 190 s");
+    check(s_link_questions >= 25 && s_link_questions <= 30, "ARCI is asked about every 10 s");
+    s_arci_answers = false;
+    sim_run(12'000);
+    check(model().link() == Link::Connected, "one lost answer is not a lost link");
+    sim_run(25'000);
+    check(model().link() == Link::Lost && take_notified(Part::Link) == 1, "the link is lost after 25 s");
     sim_run(200);
     check(model().meter_dots().signal_or_power == 0, "no old value stays on the meter");
-    run_with_messages(1);
-    check(model().link() == Link::Connected && take_notified(Part::Link) == 1, "the first message connects again");
+    s_arci_answers = true;
+    sim_run(12'000);
+    check(model().link() == Link::Connected && take_notified(Part::Link) == 1, "the answer of ARCI connects again");
+    s_link_questions = 0;
+    run_with_messages(60);
+    check(s_link_questions == 0, "the link is not asked while messages come");
     check(take_sent().empty(), "with the radio on nothing is asked");
 }
 
 void test_link_lost_while_transmitting() {
+    s_arci_answers = false;
     event(Kind::Tx);
-    for (int i = 0; i < 25; i++) {  // Only IF in the queue: no message for the link
+    for (int i = 0; i < 4; i++) {  // Only IF in the queue: no message for the link
         sim_run(9000);
         event(Kind::If, 1);
     }
     check(model().link() == Link::Lost, "the link is lost in a transmission");
     take_sent();
     sim_run(30'000);
-    check(take_sent().empty(), "nothing is asked without a link");
+    check(take_sent().empty(), "nothing else is asked without a link");
+    s_arci_answers = true;
     stop_transmitting();
     check(model().link() == Link::Connected, "connected again");
 }
@@ -206,7 +220,11 @@ void test_radio_switched_off() {
     check(model().link() == Link::RadioOff, "PS0 shows the radio as off");
     check(take_sent().empty(), "no question while the link stands");
     sim_run(195'000);
+    check(model().link() == Link::RadioOff, "a radio that is off is not a lost link");
+    s_arci_answers = false;
+    sim_run(40'000);
     check(model().link() == Link::Lost, "the link is lost with the radio off");
+    s_arci_answers = true;
     run_with_messages(2);
     check(model().link() == Link::RadioOff, "the radio is still off when ARCI is back");
     check(take_sent() == "PS;", "the power is asked when ARCI is back");
@@ -293,6 +311,24 @@ void test_turned_value() {
     check(!model().turned_value() && take_sent().empty(), "it stays closed");
 }
 
+void test_gain() {
+    take_notified(Part::TurnedValue);
+    lv_subject_set_int(&radio_af_gain_subject, 100);
+    lv_subject_set_int(&radio_rf_gain_subject, 255);
+    check(!model().turned_value() && take_notified(Part::TurnedValue) == 0, "the first value is not a change");
+    lv_subject_set_int(&radio_af_gain_subject, 101);
+    check(model().turned_value() && model().turned_value()->control == radio::Control::AfGain &&
+              model().turned_value()->value == 101,
+          "a new AF gain is shown");
+    sim_run(1900);
+    check(model().turned_value().has_value(), "it stays for 2 s");
+    sim_run(300);
+    check(!model().turned_value() && take_notified(Part::TurnedValue) == 2, "it closes by itself");
+    lv_subject_set_int(&radio_rf_gain_subject, 254);
+    check(model().turned_value() && model().turned_value()->control == radio::Control::RfGain, "RF gain too");
+    sim_run(3000);
+}
+
 void test_mode_questions() {
     take_sent();
     lv_subject_set_int(&radio_mode_subject, 3);
@@ -306,6 +342,18 @@ void test_mode_questions() {
     check(count(take_sent(), "SH;") == 1, "SSB asks its filter");
     lv_subject_set_int(&radio_data_mode_subject, 1);
     check(count(take_sent(), "SH;") == 1, "DATA asks its filter");
+}
+
+void test_transverter_and_notch_questions() {
+    lv_subject_notify(&radio_transverter_state_subject);
+    check(take_sent() == "FA;FB;", "new transverter data asks for the frequencies");
+    lv_subject_set_int(&radio_transverter_enabled_subject, 1);
+    check(take_sent() == "FA;FB;", "the transverter switch asks for the frequencies");
+    lv_subject_set_int(&radio_notch_subject, NOTCH_AUTO);
+    check(take_sent().empty(), "the automatic notch has no position");
+    lv_subject_set_int(&radio_notch_subject, NOTCH_MANUAL_NORMAL);
+    lv_subject_set_int(&radio_notch_subject, NOTCH_MANUAL_WIDE);
+    check(take_sent() == "BP;BP;", "a manual notch asks for its position");
 }
 
 void test_deleted_screen(lv_obj_t *screen) {
@@ -325,9 +373,15 @@ void observe(lv_obj_t *screen) {
 }  // namespace
 
 esp_err_t uart_write_message(const char *message) {
+    if (std::string_view(message) == "UIDE;") {
+        s_link_questions++;
+        s_message = s_message || s_arci_answers;
+        return ESP_OK;
+    }
     s_sent += message;
     return ESP_OK;
 }
+void cat_request_transverter_display_refresh(void) { s_sent += "FA;FB;"; }
 bool cat_check_and_reset_activity_flag(void) { return std::exchange(s_message, false); }
 CatPowerReport cat_take_power_report() { return std::exchange(s_power, CatPowerReport::None); }
 radio::ConsoleMessage cat_take_console_message() { return std::exchange(s_console, {}); }
@@ -360,7 +414,9 @@ int main() {
     test_memory_channel();
     test_split();
     test_turned_value();
+    test_gain();
     test_mode_questions();
+    test_transverter_and_notch_questions();
     test_deleted_screen(screen);
 
     if (s_failures == 0) std::printf("ok\n");

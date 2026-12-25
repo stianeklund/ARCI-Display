@@ -23,7 +23,6 @@
 #include <ctype.h> // For isdigit
 #include "driver/uart.h" // For uart_write_bytes and UART definitions
 #include "uart.h"        // For uart_write_raw()
-#include "ui/ui.h" // For ui components
 #include "cat_polling.h" // For AI mode updates
 #include "cat_state.hpp"  // For radio_set_ssb_filter_mode, etc.
 #include "screensaver.h"  // For screensaver_update_backlight
@@ -213,10 +212,6 @@ bool cat_get_split_status(void) {
     // field is the radio's actual split state. VFO function comparison is unreliable
     // during boot sequence when FR/FT responses may arrive out of order.
     return g_current_split_on;
-}
-
-int cat_get_rx_vfo_function(void) {
-    return g_current_rx_vfo_function;
 }
 
 uint32_t parse_fa_frequency(const char *response) {
@@ -685,14 +680,20 @@ static void ask_for_memory_name(const radio::VfoState &state) {
     }
 }
 
+// 0, which is never shown, for a frequency that does not fit
+static uint32_t displayed_hz(uint32_t raw_hz) {
+    const uint64_t hz = apply_transverter_offset_for_display(raw_hz);
+    return hz <= UINT32_MAX ? static_cast<uint32_t>(hz) : 0;
+}
+
 // Sends the frequencies and the roles of the VFOs to the screen, which chooses what it shows
 static void update_frequency_displays(int rx_vfo_function, int tx_vfo_function, bool split_on) {
     static radio::VfoState s_posted;
 
     const radio::VfoState state = {
-        .a_hz = (uint32_t)apply_transverter_offset_for_display(g_last_raw_vfo_a_hz),
-        .b_hz = (uint32_t)apply_transverter_offset_for_display(g_last_raw_vfo_b_hz),
-        .memory_hz = (uint32_t)apply_transverter_offset_for_display(s_memory_frequency.hz()),
+        .a_hz = displayed_hz(g_last_raw_vfo_a_hz),
+        .b_hz = displayed_hz(g_last_raw_vfo_b_hz),
+        .memory_hz = displayed_hz(s_memory_frequency.hz()),
         .receive = to_vfo(rx_vfo_function),
         .transmit = to_vfo(tx_vfo_function),
         .split = split_on,
@@ -1010,7 +1011,7 @@ void parse_if_command(const char *response) {
         }
     }
 
-    if (if_data_payload.vfo_frequency >= 30000 && if_data_payload.vfo_frequency <= 300000000) {
+    if (if_data_payload.vfo_frequency >= 30000 && if_data_payload.vfo_frequency <= UINT32_MAX) {
         uint32_t freq_u32 = (uint32_t) if_data_payload.vfo_frequency;
         if (if_data_payload.function == 0) {
             g_last_raw_vfo_a_hz = freq_u32;
@@ -1599,11 +1600,18 @@ void parse_fw_command(const char *response) {
 
 static transverter_state_t g_transverter_state = {0};
 
+// False when the queue was full
+static bool post_transverter(lv_subject_t *part, const void *data, size_t size) {
+    return radio_subject_set_pointer_async(part, data, size) &&
+           radio_subject_set_pointer_async(&radio_transverter_state_subject, &g_transverter_state,
+                                           sizeof(g_transverter_state));
+}
+
 // Helper functions for transverter offset calculations
 bool transverter_is_enabled(void) {
-    bool mix_enabled = ui_get_xvtr_offset_mix_enabled();
+    bool mix_enabled = radio_get_xvtr_offset_mix_enabled();
     bool xo_valid = g_transverter_state.xo_data.valid;
-    bool uixd_enabled = ui_get_transverter_enabled();
+    bool uixd_enabled = radio_get_transverter_enabled();
 
     // If UIXD is enabled, ARCI firmware translates all frequencies (FA/FB/IF)
     // so we should NOT apply offset locally
@@ -1661,10 +1669,6 @@ uint64_t compute_radio_frequency_from_display(uint64_t display_frequency) {
         // Minus direction: radio_freq = display_freq + offset
         return display_frequency + g_transverter_state.xo_data.offset_frequency;
     }
-}
-
-transverter_state_t* get_transverter_state(void) {
-    return &g_transverter_state;
 }
 
 // Request fresh VFO frequencies from radio when transverter state changes.
@@ -1753,40 +1757,15 @@ void parse_xo_command(const char *response) {
         xo_data.offset_frequency = parse_long(response + 3, 11);
         xo_data.valid = true;
         
-        // Update global state
+        static bool s_posted = false;
+        const transverter_xo_data_t &known = g_transverter_state.xo_data;
+        if (s_posted && known.direction_plus == xo_data.direction_plus &&
+            known.offset_frequency == xo_data.offset_frequency) {
+            return;
+        }
         g_transverter_state.xo_data = xo_data;
-        
-        ESP_LOGV(TAG, "Parsed XO command: direction=%s, offset=%llu Hz",
-                 xo_data.direction_plus ? "Plus" : "Minus", 
-                 (unsigned long long)xo_data.offset_frequency);
-        
-        // Send individual XO data update
-        radio_subject_notify_async(&radio_transverter_xo_subject);
-
-        // Send combined state update
-        radio_subject_notify_async(&radio_transverter_state_subject);
-
-        // Immediately refresh displayed frequency using cached raw VFO-A/B, if available
-        if (g_last_raw_vfo_a_hz > 0) {
-            static uint32_t last_xo_freq_a = 0;
-            const uint32_t FREQ_CHANGE_THRESHOLD = 2; // Lower threshold for faster display updates
-            uint64_t display_frequency_a = apply_transverter_offset_for_display((uint64_t) g_last_raw_vfo_a_hz);
-            uint32_t display_freq_a_u32 = (uint32_t) display_frequency_a;
-            ESP_LOGV(TAG, "XO change: VFO-A raw=%lu Hz, display=%lu Hz, mix_enabled=%d",
-                     g_last_raw_vfo_a_hz, display_freq_a_u32, ui_get_xvtr_offset_mix_enabled());
-            if (abs((int32_t)display_freq_a_u32 - (int32_t)last_xo_freq_a) >= FREQ_CHANGE_THRESHOLD) {
-                last_xo_freq_a = display_freq_a_u32;
-            }
-        }
-        if (g_last_raw_vfo_b_hz > 0) {
-            static uint32_t last_xo_freq_b = 0;
-            const uint32_t FREQ_CHANGE_THRESHOLD = 2; // Lower threshold for faster display updates
-            uint64_t display_frequency_b = apply_transverter_offset_for_display((uint64_t) g_last_raw_vfo_b_hz);
-            uint32_t display_freq_b_u32 = (uint32_t) display_frequency_b;
-            if (abs((int32_t)display_freq_b_u32 - (int32_t)last_xo_freq_b) >= FREQ_CHANGE_THRESHOLD) {
-                last_xo_freq_b = display_freq_b_u32;
-            }
-        }
+        s_posted = post_transverter(&radio_transverter_xo_subject, &xo_data, sizeof(xo_data));
+        update_frequency_displays(g_current_rx_vfo_function, g_current_tx_vfo_function, cat_get_split_status());
     } else {
         ESP_LOGW(TAG, "Invalid XO command format or length: %s", response);
     }
@@ -1916,34 +1895,17 @@ static void parse_ex056_transverter(int value) {
     }
 
     ex056_data.valid = true;
+
+    // Asked once a minute: an equal answer has nothing to tell, unless the one before did not reach the screens
+    static bool s_posted = false;
+    const transverter_ex056_data_t &known = g_transverter_state.ex056_data;
+    if (s_posted && known.enabled == ex056_data.enabled && known.power_down_mode == ex056_data.power_down_mode) return;
     g_transverter_state.ex056_data = ex056_data;
+    s_posted = post_transverter(&radio_transverter_ex056_subject, &ex056_data, sizeof(ex056_data));
 
     ESP_LOGV(TAG, "Parsed EX056: enabled=%s, power_down=%s",
              ex056_data.enabled ? "true" : "false",
              ex056_data.power_down_mode ? "true" : "false");
-
-    radio_subject_notify_async(&radio_transverter_ex056_subject);
-    radio_subject_notify_async(&radio_transverter_state_subject);
-
-    // Refresh displayed frequency using cached raw VFO-A/B
-    if (g_last_raw_vfo_a_hz > 0) {
-        static uint32_t last_ex056_freq_a = 0;
-        const uint32_t FREQ_CHANGE_THRESHOLD = 2;
-        uint64_t display_frequency_a = apply_transverter_offset_for_display((uint64_t) g_last_raw_vfo_a_hz);
-        uint32_t display_freq_a_u32 = (uint32_t) display_frequency_a;
-        if (abs((int32_t)display_freq_a_u32 - (int32_t)last_ex056_freq_a) >= FREQ_CHANGE_THRESHOLD) {
-            last_ex056_freq_a = display_freq_a_u32;
-        }
-    }
-    if (g_last_raw_vfo_b_hz > 0) {
-        static uint32_t last_ex056_freq_b = 0;
-        const uint32_t FREQ_CHANGE_THRESHOLD = 2;
-        uint64_t display_frequency_b = apply_transverter_offset_for_display((uint64_t) g_last_raw_vfo_b_hz);
-        uint32_t display_freq_b_u32 = (uint32_t) display_frequency_b;
-        if (abs((int32_t)display_freq_b_u32 - (int32_t)last_ex056_freq_b) >= FREQ_CHANGE_THRESHOLD) {
-            last_ex056_freq_b = display_freq_b_u32;
-        }
-    }
 }
 
 void parse_ex_command(const char *response) {
@@ -2220,7 +2182,14 @@ static inline uint16_t cmd_hash(const char *cmd) {
 }
 
 #include "freertos/task.h" // Required for uxTaskGetStackHighWaterMark and pcTaskGetName
-#include "ui/screens/ui_Screen2.h" // For UI toggle state
+
+static void post_switch(lv_subject_t *subject, std::optional<bool> on, const char *response) {
+    if (on) {
+        radio_subject_set_int_async(subject, *on);
+    } else {
+        ESP_LOGW(TAG, "Not understood: %s", response);
+    }
+}
 
 // The macros of ARCI (MXR, MXA, MXW, MXD)
 static void parse_mx_command(const char *response) {
@@ -2374,6 +2343,12 @@ void parse_cat_command(const char *response) {
         case ((uint16_t) 'A' << 8) | 'N': // AN
             parse_an_command(response);
             break;
+        case ((uint16_t) 'L' << 8) | 'K': // LK - panel lock
+            post_switch(&radio_lock_subject, radio::parse_lock(response), response);
+            break;
+        case ((uint16_t) 'F' << 8) | 'S': // FS - fine tuning
+            post_switch(&radio_fine_step_subject, radio::parse_fine_step(response), response);
+            break;
         case ((uint16_t) 'A' << 8) | 'G': // AG
             parse_af_gain(response);
             break;
@@ -2446,11 +2421,12 @@ void parse_cat_command(const char *response) {
                 // UIXD - Transverter Enabled (ARCI custom command)
                 // UIXD0; = disable, UIXD1; = enable
                 // When enabled, ARCI presents frequency already mixed with transverter offset
-                int state = atoi(response + 4);
-                ESP_LOGI(TAG, "UIXD received: state=%d", state);
-
-                // Update transverter toggle state via subject (thread-safe)
-                radio_subject_set_int_async(&radio_transverter_enabled_subject, state);
+                if (const std::optional<bool> on = radio::parse_transverter_enabled(response)) {
+                    radio_set_transverter_enabled(*on);
+                    radio_subject_set_int_async(&radio_transverter_enabled_subject, *on);
+                } else {
+                    ESP_LOGW(TAG, "Invalid UIXD: %s", response);
+                }
             } else if (response[2] == 'F' && response[3] == 'F') {
                 // UIFF - Auto IF Filter B on Split+CW (ARCI custom command)
                 // UIFF0; = disable, UIFF1; = enable
