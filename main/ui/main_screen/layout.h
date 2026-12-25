@@ -1,0 +1,25 @@
+// Measurements shared by the parts of the main screen, in logical units. Numbers are the ones of the mockup.
+#pragma once
+
+#include "theme/screen_size.h"
+
+namespace ui::main_layout {
+
+inline constexpr float kMargin = 16;
+inline constexpr float kTopPanelHeight = 140;
+inline constexpr float kBottomRowY = 368;   // Also the top of every strip
+inline constexpr float kKeyNamesY = 442;    // Names of F1 to F6
+inline constexpr float kFirstLineY = 27;    // Centre of the first line of text in the top panel
+
+// Nine columns shared by the function words and the bottom row, with a gap after the sixth
+inline constexpr int kColumns = 9;
+inline constexpr float kColumnGap = 26;     // The extra space after column 5
+inline constexpr float kBarGap = 16;        // Between the bars of two neighbours
+inline constexpr float kColumnPitch = (kWidth - 2 * kMargin - kColumnGap + kBarGap) / kColumns;
+inline constexpr float kBarWidth = kColumnPitch - kBarGap;
+
+constexpr float column_x(int column) {
+    return kMargin - kBarGap / 2 + kColumnPitch * column + (column > 5 ? kColumnGap : 0);
+}
+
+}  // namespace ui::main_layout

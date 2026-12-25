@@ -1,0 +1,50 @@
+// Fonts of the new UI, made by tools/make_ui_fonts.py. The names carry the logical size of the design;
+// each board only gets the files in its own pixel size.
+#pragma once
+
+#include "lvgl.h"
+#include "sdkconfig.h"
+
+#if CONFIG_IDF_TARGET_ESP32P4
+#define UI_FONT_BOLD_16 ui_font_bold_24
+#define UI_FONT_BOLD_18 ui_font_bold_27
+#define UI_FONT_BOLD_20 ui_font_bold_30
+#define UI_FONT_BOLD_22 ui_font_bold_33
+#define UI_FONT_BOLD_24 ui_font_bold_36
+#define UI_FONT_BOLD_26 ui_font_bold_39
+#define UI_FONT_BOLD_28 ui_font_bold_42
+#define UI_FONT_BOLD_40 ui_font_bold_60
+#define UI_FONT_MEDIUM_16 ui_font_medium_24
+#define UI_FONT_FREQUENCY_MAIN ui_font_freq_187
+#define UI_FONT_FREQUENCY_SECOND ui_font_freq_101
+#else
+#define UI_FONT_BOLD_16 ui_font_bold_16
+#define UI_FONT_BOLD_18 ui_font_bold_18
+#define UI_FONT_BOLD_20 ui_font_bold_20
+#define UI_FONT_BOLD_22 ui_font_bold_22
+#define UI_FONT_BOLD_24 ui_font_bold_24
+#define UI_FONT_BOLD_26 ui_font_bold_26
+#define UI_FONT_BOLD_28 ui_font_bold_28
+#define UI_FONT_BOLD_40 ui_font_bold_40
+#define UI_FONT_MEDIUM_16 ui_font_medium_16
+#define UI_FONT_FREQUENCY_MAIN ui_font_freq_114
+#define UI_FONT_FREQUENCY_SECOND ui_font_freq_62
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+LV_FONT_DECLARE(UI_FONT_BOLD_16)
+LV_FONT_DECLARE(UI_FONT_BOLD_18)
+LV_FONT_DECLARE(UI_FONT_BOLD_20)
+LV_FONT_DECLARE(UI_FONT_BOLD_22)
+LV_FONT_DECLARE(UI_FONT_BOLD_24)
+LV_FONT_DECLARE(UI_FONT_BOLD_26)
+LV_FONT_DECLARE(UI_FONT_BOLD_28)
+LV_FONT_DECLARE(UI_FONT_BOLD_40)
+LV_FONT_DECLARE(UI_FONT_MEDIUM_16)
+LV_FONT_DECLARE(UI_FONT_FREQUENCY_MAIN)
+LV_FONT_DECLARE(UI_FONT_FREQUENCY_SECOND)
+#ifdef __cplusplus
+}
+#endif

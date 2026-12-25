@@ -25,6 +25,13 @@ set(P4_FONTS
 )
 list(APPEND SRC_UI_FONTS ${P4_FONTS})
 list(REMOVE_DUPLICATES SRC_UI_FONTS)
+# Fonts of the new UI: each board only gets its own sizes
+if(CONFIG_IDF_TARGET_ESP32P4)
+    file(GLOB SRC_THEME_FONTS "ui/theme/fonts/1280x720/*.c")
+else()
+    file(GLOB SRC_THEME_FONTS "ui/theme/fonts/800x480/*.c")
+endif()
+list(APPEND SRC_UI_FONTS ${SRC_THEME_FONTS})
 # Graphics subsystem (C++)
 file(GLOB_RECURSE SRC_GFX "gfx/*.cpp")
 # Radio subjects and state management (C++)
