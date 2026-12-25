@@ -30,7 +30,7 @@ void ShapeMask::reset(const Rect &bounds) {
     image_.data = pixels_.get();
 }
 
-// Adds (or removes) the part of every pixel that lies between the left and right side of a convex shape
+// Adds (or removes) the part of every pixel that lies between the left and right side of a shape
 template <typename SpanAt>
 void ShapeMask::add_rows(float top, float bottom, SpanAt span_at, int sign) {
     if (empty()) return;
@@ -65,8 +65,9 @@ void ShapeMask::add_rows(float top, float bottom, SpanAt span_at, int sign) {
                     covered += std::clamp(std::min<float>(lines[i].right, x + 1) - std::max<float>(lines[i].left, x), 0.0f, 1.0f);
                 }
             }
-            const int value = row[x] + sign * static_cast<int>(covered * 255 / kLinesPerRow + 0.5f);
-            row[x] = static_cast<uint8_t>(std::clamp(value, 0, 255));
+            const int part = static_cast<int>(covered * 255 / kLinesPerRow + 0.5f);
+            // Added shapes cover what is still free, like shapes painted over each other
+            row[x] = static_cast<uint8_t>(sign > 0 ? row[x] + part * (255 - row[x]) / 255 : std::max(0, row[x] - part));
         }
     }
 }

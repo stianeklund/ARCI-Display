@@ -9,7 +9,7 @@
 namespace ui {
 
 enum class TextSize : uint8_t { k16 = 16, k18 = 18, k20 = 20, k22 = 22, k24 = 24, k26 = 26, k28 = 28, k40 = 40 };
-enum class Weight : uint8_t { Bold, Medium };  // Medium exists only in size 16, for grey notes
+enum class Weight : uint8_t { Bold, Medium };  // Medium exists only in 16 and 18, for notes in the settings
 enum class DigitFont : uint8_t { Main, Second };
 
 inline constexpr float kCapitalHeight = 0.711f;  // Share of the text size
@@ -31,8 +31,5 @@ TextSize fitting_size(const char *text, float width, const TextSize *sizes, size
 
 // Copies text to out, cut and ended with "…" if it is wider than width
 void fit_text(const char *text, float width, TextSize size, char *out, size_t out_size);
-
-// Top of an LVGL label, in pixels, that puts the middle of its capitals at the logical position y
-int label_top_px(float y, TextSize size, Weight weight = Weight::Bold);
 
 }  // namespace ui

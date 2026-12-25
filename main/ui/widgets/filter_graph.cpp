@@ -1,0 +1,167 @@
+#include "widgets/filter_graph.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+namespace ui {
+namespace {
+constexpr TextSize kFigureSize = TextSize::k16;
+constexpr float kFigureY = 12;       // Below the shape
+constexpr float kFigureHeight = 14;
+constexpr float kFigureGap = 10;
+constexpr float kNotchTop = 1.7f;    // Half the width of the notch at the top, in notch widths
+constexpr float kNotchBottom = 0.5f;
+constexpr float kNotchMarkRise = 4;  // The amber line starts this much above the shape
+constexpr float kSideRoom = 16;      // For a notch at one of the ends
+constexpr TextStyle kFigureStyle = {.size = kFigureSize, .color = color::kValue, .align = Align::Center};
+}  // namespace
+
+void FilterGraph::create(lv_obj_t *parent, const Rect &shape) {
+    shape_ = shape;
+    const float top = shape.y - kNotchMarkRise;
+    create_part(parent, {shape.x - kSideRoom, top, shape.w + 2 * kSideRoom,
+                         shape.y + shape.h + kFigureY + kFigureHeight / 2 - top});
+}
+
+FilterGraph::Geometry FilterGraph::measure(const Values &v) const {
+    Geometry g;
+    const float scale = static_cast<float>(v.full_scale_hz);
+    const auto at = [&](int hz) { return shape_.x + std::clamp(hz / scale, 0.0f, 1.0f) * shape_.w; };
+    g.left = at(v.low_hz);
+    g.right = at(v.high_hz);
+    g.slope = std::min(shape_.h * 0.45f, std::max(2.0f, (v.high_hz - v.low_hz) * (shape_.w / scale) * 0.25f));
+
+    const float notch = at(v.notch_hz), width = (v.notch_wide ? 1.7f : 1.0f) * std::max(5.0f, shape_.w * 0.018f);
+    if (v.notch_hz > 0 && notch > g.left - width && notch < g.right + width) {
+        g.notch = notch;
+        g.notch_width = width;
+    }
+
+    std::snprintf(g.low.text.data(), g.low.text.size(), "%d", std::max(0, v.low_hz));
+    std::snprintf(g.high.text.data(), g.high.text.size(), "%d", v.high_hz);
+    const float low = text_width(g.low.text.data(), kFigureSize) / 2, high = text_width(g.high.text.data(), kFigureSize) / 2;
+    g.low.x = std::max(shape_.x + low, g.left + low * 0.4f);
+    g.high.x = std::min(shape_.x + shape_.w - high, g.right - high * 0.4f);
+    const float missing = (low + high + kFigureGap - (g.high.x - g.low.x)) / 2;
+    if (missing > 0) {
+        g.low.x -= missing;
+        g.high.x += missing;
+    }
+    return g;
+}
+
+void FilterGraph::set(const Values &values) {
+    if (values == values_) return;
+    const Values old_values = values_;
+    const Geometry old = geometry_;
+    values_ = values;
+    geometry_ = measure(values);
+    const Geometry &now = geometry_;
+
+    const bool left_moved = now.left != old.left || now.slope != old.slope;
+    const bool right_moved = now.right != old.right || now.slope != old.slope;
+    if (left_moved || right_moved || values.solid != old_values.solid) values.solid ? make_filled() : make_outline();
+    const bool notch_moved = now.notch != old.notch || now.notch_width != old.notch_width;
+    if (notch_moved) make_notch();
+
+    if (values.solid != old_values.solid || values.dimmed != old_values.dimmed) {
+        redraw();
+        return;
+    }
+    if (left_moved) redraw_edge(old.left, old.left + old.slope, now.left, now.left + now.slope);
+    if (right_moved) redraw_edge(old.right, old.right - old.slope, now.right, now.right - now.slope);
+    if (notch_moved || values.notch_marked != old_values.notch_marked) {
+        redraw_notch(old);
+        redraw_notch(now);
+    }
+    if (now.low != old.low) {
+        redraw_figure(old.low);
+        redraw_figure(now.low);
+    }
+    if (now.high != old.high) {
+        redraw_figure(old.high);
+        redraw_figure(now.high);
+    }
+}
+
+void FilterGraph::redraw_edge(float old_foot, float old_top, float foot, float top) {
+    const float left = std::min({old_foot, old_top, foot, top}) - 2, right = std::max({old_foot, old_top, foot, top}) + 2;
+    redraw({left, shape_.y - 2, right - left, shape_.h + 2});
+}
+
+void FilterGraph::redraw_notch(const Geometry &g) {
+    if (g.notch_width == 0) return;
+    const float half = g.notch_width * kNotchTop + 1;
+    redraw({g.notch - half, shape_.y - kNotchMarkRise, 2 * half, shape_.h + kNotchMarkRise});
+}
+
+void FilterGraph::redraw_figure(const Figure &figure) {
+    const float width = text_width(figure.text.data(), kFigureSize) + 2;
+    redraw({figure.x - width / 2, shape_.y + shape_.h + kFigureY - kFigureHeight / 2, width, kFigureHeight});
+}
+
+// Only the slopes are pictures. What is between them is a rectangle
+void FilterGraph::make_filled() {
+    const Geometry &g = geometry_;
+    const float bottom = shape_.y + shape_.h;
+    const Point corners[] = {{g.left, bottom}, {g.left + g.slope, shape_.y}, {g.right - g.slope, shape_.y}, {g.right, bottom}};
+    const bool narrow = g.right - g.left < 2 * g.slope + 4;  // The slopes would share pixels
+    left_.reset({g.left, shape_.y, narrow ? g.right - g.left : g.slope, shape_.h});
+    left_.add_polygon(corners, 4);
+    right_.reset({g.right - g.slope, shape_.y, narrow ? 0 : g.slope, narrow ? 0 : shape_.h});
+    right_.add_polygon(corners, 4);
+    top_.reset({});
+}
+
+// A line 2 wide along the slopes and the top, with sharp corners. Each slope is one shape with the top: no seam
+void FilterGraph::make_outline() {
+    const Geometry &g = geometry_;
+    const float bottom = shape_.y + shape_.h, y = shape_.y;
+    const float length = std::hypot(g.slope, shape_.h);
+    const float across = shape_.h / length, along = g.slope / length;  // From the middle of a slope to its side
+    const float corner = (length - g.slope) / shape_.h;
+    const float a = g.left + g.slope, b = g.right - g.slope;
+    const Point left[] = {{g.left - across, bottom - along}, {a - corner, y - 1}, {b, y - 1}, {b, y + 1}, {a + corner, y + 1}, {g.left + across, bottom + along}};
+    const Point right[] = {{g.right + across, bottom - along}, {b + corner, y - 1}, {a, y - 1}, {a, y + 1}, {b - corner, y + 1}, {g.right - across, bottom + along}};
+    left_.reset({g.left - 1, y - 1, g.slope + corner + 1, shape_.h + 2});
+    left_.add_polygon(left, 6);
+    right_.reset({b - corner, y - 1, g.slope + corner + 1, shape_.h + 2});
+    right_.add_polygon(right, 6);
+    const float from = (left_.area().x2 + 1) / kScale;
+    top_.reset({from, y - 1, right_.area().x1 / kScale - from, 2});
+    top_.add_polygon(left, 6);
+}
+
+void FilterGraph::make_notch() {
+    const Geometry &g = geometry_;
+    const float top = g.notch_width * kNotchTop, bottom = g.notch_width * kNotchBottom;
+    const float y = shape_.y - 1, end = shape_.y + shape_.h;
+    const Point corners[] = {{g.notch - top, y}, {g.notch + top, y}, {g.notch + bottom, end}, {g.notch - bottom, end}};
+    notch_.reset({g.notch - top, y, 2 * top, end - y});
+    notch_.add_polygon(corners, 4);
+}
+
+void FilterGraph::draw(Painter &painter) const {
+    const Geometry &g = geometry_;
+    const lv_color_t color = values_.dimmed ? color::kOff : color::kFilter;
+    painter.mask(left_, color);
+    painter.mask(right_, color);
+    if (!values_.solid) {
+        painter.mask(top_, color);
+    } else if (!right_.empty()) {
+        const float from = (left_.area().x2 + 1) / kScale, to = right_.area().x1 / kScale;
+        painter.rect({from, shape_.y, to - from, shape_.h}, color);
+    }
+    if (g.notch_width > 0) {
+        painter.mask(notch_, color::kPanel);
+        if (values_.notch_marked) {
+            painter.rect({g.notch - 1, shape_.y - kNotchMarkRise, 2, shape_.h + kNotchMarkRise}, color::kOn);
+        }
+    }
+    painter.rect({shape_.x, shape_.y + shape_.h, shape_.w, 2}, color::kIdle);
+    painter.text(g.low.text.data(), g.low.x, shape_.y + shape_.h + kFigureY, kFigureStyle);
+    painter.text(g.high.text.data(), g.high.x, shape_.y + shape_.h + kFigureY, kFigureStyle);
+}
+
+}  // namespace ui

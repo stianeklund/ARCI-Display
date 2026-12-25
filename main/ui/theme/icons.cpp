@@ -19,15 +19,15 @@ void make_icon(ShapeMask &mask, Icon icon, float x, float y, float size) {
     mask.reset({x, y, size, size});
     switch (icon) {
         case Icon::Gear:
-            mask.add_ring(at(12, 12), 6 * u, 3 * u);
+            mask.add_ring(at(12, 12), 5.9f * u, 3 * u);  // 6 in the mockup, but a browser draws rings a little smaller
             for (int i = 0; i < 8; i++) {
                 const float angle = i * std::numbers::pi_v<float> / 4, c = std::cos(angle), s = std::sin(angle);
-                mask.add_line(at(12 + c * 7, 12 + s * 7), at(12 + c * 11, 12 + s * 11), 3.4f * u);
+                mask.add_line(at(12 + c * 6, 12 + s * 6), at(12 + c * 11, 12 + s * 11), 3.4f * u);
             }
             break;
         case Icon::Lock:
             frame(5, 11, 14, 10, 3);
-            mask.add_arch(at(12, 11), 4.5f * u, 2.5f * u);
+            mask.add_arch(at(12, 11), 4.45f * u, 2.4f * u);  // 4.5 and 2.5, for the same reason
             break;
         case Icon::MainScreen:
             frame(2, 3, 20, 18);

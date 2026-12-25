@@ -29,10 +29,19 @@ const char *step_back(const char *start, const char *end) {
     return end;
 }
 
+// The length without a last character that is not complete. Antenna names can be cut there by their size in bytes.
+size_t whole_characters(const char *text, size_t length) {
+    if (length == 0) return 0;
+    const size_t present = text + length - step_back(text, text + length);
+    const auto first = static_cast<uint8_t>(text[length - present]);
+    const size_t needed = first >= 0xF0 ? 4 : first >= 0xE0 ? 3 : first >= 0xC0 ? 2 : 1;
+    return present < needed ? length - present : length;
+}
+
 }  // namespace
 
 const lv_font_t *font(TextSize size, Weight weight) {
-    if (weight == Weight::Medium) return &UI_FONT_MEDIUM_16;
+    if (weight == Weight::Medium) return size == TextSize::k18 ? &UI_FONT_MEDIUM_18 : &UI_FONT_MEDIUM_16;
     switch (size) {
         case TextSize::k16: return &UI_FONT_BOLD_16;
         case TextSize::k18: return &UI_FONT_BOLD_18;
@@ -99,21 +108,17 @@ TextSize fitting_size(const char *text, float width, const TextSize *sizes, size
 void fit_text(const char *text, float width, TextSize size, char *out, size_t out_size) {
     static constexpr char kEllipsis[] = "\xE2\x80\xA6";
     if (out_size < sizeof kEllipsis + 1) return;
-    size_t length = strnlen(text, out_size - sizeof kEllipsis);
+    const size_t copied = strnlen(text, out_size - sizeof kEllipsis);
+    const size_t length = whole_characters(text, copied);
     std::memcpy(out, text, length);
     out[length] = 0;
-    if (text[length] == 0 && text_width(out, size) <= width) return;
+    if (text[copied] == 0 && text_width(out, size) <= width) return;
     char *end = out + length;
     std::memcpy(end, kEllipsis, sizeof kEllipsis);
     while (text_width(out, size) > width && end > out) {
         end = out + (step_back(out, end) - out);
         std::memcpy(end, kEllipsis, sizeof kEllipsis);
     }
-}
-
-int label_top_px(float y, TextSize size, Weight weight) {
-    const lv_font_t *face = font(size, weight);
-    return px(y + static_cast<float>(size) * kCapitalHeight / 2) - (face->line_height - face->base_line);
 }
 
 }  // namespace ui

@@ -8,15 +8,20 @@
 
 namespace ui {
 
-struct Action {
-    void (*run)(void *context) = nullptr;
+// A function to call and the object it works on. Calling an empty one does nothing
+template <typename... Args>
+struct Callback {
+    void (*run)(void *context, Args... args) = nullptr;
     void *context = nullptr;
+    void operator()(Args... args) const {
+        if (run != nullptr) run(context, args...);
+    }
 };
+using Action = Callback<>;
 
 enum class Trigger : uint8_t {
     Press,    // At once. The normal choice
     Release,  // For keys that can transmit: sliding off cancels
-    Repeat,   // At once, and again while held
 };
 
 class Part {

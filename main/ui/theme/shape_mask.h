@@ -1,4 +1,4 @@
-// A small one-colour picture with smooth edges, made from convex shapes. Used for slopes, triangles and icons.
+// A small one-colour picture with smooth edges, made from simple shapes. Used for slopes, triangles and icons.
 // Making it costs time; drawing it is one image. Keep it as a member of the widget that shows it.
 #pragma once
 
@@ -20,7 +20,7 @@ public:
     // Clears the mask and places it on the screen. Memory is only taken when it must grow.
     void reset(const Rect &bounds);
 
-    void add_polygon(const Point *corners, size_t count);  // Convex, any direction
+    void add_polygon(const Point *corners, size_t count);  // One piece in every row. Any direction
     void add_line(Point from, Point to, float width);      // Square ends, like a canvas line
     void add_ring(Point centre, float radius, float width);
     void add_arch(Point centre, float radius, float width);  // The upper half of a ring
