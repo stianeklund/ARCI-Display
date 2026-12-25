@@ -230,10 +230,8 @@ esp_err_t screensaver_init(void) {
     g_screensaver.overlay_screen = NULL;
 
     // Create LVGL timer to check inactivity at 1 Hz
-    if (!lvgl_port_lock(100)) {
-        ESP_LOGE(TAG, "Failed to acquire LVGL lock for timer creation");
-        return ESP_FAIL;
-    }
+    // 0 = wait forever: the first screen is being drawn now, and that takes longer than any short wait
+    lvgl_port_lock(0);
 
     g_screensaver.check_timer = lv_timer_create(screensaver_check_cb, 1000, NULL);
     if (!g_screensaver.check_timer || !lv_timer_create(screensaver_request_cb, kRequestCheckMs, NULL)) {

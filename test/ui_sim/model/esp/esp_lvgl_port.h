@@ -3,5 +3,6 @@
 
 #include <cstdint>
 
-inline bool lvgl_port_lock(uint32_t) { return true; }
+inline bool g_drawing = false;  // As while a whole screen is drawn: a wait with a limit ends without the lock
+inline bool lvgl_port_lock(uint32_t timeout_ms) { return !g_drawing || timeout_ms == 0; }
 inline void lvgl_port_unlock() {}
