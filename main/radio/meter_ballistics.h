@@ -1,6 +1,7 @@
 // The movement of the meters: S on receive, power, ALC, COMP and SWR on transmit.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 namespace radio {
@@ -13,6 +14,8 @@ public:
     // Call tick() at this interval: the speeds of the bars are counted in ticks
     static constexpr uint32_t kTickMs = 33;
     static constexpr int kFullScale = 30;  // Dots
+    // All bars together. With one large meter more is too much to draw in one frame
+    static constexpr int kMostDotsInTick = 40;
 
     struct Options {
         bool smoothing = true;  // Of the S meter
@@ -63,11 +66,13 @@ private:
         float fraction() const { return static_cast<float>(level) / (256 * kFullScale); }
     };
 
+    void step_bars();
     void step_peak(int highest_power, uint32_t now_ms);
     void step_high_swr(int highest_swr, uint32_t now_ms);
 
     Options options_;
     Bar main_, alc_, compression_, swr_;  // main_ is S or power
+    size_t first_bar_ = 0;  // The one that waited
     int peak_ = 0;
     uint32_t peak_since_ = 0;
     uint32_t high_swr_at_ = 0;

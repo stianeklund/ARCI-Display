@@ -7,8 +7,8 @@ namespace ui {
 
 class GearKey final : public Part {
 public:
-    void create(lv_obj_t *parent, float x);
-    void move_to(float x);  // Left side of the gear
+    void create(lv_obj_t *parent, float x, float size);
+    void set_place(float x, float size);  // x is the left side of the gear
 
 private:
     void draw(Painter &painter) const override;

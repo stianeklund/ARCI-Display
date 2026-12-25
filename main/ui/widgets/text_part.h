@@ -12,13 +12,15 @@ public:
     // y is the centre of the capitals. max_width is the room the text has beside x
     void create(lv_obj_t *parent, float x, float y, float max_width, const TextStyle &style, const char *text = "");
     void set(const char *text);
+    void move_to(float y);
 
 private:
     void draw(Painter &painter) const override;
     float left_edge(float width) const;
+    Rect area() const;
 
     std::array<char, 24> text_ = {};
-    float x_ = 0, y_ = 0;
+    float x_ = 0, y_ = 0, max_width_ = 0;
     TextStyle style_;
 };
 

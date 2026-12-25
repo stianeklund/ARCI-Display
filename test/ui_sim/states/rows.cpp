@@ -60,6 +60,8 @@ const Scene kScenes[] = {
 
 // States that look like another one here
 constexpr const char *kSame[][2] = {
+    {"Turn_notch", "Set_notch"},
+    {"Outline_filter_with_notch", "Set_notch"},
     {"Turn_CW_speed", "CW_with_RIT"},
     {"Turn_RIT", "CW_with_RIT"},
     {"PROC_level_on_transmit", "Transmit_with_PROC"},

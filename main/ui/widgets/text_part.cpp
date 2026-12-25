@@ -18,13 +18,24 @@ float TextPart::left_edge(float width) const {
     return x_;
 }
 
+Rect TextPart::area() const {
+    const float height = static_cast<float>(style_.size) * kLineHeight;
+    return {left_edge(max_width_) - kMargin, y_ - height / 2, max_width_ + 2 * kMargin, height};
+}
+
 void TextPart::create(lv_obj_t *parent, float x, float y, float max_width, const TextStyle &style, const char *text) {
     x_ = x;
     y_ = y;
+    max_width_ = max_width;
     style_ = style;
     strncpy(text_.data(), text, text_.size() - 1);
-    const float height = static_cast<float>(style.size) * kLineHeight;
-    create_part(parent, {left_edge(max_width) - kMargin, y - height / 2, max_width + 2 * kMargin, height});
+    create_part(parent, area());
+}
+
+void TextPart::move_to(float y) {
+    if (y == y_) return;
+    y_ = y;
+    place(obj(), area());
 }
 
 void TextPart::set(const char *text) {

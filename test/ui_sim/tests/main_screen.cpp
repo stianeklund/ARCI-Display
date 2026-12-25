@@ -8,12 +8,15 @@
 #include <vector>
 
 #include "main_screen/layout.h"
+#include "main_screen/top_layout.h"
 #include "screen.h"
 #include "states.h"
 
 namespace {
 
 using namespace ui;
+
+constexpr float kHigher = main_layout::kTopPanelHeight - 140;  // Than the panel of the design
 
 int failures = 0;
 std::vector<lv_area_t> invalidated;
@@ -110,10 +113,22 @@ std::vector<Hit> hits_of_design(const char *state) {
         int column = 0;
         while (column < main_layout::kColumns - 1 && hit.x + hit.w / 2 > main_layout::column_x(column + 1)) column++;
         hit.action = name;
+        if (hit.y > 60 && hit.y < 300) hit.y += kHigher;  // Function words and frequency move with the panel
         if (hit.y == main_layout::kWordsTouchY) hit.action = "word " + std::to_string(column);
         if (hit.y == main_layout::kBottomTouchY) hit.action = "field " + std::to_string(column < 5 ? column : column - 2);
         if (hit.y == main_layout::kBottomRowY + 3) hit.action = "option " + std::to_string(options++);
         if (hit.action == "frequency: bands") hit.action = "bands";
+        // The filter and the gear have other places than in the design. They must not become smaller
+        namespace half = top_layout::half;
+        const bool large = with_large_meter(state);
+        if (hit.action == "filter") {
+            const float width = (large ? half::kFilterWidth : top_layout::kFilterWidth) + 16;
+            check(width >= hit.w, state, "the filter has less room for the finger");
+            hit.x = (large ? half::kRightX : top_layout::kFilterX) - 8;
+            hit.w = width;
+            hit.h += kHigher;
+        }
+        if (hit.action == "settings" && hit.x < kWidth / 2) hit.x = half::kGearX - 11;
         hits.push_back(hit);
     }
     // Not in the design: until the antenna strip exists, a touch on ANT changes ANT 1 and 2

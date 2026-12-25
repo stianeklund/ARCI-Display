@@ -1,14 +1,15 @@
 # PC simulator for the new UI
 
 Compiles the real UI code of the firmware (`main/ui/theme`, `widgets`, `main_screen`, `settings`) for the PC, draws it with
-the same LVGL and draw buffer size as the boards, and compares every state with the design. No window and no hardware.
+the same LVGL and draw buffer size as the boards, and compares every state with pictures. No window and no hardware.
 
 Needs clang, cmake, ninja, and Python with `pip install pillow numpy`. Build outside the project folder:
 
     cmake -G Ninja -S test/ui_sim -B <build> -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
     ninja -C <build>
     python test/ui_sim/compare.py <build>                                       # everything
-    python test/ui_sim/compare.py <build> SSB_receive --only 16,10,340,86       # one part, in logical units
+    python test/ui_sim/compare.py <build> SSB_receive --only 16,380,340,60      # one part, in logical units
+    python test/ui_sim/compare.py <build> --approve Large_SSB_receive           # save ours as approved, without names: all
 
 The other programs check what is drawn again after a change, touch, and the fonts:
 
@@ -16,6 +17,14 @@ The other programs check what is drawn again after a change, touch, and the font
 
 `<build>/pictures/<state>_<size>_compare.png` shows ours, the design and the differences below each other:
 red is wrong, yellow is a difference inside a word.
+
+There are two sets of pictures, because the top panel and the place of the frequencies are no longer those of the mockup:
+
+- `reference/` is the mockup. The settings, and the main screen from y 368 down (bottom row, key names, strips), must equal
+  it. Above that it only decides which texts and touch areas exist.
+- `approved/` is our own top panel and frequencies, y 0 to 368, with a list of the touch areas.
+  Every pixel must be the same; `<build>/pictures/<state>_<size>_approved.png` shows a difference. After a change that is
+  wanted, look at the new pictures, then save them with `--approve`.
 
 | Path | Content |
 |---|---|
@@ -26,6 +35,7 @@ red is wrong, yellow is a difference inside a word.
 | `tests/*_updates.cpp` | Counts the pixels and areas of small changes, compares each result with a complete redraw, and tries the touch areas |
 | `tests/main_screen.cpp` | The whole main screen: every state after every other one, equal data, short messages, and taps all over it |
 | `tests/strip.cpp` | The strip, with three meters and with one large meter: what opening, changing and closing draw, the 400 ms without touch, and that TUNE only answers to a finger put down and lifted on it |
+| `tests/meter_dots.cpp` | Every meter of both arrangements with 0 to 30 dots: the segments that are lit and their colour, and the room between the figures of the scales |
 | `tests/settings_touch.cpp` | The same for the settings pages: every key, holding, sliding |
 | `model/` | `RadioModel`, the state of the radio behind the screens: transmissions, lost link, memory channels, turned values. The parser and the sending of commands are replaced, `esp/` holds small stand-ins for ESP-IDF headers |
 | `model/main_view.cpp` | The main screen on top of that, with the real screensaver: messages of the radio in, touches out as CAT commands. Each result must be the same picture as its state in `states/`, which is saved as `main_view_*.png` |
@@ -34,4 +44,5 @@ red is wrong, yellow is a difference inside a word.
 | `model/settings_view.cpp` | The settings from the gear to CLOSE, with the real settings, subjects, macros, screensaver and main screen: every row, touches that wake a dark display, values of the radio, a lost link, transmitting, macros, memory after opening 50 times. `made_up_device.cpp` plays the radio, ARCI, the antenna switch and the board. Saves `settings_view_*.png` |
 | `sim/` | Display in memory, simulated time and finger, counters for drawing work |
 | `reference/` | The design, from the mockup with `import_reference.py` |
+| `approved/` | Our own pictures of the main screen, saved with `compare.py --approve` |
 | `config/sdkconfig.h` | The LVGL options of the firmware. The LVGL version must be the one in `dependencies.lock` |

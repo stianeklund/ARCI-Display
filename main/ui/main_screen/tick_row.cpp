@@ -5,8 +5,8 @@
 
 namespace ui {
 namespace {
-constexpr TextStyle kStyle = {.size = TextSize::k16, .color = color::kIdle, .align = Align::Center};
-constexpr float kLineHeight = 16;
+constexpr TextStyle kStyle = {.size = TextSize::k20, .color = color::kIdle, .align = Align::Center};
+constexpr float kLineHeight = 18;
 }  // namespace
 
 void TickRow::create(lv_obj_t *parent, float x, float y, float width, float track_x, float track_width) {

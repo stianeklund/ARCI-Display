@@ -40,7 +40,9 @@ constexpr float kLockTextX = kMessageX + 31;
 constexpr char kLockText[] = "LOCK";
 
 constexpr float kTouchY = kWordsTouchY + kWordsTouchHeight;
-constexpr Rect kTouch = {kLeft, kTouchY, kWidth - 2 * kLeft, kMainY + kMainHeight + 10 - kTouchY};
+constexpr float kTouchBelow = 24;  // Makes the area as high as in the mockup, although the panel is higher
+constexpr Rect kTouch = {kLeft, kTouchY, kWidth - 2 * kLeft, kMainY + kMainHeight + kTouchBelow - kTouchY};
+static_assert(kTouchBelow <= kLineGap);  // The second frequency does not answer
 
 constexpr TextStyle kNameStyle = {TextSize::k40, color::kIdle, Align::Right};
 constexpr TextStyle kMessageStyle = {TextSize::k20, color::kOn};

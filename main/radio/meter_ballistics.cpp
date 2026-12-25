@@ -1,6 +1,8 @@
 #include "meter_ballistics.h"
 
 #include <algorithm>
+#include <cstdlib>
+#include <iterator>
 
 namespace radio {
 namespace {
@@ -66,21 +68,47 @@ void MeterBallistics::sample(Reading reading, int dots) {
 }
 
 void MeterBallistics::tick(uint32_t now_ms) {
-    constexpr Speed kAtOnce = {256, 256};
-    constexpr Speed kSignal = {128, 32};
-    constexpr Speed kProcessor = {256, 23};  // Falls a quarter of the distance in three ticks
-
     const int highest_power = main_.highest, highest_swr = swr_.highest;
     if (peak_ == main_.dots()) peak_since_ = now_ms;  // The hold starts when the bar leaves the mark
-    main_.step(options_.smoothing && !transmit_ ? kSignal : kAtOnce);
-    alc_.step(kProcessor);
-    compression_.step(kProcessor);
-    swr_.step(kAtOnce);
+    step_bars();
     step_peak(highest_power, now_ms);
     step_high_swr(highest_swr, now_ms);
 
     idle_ = main_.resting() && alc_.resting() && compression_.resting() && swr_.resting() &&
             (!options_.peak_hold || peak_ == main_.dots()) && !high_swr_;
+}
+
+// A bar that would pass the limit waits, and is the first one in the next tick
+void MeterBallistics::step_bars() {
+    constexpr Speed kAtOnce = {256, 256};
+    constexpr Speed kSignal = {128, 32};
+    constexpr Speed kProcessor = {256, 23};  // Falls a quarter of the distance in three ticks
+    const struct {
+        Bar &bar;
+        Speed speed;
+    } bars[] = {{main_, options_.smoothing && !transmit_ ? kSignal : kAtOnce},
+                {alc_, kProcessor},
+                {compression_, kProcessor},
+                {swr_, kAtOnce}};
+
+    const size_t first = first_bar_;
+    first_bar_ = 0;
+    bool waiting = false;
+    int moved = 0;
+    for (size_t i = 0; i < std::size(bars); i++) {
+        const size_t index = (first + i) % std::size(bars);
+        const auto &[bar, speed] = bars[index];
+        Bar next = bar;
+        next.step(speed);
+        const int distance = std::abs(next.dots() - bar.dots());
+        if (moved + distance <= kMostDotsInTick) {
+            bar = next;
+            moved += distance;
+        } else if (!waiting) {
+            waiting = true;
+            first_bar_ = index;
+        }
+    }
 }
 
 void MeterBallistics::step_peak(int highest_power, uint32_t now_ms) {

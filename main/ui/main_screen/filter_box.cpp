@@ -2,14 +2,14 @@
 
 #include <cstdio>
 
-#include "main_screen/layout.h"
+#include "main_screen/top_layout.h"
 #include "theme/icons.h"
 
 namespace ui {
 namespace {
 using main_layout::kFirstLineY;
 
-constexpr float kTouchMargin = 8, kTouchHeight = 96;
+constexpr float kTouchMargin = 8, kTouchHeight = top_layout::kRuleY - 2;
 constexpr TextSize kSize = TextSize::k20;
 constexpr float kLineHeight = 24;
 

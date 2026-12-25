@@ -16,14 +16,14 @@ constexpr Rect turned_line(MetersAtTop meters) {
 void TopPanel::create(lv_obj_t *parent, const Actions &actions) {
     open_filter_ = actions.open_filter;
     lv_obj_t *panel = create_panel(parent, {0, 0, kWidth, kTopPanelHeight}, color::kPanel);
-    clock_when_off_.create(panel, kMargin, kFirstLineY, kClockWidth, {.size = TextSize::k24, .color = color::kIdle});
+    clock_when_off_.create(panel, kMargin, kFirstLineY, kClockWidth, {.size = kClockSize, .color = color::kIdle});
 
     powered_ = create_panel(panel, {0, 0, kWidth, kRuleY + 2}, color::kPanel);
-    create_panel(powered_, {kMargin, kRuleY, kWidth - 2 * kMargin, 1}, color::kLine);
+    create_panel(powered_, {kMargin, kRuleY, kRightEdge - kMargin, 1}, color::kLine);
     turned_line_ = create_panel(powered_, turned_line(MetersAtTop::Three), color::kOn);
     values_ = create_panel(powered_, {0, 0, kWidth, kRuleY - 1}, color::kPanel);
 
-    gear_.create(panel, kGearX);
+    gear_.create(panel, kGearX, kGearSize);
     gear_.set_action(Trigger::Press, actions.open_settings);
     set({});
 }
@@ -50,7 +50,11 @@ void TopPanel::set(const TopPanelData &data) {
     lv_obj_set_hidden(powered_, off);
     lv_obj_set_hidden(turned_line_, data.radio == RadioState::NoLink || data.turned == nullptr);
     lv_obj_set_clickable(gear_.obj(), off || !data.strip_open);
-    gear_.move_to(!off && data.meters_at_top == MetersAtTop::OneLarge ? half::kGearX : kGearX);
+    if (!off && data.meters_at_top == MetersAtTop::OneLarge) {
+        gear_.set_place(half::kGearX, half::kGearSize);
+    } else {
+        gear_.set_place(kGearX, kGearSize);
+    }
     clock_when_off_.set(data.clock);
     if (off) return;
     if (auto *large = std::get_if<LargeMeterTop>(&arrangement_)) large->set(data);

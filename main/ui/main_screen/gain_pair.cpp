@@ -1,16 +1,18 @@
 #include "main_screen/gain_pair.h"
 
+#include "main_screen/top_layout.h"
+
 namespace ui {
 namespace {
-constexpr float kNameWidth = 32, kMarkerWidth = 6, kThickness = 4;
-constexpr TextStyle kNameStyle = {.size = TextSize::k18, .color = color::kIdle};
-constexpr TextStyle kMuteStyle = {.size = TextSize::k18, .color = color::kOn, .align = Align::Right};
+constexpr float kNameWidth = 32, kMarkerWidth = 6, kMarkerHeight = 22, kThickness = 6;
+constexpr TextStyle kNameStyle = {.size = top_layout::kNameSize, .color = color::kIdle};
+constexpr TextStyle kMuteStyle = {.size = top_layout::kNameSize, .color = color::kOn, .align = Align::Right};
 }  // namespace
 
 void GainPair::Gain::create(lv_obj_t *parent, const char *text, float y, const Place &place) {
     name.create(parent, place.x, y, kNameWidth - 6, kNameStyle, text);
     track.create(parent, place.x + kNameWidth, y, place.width - kNameWidth - kMarkerWidth / 2,
-                 {kThickness, place.marker_height, kMarkerWidth, color::kValue});
+                 {kThickness, kMarkerHeight, kMarkerWidth, color::kValue});
 }
 
 void GainPair::create(lv_obj_t *parent, const Place &place) {

@@ -6,12 +6,12 @@
 
 namespace ui {
 namespace {
-constexpr TextSize kFigureSize = TextSize::k16;
-constexpr float kFigureY = 12;       // Below the shape
-constexpr float kFigureHeight = 14;
+constexpr TextSize kFigureSize = TextSize::k20;
+constexpr float kFigureHeight = 18;
 constexpr float kFigureGap = 10;
 constexpr float kNotchTop = 1.7f;    // Half the width of the notch at the top, in notch widths
 constexpr float kNotchBottom = 0.5f;
+constexpr float kNotchShare = 1 / 3.0f;  // The most of the filter it may take, so that both sides of a narrow one stay
 constexpr float kNotchMarkRise = 4;  // The amber line starts this much above the shape
 constexpr float kSideRoom = 16;      // For a notch at one of the ends
 constexpr TextStyle kFigureStyle = {.size = kFigureSize, .color = color::kValue, .align = Align::Center};
@@ -40,7 +40,7 @@ FilterGraph::Geometry FilterGraph::measure(const Values &v) const {
     const float notch = at(v.notch_hz), width = (v.notch_wide ? 1.7f : 1.0f) * std::max(5.0f, shape_.w * 0.018f);
     if (v.notch_hz > 0 && notch > g.left - width && notch < g.right + width) {
         g.notch = notch;
-        g.notch_width = width;
+        g.notch_width = std::clamp((g.right - g.left) * kNotchShare / (2 * kNotchTop), 0.5f, width);
     }
 
     std::snprintf(g.low.text.data(), g.low.text.size(), "%d", std::max(0, v.low_hz));
@@ -52,6 +52,10 @@ FilterGraph::Geometry FilterGraph::measure(const Values &v) const {
     if (missing > 0) {
         g.low.x -= missing;
         g.high.x += missing;
+        // A narrow filter near an end: both figures move back inside
+        const float inside = std::max(0.0f, shape_.x + low - g.low.x) - std::max(0.0f, g.high.x + high - shape_.x - shape_.w);
+        g.low.x += inside;
+        g.high.x += inside;
     }
     return g;
 }
@@ -94,7 +98,7 @@ void FilterGraph::set(const Values &values) {
 
 void FilterGraph::redraw_edge(float old_foot, float old_top, float foot, float top) {
     const float left = std::min({old_foot, old_top, foot, top}) - 2, right = std::max({old_foot, old_top, foot, top}) + 2;
-    redraw({left, shape_.y - 2, right - left, shape_.h + 2});
+    redraw({left, shape_.y - 2, right - left, shape_.h + 3});  // The outline ends 1 below the shape
 }
 
 void FilterGraph::redraw_notch(const Geometry &g) {

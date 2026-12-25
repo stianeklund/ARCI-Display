@@ -7,7 +7,7 @@ namespace {
 using namespace top_layout;
 
 constexpr float kConnectedX = kFilterX - 16;  // A notch at the end of the filter needs this room
-constexpr float kClockX = kRightX + 64;
+constexpr float kShapeY = kLowerFiguresY - FilterGraph::kFigureY - kFilterHeight;  // It stands on the line of the SWR bar
 
 MeterBlock::Mode meter_mode(const TopPanelData &data) {
     using Mode = MeterBlock::Mode;
@@ -20,9 +20,9 @@ void ThreeMetersTop::create(lv_obj_t *parent, const Action &open_filter) {
     meters_.create(parent);
 
     connected_ = create_panel(parent, {kConnectedX, 0, kWidth - kConnectedX, kRuleY - 1}, color::kPanel);
-    filter_.create(connected_, {.x = kFilterX, .width = kFilterWidth, .shape_y = 44, .shape_height = 34});
+    filter_.create(connected_, {.x = kFilterX, .width = kFilterWidth, .shape_y = kShapeY, .shape_height = kFilterHeight});
     filter_.set_action(Trigger::Press, open_filter);
-    clock_.create(connected_, kClockX, main_layout::kFirstLineY, kClockWidth, {.size = TextSize::k24});
+    clock_.create(connected_, kClockX, main_layout::kFirstLineY, kClockWidth, {.size = kClockSize});
     levels_.create(connected_);
 
     mark_.create(parent, kRightX);

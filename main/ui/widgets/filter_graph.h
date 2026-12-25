@@ -20,6 +20,8 @@ public:
         bool operator==(const Values &) const = default;
     };
 
+    static constexpr float kFigureY = kWide ? 40 / 3.0f : 13;  // Centre of the figures below the shape
+
     // The area of the shape. The base line and the figures come below it
     void create(lv_obj_t *parent, const Rect &shape);
     void set(const Values &values);
