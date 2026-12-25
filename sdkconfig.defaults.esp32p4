@@ -2,7 +2,11 @@
 
 CONFIG_IDF_TARGET="esp32p4"
 
-# CPU frequency: 360MHz (P4 max)
+# Chip revision 1.x, as on the Waveshare ESP32-P4-WIFI6. One build cannot serve both 1.x and 3.x chips.
+CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
+CONFIG_ESP32P4_REV_MIN_100=y
+
+# CPU frequency: 360MHz (the highest on chip revision 1.x)
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_360=y
 
 # SPIRAM: 32MB PSRAM on Guition board
