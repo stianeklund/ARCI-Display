@@ -4,7 +4,7 @@ namespace radio {
 namespace {
 
 constexpr uint32_t kLowestHz = 30'000;
-constexpr uint32_t kHighestHz = 300'000'000;
+constexpr uint32_t kHighestHz = 999'999'999;  // With a transverter. The screens have room for nine digits
 constexpr int kLastChannel = 999;
 
 void take_frequency(uint32_t &known, uint32_t hz) {

@@ -64,7 +64,7 @@ bool RadioModel::follow(lv_subject_t &subject) {
 
 esp_err_t RadioModel::start() {
     if (meter_timer_) return ESP_OK;
-    link_ = radio::LinkMonitor(kLinkLostMs, lv_tick_get());
+    link_ = radio::LinkMonitor(lv_tick_get());
     for (lv_subject_t &part : parts_) lv_subject_init_pointer(&part, this);
     return create_timers() && observe_radio() ? ESP_OK : ESP_ERR_NO_MEM;
 }
@@ -82,6 +82,11 @@ bool RadioModel::observe_radio() {
            follow<&RadioModel::on_mode>(radio_mode_subject) &&
            follow<&RadioModel::on_if_mode>(radio_if_data_subject) &&
            follow<&RadioModel::on_data_mode>(radio_data_mode_subject) &&
+           follow<&RadioModel::on_transverter>(radio_transverter_state_subject) &&
+           follow<&RadioModel::on_transverter>(radio_transverter_enabled_subject) &&
+           follow<&RadioModel::on_notch>(radio_notch_subject) &&
+           follow<&RadioModel::on_af_gain>(radio_af_gain_subject) &&
+           follow<&RadioModel::on_rf_gain>(radio_rf_gain_subject) &&
            follow<&RadioModel::on_options>(radio_smeter_averaging_subject) &&
            follow<&RadioModel::on_options>(radio_peak_hold_enabled_subject) &&
            follow<&RadioModel::on_options>(radio_peak_hold_duration_subject) &&
@@ -139,6 +144,14 @@ void RadioModel::on_if_mode() {
 }
 
 void RadioModel::on_data_mode() { ask_for_mode(); }
+
+// The offset is added to a frequency when it arrives, so the ones received before are no longer right
+void RadioModel::on_transverter() { cat_request_transverter_display_refresh(); }
+
+void RadioModel::on_notch() {
+    const int notch = lv_subject_get_int(&radio_notch_subject);
+    if (notch == NOTCH_MANUAL_NORMAL || notch == NOTCH_MANUAL_WIDE) ask("BP;");
+}
 
 void RadioModel::on_options() {
     meters_.set_options({.smoothing = lv_subject_get_int(&radio_smeter_averaging_subject) != 0,
@@ -207,7 +220,7 @@ void RadioModel::show_vfo() {
 }
 
 void RadioModel::ask_for_mode() {
-    const bool data = lv_subject_get_int(&radio_data_mode_subject) != 0;
+    const bool data = lv_subject_get_int(&radio_data_mode_subject) > 0;
     for (const char *command : mode_queries_.update(cat_mode_, data)) ask(command);
 }
 
@@ -227,6 +240,8 @@ void RadioModel::check_link() {
         link_.power(report == CatPowerReport::On, now);
     }
     link_.tick(now);
+    // ARCI answers this one itself: also with the radio off, in transmit, and with its updates switched off
+    if (link_.take_question(now)) ask("UIDE;");
 
     const State after = link_.state();
     if (after == before) return;
@@ -240,6 +255,17 @@ void RadioModel::check_link() {
 }
 
 // ---- The value being turned
+
+// ARCI does not say that these are being turned
+void RadioModel::on_af_gain() {
+    adjust_.af_gain(lv_subject_get_int(&radio_af_gain_subject), lv_tick_get());
+    show_turned_value();
+}
+
+void RadioModel::on_rf_gain() {
+    adjust_.rf_gain(lv_subject_get_int(&radio_rf_gain_subject), lv_tick_get());
+    show_turned_value();
+}
 
 void RadioModel::on_console_tick() {
     const uint32_t now = lv_tick_get();

@@ -28,15 +28,16 @@ static lv_obj_tree_walk_res_t print_touch(lv_obj_t *obj, void *) {
 int main(int argc, char **argv) {
     if (argc < 3) return 2;
     start_display();
-    lv_obj_t *screen = ui::create_screen();
-    lv_screen_load(screen);
+    static ui::MainScreen main_screen;
+    lv_obj_t *screen = nullptr;
     if (std::strncmp(argv[1], "Settings", 8) == 0) {
+        screen = ui::create_screen();
         show_settings(screen, argv[1]);
     } else {
-        show_top_panel(screen, argv[1]);
-        show_field(screen, argv[1]);
-        show_rows(screen, argv[1]);
+        screen = main_screen.create({});
+        show_main_screen(main_screen, argv[1]);
     }
+    lv_screen_load(screen);
     const double us = sim_refresh_us();
     lv_obj_tree_walk(screen, print_touch, nullptr);
     for (const sim_letter_t &letter : std::span(sim_letters, sim_letter_count)) {

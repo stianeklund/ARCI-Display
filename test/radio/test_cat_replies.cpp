@@ -146,6 +146,35 @@ void test_reads_changes_made_on_the_pc() {
     for (const char *text : {"MXD", "MXD0", "MXD00", "MXD51", "MXD071"}) expect_not_valid(text);
 }
 
+void expect_switch(std::optional<bool> (*parse_text)(std::string_view), std::string_view off, std::string_view on) {
+    for (const std::string end : {"", ";"}) {
+        const std::optional<bool> is_off = parse_text(std::string(off) + end);
+        const std::optional<bool> is_on = parse_text(std::string(on) + end);
+        TEST_ASSERT_TRUE(is_off.has_value() && !*is_off);
+        TEST_ASSERT_TRUE(is_on.has_value() && *is_on);
+    }
+}
+
+void test_reads_lock_fine_step_and_transverter() {
+    expect_switch(radio::parse_lock, "LK00", "LK10");
+    expect_switch(radio::parse_fine_step, "FS0", "FS1");
+    expect_switch(radio::parse_transverter_enabled, "UIXD0", "UIXD1");
+}
+
+void test_refuses_bad_lock() {
+    for (const char *text : {"", ";", "0", "LK", "LK;", "LK0", "LK1", "LK11", "LK20", "LK100", "LK10;;", "LK10x", "FS10"}) {
+        TEST_ASSERT_FALSE_MESSAGE(radio::parse_lock(text).has_value(), text);
+    }
+}
+
+// The question itself says nothing about the state
+void test_refuses_bad_fine_step_and_transverter() {
+    for (const char *text : {"", "FS", "FS;", "FS2", "FS01", "FS10", "FS1;;", "UIXD", "UIXD;", "UIXD2", "UIXD-1", "UIXD10"}) {
+        TEST_ASSERT_FALSE_MESSAGE(radio::parse_fine_step(text).has_value(), text);
+        TEST_ASSERT_FALSE_MESSAGE(radio::parse_transverter_enabled(text).has_value(), text);
+    }
+}
+
 }  // namespace
 
 void setUp() {}
@@ -166,5 +195,8 @@ int main() {
     RUN_TEST(test_fm_mic_gain_is_shown_one_higher_than_the_radio_counts);
     RUN_TEST(test_refuses_bad_fm_mic_gain);
     RUN_TEST(test_reads_changes_made_on_the_pc);
+    RUN_TEST(test_reads_lock_fine_step_and_transverter);
+    RUN_TEST(test_refuses_bad_lock);
+    RUN_TEST(test_refuses_bad_fine_step_and_transverter);
     return UNITY_END();
 }

@@ -19,7 +19,13 @@ void LinkMonitor::power(bool on, uint32_t now_ms) {
 }
 
 void LinkMonitor::tick(uint32_t now_ms) {
-    if (now_ms - last_message_ms_ > lost_after_ms_) state_ = State::Lost;
+    if (now_ms - last_message_ms_ > kLostAfterMs) state_ = State::Lost;
+}
+
+bool LinkMonitor::take_question(uint32_t now_ms) {
+    if (now_ms - last_message_ms_ < kAskAfterMs || now_ms - last_question_ms_ < kAskAfterMs) return false;
+    last_question_ms_ = now_ms;
+    return true;
 }
 
 }  // namespace radio

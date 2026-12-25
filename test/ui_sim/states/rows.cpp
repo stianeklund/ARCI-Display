@@ -1,8 +1,5 @@
 #include <cstring>
 
-#include "main_screen/bottom_row.h"
-#include "main_screen/function_row.h"
-#include "main_screen/key_names.h"
 #include "states.h"
 
 namespace {
@@ -43,6 +40,8 @@ const Scene kScenes[] = {
     {.name = "Everything_on", .vox = On, .xvtr = On, .proc = Blocked, .attenuator = On, .notch = On, .notch_text = "A.NOTCH",
      .nr_text = "NR2", .nb_text = "NB3", .mode = "FSK-R", .band = "6 m", .antenna = "Fan Dipole", .data_available = false,
      .rit = true, .xit = true, .split = "+10.0", .offset = "\u22121.23"},
+    {.name = "FM_receive", .notch = Blocked, .mode = "FM"},
+    {.name = "FSK_receive", .proc = Blocked, .mode = "FSK", .data_available = false},
     {.name = "Link_lost", .radio = RadioState::NoLink},
     {.name = "Radio_off", .radio = RadioState::Off},
     {.name = "Memory_channel", .notch = Blocked, .mode = "FM", .band = "6 m", .antenna = "Fan Dipole"},
@@ -58,6 +57,8 @@ constexpr const char *kSame[][2] = {
     {"Turn_RIT", "CW_with_RIT"},
     {"PROC_level_on_transmit", "Transmit_with_PROC"},
     {"Turn_RF_power_at_high_SWR", "High_SWR"},
+    {"Refused_on_air", "SSB_transmit"},
+    {"Refused_without_link", "Link_lost"},
 };
 
 const Scene &find_scene(const char *name) {
@@ -72,38 +73,36 @@ const Scene &find_scene(const char *name) {
 
 }  // namespace
 
-void show_rows(lv_obj_t *screen, const char *state) {
-    static ui::FunctionRow functions;
-    static ui::BottomRow bottom;
-    static ui::KeyNames key_names;
+ui::FunctionRowValues function_row_state(const char *state) {
     const Scene &s = find_scene(state);
+    return {.words = {{{s.vox, s.vox_text},
+                       {s.xvtr},
+                       {s.tuner},
+                       {s.proc, s.proc_text},
+                       {s.preamp},
+                       {s.attenuator},
+                       {s.notch, s.notch_text},
+                       {s.nr, s.nr_text},
+                       {s.nb, s.nb_text}}},
+            .radio = s.radio};
+}
 
-    functions.create(screen, {[](void *, FunctionKey) {}, nullptr});
-    bottom.create(screen, {[](void *, ui::BottomKey) {}, nullptr});
-    key_names.create(screen);
+ui::BottomRowValues bottom_row_state(const char *state) {
+    const Scene &s = find_scene(state);
+    return {.radio = s.radio,
+            .mode = s.mode,
+            .band = s.band,
+            .agc = s.agc,
+            .antenna = s.antenna,
+            .data_available = s.data_available,
+            .data = s.data,
+            .split = s.split != nullptr,
+            .rit = s.rit,
+            .xit = s.xit,
+            .split_offset = s.split != nullptr ? s.split : "",
+            .offset = s.offset};
+}
 
-    functions.show({.words = {{{s.vox, s.vox_text},
-                               {s.xvtr},
-                               {s.tuner},
-                               {s.proc, s.proc_text},
-                               {s.preamp},
-                               {s.attenuator},
-                               {s.notch, s.notch_text},
-                               {s.nr, s.nr_text},
-                               {s.nb, s.nb_text}}},
-                    .radio = s.radio});
-    bottom.show({.radio = s.radio,
-                 .mode = s.mode,
-                 .band = s.band,
-                 .agc = s.agc,
-                 .antenna = s.antenna,
-                 .data_available = s.data_available,
-                 .data = s.data,
-                 .split = s.split != nullptr,
-                 .rit = s.rit,
-                 .xit = s.xit,
-                 .split_offset = s.split != nullptr ? s.split : "",
-                 .offset = s.offset});
-    key_names.show({.names = {"20M FT8", "10M FT8", "30M CW", "CQ CALL", "TNX 73", nullptr},
-                    .radio = s.radio});
+ui::KeyNamesValues key_names_state(const char *state) {
+    return {.names = {"20M FT8", "10M FT8", "30M CW", "CQ CALL", "TNX 73", nullptr}, .radio = find_scene(state).radio};
 }

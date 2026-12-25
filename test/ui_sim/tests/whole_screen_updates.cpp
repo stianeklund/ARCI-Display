@@ -2,11 +2,7 @@
 // so this checks that there are enough (LV_INV_BUF_SIZE).
 #include <cstdio>
 
-#include "main_screen/bottom_row.h"
-#include "main_screen/field.h"
-#include "main_screen/function_row.h"
-#include "main_screen/key_names.h"
-#include "main_screen/top_panel.h"
+#include "main_screen/main_screen.h"
 #include "screen.h"
 
 namespace {
@@ -24,29 +20,13 @@ struct Data {
     void radio(RadioState state) { top.radio = field.radio = functions.radio = bottom.radio = names.radio = state; }
 };
 
-struct MainScreen {
-    lv_obj_t *screen = create_screen();
-    TopPanel top;
-    Field field;
-    FunctionRow functions;
-    BottomRow bottom;
-    KeyNames names;
-
-    MainScreen() {
-        top.create(screen, {});
-        field.create(screen, {});
-        functions.create(screen, {});
-        bottom.create(screen, {});
-        names.create(screen);
-    }
-    void show(const Data &data) {
-        top.set(data.top);
-        field.show(data.field);
-        functions.show(data.functions);
-        bottom.show(data.bottom);
-        names.show(data.names);
-    }
-};
+void show(MainScreen &screen, const Data &data) {
+    screen.show_top(data.top);
+    screen.show_field(data.field);
+    screen.show_functions(data.functions);
+    screen.show_bottom(data.bottom);
+    screen.show_key_names(data.names);
+}
 
 Data ssb() {
     Data data;
@@ -86,12 +66,12 @@ Data cw() {
 
 void step(MainScreen &shown, const char *name, const Data &data) {
     sim_reset_stats();
-    shown.show(data);
+    show(shown, data);
     sim_refresh_us();
     const double share = 100.0 * static_cast<double>(sim_stats.pixels) / (kScreenWidthPx * kScreenHeightPx);
     std::printf("%-24s %2u areas %3.0f %% of the screen\n", name, static_cast<unsigned>(sim_stats.areas), share);
     const auto updated = picture();
-    lv_obj_invalidate(shown.screen);
+    lv_obj_invalidate(lv_screen_active());
     sim_refresh_us();
     if (share > 65 || updated != picture()) {
         s_failures++;
@@ -103,8 +83,8 @@ void step(MainScreen &shown, const char *name, const Data &data) {
 int main() {
     start_display();
     MainScreen shown;
-    lv_screen_load(shown.screen);
-    shown.show(ssb());
+    lv_screen_load(shown.create({}));
+    show(shown, ssb());
     sim_refresh_us();
     step(shown, "Another band and mode", cw());
     Data data = cw();
@@ -112,5 +92,6 @@ int main() {
     data.top.meters = {.power = 1, .power_peak = 1, .alc = 0.5f, .swr = 0.132f};
     step(shown, "Transmit", data);
     step(shown, "Back", ssb());
+    lv_screen_load(create_screen());
     return s_failures == 0 ? 0 : 1;
 }

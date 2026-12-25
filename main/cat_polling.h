@@ -42,17 +42,6 @@ typedef struct {
 esp_err_t cat_polling_init(void);
 
 /**
- * Start CAT polling (called after first CAT response received)
- * @return ESP_OK on success, ESP_FAIL on error  
- */
-esp_err_t cat_polling_start(void);
-
-/**
- * Stop CAT polling
- */
-void cat_polling_stop(void);
-
-/**
  * Enable or disable manual polling override
  * @param enabled true to enable polling, false to disable
  */

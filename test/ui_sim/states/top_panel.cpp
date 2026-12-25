@@ -1,6 +1,5 @@
 #include <cstring>
 
-#include "main_screen/top_panel.h"
 #include "states.h"
 
 namespace {
@@ -50,6 +49,10 @@ constexpr State kStates[] = {
     {"High_SWR", Radio::Transmit, kBadSwr},
     {"Tuning", Radio::Transmit, kTune},
     {"Everything_on", Radio::Receive, signal(0.7f), kFsk},
+    {"FM_receive", Radio::Receive, signal(0.7f), kFm},
+    {"FSK_receive", Radio::Receive, signal(0.7f), kFsk},
+    {"Refused_on_air", Radio::Transmit, kVoice},
+    {"Refused_without_link", Radio::NoLink, {}},
     {"Link_lost", Radio::NoLink, {}},
     {"Radio_off", Radio::Off, {}},
     {"Memory_channel", Radio::Receive, signal(0.7f), kFm},
@@ -66,20 +69,18 @@ constexpr State kStates[] = {
 };
 }  // namespace
 
-void show_top_panel(lv_obj_t *screen, const char *name) {
-    static ui::TopPanel panel;
+ui::TopPanelData top_panel_state(const char *name) {
     const State *state = kStates;
     for (const State &s : kStates) {
         if (std::strcmp(s.name, name) == 0) state = &s;
     }
-    panel.create(screen, {});
-    panel.set({.radio = state->radio,
-               .processor = state->processor,
-               .meters = state->meters,
-               .clock = "11:26:34",
-               .filter = {'A', state->filter.width, state->filter.graph},
-               .gains = {115 / 255.0f, 1, false},
-               .turned = state->turned.label[0] != 0 ? &state->turned : nullptr,
-               .large_filter_open = state->large_filter,
-               .strip_open = false});
+    return {.radio = state->radio,
+            .processor = state->processor,
+            .meters = state->meters,
+            .clock = "11:26:34",
+            .filter = {'A', state->filter.width, state->filter.graph},
+            .gains = {115 / 255.0f, 1, false},
+            .turned = state->turned.label[0] != 0 ? &state->turned : nullptr,
+            .large_filter_open = state->large_filter,
+            .strip_open = false};
 }

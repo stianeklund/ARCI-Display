@@ -85,7 +85,7 @@ void Field::show(const FieldData &data) {
     show_mark(data);
     show_second_letter(data, second_shown);
     show_name(data.memory_channel < 0 ? "" : data.memory_name);
-    show_message(data);
+    show_left_line(message_, data.locked);
 }
 
 void Field::show_mark(const FieldData &data) {
@@ -123,15 +123,20 @@ void Field::show_name(const char *name) {
     redraw(line_around(kDigitsRight - width, kSecondCentre, width, kNameStyle.size));
 }
 
-void Field::show_message(const FieldData &data) {
+void Field::show_message(const char *message) {
     char text[sizeof message_];
-    fit_text(data.message, kMessageWidth, kMessageStyle.size, text, sizeof text);
-    const bool locked = data.locked && text[0] == 0;
-    if (locked == locked_ && strcmp(text, message_) == 0) return;
-    float width = std::max(text_width(text, kMessageStyle.size), text_width(message_, kMessageStyle.size));
-    if (locked || locked_) width = std::max(width, kLockTextX - kMessageX + text_width(kLockText, kMessageStyle.size));
+    fit_text(message, kMessageWidth, kMessageStyle.size, text, sizeof text);
+    show_left_line(text, locked_);
+}
+
+void Field::show_left_line(const char *text, bool locked) {
+    const bool same_text = strcmp(text, message_) == 0;
+    const bool had_sign = locked_ && message_[0] == 0, has_sign = locked && text[0] == 0;
     locked_ = locked;
-    memcpy(message_, text, sizeof message_);
+    if (same_text && has_sign == had_sign) return;
+    float width = std::max(text_width(text, kMessageStyle.size), text_width(message_, kMessageStyle.size));
+    if (has_sign || had_sign) width = std::max(width, kLockTextX - kMessageX + text_width(kLockText, kMessageStyle.size));
+    if (!same_text) strcpy(message_, text);
     redraw(line_around(kMessageX, kSecondCentre, width, kMessageStyle.size));
 }
 
@@ -147,7 +152,7 @@ void Field::draw(Painter &painter) const {
     if (framed_) painter.frame(kFrame, color::kTransmit, 3);
     painter.text(second_letter_, kMarkCentre, kSecondCentre, {TextSize::k28, second_letter_color_, Align::Center});
     painter.text(name_, kDigitsRight, kSecondCentre, kNameStyle);
-    if (locked_) {
+    if (locked_ && message_[0] == 0) {
         painter.mask(lock_, color::kOn);
         painter.text(kLockText, kLockTextX, kSecondCentre, kMessageStyle);
     }

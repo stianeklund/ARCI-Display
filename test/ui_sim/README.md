@@ -19,13 +19,15 @@ red is wrong, yellow is a difference inside a word.
 
 | Path | Content |
 |---|---|
-| `states/` | Fills each part of the UI with the values of a named state |
+| `states/` | The values of each named state. `main_screen.cpp` shows them on the real `ui::MainScreen` |
 | `tests/render.cpp` | Draws one state to a file and prints the touch areas |
 | `tests/fonts.cpp` | Checks the characters, line height and kerning of the fonts, and cutting long names. Run it after `tools/make_ui_fonts.py` |
 | `tests/key.cpp` | Text in two lines, and a held key that disappears |
 | `tests/*_updates.cpp` | Counts the pixels and areas of small changes, compares each result with a complete redraw, and tries the touch areas |
+| `tests/main_screen.cpp` | The whole main screen: every state after every other one, equal data, short messages, and taps all over it |
 | `tests/settings_touch.cpp` | The same for the settings pages: every key, holding, sliding |
-| `model/` | `RadioModel`, the state of the radio behind the screens: transmissions, lost link, memory channels, turned values. The parser and the sending of commands are replaced, `esp/` holds small stand-ins for two ESP-IDF headers |
+| `model/` | `RadioModel`, the state of the radio behind the screens: transmissions, lost link, memory channels, turned values. The parser and the sending of commands are replaced, `esp/` holds small stand-ins for ESP-IDF headers |
+| `model/main_view.cpp` | The main screen on top of that: messages of the radio in, touches out as CAT commands. Each result must be the same picture as its state in `states/`, which is saved as `main_view_*.png` |
 | `sim/` | Display in memory, simulated time and finger, counters for drawing work |
 | `reference/` | The design, from the mockup with `import_reference.py` |
 | `config/sdkconfig.h` | The LVGL options of the firmware. The LVGL version must be the one in `dependencies.lock` |

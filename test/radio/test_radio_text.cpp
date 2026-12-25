@@ -82,6 +82,61 @@ void test_clock_shows_utc() {
     TEST_ASSERT_EQUAL_STRING("03:14:08", clock_text(2147483648).data());  // The first second after 2038
 }
 
+void test_band_names() {
+    TEST_ASSERT_EQUAL_STRING("160 m", band_name(1840000));
+    TEST_ASSERT_EQUAL_STRING("80 m", band_name(3700000));
+    TEST_ASSERT_EQUAL_STRING("60 m", band_name(5355000));
+    TEST_ASSERT_EQUAL_STRING("40 m", band_name(7100000));
+    TEST_ASSERT_EQUAL_STRING("30 m", band_name(10120000));
+    TEST_ASSERT_EQUAL_STRING("20 m", band_name(14195000));
+    TEST_ASSERT_EQUAL_STRING("17 m", band_name(18130000));
+    TEST_ASSERT_EQUAL_STRING("15 m", band_name(21250000));
+    TEST_ASSERT_EQUAL_STRING("12 m", band_name(24940000));
+    TEST_ASSERT_EQUAL_STRING("10 m", band_name(28400000));
+    TEST_ASSERT_EQUAL_STRING("6 m", band_name(50150000));
+}
+
+void test_band_edges_belong_to_the_band() {
+    TEST_ASSERT_EQUAL_STRING("20 m", band_name(14000000));
+    TEST_ASSERT_EQUAL_STRING("20 m", band_name(14350000));
+    TEST_ASSERT_EQUAL_STRING("\u2013", band_name(13999999));
+    TEST_ASSERT_EQUAL_STRING("\u2013", band_name(14350001));
+    TEST_ASSERT_EQUAL_STRING("\u2013", band_name(0));
+    TEST_ASSERT_EQUAL_STRING("\u2013", band_name(144300000));
+}
+
+void test_split_offset_loses_decimals_as_it_grows() {
+    TEST_ASSERT_EQUAL_STRING("+5.0", split_offset_text(14195000, 14200000).data());
+    TEST_ASSERT_EQUAL_STRING("+7.3", split_offset_text(14195000, 14202300).data());
+    TEST_ASSERT_EQUAL_STRING("\u22129.7", split_offset_text(50323000, 50313300).data());
+    TEST_ASSERT_EQUAL_STRING("+99.9", split_offset_text(14000000, 14099900).data());
+    TEST_ASSERT_EQUAL_STRING("+100", split_offset_text(14000000, 14100000).data());
+    TEST_ASSERT_EQUAL_STRING("+198", split_offset_text(14150000, 14347500).data());
+    TEST_ASSERT_EQUAL_STRING("\u2212999", split_offset_text(15000000, 14001000).data());
+    TEST_ASSERT_EQUAL_STRING("+1.0M", split_offset_text(14000000, 15000000).data());
+    TEST_ASSERT_EQUAL_STRING("\u221235.9M", split_offset_text(50100000, 14200000).data());
+}
+
+void test_split_offset_is_rounded_without_an_extra_digit() {
+    TEST_ASSERT_EQUAL_STRING("+100", split_offset_text(14000000, 14099960).data());
+    TEST_ASSERT_EQUAL_STRING("+1.0M", split_offset_text(14000000, 14999600).data());
+    TEST_ASSERT_EQUAL_STRING("+0.0", split_offset_text(14000000, 14000000).data());
+    TEST_ASSERT_EQUAL_STRING("+0.0", split_offset_text(14000000, 13999960).data());
+    TEST_ASSERT_EQUAL_STRING("\u22124295.0M", split_offset_text(UINT32_MAX, 0).data());
+}
+
+void test_filter_width() {
+    TEST_ASSERT_EQUAL_STRING("50", filter_width_text(50).data());
+    TEST_ASSERT_EQUAL_STRING("500", filter_width_text(500).data());
+    TEST_ASSERT_EQUAL_STRING("999", filter_width_text(999).data());
+    TEST_ASSERT_EQUAL_STRING("1.0k", filter_width_text(1000).data());
+    TEST_ASSERT_EQUAL_STRING("2.6k", filter_width_text(2600).data());
+    TEST_ASSERT_EQUAL_STRING("2.4k", filter_width_text(2350).data());
+    TEST_ASSERT_EQUAL_STRING("5.0k", filter_width_text(5000).data());
+    TEST_ASSERT_EQUAL_STRING("", filter_width_text(0).data());
+    TEST_ASSERT_EQUAL_STRING("", filter_width_text(-100).data());
+}
+
 }  // namespace
 
 void setUp() {}
@@ -99,5 +154,10 @@ int main() {
     RUN_TEST(test_agc_names);
     RUN_TEST(test_clock_has_no_time_until_it_is_set);
     RUN_TEST(test_clock_shows_utc);
+    RUN_TEST(test_band_names);
+    RUN_TEST(test_band_edges_belong_to_the_band);
+    RUN_TEST(test_split_offset_loses_decimals_as_it_grows);
+    RUN_TEST(test_split_offset_is_rounded_without_an_extra_digit);
+    RUN_TEST(test_filter_width);
     return UNITY_END();
 }

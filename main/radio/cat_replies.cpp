@@ -99,6 +99,13 @@ bool take_end(std::string_view &text) {
     return true;
 }
 
+std::optional<bool> parse_switch(std::string_view text, std::string_view command) {
+    if (!take_end(text) || !take_prefix(text, command)) return std::nullopt;
+    if (text == "0") return false;
+    if (text == "1") return true;
+    return std::nullopt;
+}
+
 }  // namespace
 
 MacroReply parse_macro_reply(std::string_view text, size_t longest) {
@@ -122,5 +129,15 @@ std::optional<int> parse_fm_mic_gain(std::string_view text) {
     if (value > 2) return std::nullopt;
     return value + 1;
 }
+
+std::optional<bool> parse_lock(std::string_view text) {
+    if (!take_end(text) || !text.ends_with('0')) return std::nullopt;
+    text.remove_suffix(1);  // P2, always 0
+    return parse_switch(text, "LK");
+}
+
+std::optional<bool> parse_fine_step(std::string_view text) { return parse_switch(text, "FS"); }
+
+std::optional<bool> parse_transverter_enabled(std::string_view text) { return parse_switch(text, "UIXD"); }
 
 }  // namespace radio

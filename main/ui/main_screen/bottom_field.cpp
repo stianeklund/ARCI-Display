@@ -31,6 +31,14 @@ void BottomField::create_key(lv_obj_t *parent, const char *name, int column, Bot
     name_ = name;
     name_x_ = x_ + (width_ - name_width - (opens_strip(key) ? 17 : 0)) / 2;
     if (opens_strip(key)) make_down_triangle(triangle_, name_x_ + name_width + 6, kNameY);
+    create_touch(parent, key, on_press);
+    // "+36.1M" is wider than the touch area on the small screen
+    lv_obj_add_event_cb(
+        obj(), [](lv_event_t *event) { lv_event_set_ext_draw_size(event, px(3)); }, LV_EVENT_REFR_EXT_DRAW_SIZE, nullptr);
+    lv_obj_refresh_ext_draw_size(obj());
+}
+
+void BottomField::create_touch(lv_obj_t *parent, BottomKey key, Callback<BottomKey> on_press) {
     key_ = key;
     on_press_ = on_press;
     create_part(parent, {x_ + 1, kBottomTouchY, width_ - 2, kKeyNamesY - kBottomTouchY});
@@ -40,19 +48,16 @@ void BottomField::create_key(lv_obj_t *parent, const char *name, int column, Bot
                                 },
                                 this});
     lv_obj_set_clickable(obj(), false);
-    // "+36.1M" is wider than the touch area on the small screen
-    lv_obj_add_event_cb(
-        obj(), [](lv_event_t *event) { lv_event_set_ext_draw_size(event, px(3)); }, LV_EVENT_REFR_EXT_DRAW_SIZE, nullptr);
-    lv_obj_refresh_ext_draw_size(obj());
 }
 
-void BottomField::create_wide(lv_obj_t *parent, const char *name, int column) {
+void BottomField::create_wide(lv_obj_t *parent, const char *name, int column, BottomKey key,
+                              Callback<BottomKey> on_press) {
     x_ = column_x(column);
     width_ = 2 * kColumnPitch;
     longest_value_ = width_ - 4;
     name_ = name;
     name_x_ = x_ + (width_ - text_width(name, kNameSize)) / 2;
-    create_part(parent, {x_, kBottomRowY, width_, kKeyNamesY - kBottomRowY});
+    create_touch(parent, key, on_press);
 }
 
 void BottomField::show(const char *value, const Look &look) {

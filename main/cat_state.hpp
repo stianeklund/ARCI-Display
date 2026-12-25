@@ -43,6 +43,10 @@ struct RadioState {
     std::atomic<bool> rx_ant_used{false};        // RX antenna in use
     std::atomic<bool> drive_out_on{false};       // Drive output enabled
 
+    // === Transverter ===
+    std::atomic<bool> transverter_enabled{false};      // UIXD: ARCI adds the offset to the frequencies it sends
+    std::atomic<bool> xvtr_offset_mix_enabled{false};  // Setting: the display adds the offset itself
+
     // === Display communication control ===
     std::atomic<bool> display_communication_enabled{true}; // UIDE command: enable/disable display comms
 };
@@ -63,6 +67,8 @@ int radio_get_tx_vfo_function(void);
 uint32_t radio_get_vfo_a_hz(void);
 uint32_t radio_get_vfo_b_hz(void);
 bool radio_get_tfset_active(void);
+bool radio_get_transverter_enabled(void);
+bool radio_get_xvtr_offset_mix_enabled(void);
 
 // === C-compatible setter functions ===
 void radio_set_transmit_status(bool tx);
@@ -77,6 +83,8 @@ void radio_set_lowcut_index(uint8_t idx);
 void radio_set_antenna_select(int ant);
 void radio_set_rx_ant_used(bool used);
 void radio_set_drive_out_on(bool on);
+void radio_set_transverter_enabled(bool enabled);
+void radio_set_xvtr_offset_mix_enabled(bool enabled);
 
 #ifdef __cplusplus
 }

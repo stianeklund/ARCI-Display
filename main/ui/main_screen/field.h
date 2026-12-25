@@ -26,7 +26,6 @@ struct FieldData {
 
     int memory_channel = -1;      // -1: no memory channel. Else its name stands in place of the second frequency
     const char *memory_name = "";
-    const char *message = "";     // Stands in place of the LOCK sign
     const char *typed = nullptr;  // A frequency being typed, may be empty. nullptr: main_hz is shown
 };
 
@@ -34,6 +33,8 @@ class Field : public Part {
 public:
     void create(lv_obj_t *parent, Action open_bands);
     void show(const FieldData &data);
+    // Stands in place of the LOCK sign until it is empty. The text is copied
+    void show_message(const char *message);
 
 private:
     class TouchArea : public Part {
@@ -47,7 +48,7 @@ private:
     void show_mark(const FieldData &data);
     void show_second_letter(const FieldData &data, bool shown);
     void show_name(const char *name);
-    void show_message(const FieldData &data);
+    void show_left_line(const char *text, bool locked);
     void draw(Painter &painter) const override;
 
     Frequency main_;

@@ -25,7 +25,6 @@
 #include "esp_lvgl_port.h" // For lvgl_port_lock/unlock
 #include "task_handles.h" // For getting task handles
 #include "radio/radio_subject_updater.h" // For radio_subject_drain_updates()
-#include "radio/radio_text.h"
 #include "freertos/semphr.h" // For SemaphoreHandle_t and mutex functions
 #include "sdkconfig.h"
 #include "gfx/lcd_config.h"
@@ -34,19 +33,6 @@
 
 static const char *TAG = "MAIN";
 
-
-// LVGL Timer callback to update the time display periodically
-static void lvgl_periodic_update_time_cb(lv_timer_t *timer) {
-    (void) timer; // Unused parameter
-
-    if (ui_UtcTime && lv_obj_is_valid(ui_UtcTime)) {
-        // GPS or NTP can take a moment to set the clock
-        const time_t now = time(nullptr);
-        lv_label_set_text(ui_UtcTime, radio::clock_is_set(now) ? radio::clock_text(now).data() : "");
-    } else {
-        ESP_LOGE(TAG, "ui_UtcTime is NULL or invalid, cannot update time display");
-    }
-}
 
 // LVGL Timer callback to drain queued subject updates from other tasks
 // This runs at 100Hz (10ms) for snappy VFO updates
@@ -282,14 +268,8 @@ extern "C" void app_main(void) {
     log_heap_status("After UI init");
 
     // The LVGL task is already running, so its timer list must be modified under the lock
-    // (0 = wait forever; these timers are not optional)
+    // (0 = wait forever; this timer is not optional)
     lvgl_port_lock(0);
-
-    // Create LVGL timer for periodic time updates on the UI
-    // This timer will call lvgl_periodic_update_time_cb every 1000ms (1 second)
-    // The last parameter (user_data) is NULL as it's not needed by the callback
-    lv_timer_create(lvgl_periodic_update_time_cb, 1000, NULL);
-    ESP_LOGI(TAG, "LVGL timer for time display created");
 
     // Create LVGL timer to drain subject updates from other tasks
     // Runs at 200Hz (5ms) for minimal latency on VFO updates from CAT parser, websocket, etc.
@@ -449,7 +429,6 @@ void time_sync_task(void *pvParameters) {
     while (1) {
         // No watchdog reset needed - task not monitored due to long sleep period
         
-        bool time_obtained = false; // Initialize time_obtained flag
 #if USE_GPS
         // GPS time is obtained and system time is set directly by gps_get_time if successful
         if (gps_get_time(&timeinfo) == ESP_OK) {
@@ -462,7 +441,6 @@ void time_sync_task(void *pvParameters) {
             // Log the time
             strftime(strftime_buf, sizeof(strftime_buf), "%c", &timeinfo);
             ESP_LOGI(TAG, "GPS Time synchronized. Time is: %s", strftime_buf);
-            time_obtained = true;
         } else {
             ESP_LOGW(TAG, "Failed to get GPS time");
         }
@@ -471,20 +449,10 @@ void time_sync_task(void *pvParameters) {
             // Time is already set by NTP (or system time is available)
             strftime(strftime_buf, sizeof(strftime_buf), "%c", &timeinfo);
             ESP_LOGI(TAG, "NTP Mode. System time is: %s", strftime_buf);
-            time_obtained = true;
         } else {
             ESP_LOGW(TAG, "NTP Mode. Failed to get system time (it may not be set yet).");
         }
 #endif
-
-        // The UI update is now handled by the lvgl_periodic_update_time_cb timer.
-        // This time_sync_task remains responsible for:
-        // 1. If USE_GPS=1: Getting time from GPS and setting the system time.
-        // 2. If USE_GPS=0: Logging the NTP-set system time.
-        // The actual setting of system time by NTP is handled by the ESP-IDF SNTP service and its callbacks.
-        if (time_obtained) {
-            // ESP_LOGI(TAG, "System time is available in time_sync_task. UI updates independently.");
-        }
 
         vTaskDelay(pdMS_TO_TICKS(60000)); // This task runs every minute to check/log time
     }

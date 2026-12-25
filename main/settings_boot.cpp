@@ -2,6 +2,7 @@
 
 #include "antenna_link.h"
 #include "cat_polling.h"
+#include "cat_state.hpp"
 #include "esp_log.h"
 #include "gfx/lcd_init.h"
 #include "lvgl.h"
@@ -66,6 +67,7 @@ void settings_boot(void)
     lv_subject_set_int(&radio_pep_enabled_subject, s_settings.pep_enabled ? 1 : 0);
     lv_subject_set_int(&radio_smeter_averaging_subject, s_settings.smeter_averaging_enabled ? 1 : 0);
     lv_subject_set_int(&radio_solid_filter_graph_subject, s_settings.solid_filter_graph_enabled ? 1 : 0);
+    radio_set_xvtr_offset_mix_enabled(s_settings.xvtr_offset_mix_enabled);
     lv_subject_set_int(&radio_xvtr_offset_mix_subject, s_settings.xvtr_offset_mix_enabled ? 1 : 0);
     lv_subject_set_int(&radio_auto_filter_b_split_cw_subject, s_settings.auto_filter_b_split_cw_enabled ? 1 : 0);
 
@@ -83,6 +85,7 @@ user_settings_t &settings_in_use(void)
 
 void settings_in_use_save(void)
 {
+    radio_set_xvtr_offset_mix_enabled(s_settings.xvtr_offset_mix_enabled);  // The parser task uses it
     const esp_err_t ret = settings_request_save(&s_settings);
     if (ret != ESP_OK) {
         ESP_LOGW(TAG, "Settings save not scheduled: %s", esp_err_to_name(ret));

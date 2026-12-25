@@ -15,6 +15,8 @@ constexpr float kNotchBottom = 0.5f;
 constexpr float kNotchMarkRise = 4;  // The amber line starts this much above the shape
 constexpr float kSideRoom = 16;      // For a notch at one of the ends
 constexpr TextStyle kFigureStyle = {.size = kFigureSize, .color = color::kValue, .align = Align::Center};
+
+constexpr bool has_width(const FilterGraph::Values &v) { return v.high_hz > v.low_hz; }
 }  // namespace
 
 void FilterGraph::create(lv_obj_t *parent, const Rect &shape) {
@@ -31,6 +33,8 @@ FilterGraph::Geometry FilterGraph::measure(const Values &v) const {
     g.left = at(v.low_hz);
     g.right = at(v.high_hz);
     g.slope = std::min(shape_.h * 0.45f, std::max(2.0f, (v.high_hz - v.low_hz) * (shape_.w / scale) * 0.25f));
+
+    if (!has_width(v)) return g;
 
     const float notch = at(v.notch_hz), width = (v.notch_wide ? 1.7f : 1.0f) * std::max(5.0f, shape_.w * 0.018f);
     if (v.notch_hz > 0 && notch > g.left - width && notch < g.right + width) {
@@ -142,7 +146,7 @@ void FilterGraph::make_notch() {
     notch_.add_polygon(corners, 4);
 }
 
-void FilterGraph::draw(Painter &painter) const {
+void FilterGraph::draw_shape(Painter &painter) const {
     const Geometry &g = geometry_;
     const lv_color_t color = values_.dimmed ? color::kOff : color::kFilter;
     painter.mask(left_, color);
@@ -159,9 +163,14 @@ void FilterGraph::draw(Painter &painter) const {
             painter.rect({g.notch - 1, shape_.y - kNotchMarkRise, 2, shape_.h + kNotchMarkRise}, color::kOn);
         }
     }
+}
+
+void FilterGraph::draw(Painter &painter) const {
+    if (has_width(values_)) draw_shape(painter);
     painter.rect({shape_.x, shape_.y + shape_.h, shape_.w, 2}, color::kIdle);
-    painter.text(g.low.text.data(), g.low.x, shape_.y + shape_.h + kFigureY, kFigureStyle);
-    painter.text(g.high.text.data(), g.high.x, shape_.y + shape_.h + kFigureY, kFigureStyle);
+    const Figure &low = geometry_.low, &high = geometry_.high;
+    painter.text(low.text.data(), low.x, shape_.y + shape_.h + kFigureY, kFigureStyle);
+    painter.text(high.text.data(), high.x, shape_.y + shape_.h + kFigureY, kFigureStyle);
 }
 
 }  // namespace ui
