@@ -16,8 +16,7 @@
 static const char *TAG = "SCREENSAVER";
 
 // Screensaver state
-// Default to 15 min timeout (good default to prevent image sticking)
-// This must match the value set in screensaver_init() for UI consistency
+// settings_boot() sets the timeout and wake on TX before the screens are built
 static struct {
     screensaver_timeout_t timeout;
     bool active;
@@ -26,12 +25,12 @@ static struct {
     lv_timer_t *check_timer;
     bool wake_on_tx_enabled;
 } g_screensaver = {
-    .timeout = SCREENSAVER_15_MIN,  // Default enabled - UI reads this before screensaver_init()
+    .timeout = SCREENSAVER_15_MIN,
     .active = false,
     .saved_backlight = 255,
     .overlay_screen = NULL,
     .check_timer = NULL,
-    .wake_on_tx_enabled = true  // Default enabled - UI reads this before settings are loaded
+    .wake_on_tx_enabled = true
 };
 
 // Forward declarations
@@ -191,7 +190,6 @@ static void screensaver_tx_status_observer_cb(lv_observer_t *observer, lv_subjec
 esp_err_t screensaver_init(void) {
     ESP_LOGI(TAG, "Initializing screensaver module");
 
-    // Initialize state with 15-minute timeout (good default to prevent image sticking)
     g_screensaver.active = false;
     g_screensaver.saved_backlight = lcd_get_backlight_level();
     g_screensaver.overlay_screen = NULL;

@@ -231,15 +231,6 @@ esp_err_t cat_polling_start(void) {
     // TS-590SG supports multiple commands in single UART transaction
     (void) uart_write_message("PS;AI;FA;FB;");
 
-    // Query macro configuration from panel interface using MX protocol
-    // MXA gets F-key assignments, then query all macros individually
-    (void) uart_write_message("MXA;");
-    for (int i = 1; i <= 50; i++) {
-        char cmd[16];
-        snprintf(cmd, sizeof(cmd), "MXR%02d;", i);
-        (void) uart_write_message(cmd);
-    }
-
     // Start periodic state refresh (runs independently of polling toggle)
     start_periodic_polling();
 

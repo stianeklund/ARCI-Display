@@ -11,7 +11,9 @@
 #include "freertos/FreeRTOS.h"
 #include "gfx/lcd_init.h" // For backlight enable/disable
 #include "gfx/lvgl_init.h" // For LVGL display functions
+#include "macro_library.h"
 #include "radio/cat_if_frame.h"
+#include "radio/cat_replies.h"
 #include "radio/radio_subjects.h" // For LVGL 9 observer subjects
 #include "radio/radio_subject_updater.h" // For async subject updates
 #include "ui/components/ui_power_popup.h" // For UI meta command handling
@@ -23,12 +25,6 @@
 #include "cat_polling.h" // For AI mode updates
 #include "cat_state.hpp"  // For radio_set_ssb_filter_mode, etc.
 #include "screensaver.h"  // For screensaver_update_backlight
-
-// External UI macro functions (defined in ui_Screen2.cpp)
-extern void ui_macro_set_cached(uint8_t id, const char *name, const char *cmd);
-extern void ui_macro_set_fkey_assignment(uint8_t fkey, uint8_t macro_id);
-extern void ui_macro_refresh_list(void);
-extern void ui_macro_request_refresh(void);
 
 #ifndef CAT_PARSER_DEBUG
 #define CAT_PARSER_DEBUG 0
@@ -2064,15 +2060,16 @@ static void parse_ex040_sidetone_pitch(int value) {
     ESP_LOGI(TAG, "EX040 CW pitch index %d -> %d Hz", value, hz);
 }
 
-// Handle EX053: FM mic gain (0-3, spec says 1-3 but radio may report 0)
-static void parse_ex053_fm_mic_gain(int value) {
-    if (value < 0 || value > 3) {
-        ESP_LOGW(TAG, "Invalid EX053 value: %d (expected 0-3)", value);
+// Handle EX053: FM mic gain (the subject has 1-3, as the menu of the radio shows it)
+static void parse_ex053_fm_mic_gain(const char *response) {
+    const std::optional<int> shown = radio::parse_fm_mic_gain(response);
+    if (!shown) {
+        ESP_LOGW(TAG, "Invalid EX053 answer: %s", response);
         return;
     }
 
-    radio_subject_set_int_async(&radio_fm_mic_gain_subject, value);
-    ESP_LOGD(TAG, "EX053 FM mic gain: %d", value);
+    radio_subject_set_int_async(&radio_fm_mic_gain_subject, *shown);
+    ESP_LOGD(TAG, "EX053 FM mic gain: %d", *shown);
 }
 
 // Handle EX071: USB audio input level (0-9)
@@ -2237,7 +2234,7 @@ void parse_ex_command(const char *response) {
             parse_ex040_sidetone_pitch(value);
             break;
         case 53:
-            parse_ex053_fm_mic_gain(value);
+            parse_ex053_fm_mic_gain(response);
             break;
         case 56:
             parse_ex056_transverter(value);
@@ -2492,143 +2489,15 @@ static inline uint16_t cmd_hash(const char *cmd) {
 #include "freertos/task.h" // Required for uxTaskGetStackHighWaterMark and pcTaskGetName
 #include "ui/screens/ui_Screen2.h" // For UI toggle state
 
-// Macro UI functions are declared in ui_Screen2.h
-
-/**
- * @brief Parse MX* macro response commands
- * Handles MXR (read macro), MXA (assignment query/set), MXW (write ack), MXD (delete ack)
- * Protocol: MX<subcmd><payload>; with | as command separator within macros
- */
+// The macros of ARCI (MXR, MXA, MXW, MXD)
 static void parse_mx_command(const char *response) {
-    if (!response || strlen(response) < 3) {
-        ESP_LOGW(TAG, "Invalid MX command: too short");
-        return;
-    }
-
-    char subcmd = response[2];  // MXR, MXA, MXW, MXD, MXE
-
-    if (subcmd == 'R') {
-        // MXR<ID>,<name>,<cmd>|<cmd>|...;
-        // Example: MXR01,20M FT8,FA00014074000|MD2|DA1|PR0;
-        const char *payload = response + 3;  // Skip "MXR"
-
-        // Parse ID (2 digits)
-        if (strlen(payload) < 2) {
-            ESP_LOGW(TAG, "MXR: ID too short");
-            return;
-        }
-
-        uint8_t id = (uint8_t)((payload[0] - '0') * 10 + (payload[1] - '0'));
-        if (id < 1 || id > 50) {
-            ESP_LOGW(TAG, "MXR: Invalid ID %d", id);
-            return;
-        }
-
-        // Find first comma (separates ID from name)
-        const char *comma1 = strchr(payload, ',');
-        if (!comma1) {
-            ESP_LOGW(TAG, "MXR: Missing first comma");
-            return;
-        }
-
-        // Find second comma (separates name from commands)
-        const char *comma2 = strchr(comma1 + 1, ',');
-        if (!comma2) {
-            ESP_LOGW(TAG, "MXR: Missing second comma");
-            return;
-        }
-
-        // Find end of commands - either ';' or end of string (framing may strip ';')
-        const char *end = strchr(comma2 + 1, ';');
-        if (!end) {
-            end = comma2 + 1 + strlen(comma2 + 1);  // Use end of string
-        }
-
-        // Extract name (between comma1 and comma2)
-        size_t name_len = comma2 - comma1 - 1;
-        char name[33];
-        if (name_len >= 33) name_len = 32;
-        strncpy(name, comma1 + 1, name_len);
-        name[name_len] = '\0';
-
-        // Extract commands (between comma2 and end)
-        size_t cmd_len = end - comma2 - 1;
-        char commands[65];
-        if (cmd_len >= 65) cmd_len = 64;
-        strncpy(commands, comma2 + 1, cmd_len);
-        commands[cmd_len] = '\0';
-
-        // Skip empty/undefined macros (no name means slot is empty)
-        if (name[0] == '\0') {
-            ESP_LOGD(TAG, "MXR: Skipping empty macro slot %d", id);
-        } else {
-            // Update UI cache and request debounced refresh
-            ui_macro_set_cached(id, name, commands);
-            ui_macro_request_refresh();
-            ESP_LOGD(TAG, "MXR: Cached macro %d (%s)", id, name);
-        }
-
-    } else if (subcmd == 'A') {
-        // MXA query response: MXA01,02,03,04,05,00; (6 F-key assignments, 2-digit each)
-        // MXA assign ack: MXA<slot>,<id>; (single digit slot 1-6, then comma, then 2-digit id)
-        const char *payload = response + 3;  // Skip "MXA"
-
-        // Detect format: assignment ack has single digit (1-6) followed by comma
-        if (payload[0] >= '1' && payload[0] <= '6' && payload[1] == ',') {
-            // Assignment acknowledgment: MXA<slot>,<id>
-            uint8_t slot = payload[0] - '0';
-            uint8_t macro_id = 0;
-            if (payload[2] >= '0' && payload[2] <= '9' &&
-                payload[3] >= '0' && payload[3] <= '9') {
-                macro_id = (uint8_t)((payload[2] - '0') * 10 + (payload[3] - '0'));
-            }
-            ui_macro_set_fkey_assignment(slot, macro_id);
-            ESP_LOGI(TAG, "MXA: F%d assigned to macro %d", slot, macro_id);
-        } else {
-            // Query response: MXA01,02,03,04,05,00 (6 comma-separated 2-digit IDs)
-            ESP_LOGI(TAG, "MXA: F-key assignments: %s", payload);
-
-            // Parse comma-separated macro IDs for F1-F6
-            uint8_t fkey = 1;
-            const char *p = payload;
-            while (*p && fkey <= 6) {
-                // Parse 2-digit macro ID
-                if (p[0] >= '0' && p[0] <= '9' && p[1] >= '0' && p[1] <= '9') {
-                    uint8_t macro_id = (uint8_t)((p[0] - '0') * 10 + (p[1] - '0'));
-                    ui_macro_set_fkey_assignment(fkey, macro_id);
-                    ESP_LOGD(TAG, "MXA: F%d = macro %d", fkey, macro_id);
-                    p += 2;
-                }
-
-                // Skip comma or find end
-                if (*p == ',') {
-                    p++;
-                    fkey++;
-                } else if (*p == ';' || *p == '\0') {
-                    break;
-                } else {
-                    p++;  // Skip unexpected character
-                }
-            }
-        }
-        ui_macro_request_refresh();
-
-    } else if (subcmd == 'W') {
-        // MXW<ID>; - Save acknowledgment
-        ui_macro_refresh_list();
-        ESP_LOGI(TAG, "MXW: Macro saved, refreshing list");
-
-    } else if (subcmd == 'D') {
-        // MXD<ID>; - Delete acknowledgment
-        ui_macro_refresh_list();
-        ESP_LOGI(TAG, "MXD: Macro deleted, refreshing list");
-
-    } else if (subcmd == 'E') {
-        // MXE<slot>; - Execute acknowledgment (no action needed on display)
-        ESP_LOGD(TAG, "MXE: Macro executed on panel");
-
+    const radio::MacroReply reply = radio::parse_macro_reply(response, COMMAND_BUFFER_SIZE - 1);
+    if (reply.kind != radio::MacroReplyKind::NotValid) {
+        macro_library_post_reply(reply);
+    } else if (strncmp(response, "MXW", 3) == 0) {
+        ESP_LOGD(TAG, "Macro saved: %s", response);  // The answer to an own save has no texts
     } else {
-        ESP_LOGW(TAG, "Unknown MX subcommand: %c", subcmd);
+        ESP_LOGW(TAG, "Invalid macro answer: %s", response);
     }
 }
 
@@ -3089,7 +2958,6 @@ void parse_cat_command(const char *response) {
         case ((uint16_t) 'M' << 8) | 'X': // MX* commands (macros)
             // Handle MX protocol for user-defined macros
             // MX commands: MXR, MXA, MXW, MXD, MXE
-            ESP_LOGI(TAG, "Received macro command: \"%s\"", response);
             parse_mx_command(response);
             break;
 

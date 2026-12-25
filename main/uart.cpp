@@ -12,6 +12,7 @@
 #include "lvgl.h"
 #include "task_handles.h" // For task handle getter declarations
 #include "memory_monitor.h" // For hardware health monitoring
+#include "radio/frame_splitter.h"
 #include "esp_timer.h" // For timestamp monitoring
 #include <algorithm>
 #include <atomic>
@@ -49,7 +50,7 @@ static const uart_port_t s_uart_port = UART_NUM_1; // Fallback
 #define UART_TX_TASK_STACK_SIZE 4096
 #define UART_TX_TASK_PRIORITY 5
 #define UART_TX_QUEUE_SIZE 20
-#define COMMAND_BUFFER_SIZE 64
+#define CAT_CMD_QUEUE_SIZE 50  // Room for bursts, such as the answers for ten macros
 
 static QueueHandle_t uart_tx_queue = NULL;
 static TaskHandle_t uart_tx_task_handle = NULL; // Handle for the UART TX task
@@ -331,9 +332,14 @@ void read_uart(void *pvParameters) {
 
     // Ensure CAT command queue exists
     if (cat_cmd_queue == NULL) {
-        // Increased queue size from 10 to 50 to handle high-frequency CAT command bursts
-        // This prevents dropping commands during rapid frequency updates and S-meter readings
-        cat_cmd_queue = xQueueCreate(50, sizeof(cat_cmd_item_t));
+        // The items take 5.5 KB, so they are in PSRAM. Only tasks use this queue, and no task runs
+        // while a flash write has the cache off.
+        static StaticQueue_t queue_buffer;
+        uint8_t *storage = static_cast<uint8_t *>(
+            heap_caps_malloc(CAT_CMD_QUEUE_SIZE * sizeof(cat_cmd_item_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        if (storage != NULL) {
+            cat_cmd_queue = xQueueCreateStatic(CAT_CMD_QUEUE_SIZE, sizeof(cat_cmd_item_t), storage, &queue_buffer);
+        }
         if (cat_cmd_queue == NULL) {
             ESP_LOGE(TAG, "Failed to create CAT command queue - Free heap: %lu bytes", esp_get_free_heap_size());
             esp_task_wdt_delete(NULL); // Remove from watchdog before exiting
@@ -389,8 +395,8 @@ void read_uart(void *pvParameters) {
 
     int retry_count = 0;
     const int max_retries = 5;
-    char cmd_buffer[COMMAND_BUFFER_SIZE] = {0};
-    int cmd_index = 0;
+    cat_cmd_item_t cmd_item = {};
+    radio::FrameSplitter splitter(cmd_item.data);
 
     while (1) {
         // Feed watchdog at start of read loop and track feeds
@@ -500,28 +506,18 @@ void read_uart(void *pvParameters) {
                 len = READ_BUFFER_SIZE - 1;
             }
             
-            // OPTIMIZED: Batch process characters with minimal overhead
             for (int i = 0; i < len; i++) {
-                char c = data[i];
-                
-                // Fast path for normal characters - just add to buffer
-                if (c != ';' && c != '\r' && c != '\n' && cmd_index < COMMAND_BUFFER_SIZE - 1) {
-                    cmd_buffer[cmd_index++] = c;
-                    continue;  // Skip the expensive terminator handling
-                }
-                
-                // Terminator found or buffer full - process command
-                if (cmd_index > 0) {
-                    cmd_buffer[cmd_index] = '\0';
-                    
-                    // OPTIMIZED: Simplified queue logic with fast path for common case
-                    cat_cmd_item_t cmd_item = {};
-                    memcpy(cmd_item.data, cmd_buffer, static_cast<size_t>(cmd_index) + 1);
+                const radio::FrameStep step = splitter.add(static_cast<char>(data[i]));
+                if (step == radio::FrameStep::TooLong) {
+                    s_parser_metrics.dropped.fetch_add(1, std::memory_order_relaxed);
+                    ESP_LOGW(TAG, "Dropped a frame longer than %d characters: %.8s...", COMMAND_BUFFER_SIZE - 1,
+                             cmd_item.data);
+                } else if (step == radio::FrameStep::Complete) {
                     cmd_item.queued_at_us = esp_timer_get_time();
                     if (xQueueSend(cat_cmd_queue, &cmd_item, 0) != pdPASS) {
                         // OPTIMIZED: Fast queue overflow handling - simple drop strategy
                         // Check only first 2 chars for priority (much faster than full strncmp)
-                        if (cmd_buffer[0] == 'I' && cmd_buffer[1] == 'F') {
+                        if (cmd_item.data[0] == 'I' && cmd_item.data[1] == 'F') {
                             // IF commands are critical - try once to make room
                             cat_cmd_item_t dropped_cmd = {};
                             if (xQueueReceive(cat_cmd_queue, &dropped_cmd, 0) == pdPASS) {
@@ -545,12 +541,7 @@ void read_uart(void *pvParameters) {
                         update_high_watermark(s_parser_metrics,
                                               static_cast<uint32_t>(uxQueueMessagesWaiting(cat_cmd_queue)));
                     }
-                        
-                    // OPTIMIZED: Fast buffer reset - only reset index, no expensive memset
-                    cmd_index = 0;
-                    // memset removed - cmd_buffer[cmd_index] = '\0' above handles termination
                 }
-                // Character addition is now handled in the fast path above
             }
         } else if (len == 0) {
             // No data, just yield to other tasks

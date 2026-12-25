@@ -5,6 +5,10 @@
 #include <stdint.h>
 #include <stddef.h>
 
+// A received frame without its ';', and a zero behind it. The longest is a macro from the panel (MXR):
+// 101 characters
+#define COMMAND_BUFFER_SIZE 104
+
 typedef struct {
     uint32_t high_watermark;
     uint32_t dropped;
