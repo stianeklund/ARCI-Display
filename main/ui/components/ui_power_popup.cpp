@@ -7,7 +7,6 @@
 #include "../ui.h"
 #include "../ui_scale.h"
 #include "esp_log.h"
-#include "esp_lvgl_port.h"  // For lvgl_port_lock/unlock
 #include "uart.h"           // For uart_write_message to send commands
 #include <stdio.h>
 
@@ -40,6 +39,7 @@ static int min_value = 0;
 static int max_value = 100;
 
 // Forward declarations
+static void set_value(int value);
 static void update_value_label(void);
 static void update_toggle_button(void);
 static void toggle_button_event_cb(lv_event_t *e);
@@ -155,10 +155,15 @@ void ui_power_popup_init(lv_obj_t *parent_screen)
     ESP_LOGI(TAG, "Power popup initialized");
 }
 
-void ui_power_popup_show(ui_control_type_t type, int initial_value)
+void ui_power_popup_show(ui_control_type_t type, int value)
 {
     if (popup_container == NULL) {
         ESP_LOGE(TAG, "Popup not initialized");
+        return;
+    }
+
+    if (type == active_control) {
+        set_value(value);
         return;
     }
 
@@ -226,15 +231,9 @@ void ui_power_popup_show(ui_control_type_t type, int initial_value)
             return;
     }
 
-    current_value = initial_value;
+    current_value = value;
     if (current_value < min_value) current_value = min_value;
     if (current_value > max_value) current_value = max_value;
-
-    // Acquire LVGL mutex - called from CAT parser task
-    if (!lvgl_port_lock(100)) {
-        ESP_LOGW(TAG, "Failed to acquire LVGL lock for popup show");
-        return;
-    }
 
     // Update UI elements
     lv_label_set_text(title_label, get_title_for_control(type));
@@ -261,9 +260,7 @@ void ui_power_popup_show(ui_control_type_t type, int initial_value)
     // Show popup
     lv_obj_remove_flag(popup_container, LV_OBJ_FLAG_HIDDEN);
 
-    lvgl_port_unlock();
-
-    ESP_LOGI(TAG, "Showing popup: type=%d, value=%d", type, initial_value);
+    ESP_LOGI(TAG, "Showing popup: type=%d, value=%d", type, value);
 }
 
 void ui_power_popup_hide(void)
@@ -272,35 +269,17 @@ void ui_power_popup_hide(void)
         return;
     }
 
-    // Acquire LVGL mutex - called from CAT parser task
-    if (!lvgl_port_lock(100)) {
-        ESP_LOGW(TAG, "Failed to acquire LVGL lock for popup hide");
-        return;
-    }
-
     lv_obj_add_flag(popup_container, LV_OBJ_FLAG_HIDDEN);
     active_control = UI_CONTROL_NONE;
-
-    lvgl_port_unlock();
 
     ESP_LOGI(TAG, "Popup hidden");
 }
 
-void ui_power_popup_set_value(int value)
+static void set_value(int value)
 {
-    if (popup_container == NULL || active_control == UI_CONTROL_NONE) {
-        return;
-    }
-
     // Clamp to valid range
     if (value < min_value) value = min_value;
     if (value > max_value) value = max_value;
-
-    // Acquire LVGL mutex - called from CAT parser task
-    if (!lvgl_port_lock(100)) {
-        ESP_LOGW(TAG, "Failed to acquire LVGL lock for popup value update");
-        return;
-    }
 
     current_value = value;
 
@@ -314,20 +293,7 @@ void ui_power_popup_set_value(int value)
 
     update_value_label();
 
-    lvgl_port_unlock();
-
     ESP_LOGD(TAG, "Popup value updated: %d", value);
-}
-
-bool ui_power_popup_is_visible(void)
-{
-    if (popup_container == NULL) return false;
-    return !lv_obj_has_flag(popup_container, LV_OBJ_FLAG_HIDDEN);
-}
-
-ui_control_type_t ui_power_popup_get_type(void)
-{
-    return active_control;
 }
 
 void ui_power_popup_cleanup(void)

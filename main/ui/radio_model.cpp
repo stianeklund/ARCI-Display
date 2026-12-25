@@ -1,0 +1,264 @@
+#include "radio_model.h"
+
+#include <tuple>
+
+#include "cat_parser.h"
+#include "esp_log.h"
+#include "radio/radio_subjects.h"
+#include "uart.h"
+
+namespace {
+constexpr char kTag[] = "RADIO_MODEL";
+constexpr uint32_t kConsoleTickMs = 40;
+constexpr uint32_t kSecondMs = 1000;
+// ARCI does not repeat an equal IF, so in a long transmission nothing confirms that it still goes on.
+// More than one question must fit in TxTracker::kTimeLimitMs, because an answer can be lost
+constexpr uint32_t kAskStateMs = 10'000;
+static_assert(3 * kAskStateMs < radio::TxTracker::kTimeLimitMs);
+// ARCI answers with the last values it got. Just after the start these are still the ones of receive
+constexpr uint32_t kAskMetersAfterMs = 500;
+
+void ask(const char *command) {
+    if (const esp_err_t error = uart_write_message(command); error != ESP_OK) {
+        ESP_LOGW(kTag, "%s not sent: %s", command, esp_err_to_name(error));
+    }
+}
+
+bool equal(const radio::MeterBallistics::Fractions &a, const radio::MeterBallistics::Fractions &b) {
+    const auto all = [](const radio::MeterBallistics::Fractions &f) {
+        return std::tie(f.signal, f.signal_peak, f.power, f.power_peak, f.alc, f.compression, f.swr, f.high_swr);
+    };
+    return all(a) == all(b);
+}
+
+bool equal(const radio::VfoView::Shown &a, const radio::VfoView::Shown &b) {
+    const auto all = [](const radio::VfoView::Shown &s) {
+        return std::tie(s.main_hz, s.second_hz, s.main_vfo, s.second_vfo, s.split, s.second_shown, s.memory_channel,
+                        s.memory_name_known, s.memory_name);
+    };
+    return all(a) == all(b);
+}
+}  // namespace
+
+RadioModel &radio_model() {
+    static RadioModel model;
+    return model;
+}
+
+template <auto Method>
+lv_timer_t *RadioModel::every(uint32_t period_ms) {
+    return lv_timer_create(
+        [](lv_timer_t *timer) { (static_cast<RadioModel *>(lv_timer_get_user_data(timer))->*Method)(); }, period_ms,
+        this);
+}
+
+template <auto Method>
+bool RadioModel::follow(lv_subject_t &subject) {
+    return lv_subject_add_observer(
+               &subject,
+               [](lv_observer_t *observer, lv_subject_t *) {
+                   (static_cast<RadioModel *>(lv_observer_get_user_data(observer))->*Method)();
+               },
+               this) != nullptr;
+}
+
+esp_err_t RadioModel::start() {
+    if (meter_timer_) return ESP_OK;
+    link_ = radio::LinkMonitor(kLinkLostMs, lv_tick_get());
+    for (lv_subject_t &part : parts_) lv_subject_init_pointer(&part, this);
+    return create_timers() && observe_radio() ? ESP_OK : ESP_ERR_NO_MEM;
+}
+
+bool RadioModel::create_timers() {
+    meter_timer_ = every<&RadioModel::on_meter_tick>(radio::MeterBallistics::kTickMs);
+    return meter_timer_ && every<&RadioModel::on_console_tick>(kConsoleTickMs) &&
+           every<&RadioModel::on_second>(kSecondMs);
+}
+
+bool RadioModel::observe_radio() {
+    return follow<&RadioModel::on_event>(radio_event_subject) &&
+           follow<&RadioModel::on_vfo_state>(radio_vfo_consolidated_subject) &&
+           follow<&RadioModel::on_memory_answer>(radio_memory_channel_subject) &&
+           follow<&RadioModel::on_mode>(radio_mode_subject) &&
+           follow<&RadioModel::on_if_mode>(radio_if_data_subject) &&
+           follow<&RadioModel::on_data_mode>(radio_data_mode_subject) &&
+           follow<&RadioModel::on_options>(radio_smeter_averaging_subject) &&
+           follow<&RadioModel::on_options>(radio_peak_hold_enabled_subject) &&
+           follow<&RadioModel::on_options>(radio_peak_hold_duration_subject) &&
+           follow<&RadioModel::on_options>(radio_pep_enabled_subject);
+}
+
+void RadioModel::observe(Part part, lv_observer_cb_t callback, lv_obj_t *owner) {
+    lv_subject_add_observer_obj(&parts_[static_cast<size_t>(part)], callback, owner, nullptr);
+}
+
+void RadioModel::notify(Part part) { lv_subject_notify(&parts_[static_cast<size_t>(part)]); }
+
+// ---- Messages of the radio
+
+void RadioModel::on_event() {
+    using Kind = radio::RadioEvent::Kind;
+    const auto &event = *static_cast<const radio::RadioEvent *>(lv_subject_get_pointer(&radio_event_subject));
+    const uint32_t now = lv_tick_get();
+    switch (event.kind) {
+        case Kind::None: break;
+        case Kind::Tx: transmit_changed(tx_.on_tx(radio::Keying::Normal, now)); break;
+        case Kind::TxTune: transmit_changed(tx_.on_tx(radio::Keying::TuneCarrier, now)); break;
+        case Kind::Rx: transmit_changed(tx_.on_rx()); break;
+        case Kind::If: transmit_changed(tx_.on_if(event.value != 0, now)); break;
+        case Kind::Tuner: transmit_changed(tx_.on_tuner(event.value != 0, now)); break;
+        case Kind::MainMeter:
+            sample(tx_.transmitting() ? radio::Reading::Power : radio::Reading::Signal, event.value);
+            break;
+        case Kind::Swr: sample(radio::Reading::Swr, event.value); break;
+        case Kind::Compression: sample(radio::Reading::Compression, event.value); break;
+        case Kind::Alc: sample(radio::Reading::Alc, event.value); break;
+    }
+}
+
+void RadioModel::on_vfo_state() {
+    vfo_.set_state(*static_cast<const radio::VfoState *>(lv_subject_get_pointer(&radio_vfo_consolidated_subject)));
+    show_vfo();
+}
+
+void RadioModel::on_memory_answer() {
+    const auto &answer = *static_cast<const memory_channel_data_t *>(lv_subject_get_pointer(&radio_memory_channel_subject));
+    if (!answer.valid) return;
+    vfo_.memory_answer(answer.channel, answer.name);
+    show_vfo();
+}
+
+void RadioModel::on_mode() {
+    cat_mode_ = lv_subject_get_int(&radio_mode_subject);
+    ask_for_mode();
+}
+
+void RadioModel::on_if_mode() {
+    cat_mode_ = static_cast<const kenwood_if_data_t *>(lv_subject_get_pointer(&radio_if_data_subject))->mode;
+    ask_for_mode();
+}
+
+void RadioModel::on_data_mode() { ask_for_mode(); }
+
+void RadioModel::on_options() {
+    meters_.set_options({.smoothing = lv_subject_get_int(&radio_smeter_averaging_subject) != 0,
+                         .peak_hold = lv_subject_get_int(&radio_peak_hold_enabled_subject) != 0,
+                         .pep = lv_subject_get_int(&radio_pep_enabled_subject) != 0,
+                         .peak_interval_ms = static_cast<uint32_t>(lv_subject_get_int(&radio_peak_hold_duration_subject))});
+    lv_timer_resume(meter_timer_);
+}
+
+// ---- Meters
+
+void RadioModel::sample(radio::Reading reading, int dots) {
+    meters_.sample(reading, dots);
+    lv_timer_resume(meter_timer_);
+}
+
+void RadioModel::on_meter_tick() {
+    meters_.tick(lv_tick_get());
+    if (meters_.idle()) lv_timer_pause(meter_timer_);
+    const auto now_shown = meters_.fractions();
+    if (equal(now_shown, shown_meters_)) return;
+    shown_meters_ = now_shown;
+    notify(Part::Meters);
+}
+
+// ---- Transmit
+
+void RadioModel::transmit_changed(bool changed) {
+    if (!changed) return;
+    if (tx_.transmitting() != transmitting_) {
+        transmitting_ = tx_.transmitting();
+        transmitting_since_ = state_asked_at_ = lv_tick_get();
+        meters_asked_ = false;
+        meters_.set_transmit(transmitting_);
+        lv_timer_resume(meter_timer_);
+        vfo_.set_transmitting(transmitting_);
+        show_vfo();
+        lv_subject_set_int(&radio_tx_status_subject, transmitting_);
+    }
+    notify(Part::Transmit);
+}
+
+// ARCI only passes on what changed. A meter with the value of the last transmission, and a transmission
+// that goes on, have to be asked for. The radio answers RM; with SWR, COMP and ALC, but ARCI only with the one
+// it received last, so the other two can stay empty until they change
+void RadioModel::ask_while_transmitting() {
+    if (!transmitting_ || link_.state() == radio::LinkMonitor::State::Lost) return;
+    const uint32_t now = lv_tick_get();
+    if (!meters_asked_ && now - transmitting_since_ >= kAskMetersAfterMs) {
+        meters_asked_ = true;
+        ask("RM;");
+        ask("SM0;");
+    }
+    if (now - state_asked_at_ >= kAskStateMs) {
+        state_asked_at_ = now;
+        ask("IF;");
+    }
+}
+
+// ---- Frequencies and mode
+
+void RadioModel::show_vfo() {
+    if (equal(vfo_.shown(), shown_vfo_)) return;
+    shown_vfo_ = vfo_.shown();
+    notify(Part::Vfo);
+}
+
+void RadioModel::ask_for_mode() {
+    const bool data = lv_subject_get_int(&radio_data_mode_subject) != 0;
+    for (const char *command : mode_queries_.update(cat_mode_, data)) ask(command);
+}
+
+// ---- Link
+
+void RadioModel::on_second() {
+    check_link();
+    transmit_changed(tx_.tick(lv_tick_get()));
+}
+
+void RadioModel::check_link() {
+    using State = radio::LinkMonitor::State;
+    const uint32_t now = lv_tick_get();
+    const State before = link_.state();
+    if (cat_check_and_reset_activity_flag()) link_.message(now);
+    if (const CatPowerReport report = cat_take_power_report(); report != CatPowerReport::None) {
+        link_.power(report == CatPowerReport::On, now);
+    }
+    link_.tick(now);
+
+    const State after = link_.state();
+    if (after == before) return;
+    if (after == State::Lost || after == State::RadioOff) {
+        meters_.clear();
+        lv_timer_resume(meter_timer_);
+    }
+    // The message that the radio is on again can have been lost with the link
+    if (before == State::Lost && after == State::RadioOff) ask("PS;");
+    notify(Part::Link);
+}
+
+// ---- The value being turned
+
+void RadioModel::on_console_tick() {
+    const uint32_t now = lv_tick_get();
+    adjust_.console(cat_take_console_message(), now);
+    adjust_.tick(now);
+    show_turned_value();
+    ask_while_transmitting();
+}
+
+bool RadioModel::close_turned_value() {
+    if (!adjust_.close(lv_tick_get())) return false;
+    ask("UIMN0;");
+    show_turned_value();
+    return true;
+}
+
+void RadioModel::show_turned_value() {
+    const auto now_shown = adjust_.shown();
+    if (now_shown == turned_value_) return;
+    turned_value_ = now_shown;
+    notify(Part::TurnedValue);
+}

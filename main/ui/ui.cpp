@@ -10,6 +10,7 @@
 #include "macro_library.h"
 #include "memory_monitor.h"
 #include "settings_boot.h"
+#include "radio_model.h"
 
 static const char *TAG_UI = "UI_INIT"; // Tag for logging
 
@@ -50,6 +51,9 @@ void ui_init(void)
         lv_display_set_theme(dispp, theme);
         settings_boot();
         ESP_ERROR_CHECK(macro_library_init());
+        if (const esp_err_t error = radio_model().start(); error != ESP_OK) {
+            ESP_LOGE(TAG_UI, "The state of the radio is not followed: %s", esp_err_to_name(error));
+        }
         log_heap_status("Before main screen");
         ui_Screen1_screen_init();
         log_heap_status("After main screen");

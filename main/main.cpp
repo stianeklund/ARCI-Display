@@ -25,6 +25,7 @@
 #include "esp_lvgl_port.h" // For lvgl_port_lock/unlock
 #include "task_handles.h" // For getting task handles
 #include "radio/radio_subject_updater.h" // For radio_subject_drain_updates()
+#include "radio/radio_text.h"
 #include "freertos/semphr.h" // For SemaphoreHandle_t and mutex functions
 #include "sdkconfig.h"
 #include "gfx/lcd_config.h"
@@ -32,33 +33,16 @@
 #define USE_GPS 0  // Set to 0 to use NTP instead
 
 static const char *TAG = "MAIN";
-static char main_time_buffer_for_lvgl[10]; // Buffer for "HH:MM:SS\0" for UI updates
 
 
 // LVGL Timer callback to update the time display periodically
 static void lvgl_periodic_update_time_cb(lv_timer_t *timer) {
     (void) timer; // Unused parameter
 
-    time_t now;
-    struct tm timeinfo;
-
-    time(&now);
-    localtime_r(&now, &timeinfo);
-
-    // Update UI only if time is valid (e.g., year is past 2000, indicating it's been set)
-    // GPS/NTP might take a moment to set the time initially.
     if (ui_UtcTime && lv_obj_is_valid(ui_UtcTime)) {
-        // ui_UtcTime is declared in ui_Screen1.c and externed via ui.h
-        if (timeinfo.tm_year > (2000 - 1900)) {
-            strftime(main_time_buffer_for_lvgl, sizeof(main_time_buffer_for_lvgl), "%H:%M:%S", &timeinfo);
-            lv_label_set_text(ui_UtcTime, main_time_buffer_for_lvgl); // Changed to lv_label_set_text
-            ESP_LOGV(TAG, "Time updated: %s (year=%d)", main_time_buffer_for_lvgl, timeinfo.tm_year + 1900);
-        } else {
-            // Set placeholder text if time is not yet valid
-            // Using "18:20:30" as per original textarea placeholder
-            lv_label_set_text(ui_UtcTime, "18:20:30"); // Changed to lv_label_set_text
-            ESP_LOGV(TAG, "Time not valid yet (year=%d), showing placeholder", timeinfo.tm_year + 1900);
-        }
+        // GPS or NTP can take a moment to set the clock
+        const time_t now = time(nullptr);
+        lv_label_set_text(ui_UtcTime, radio::clock_is_set(now) ? radio::clock_text(now).data() : "");
     } else {
         ESP_LOGE(TAG, "ui_UtcTime is NULL or invalid, cannot update time display");
     }

@@ -25,6 +25,7 @@ red is wrong, yellow is a difference inside a word.
 | `tests/key.cpp` | Text in two lines, and a held key that disappears |
 | `tests/*_updates.cpp` | Counts the pixels and areas of small changes, compares each result with a complete redraw, and tries the touch areas |
 | `tests/settings_touch.cpp` | The same for the settings pages: every key, holding, sliding |
+| `model/` | `RadioModel`, the state of the radio behind the screens: transmissions, lost link, memory channels, turned values. The parser and the sending of commands are replaced, `esp/` holds small stand-ins for two ESP-IDF headers |
 | `sim/` | Display in memory, simulated time and finger, counters for drawing work |
 | `reference/` | The design, from the mockup with `import_reference.py` |
 | `config/sdkconfig.h` | The LVGL options of the firmware. The LVGL version must be the one in `dependencies.lock` |

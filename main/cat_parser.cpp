@@ -14,9 +14,11 @@
 #include "macro_library.h"
 #include "radio/cat_if_frame.h"
 #include "radio/cat_replies.h"
+#include "radio/memory_frequency.h"
+#include "radio/radio_event.h"
 #include "radio/radio_subjects.h" // For LVGL 9 observer subjects
 #include "radio/radio_subject_updater.h" // For async subject updates
-#include "ui/components/ui_power_popup.h" // For UI meta command handling
+#include <atomic>
 #include <errno.h>
 #include <ctype.h> // For isdigit
 #include "driver/uart.h" // For uart_write_bytes and UART definitions
@@ -55,9 +57,12 @@ static const char *STATS_TAG = "FREQ_STATS";
 
 static const char *TAG = "CAT_PARSER";
 
-static volatile bool g_cat_data_activity_flag = false;
+// Taken by the LVGL task about once a second
+static std::atomic<bool> s_message_received{false};
+static std::atomic<CatPowerReport> s_power_report{CatPowerReport::None};
+// The newest message replaces one that was not read yet, so a close cannot get lost behind older values
+static std::atomic<radio::ConsoleMessage> s_console_message{};
 
-static bool g_is_transmitting = false; // Global variable to store transmit status
 static bool g_tfset_active = false;    // True when TF-Set is engaged (emulates TX view in split mode)
 static uint8_t g_current_highcut_index = 0; // Default high-cut index
 static uint8_t g_current_lowcut_index = 0; // Default low-cut index
@@ -66,7 +71,8 @@ static uint8_t g_current_lowcut_index = 0; // Default low-cut index
 // Used for immediate UI refresh when transverter state or toggle changes.
 static uint32_t g_last_raw_vfo_a_hz = 0;
 static uint32_t g_last_raw_vfo_b_hz = 0;
-static uint32_t g_last_raw_memory_hz = 0;  // Memory channel frequency from IF command
+static radio::MemoryFrequency s_memory_frequency;
+static int s_memory_channel = -1;          // From IF, -1 until the first one
 
 // Track current RX/TX VFO and split state for active VFO display
 static int g_current_rx_vfo_function = 0; // 0=VFO A, 1=VFO B, 2=MEM
@@ -76,68 +82,6 @@ static bool g_current_split_on = false;
 static int g_current_antenna_select = 0; // 0=ANT1, 1=ANT2
 static bool g_current_rx_ant_used = false;
 static bool g_current_drive_out_on = false;
-
-// Memory channel data storage (MR command)
-static memory_channel_data_t g_memory_channel_data = {0};
-
-// Consolidated meter logging - only logs on significant changes or TX/RX transitions
-#define METER_LOG_INTERVAL_MS 1000  // Minimum interval between logs
-#define METER_LOG_ENABLED 0  // Disabled - set to 1 to enable meter debug logging
-
-#if METER_LOG_ENABLED
-static struct {
-    // Current values
-    int s_meter;      // S-meter (RX) or Power (TX), 0-30
-    int alc;          // ALC meter, 0-30
-    int swr;          // SWR meter segments, 0-30
-    float swr_actual; // Calculated SWR value
-    bool is_tx;       // Currently transmitting
-    // Previous logged values (for change detection)
-    int prev_s_meter;
-    int prev_alc;
-    int prev_swr;
-    bool prev_is_tx;
-    int64_t last_log_time_us;
-} g_meter_state = {0};
-
-static void meter_log_update(void) {
-    int64_t now_us = esp_timer_get_time();
-    int64_t elapsed_ms = (now_us - g_meter_state.last_log_time_us) / 1000;
-
-    // Check if TX/RX state changed
-    bool tx_rx_changed = (g_meter_state.is_tx != g_meter_state.prev_is_tx);
-
-    // Check if values changed significantly
-    bool values_changed = false;
-    if (g_meter_state.is_tx) {
-        // During TX: log if power changes by 3+, or ALC/SWR changes at all
-        values_changed = (abs(g_meter_state.s_meter - g_meter_state.prev_s_meter) >= 3) ||
-                         (g_meter_state.alc != g_meter_state.prev_alc) ||
-                         (g_meter_state.swr != g_meter_state.prev_swr);
-    } else {
-        // During RX: log if S-meter changes by 2+ segments
-        values_changed = (abs(g_meter_state.s_meter - g_meter_state.prev_s_meter) >= 2);
-    }
-
-    // Log on TX/RX transition immediately, or on significant change after interval
-    if (tx_rx_changed || (values_changed && elapsed_ms >= METER_LOG_INTERVAL_MS)) {
-        if (g_meter_state.is_tx) {
-            ESP_LOGI("METERS", "TX: PWR=%d ALC=%d SWR=%.1f",
-                     g_meter_state.s_meter,
-                     g_meter_state.alc,
-                     g_meter_state.swr_actual);
-        } else {
-            ESP_LOGI("METERS", "RX: S=%d", g_meter_state.s_meter);
-        }
-        // Update previous values
-        g_meter_state.prev_s_meter = g_meter_state.s_meter;
-        g_meter_state.prev_alc = g_meter_state.alc;
-        g_meter_state.prev_swr = g_meter_state.swr;
-        g_meter_state.prev_is_tx = g_meter_state.is_tx;
-        g_meter_state.last_log_time_us = now_us;
-    }
-}
-#endif
 
 // Forward declarations
 static void update_frequency_displays(int rx_vfo_function, int tx_vfo_function, bool split_on);
@@ -266,72 +210,6 @@ static inline int64_t parse_long(const char *str, int len) {
     return val;
 }
 
-// Calibration table structures and data
-typedef struct {
-    float raw; // Input value (e.g., raw segment reading, or watts)
-    float actual; // Output value (e.g., SWR, or segments)
-} cal_point_t;
-
-typedef struct {
-    int num_points;
-    cal_point_t points[7]; // Max 7 points based on current tables, adjust if larger tables are needed
-} cal_table_t;
-
-// Table to convert UI SWR segments (0-30) to actual SWR value (float)
-// Based on TS590_SWR_CAL: {0,1.0f}, {6,1.5f}, {12,2.0f}, {15,3.0f}, {30,10.0f}
-static const cal_table_t segments_to_swr_cal_table = {
-    5, {
-        // num_points
-        // UI Segments (dots), Actual SWR
-        {0.0f, 1.0f},
-        {6.0f, 1.5f},
-        {12.0f, 2.0f},
-        {15.0f, 3.0f}, // Using the 15 dots for 3.0 SWR from the provided calibration
-        {30.0f, 10.0f}
-    }
-};
-
-// Generic linear interpolation function
-static float interpolate(float input_value, const cal_table_t *table) {
-    if (table == NULL || table->num_points == 0) {
-        ESP_LOGE(TAG, "Interpolate: Invalid table or zero points.");
-        return input_value; // Or some error/default value
-    }
-
-    // Handle out-of-bounds cases: clamp to table limits
-    if (input_value <= table->points[0].raw) {
-        return table->points[0].actual;
-    }
-    if (input_value >= table->points[table->num_points - 1].raw) {
-        return table->points[table->num_points - 1].actual;
-    }
-
-    // Find the two points to interpolate between
-    for (int i = 0; i < table->num_points - 1; i++) {
-        if (input_value >= table->points[i].raw && input_value <= table->points[i + 1].raw) {
-            float raw1 = table->points[i].raw;
-            float actual1 = table->points[i].actual;
-            float raw2 = table->points[i + 1].raw;
-            float actual2 = table->points[i + 1].actual;
-
-            if (raw2 == raw1) {
-                // Avoid division by zero if points are identical
-                return actual1;
-            }
-
-            // Linear interpolation formula: y = y1 + (x - x1) * (y2 - y1) / (x2 - x1)
-            return actual1 + (input_value - raw1) * (actual2 - actual1) / (raw2 - raw1);
-        }
-    }
-    // Should not be reached if input_value is within table range due to checks above
-    ESP_LOGW(TAG, "Interpolate: Value %.2f was out of expected range after initial checks.", input_value);
-    return table->points[table->num_points - 1].actual; // Fallback
-}
-
-bool cat_get_transmit_status(void) {
-    return g_is_transmitting;
-}
-
 bool cat_get_split_status(void) {
     // Return authoritative split status from IF/SP commands only.
     // Do NOT derive split from VFO function comparison - the IF command's P12
@@ -449,7 +327,7 @@ int parse_ps_status(const char *response) {
         }
 
         ESP_LOGV(TAG, "Parsed PS status: %s", ps_status ? "ON" : "OFF");
-        radio_subject_set_int_async(&radio_ps_status_subject, ps_status ? 1 : 0);
+        s_power_report.store(ps_status ? CatPowerReport::On : CatPowerReport::Off);
         // Notify polling manager to start boot sequence when PS1 observed
         cat_polling_handle_ps_status(ps_status);
         return ps_status ? 1 : 0; // Return 1 for ON, 0 for OFF
@@ -530,9 +408,6 @@ uint32_t parse_tx_frequency(const char *response) {
     g_last_raw_vfo_b_hz = tx_freq;
     ESP_LOGV(TAG, "Parsed TX frequency: %" PRIu32, tx_freq);
     // Keep TX message as raw radio-side frequency
-    // For display, apply transverter offset if enabled
-    uint64_t display_frequency = apply_transverter_offset_for_display((uint64_t) tx_freq);
-    uint32_t display_freq_u32 = (uint32_t) display_frequency;
     return tx_freq;
 }
 
@@ -540,7 +415,9 @@ int parse_agc_mode(const char *response) {
     // Prefix verified by dispatcher; just check minimum length
     if (response[2] == '\0') return -1;
     char p1_char = response[2];
-    if (p1_char >= '0' && p1_char <= '3') {
+    // GC3 only means "AGC on again" and does not say how. The next answer has the state
+    if (p1_char == '3') return 3;
+    if (p1_char >= '0' && p1_char <= '2') {
         int agc_mode = p1_char - '0';
         ESP_LOGV(TAG, "Parsed AGC mode: %d", agc_mode);
         radio_subject_set_int_async(&radio_agc_subject, agc_mode);
@@ -793,87 +670,82 @@ esp_err_t parse_frequency(const char *freq_str, uint32_t *frequency) {
 
 // kenwood_if_data_t struct is now defined in cat_parser.h
 
-// Helper function to update frequency displays based on active VFO logic
-// Top display: Always shows currently active VFO frequency
-// Bottom display: Always shows non-active VFO frequency
-// Active VFO: RX VFO when receiving, TX VFO when transmitting (in split mode)
-static void update_frequency_displays(int rx_vfo_function, int tx_vfo_function, bool split_on) {
-    // Deduplication state - skip updates when nothing has changed
-    static uint32_t s_last_active_freq = 0;
-    static uint32_t s_last_inactive_freq = 0;
-    static int8_t s_last_active_vfo = -1;
+static radio::Vfo to_vfo(int function) {
+    return function == 0 ? radio::Vfo::A : function == 1 ? radio::Vfo::B : radio::Vfo::Memory;
+}
 
-    // Apply transverter offsets to both cached frequencies
-    uint64_t display_freq_a = apply_transverter_offset_for_display((uint64_t)g_last_raw_vfo_a_hz);
-    uint64_t display_freq_b = apply_transverter_offset_for_display((uint64_t)g_last_raw_vfo_b_hz);
-    uint32_t display_freq_a_u32 = (uint32_t)display_freq_a;
-    uint32_t display_freq_b_u32 = (uint32_t)display_freq_b;
-
-    // Determine which VFO is currently active
-    int active_vfo;
-    bool is_transmitting = cat_get_transmit_status();
-    bool use_tx_perspective = is_transmitting || (split_on && g_tfset_active);
-
-    if (split_on) {
-        // In split mode: active VFO depends on TX state or TF-Set engagement
-        active_vfo = use_tx_perspective ? tx_vfo_function : rx_vfo_function;
-    } else {
-        // In normal mode: active VFO is the RX VFO (same as TX VFO)
-        active_vfo = rx_vfo_function;
-    }
-
-    // Determine active and inactive frequencies
-    uint32_t active_freq, inactive_freq;
-    if (active_vfo == 0) {
-        // Active VFO is A
-        active_freq = display_freq_a_u32;
-        inactive_freq = display_freq_b_u32;
-    } else if (active_vfo == 1) {
-        // Active VFO is B
-        active_freq = display_freq_b_u32;
-        inactive_freq = display_freq_a_u32;
-    } else {
-        // Memory VFO - use memory frequency from IF command
-        uint64_t display_freq_mem = apply_transverter_offset_for_display((uint64_t)g_last_raw_memory_hz);
-        uint32_t display_freq_mem_u32 = (uint32_t)display_freq_mem;
-        active_freq = display_freq_mem_u32;
-        inactive_freq = display_freq_mem_u32;
-    }
-
-    // Deduplication: Skip if nothing has changed
-    if (active_freq == s_last_active_freq &&
-        inactive_freq == s_last_inactive_freq &&
-        active_vfo == s_last_active_vfo) {
-#if FREQ_UPDATE_STATS_ENABLED
-        g_freq_stats.throttled_count++;
-#endif
-        return; // No change, skip message send
-    }
-
-    // Send consolidated VFO update - single message instead of 5
-    static vfo_update_t vfo_update;
-    vfo_update.active_freq = active_freq;
-    vfo_update.inactive_freq = inactive_freq;
-    vfo_update.active_vfo = (int8_t)active_vfo;
-    if (!radio_subject_set_pointer_async(&radio_vfo_consolidated_subject, &vfo_update,
-                                         sizeof(vfo_update))) {
-        // Queue was full. Leave the dedup state untouched so the next IF/FA/FB frame
-        // resends this value; latching it here would freeze the displayed frequency
-        // until the radio happened to tune somewhere else.
-        ESP_LOGW(TAG, "VFO update dropped (subject queue full), retrying on next frame");
+// Asks for the name of the memory channel each time the radio enters memory mode or changes the channel.
+// The name can have been changed while the radio was on a VFO.
+static void ask_for_memory_name(const radio::VfoState &state) {
+    static int s_asked_channel = -1;
+    if (state.receive != radio::Vfo::Memory) {
+        s_asked_channel = -1;
         return;
     }
+    if (state.memory_channel < 0 || state.memory_channel == s_asked_channel) return;
+    if (cat_polling_request_memory_channel((uint16_t)state.memory_channel) == ESP_OK) {
+        s_asked_channel = state.memory_channel;
+    }
+}
 
-    // Update deduplication state only after the update is safely queued
-    s_last_active_freq = active_freq;
-    s_last_inactive_freq = inactive_freq;
-    s_last_active_vfo = (int8_t)active_vfo;
+// Sends the frequencies and the roles of the VFOs to the screen, which chooses what it shows
+static void update_frequency_displays(int rx_vfo_function, int tx_vfo_function, bool split_on) {
+    static radio::VfoState s_posted;
+
+    const radio::VfoState state = {
+        .a_hz = (uint32_t)apply_transverter_offset_for_display(g_last_raw_vfo_a_hz),
+        .b_hz = (uint32_t)apply_transverter_offset_for_display(g_last_raw_vfo_b_hz),
+        .memory_hz = (uint32_t)apply_transverter_offset_for_display(s_memory_frequency.hz()),
+        .receive = to_vfo(rx_vfo_function),
+        .transmit = to_vfo(tx_vfo_function),
+        .split = split_on,
+        .tf_set = g_tfset_active,
+        .memory_channel = s_memory_channel,
+    };
+
+    const bool changed = state != s_posted;
+    if (changed) {
+        if (!radio_subject_set_pointer_async(&radio_vfo_consolidated_subject, &state, sizeof(state))) {
+            // Queue was full. Leave s_posted untouched so the next IF/FA/FB frame
+            // resends this value; latching it here would freeze the displayed frequency
+            // until the radio happened to tune somewhere else.
+            ESP_LOGW(TAG, "VFO update dropped (subject queue full), retrying on next frame");
+            return;
+        }
+        s_posted = state;
+    }
 
 #if FREQ_UPDATE_STATS_ENABLED
-    g_freq_stats.ui_queue_count++;
-    freq_stats_track_change(active_freq);
-    freq_stats_log_if_needed();
+    if (changed) {
+        g_freq_stats.ui_queue_count++;
+        freq_stats_track_change(rx_vfo_function == 1 ? state.b_hz : state.a_hz);
+        freq_stats_log_if_needed();
+    } else {
+        g_freq_stats.throttled_count++;
+    }
 #endif
+
+    // After the state, because the screen drops the answer for a channel it does not know yet
+    ask_for_memory_name(state);
+}
+
+// Transmit, tuner and meter messages reach the LVGL task in the order in which they came in
+static bool post_event(radio::RadioEvent::Kind kind, uint8_t value = 0, uint32_t wait_ms = 0) {
+    const radio::RadioEvent event = {.kind = kind, .value = value};
+    return radio_subject_set_pointer_async_wait(&radio_event_subject, &event, sizeof(event), wait_ms);
+}
+
+// The start or the end of a transmission is sent once, so it waits for a place in the queue
+static void post_transmit_event(radio::RadioEvent::Kind kind, bool transmitting) {
+    constexpr uint32_t kWaitMs = 250;
+    static bool s_posted_transmitting = false;
+    // IF repeats the state many times
+    const bool repeated = kind == radio::RadioEvent::Kind::If && transmitting == s_posted_transmitting;
+    if (post_event(kind, transmitting, repeated ? 0 : kWaitMs)) {
+        s_posted_transmitting = transmitting;
+    } else if (!repeated) {
+        ESP_LOGE(TAG, "%s of a transmission lost, subject queue full", transmitting ? "Start" : "End");
+    }
 }
 
 /* Legacy direct/async VFO update functions removed */
@@ -1003,6 +875,7 @@ void parse_if_command(const char *response) {
             ESP_LOGW(IF_TAG, "IF P6P7: Memory channel out of range: %d", if_data_payload.memory_channel);
             if_data_payload.memory_channel = 0;
         }
+        s_memory_channel = if_data_payload.memory_channel;
     } else {
         ESP_LOGW(IF_TAG, "IF P6P7: Invalid memory channel format: %c%.2s", hundreds, tens_ones);
         if_data_payload.memory_channel = 0;
@@ -1012,15 +885,11 @@ void parse_if_command(const char *response) {
     char tx_rx_char = payload_ptr[26];
     if (tx_rx_char == '0' || tx_rx_char == '1') {
         if_data_payload.tx_rx = (tx_rx_char == '1');
+        post_transmit_event(radio::RadioEvent::Kind::If, if_data_payload.tx_rx);
     } else {
         ESP_LOGW(IF_TAG, "IF P8: Invalid TX/RX status: %c", tx_rx_char);
         if_data_payload.tx_rx = false; // Default to RX
     }
-    g_is_transmitting = if_data_payload.tx_rx; // Update global transmit status
-    ESP_LOGV(TAG, "IF Command: TX/RX status updated - %s", g_is_transmitting ? "TRANSMITTING" : "RECEIVING");
-
-    // Notify UI of TX/RX status change via LVGL 9 native observer
-    radio_subject_set_int_async(&radio_tx_status_subject, g_is_transmitting ? 1 : 0);
 
     // P9: Operating Mode (1 digit/char, see MD command) - position 27
     char mode_char = payload_ptr[27];
@@ -1151,7 +1020,7 @@ void parse_if_command(const char *response) {
         } else if (if_data_payload.function == 1) {
             g_last_raw_vfo_b_hz = freq_u32;
         } else if (if_data_payload.function == 2) {
-            g_last_raw_memory_hz = freq_u32;  // Store memory channel frequency
+            s_memory_frequency.from_if(freq_u32, s_memory_channel, if_data_payload.tx_rx);
         }
     }
 
@@ -1173,26 +1042,11 @@ void parse_if_command(const char *response) {
     }
     g_current_split_on = if_data_payload.split_on;
 
-    radio_subject_set_int_async(&radio_split_subject, g_current_split_on ? 1 : 0);
     ESP_LOGD(IF_TAG, "IF parsed: tx=%d, split=%d, updating IF data subject",
              if_data_payload.tx_rx, if_data_payload.split_on);
     radio_subject_set_pointer_async(&radio_if_data_subject, &if_data_payload, sizeof(if_data_payload));
 
     update_frequency_displays(g_current_rx_vfo_function, g_current_tx_vfo_function, cat_get_split_status());
-
-    radio_subject_set_int_async(&radio_vfo_function_subject, if_data_payload.function);
-
-    // When in memory mode, check if memory channel changed and request new data
-    if (if_data_payload.function == 2 && if_data_payload.memory_channel >= 0 &&
-        if_data_payload.memory_channel <= 999) {
-        uint16_t last_channel = cat_polling_get_last_memory_channel();
-        uint16_t current_channel = (uint16_t)if_data_payload.memory_channel;
-        if (last_channel != current_channel) {
-            ESP_LOGI(IF_TAG, "Memory channel changed: %u -> %u, requesting MR data",
-                     last_channel, current_channel);
-            cat_polling_request_memory_channel(current_channel);
-        }
-    }
 }
 
 void parse_ri_command(const char *response) {
@@ -1226,37 +1080,16 @@ void parse_rm_command(const char *response) {
     if (meter_value > 30) meter_value = 30;
 
     switch (p1_meter_type) {
-        case '1': {
-            // SWR - Send the raw segment count for the UI bar meter (unchanged behavior)
-            // LVGL 9 observer: Update SWR subject for migration
-            radio_subject_set_int_async(&radio_swr_subject, meter_value);
-
-            // Calculate and send the actual SWR float value
-            float actual_swr = interpolate((float) meter_value, &segments_to_swr_cal_table);
-#if METER_LOG_ENABLED
-            g_meter_state.swr = meter_value;
-            g_meter_state.swr_actual = actual_swr;
-            meter_log_update();
-#endif
+        case '1':
+            post_event(radio::RadioEvent::Kind::Swr, (uint8_t)meter_value);
             break;
-        }
-        case '2': // COMP (Compression/Speech Processor)
-            // LVGL 9 observer: Update COMP subject
-            radio_subject_set_int_async(&radio_comp_subject, meter_value);
-            ESP_LOGV(TAG, "COMP meter: %d", meter_value);
+        case '2':
+            post_event(radio::RadioEvent::Kind::Compression, (uint8_t)meter_value);
             break;
-        case '3': // ALC
-            // LVGL 9 observer: Update ALC subject for migration
-            radio_subject_set_int_async(&radio_alc_subject, meter_value);
-#if METER_LOG_ENABLED
-            g_meter_state.alc = meter_value;
-            meter_log_update();
-#endif
+        case '3':
+            post_event(radio::RadioEvent::Kind::Alc, (uint8_t)meter_value);
             break;
-        case '0': // No selection
-            break;
-        default:
-            ESP_LOGW(TAG, "Invalid RM command meter type: %c", p1_meter_type);
+        default: // 0: no selection
             break;
     }
 }
@@ -1280,24 +1113,8 @@ void parse_sm_command(const char *response) {
     if (sm_value < 0) sm_value = 0;
     if (sm_value > 30) sm_value = 30;
 
-    // Always send updates - UI layer handles throttling (METER_UPDATE_INTERVAL_MS = 30ms)
-    // This ensures we don't drop valid CAT responses at parser level
-    bool is_tx = cat_get_transmit_status();
-
-#if METER_LOG_ENABLED
-    g_meter_state.s_meter = sm_value;
-    g_meter_state.is_tx = is_tx;
-    meter_log_update();
-#endif
-
     ESP_LOGV(TAG, "Parsed SM command: P1='%c', P2=%d. Sending update.", response[2], sm_value);
-    // LVGL 9 observer: Update S-meter subject for migration
-    radio_subject_set_int_async(&radio_s_meter_subject, sm_value);
-
-    // Update PEP system if we're transmitting (SM command shows power during TX)
-    if (is_tx) {
-        pep_update_power(sm_value);
-    }
+    post_event(radio::RadioEvent::Kind::MainMeter, (uint8_t)sm_value);
 }
 
 void parse_ts_command(const char *response) {
@@ -1345,17 +1162,10 @@ void parse_tx_command(const char *response) {
     // TX (2 chars) + P1 (1 char) = 3 chars minimum; prefix verified by dispatcher
     if (response[2] == '\0') return;
     char p1 = response[2];
-    if (p1 == '0' || p1 == '1' || p1 == '2') {
-        g_is_transmitting = true;
-        radio_subject_set_int_async(&radio_tx_status_subject, 1);
-
-        // Trigger frequency display update to switch active VFO in split mode
-        bool effective_split = cat_get_split_status();
-        ESP_LOGD(TAG, "TX: Split=%s RX=VFO%c TX=VFO%c",
-                 effective_split ? "ON" : "OFF",
-                 g_current_rx_vfo_function == 0 ? 'A' : (g_current_rx_vfo_function == 1 ? 'B' : 'M'),
-                 g_current_tx_vfo_function == 0 ? 'A' : (g_current_tx_vfo_function == 1 ? 'B' : 'M'));
-        update_frequency_displays(g_current_rx_vfo_function, g_current_tx_vfo_function, effective_split);
+    if (p1 == '0' || p1 == '1') {
+        post_transmit_event(radio::RadioEvent::Kind::Tx, true);
+    } else if (p1 == '2') {
+        post_transmit_event(radio::RadioEvent::Kind::TxTune, true);
     } else {
         ESP_LOGW(TAG, "Invalid TX command parameter: %c", p1);
     }
@@ -1364,19 +1174,7 @@ void parse_tx_command(const char *response) {
 void parse_rx_command(const char *response) {
     // RX command just needs 2 chars; prefix verified by dispatcher
     (void)response; // Prefix already verified
-    g_is_transmitting = false;
-    radio_subject_set_int_async(&radio_tx_status_subject, 0);
-
-    // Reset PEP data when switching to receive mode
-    pep_reset();
-
-    // Trigger frequency display update to switch active VFO back to RX VFO in split mode
-    bool effective_split = cat_get_split_status();
-    ESP_LOGD(TAG, "RX: Split=%s RX=VFO%c TX=VFO%c",
-             effective_split ? "ON" : "OFF",
-             g_current_rx_vfo_function == 0 ? 'A' : (g_current_rx_vfo_function == 1 ? 'B' : 'M'),
-             g_current_tx_vfo_function == 0 ? 'A' : (g_current_tx_vfo_function == 1 ? 'B' : 'M'));
-    update_frequency_displays(g_current_rx_vfo_function, g_current_tx_vfo_function, effective_split);
+    post_transmit_event(radio::RadioEvent::Kind::Rx, false);
 }
 
 // ui_at_status_t is now defined in cat_shared_types.h
@@ -1402,6 +1200,7 @@ void parse_ac_command(const char *response) {
                              (at_status.tx_at_in ? 0x02 : 0) |
                              (at_status.tuning_in_progress ? 0x04 : 0);
         radio_subject_set_int_async(&radio_at_status_subject, at_bitmask);
+        post_event(radio::RadioEvent::Kind::Tuner, at_status.tuning_in_progress);
     } else {
         ESP_LOGW(TAG, "Invalid AC command format or length: %s", response);
     }
@@ -1670,9 +1469,6 @@ void parse_fr_ft_command(const char *response) {
                  g_current_rx_vfo_function == 0 ? 'A' : (g_current_rx_vfo_function == 1 ? 'B' : 'M'),
                  g_current_tx_vfo_function == 0 ? 'A' : 'B',
                  detected_split ? "ON" : "OFF");
-
-        // Update split subject for UI update
-        radio_subject_set_int_async(&radio_split_subject, detected_split ? 1 : 0);
     }
 
     // Trigger frequency display update
@@ -1683,22 +1479,6 @@ void parse_fr_ft_command(const char *response) {
              current_split ? "ON" : "OFF");
 
     update_frequency_displays(g_current_rx_vfo_function, g_current_tx_vfo_function, current_split);
-
-    // Send VFO function update message (FR command only)
-    if (!command_is_ft) {
-        radio_subject_set_int_async(&radio_vfo_function_subject, p1_val);
-
-        // When entering memory mode (FR2), request memory channel data
-        // We'll use the IF command's memory_channel field to get the channel number
-        // and request it via MR command
-        if (p1_val == 2) {
-            // Get current memory channel from IF data
-            kenwood_if_data_t* if_data = radio_get_if_data_buffer();
-            if (if_data && if_data->memory_channel >= 0 && if_data->memory_channel <= 999) {
-                cat_polling_request_memory_channel((uint16_t)if_data->memory_channel);
-            }
-        }
-    }
 }
 
 /**
@@ -2257,11 +2037,6 @@ void parse_ex_command(const char *response) {
     }
 }
 
-// Getter for memory channel data
-memory_channel_data_t* get_memory_channel_data(void) {
-    return &g_memory_channel_data;
-}
-
 void parse_mr_command(const char *response) {
     // MR command format (answer):
     // MRP1P2P3P3P4...P4P5P6P7P8P8P9P9P10P10P10P11P12P13...P13P14P14P15P16...P16;
@@ -2403,78 +2178,39 @@ void parse_mr_command(const char *response) {
         }
     }
 
-    // Update global memory channel data
-    g_memory_channel_data.channel = (uint16_t)channel;
-    g_memory_channel_data.frequency = frequency;
-    g_memory_channel_data.mode = mode;
-    g_memory_channel_data.data_mode = data_mode;
-    g_memory_channel_data.tone_mode = tone_mode;
-    g_memory_channel_data.tone_freq_index = tone_freq_index;
-    g_memory_channel_data.ctcss_freq_index = ctcss_freq_index;
-    g_memory_channel_data.filter = filter;
-    g_memory_channel_data.fm_narrow = fm_narrow;
-    g_memory_channel_data.lockout = lockout;
-    g_memory_channel_data.split = is_split;
-    strncpy(g_memory_channel_data.name, name, sizeof(g_memory_channel_data.name) - 1);
-    g_memory_channel_data.name[sizeof(g_memory_channel_data.name) - 1] = '\0';
-    g_memory_channel_data.valid = true;
+    memory_channel_data_t data = {};
+    data.channel = (uint16_t)channel;
+    data.frequency = frequency;
+    data.mode = mode;
+    data.data_mode = data_mode;
+    data.tone_mode = tone_mode;
+    data.tone_freq_index = tone_freq_index;
+    data.ctcss_freq_index = ctcss_freq_index;
+    data.filter = filter;
+    data.fm_narrow = fm_narrow;
+    data.lockout = lockout;
+    data.split = is_split;
+    memcpy(data.name, name, sizeof(data.name));
+    data.valid = true;
 
     ESP_LOGD(TAG, "Parsed MR: ch=%d freq=%lu mode=%d name='%s'",
              channel, (unsigned long)frequency, mode, name);
 
-    // Copy data to subject buffer and notify observers
-    memory_channel_data_t* subject_buf = radio_get_memory_channel_buffer();
-    if (subject_buf) {
-        *subject_buf = g_memory_channel_data;
-        radio_subject_notify_async(&radio_memory_channel_subject);
+    if (!radio_subject_set_pointer_async(&radio_memory_channel_subject, &data, sizeof(data))) {
+        ESP_LOGW(TAG, "Name of memory channel %d dropped (subject queue full)", channel);
     }
 }
 
-#define CAT_ACTIVITY_MONITOR_INTERVAL_MS (180 * 1000) // 3 minutes
-static TimerHandle_t cat_activity_monitor_timer = NULL;
-
-// FreeRTOS timer callback for monitoring CAT activity
-static void cat_activity_monitor_timer_cb(TimerHandle_t xTimer) {
-    LV_UNUSED(xTimer);
-    if (g_cat_data_activity_flag) {
-        ESP_LOGD(TAG, "CAT activity detected by monitor timer");
-        g_cat_data_activity_flag = false; // Reset the flag
-    } else {
-        ESP_LOGD(TAG, "No CAT activity detected by monitor timer since last check.");
-    }
-}
-
-// Initialize the CAT activity monitoring timer
-void cat_parser_init_activity_monitor(void) {
-    if (cat_activity_monitor_timer == NULL) {
-        cat_activity_monitor_timer = xTimerCreate(
-            "catActivityMonTimer",
-            pdMS_TO_TICKS(CAT_ACTIVITY_MONITOR_INTERVAL_MS),
-            pdTRUE, // Auto-reload timer
-            (void *)0, // Timer ID, not used
-            cat_activity_monitor_timer_cb);
-
-        if (cat_activity_monitor_timer != NULL) {
-            if (xTimerStart(cat_activity_monitor_timer, 0) == pdPASS) {
-                ESP_LOGI(TAG, "CAT activity monitor timer started (interval: %d ms).", CAT_ACTIVITY_MONITOR_INTERVAL_MS);
-            } else {
-                ESP_LOGE(TAG, "Failed to start CAT activity monitor timer.");
-                xTimerDelete(cat_activity_monitor_timer, 0); // Clean up if start fails
-                cat_activity_monitor_timer = NULL;
-            }
-        } else {
-            ESP_LOGE(TAG, "Failed to create CAT activity monitor timer.");
-        }
-    } else {
-        ESP_LOGW(TAG, "CAT activity monitor timer already initialized.");
-    }
-}
-
-// Function to check and reset the CAT activity flag
 bool cat_check_and_reset_activity_flag(void) {
-    bool activity_detected = g_cat_data_activity_flag;
-    g_cat_data_activity_flag = false; // Reset the flag
-    return activity_detected;
+    return s_message_received.exchange(false);
+}
+
+CatPowerReport cat_take_power_report(void) {
+    return s_power_report.exchange(CatPowerReport::None);
+}
+
+radio::ConsoleMessage cat_take_console_message(void) {
+    return s_console_message.exchange({});
 }
 
 #define CAT_LOG_LEVEL ESP_LOG_INFO  // Change to ESP_LOG_DEBUG to reduce logging in production
@@ -2513,8 +2249,7 @@ void parse_cat_command(const char *response) {
         return; // Invalid response, too short
     }
 
-    // Set a flag indicating CAT data activity
-    g_cat_data_activity_flag = true;
+    s_message_received.store(true);
     
     // Mark CAT activity for polling manager
     cat_polling_mark_activity();
@@ -2672,152 +2407,13 @@ void parse_cat_command(const char *response) {
 
         // ========== UI Meta Commands (panel-display only) ==========
         case ((uint16_t) 'U' << 8) | 'I': // UI* commands
-            // Handle UI meta commands - check third character
-            if (response[2] == 'P' && response[3] == 'C') {
-                // UIPC - Power Control
-                int value = atoi(response + 4);
-                ESP_LOGD(TAG, "UIPC received: value=%d", value);
-                if (ui_power_popup_is_visible() &&
-                    ui_power_popup_get_type() == UI_CONTROL_POWER) {
-                    ui_power_popup_set_value(value);
-                } else if (value >= 5 && value <= 100) {
-                    // Show popup if not visible
-                    ui_power_popup_show(UI_CONTROL_POWER, value);
-                }
-            } else if (response[2] == 'M' && response[3] == 'L') {
-                // UIML - TX Monitor Level
-                int value = atoi(response + 4);
-                ESP_LOGD(TAG, "UIML received: value=%d", value);
-                if (ui_power_popup_is_visible() &&
-                    ui_power_popup_get_type() == UI_CONTROL_CARRIER_LEVEL) {
-                    ui_power_popup_set_value(value);
-                } else if (value >= 0 && value <= 20) {
-                    // Show popup if not visible
-                    ui_power_popup_show(UI_CONTROL_CARRIER_LEVEL, value);
-                }
-            } else if (response[2] == 'C' && response[3] == 'G') {
-                // UICG - CW Carrier Level (0-100%)
-                int value = atoi(response + 4);
-                ESP_LOGD(TAG, "UICG received: value=%d%%", value);
-                if (ui_power_popup_is_visible() &&
-                    ui_power_popup_get_type() == UI_CONTROL_CW_CARRIER_LEVEL) {
-                    ui_power_popup_set_value(value);
-                } else if (value >= 0 && value <= 100) {
-                    // Show popup if not visible
-                    ui_power_popup_show(UI_CONTROL_CW_CARRIER_LEVEL, value);
-                }
-            } else if (response[2] == 'K' && response[3] == 'S') {
-                // UIKS - CW Keying Speed (4-60 WPM)
-                int value = atoi(response + 4);
-                ESP_LOGD(TAG, "UIKS received: value=%d WPM", value);
-                if (ui_power_popup_is_visible() &&
-                    ui_power_popup_get_type() == UI_CONTROL_KEYING_SPEED) {
-                    ui_power_popup_set_value(value);
-                } else if (value >= 4 && value <= 60) {
-                    // Show popup if not visible
-                    ui_power_popup_show(UI_CONTROL_KEYING_SPEED, value);
-                }
-            } else if (response[2] == 'R' && response[3] == 'L') {
-                // UIRL - NR1 Level
-                int value = atoi(response + 4);
-                ESP_LOGD(TAG, "UIRL received: value=%d", value);
-                if (ui_power_popup_is_visible() &&
-                    ui_power_popup_get_type() == UI_CONTROL_NR_LEVEL) {
-                    ui_power_popup_set_value(value);
-                } else if (value >= 1 && value <= 10) {
-                    // Show popup if not visible
-                    ui_power_popup_show(UI_CONTROL_NR_LEVEL, value);
-                }
-            } else if (response[2] == 'R' && response[3] == 'S') {
-                // UIRS - NR2 SPAC Speed
-                int value = atoi(response + 4);
-                ESP_LOGD(TAG, "UIRS received: value=%d", value);
-                if (ui_power_popup_is_visible() &&
-                    ui_power_popup_get_type() == UI_CONTROL_NR2_SPEED) {
-                    ui_power_popup_set_value(value);
-                } else if (value >= 0 && value <= 9) {
-                    // Show popup if not visible
-                    ui_power_popup_show(UI_CONTROL_NR2_SPEED, value);
-                }
-            } else if (response[2] == 'N' && response[3] == 'L') {
-                // UINL - NB Level
-                int value = atoi(response + 4);
-                ESP_LOGD(TAG, "UINL received: value=%d", value);
-                if (ui_power_popup_is_visible() &&
-                    ui_power_popup_get_type() == UI_CONTROL_NB_LEVEL) {
-                    ui_power_popup_set_value(value);
-                } else if (value >= 0 && value <= 10) {
-                    // Show popup if not visible
-                    ui_power_popup_show(UI_CONTROL_NB_LEVEL, value);
-                }
-            } else if (response[2] == 'P' && response[3] == 'I') {
-                // UIPI - Processor Input Level
-                int value = atoi(response + 4);
-                ESP_LOGD(TAG, "UIPI received: value=%d", value);
-                if (ui_power_popup_is_visible() &&
-                    ui_power_popup_get_type() == UI_CONTROL_PROC_INPUT_LEVEL) {
-                    ui_power_popup_set_value(value);
-                } else if (value >= 0 && value <= 100) {
-                    // Show popup if not visible
-                    ui_power_popup_show(UI_CONTROL_PROC_INPUT_LEVEL, value);
-                }
-            } else if (response[2] == 'P' && response[3] == 'O') {
-                // UIPO - Processor Output Level
-                int value = atoi(response + 4);
-                ESP_LOGD(TAG, "UIPO received: value=%d", value);
-                if (ui_power_popup_is_visible() &&
-                    ui_power_popup_get_type() == UI_CONTROL_PROC_OUTPUT_LEVEL) {
-                    ui_power_popup_set_value(value);
-                } else if (value >= 0 && value <= 100) {
-                    // Show popup if not visible
-                    ui_power_popup_show(UI_CONTROL_PROC_OUTPUT_LEVEL, value);
-                }
-            } else if (response[2] == 'D' && response[3] == 'A') {
-                // UIDA - Data Mode
-                int value = atoi(response + 4);
-                ESP_LOGD(TAG, "UIDA received: value=%d", value);
-                if (ui_power_popup_is_visible() &&
-                    ui_power_popup_get_type() == UI_CONTROL_DATA_MODE) {
-                    ui_power_popup_set_value(value);
-                } else if (value == 0 || value == 1) {
-                    // Show popup if not visible
-                    ui_power_popup_show(UI_CONTROL_DATA_MODE, value);
-                }
-            } else if (response[2] == 'N' && response[3] == 'F') {
-                // UINF - Notch Frequency
-                int value = atoi(response + 4);
-                ESP_LOGD(TAG, "UINF received: value=%d", value);
-                if (ui_power_popup_is_visible() &&
-                    ui_power_popup_get_type() == UI_CONTROL_NOTCH_FREQUENCY) {
-                    ui_power_popup_set_value(value);
-                } else if (value >= 0 && value <= 127) {
-                    // Show popup if not visible
-                    ui_power_popup_show(UI_CONTROL_NOTCH_FREQUENCY, value);
-                }
-            } else if (response[2] == 'I' && response[3] == 'S') {
-                // UIIS - IF Shift (0-9999 Hz)
-                int value = atoi(response + 4);
-                ESP_LOGD(TAG, "UIIS received: value=%d Hz", value);
-                if (ui_power_popup_is_visible() &&
-                    ui_power_popup_get_type() == UI_CONTROL_IF_SHIFT) {
-                    ui_power_popup_set_value(value);
-                } else if (value >= 0 && value <= 9999) {
-                    // Show popup if not visible
-                    ui_power_popup_show(UI_CONTROL_IF_SHIFT, value);
-                }
-            } else if (response[2] == 'R' && response[3] == 'I') {
-                // UIRI - RIT/XIT Offset (-9999 to +9999 Hz)
-                // Format: UIRI+NNNN; or UIRI-NNNN;
-                int value = atoi(response + 4);  // atoi handles signed values
-                ESP_LOGD(TAG, "UIRI received: value=%+d Hz", value);
-                if (ui_power_popup_is_visible() &&
-                    ui_power_popup_get_type() == UI_CONTROL_RIT_XIT_OFFSET) {
-                    ui_power_popup_set_value(value);
-                } else if (value >= -9999 && value <= 9999) {
-                    // Show popup if not visible
-                    ui_power_popup_show(UI_CONTROL_RIT_XIT_OFFSET, value);
-                }
-            } else if (response[2] == 'B' && response[3] == 'L') {
+            // The value that is being turned at the console, or its end
+            if (const auto message = radio::parse_console_message(response);
+                message.kind != radio::ConsoleMessage::Kind::None) {
+                s_console_message.store(message);
+                break;
+            }
+            if (response[2] == 'B' && response[3] == 'L') {
                 // UIBL - Backlight control (query: UIBL; | set: UIBL000–UIBL255;)
                 const char *payload = response + 4;
                 if (payload[0] == '\0' || payload[0] == ';') {
@@ -2849,14 +2445,6 @@ void parse_cat_command(const char *response) {
                         }
                     }
                 }
-            } else if (response[2] == 'M' && response[3] == 'N') {
-                // UIMN - Menu State (0=hide, 1=show)
-                int state = atoi(response + 4);
-                ESP_LOGD(TAG, "UIMN received: state=%d", state);
-                if (state == 0) {
-                    ui_power_popup_hide();
-                }
-                // UIMN1 alone doesn't show - need UIPC/UIML/UIRL/UIRS/UINL/UIPI/UIPO/UINF with value
             } else if (response[2] == 'X' && response[3] == 'D') {
                 // UIXD - Transverter Enabled (ARCI custom command)
                 // UIXD0; = disable, UIXD1; = enable
@@ -2970,114 +2558,4 @@ void parse_cat_command(const char *response) {
             }
             break;
     }
-}
-
-// ======== PEP (Peak Envelope Power) Implementation ========
-
-static pep_data_t g_pep_data = {
-    .current_power_raw = 0,
-    .pep_power_raw = 0,
-    .current_power_watts = 0.0f,
-    .pep_power_watts = 0.0f,
-    .pep_timestamp = 0,
-    .enabled = true
-};
-
-static const power_cal_table_t g_power_cal_table = TS590_PWR_CAL;
-static const uint32_t PEP_INTEGRATION_TIME_MS = 15; // 15ms integration time (within 10-20ms range)
-// UI controls peak-hold decay cadence; do not decay PEP here
-
-float convert_raw_power_to_watts(int raw_power) {
-    // Clamp input to valid range
-    if (raw_power <= 0) return 0.0f;
-    if (raw_power >= 30) return 100.0f;
-    
-    // Find the two calibration points to interpolate between
-    for (int i = 0; i < g_power_cal_table.num_points - 1; i++) {
-        if (raw_power >= g_power_cal_table.points[i].raw_value && 
-            raw_power <= g_power_cal_table.points[i + 1].raw_value) {
-            
-            // Linear interpolation between points
-            float x1 = (float)g_power_cal_table.points[i].raw_value;
-            float y1 = g_power_cal_table.points[i].watts;
-            float x2 = (float)g_power_cal_table.points[i + 1].raw_value;
-            float y2 = g_power_cal_table.points[i + 1].watts;
-            
-            return y1 + (y2 - y1) * ((float)raw_power - x1) / (x2 - x1);
-        }
-    }
-    
-    // Fallback (shouldn't reach here with proper calibration table)
-    return 0.0f;
-}
-
-void pep_init(void) {
-    g_pep_data.current_power_raw = 0;
-    g_pep_data.pep_power_raw = 0;
-    g_pep_data.current_power_watts = 0.0f;
-    g_pep_data.pep_power_watts = 0.0f;
-    g_pep_data.pep_timestamp = 0;
-    g_pep_data.enabled = true;
-    ESP_LOGV(TAG, "PEP system initialized");
-}
-
-void pep_enable(bool enabled) {
-    g_pep_data.enabled = enabled;
-    if (!enabled) {
-        pep_reset();
-    }
-    ESP_LOGD(TAG, "PEP tracking %s", enabled ? "enabled" : "disabled");
-}
-
-void pep_update_power(int power_value) {
-    if (!g_pep_data.enabled) {
-        return;
-    }
-    
-    // Clamp power value to valid range
-    if (power_value < 0) power_value = 0;
-    if (power_value > 30) power_value = 30;
-    
-    g_pep_data.current_power_raw = power_value;
-    g_pep_data.current_power_watts = convert_raw_power_to_watts(power_value);
-    uint32_t current_time = lv_tick_get();
-    
-    // Update peak only when current power exceeds previous peak.
-    // Decay cadence is handled by the UI peak timer for unified behavior.
-    bool peak_updated = false;
-    if (power_value > g_pep_data.pep_power_raw) {
-        peak_updated = true;
-        g_pep_data.pep_power_raw = power_value;
-        g_pep_data.pep_power_watts = convert_raw_power_to_watts(power_value);
-        g_pep_data.pep_timestamp = current_time;
-    }
-    // If radio reports zero power explicitly, clear peak immediately.
-    if (power_value == 0 && g_pep_data.pep_power_raw != 0) {
-        peak_updated = true;
-        g_pep_data.pep_power_raw = 0;
-        g_pep_data.pep_power_watts = 0.0f;
-        g_pep_data.pep_timestamp = current_time;
-    }
-    
-    // Send update only if we have a new peak or significant change
-    static uint32_t last_pep_update_time = 0;
-    if (peak_updated || lv_tick_elaps(last_pep_update_time) >= PEP_INTEGRATION_TIME_MS) {
-        ESP_LOGV(TAG, "PEP Update: Current=%d(%.1fW), Peak=%d(%.1fW)", 
-                 g_pep_data.current_power_raw, g_pep_data.current_power_watts,
-                 g_pep_data.pep_power_raw, g_pep_data.pep_power_watts);
-        last_pep_update_time = current_time;
-    }
-}
-
-pep_data_t* pep_get_data(void) {
-    return &g_pep_data;
-}
-
-void pep_reset(void) {
-    g_pep_data.current_power_raw = 0;
-    g_pep_data.pep_power_raw = 0;
-    g_pep_data.current_power_watts = 0.0f;
-    g_pep_data.pep_power_watts = 0.0f;
-    g_pep_data.pep_timestamp = 0;
-    ESP_LOGD(TAG, "PEP data reset");
 }

@@ -4,14 +4,13 @@
  *
  * This component provides a popup overlay for adjusting radio parameters
  * (RF Power, TX Monitor Level) via the RRC panel's buttons and encoders.
- * It communicates with the panel using UI meta commands (UIPC, UIML, UIMN).
+ * LVGL task only.
  */
 
 #ifndef UI_POWER_POPUP_H
 #define UI_POWER_POPUP_H
 
 #include "lvgl.h"
-#include <stdbool.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -48,34 +47,16 @@ typedef enum {
 void ui_power_popup_init(lv_obj_t *parent_screen);
 
 /**
- * @brief Show the popup for a specific control type
+ * @brief Show the popup for a specific control type, or the next value when it already shows this one
  * @param type The control type to display
- * @param initial_value The initial value to show
+ * @param value The value to show
  */
-void ui_power_popup_show(ui_control_type_t type, int initial_value);
+void ui_power_popup_show(ui_control_type_t type, int value);
 
 /**
  * @brief Hide/dismiss the popup
  */
 void ui_power_popup_hide(void);
-
-/**
- * @brief Update the displayed value (called from CAT parser when UIPC/UIML received)
- * @param value The new value to display
- */
-void ui_power_popup_set_value(int value);
-
-/**
- * @brief Check if popup is currently visible
- * @return true if visible, false otherwise
- */
-bool ui_power_popup_is_visible(void);
-
-/**
- * @brief Get the current control type being displayed
- * @return The active control type, or UI_CONTROL_NONE if hidden
- */
-ui_control_type_t ui_power_popup_get_type(void);
 
 /**
  * @brief Cleanup popup resources (call during screen destroy)

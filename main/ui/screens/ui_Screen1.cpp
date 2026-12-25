@@ -7,15 +7,17 @@
 #include "../ui_scale.h"
 #include <initializer_list>
 #include <stdio.h> // For snprintf
+#include <string.h>
 #include <math.h> // For roundf
 
 #include "radio/radio_subjects.h" // LVGL 9 native observer subjects
+#include "radio/radio_text.h"
+#include "../radio_model.h"
 #include "cat_parser.h"
 #include "../../uart.h" // For uart_write_message
 #include "cat_shared_types.h" // Include the shared types
 #include "hal/spi_types.h"
 #include "uart.h"
-#include "settings_storage.h"
 #include "../components/ui_power_popup.h"
 #include "../components/ui_passband_scope.h"
 #include "../components/ui_radio_passband.h"
@@ -204,65 +206,8 @@ static lv_color_t s_meter_on_colors[30];
 static lv_color_t swr_meter_on_colors[30];
 static lv_color_t alc_meter_on_colors[30];
 static lv_color_t comp_meter_on_colors[15]; // COMP meter uses 15 segments in dual mode
-// static const lv_color_t PEAK_INDICATOR_COLOR = LV_COLOR_MAKE(0xFF, 0xFF, 0x00); // Removed: Yellow for peak
-
-// Peak decay configuration
-static uint32_t g_peak_decay_interval_ms = 100; // Peak hold duration in milliseconds (configurable)
-static const int PEAK_DECAY_RATE = 1; // Segments per decay interval
-
-// Meter update throttling - reduced frequency to minimize PSRAM bandwidth during display refresh
-static const uint32_t METER_UPDATE_INTERVAL_MS = 30;  // 33Hz max (was 10ms/100Hz, caused jitter)
-static const uint32_t VFO_UPDATE_THROTTLE_MS = 10;    // 100Hz max (was 5ms/200Hz)
-
-// GLOBAL frequency string cache for ULTRA-FAST display updates (exposed to CAT parser)
-bool g_freq_cache_initialized = false;
-const char* g_khz_cache[1000]; // 000-999
-const char* g_hz_cache[1000];  // 000-999  
-const char* g_mhz_cache[1000]; // 0-999 MHz
-static EXT_RAM_BSS_ATTR char g_khz_strings[1000][4];   // Storage for khz strings in SPIRAM
-static EXT_RAM_BSS_ATTR char g_hz_strings[1000][4];    // Storage for hz strings in SPIRAM
-static EXT_RAM_BSS_ATTR char g_mhz_strings[1000][4];   // Storage for MHz strings in SPIRAM
-
-// CAT Connection Status
-static const uint32_t CAT_INACTIVITY_TIMEOUT_MS = 190000; // 3 minutes and 10 seconds
-static lv_timer_t *ui_cat_activity_check_timer = NULL; // New LVGL timer for UI-based check
-static uint32_t ui_last_cat_activity_time = 0; // Timestamp of the last detected CAT activity
-
-// Global state for peak hold
-static bool g_peak_hold_enabled = false;
-static bool g_split_mode_active = false; // Tracks if split mode is ON or OFF
-static int g_current_vfo_function = -1; // Tracks current VFO function (0=A, 1=B, 2=Mem, -1=Unknown)
-static bool s_tx_active = false; // Tracks last known TX state to clear meters on transition
-static uint32_t s_tx_last_confirmed_time = 0; // Timestamp when TX was last confirmed by IF command
-#define TX_STUCK_TIMEOUT_MS 30000 // 30s - only catch genuinely stuck states, normal TX can be 10+ seconds
-
-// Cache latest VFO A/B frequencies for instant swap on VFO toggle
-static uint32_t g_latest_vfo_a_freq = 0;
-static uint32_t g_latest_vfo_b_freq = 0;
 
 int s_current_radio_mode = 2; // Example default mode (e.g., 2 for USB)
-
-static int s_meter_peak_value = 0; // Stores the peak value for S-meter/Power
-static int s_meter_current_value = 0; // Stores the current live signal value
-static uint32_t s_meter_peak_last_update_time = 0; // Timestamp when peak was last updated
-static bool s_meter_averaging_enabled = true; // Default to enabled
-
-// S-meter is timer driven: the observer only stores the latest raw SM value and
-// s_meter_tick_cb (one tick per display refresh) runs the envelope, peak hold and
-// the single redraw. This caps the meter at one invalidation per frame and gives
-// the envelope a fixed time base independent of the CAT sample rate.
-static const uint32_t S_METER_TICK_MS = 33;      // Matches LV_DEF_REFR_PERIOD
-static const int S_METER_ATTACK_ALPHA = 128;     // 0.5 per tick: ~130 ms to 95%
-static const int S_METER_DECAY_ALPHA = 32;       // 0.125 per tick: ~800 ms to 95%
-static const int S_METER_SNAP_THRESHOLD = 16;    // 1/16 segment: stop ticking when this close
-static int s_meter_raw_value = 0;                // Latest SM from the radio (0..30)
-static int s_meter_ema_scaled = 0;               // Envelope value, 8 fractional bits
-static lv_timer_t *s_meter_tick_timer = NULL;
-
-// SWR and ALC meter smoothed display values for attack/decay envelope
-static int swr_display_value = 0;  // Smoothed SWR meter value (fast attack, slow decay)
-static int alc_display_value = 0;  // Smoothed ALC meter value (fast attack, slow decay)
-static int comp_display_value = 0; // Smoothed COMP meter value (fast attack, slow decay)
 
 // PROC (Speech Processor) status tracking
 static bool s_proc_enabled = false; // Tracks PROC on/off state from PR command
@@ -272,10 +217,6 @@ typedef enum {
     METER_LAYOUT_SINGLE_ALC,    // Normal: 30 segments ALC (7px wide)
     METER_LAYOUT_DUAL_ALC_COMP  // TX+PROC: 15 seg ALC + 15 seg COMP (4px wide each)
 } meter_layout_mode_t;
-
-// Timestamp of last meter layout mode switch (for debouncing stale updates)
-static uint32_t s_meter_mode_switch_time = 0;
-static const uint32_t METER_MODE_SWITCH_DEBOUNCE_MS = 150; // Ignore updates for 150ms after mode switch
 
 static meter_layout_mode_t s_current_meter_layout = METER_LAYOUT_SINGLE_ALC;
 
@@ -290,22 +231,7 @@ static int swr_meter_prev_state[30] = {0};  // Track previous state of each SWR 
 static int swr_meter_prev_current = -1;     // Previous SWR segments count
 static int alc_meter_prev_state[30] = {0};  // Track previous state of each ALC segment
 static int alc_meter_prev_current = -1;     // Previous ALC segments count
-// static lv_obj_t *s_meter_peak_indicator = NULL; // Removed: Single visual peak indicator object
 
-// Power meter rescaling: Track maximum SM value observed during TX to handle radios that
-// don't reach SM=30 at full power (TS-590SG firmware quirk)
-static int max_sm_tx_value = 30;  // Default to 30; gets updated to actual max observed
-
-// Forward declarations for peak indicator functions
-// static void create_peak_indicator(lv_obj_t *parent_container); // Removed
-// static void update_peak_indicator(lv_obj_t *segments_array[], int peak_segment_index); // Removed
-
-static void update_rxtx_label_status(bool is_transmitting);
-static void reset_s_meter_state_tracking(void);
-static void force_clear_s_meter_segments(void);
-static void force_clear_swr_meter_segments(void);
-static void force_clear_alc_meter_segments(void);
-static void force_clear_all_meters(void);
 static void switch_meter_layout_mode(meter_layout_mode_t new_mode);
 
 // Helper function to convert CAT mode integer to display string
@@ -330,33 +256,11 @@ static const char* get_mode_string(int cat_mode) {
     }
 }
 
-// Initialize shared frequency string cache once
-static void init_freq_cache(void) {
-    if (!g_freq_cache_initialized) {
-        for (int i = 0; i < 1000; i++) {
-            snprintf(g_khz_strings[i], 4, "%03d", i);
-            snprintf(g_hz_strings[i], 4, "%03d", i);
-            snprintf(g_mhz_strings[i], 4, "%u", i); // No leading zeros for MHz
-            g_khz_cache[i] = g_khz_strings[i];
-            g_hz_cache[i] = g_hz_strings[i];
-            g_mhz_cache[i] = g_mhz_strings[i];
-        }
-        g_freq_cache_initialized = true;
-    }
-}
-
-// Extern function for CAT parser to initialize frequency cache
-void init_freq_cache_extern(void) {
-    init_freq_cache();
-}
-
 // Event callback for ui_Screen1 deletion to clean up resources
 static void screen1_del_cb(lv_event_t *e)
 {
     LV_UNUSED(e); // Target is ui_Screen1
 
-    // Timer cleanup is now handled directly in ui_Screen1_screen_destroy()
-    // before lv_obj_delete(ui_Screen1) is called.
     ESP_LOGI("UI_Screen1", "screen1_del_cb: Screen1 is being deleted.");
     // Add other global resource cleanups specific to Screen1 here if needed in the future
 }
@@ -487,97 +391,26 @@ static void update_meter_display(
     }
 }
 
-// Zero the S-meter envelope so the next tick starts from silence. Used when the
-// segments are force-cleared: a stale raw value would otherwise relight them.
-static void s_meter_reset_envelope(void) {
-    s_meter_raw_value = 0;
-    s_meter_ema_scaled = 0;
-    s_meter_current_value = 0;
-    s_meter_peak_value = 0;
-    s_meter_peak_last_update_time = 0;
-}
-
-// Asymmetric envelope step: fast attack, slow decay. Fixed point with 8
-// fractional bits. The step is at least one unit so it always converges, and
-// the value snaps to target once within S_METER_SNAP_THRESHOLD so an idle meter
-// stops moving instead of creeping.
-static int s_meter_envelope_step(int ema, int target) {
-    int diff = target - ema;
-    if (diff == 0) return ema;
-    if (diff > -S_METER_SNAP_THRESHOLD && diff < S_METER_SNAP_THRESHOLD) return target;
-    if (diff > 0) {
-        int step = (diff * S_METER_ATTACK_ALPHA) >> 8;
-        return ema + (step > 0 ? step : 1);
-    }
-    int step = ((-diff) * S_METER_DECAY_ALPHA) >> 8;
-    return ema - (step > 0 ? step : 1);
-}
-
-// S-meter tick: envelope, TX power rescale, peak hold latch and decay, one redraw.
-static void s_meter_tick_cb(lv_timer_t *timer) {
-    LV_UNUSED(timer);
-    if (ui_SMeterSegmentsContainer == NULL) return;
-
-    bool is_tx_mode = cat_get_transmit_status();
-    int target_scaled = s_meter_raw_value << 8;
-
-    if (s_meter_averaging_enabled && !is_tx_mode) {
-        s_meter_ema_scaled = s_meter_envelope_step(s_meter_ema_scaled, target_scaled);
+static void draw_meters() {
+    const auto dots = radio_model().meter_dots();
+    const bool peak_shown = lv_subject_get_int(&radio_peak_hold_enabled_subject) != 0;
+    update_meter_display(ui_SMeterSegments, 30, dots.signal_or_power, peak_shown, dots.peak, s_meter_on_colors);
+    update_meter_display(ui_SwrMeterSegments, 30, dots.swr, false, 0, swr_meter_on_colors);
+    if (s_current_meter_layout == METER_LAYOUT_DUAL_ALC_COMP) {
+        // Half as many segments: each is two dots
+        update_meter_display(ui_AlcMeterSegments, 15, dots.alc / 2, false, 0, alc_meter_on_colors);
+        update_meter_display(ui_CompMeterSegments, 15, dots.compression / 2, false, 0, comp_meter_on_colors);
     } else {
-        s_meter_ema_scaled = target_scaled;
+        update_meter_display(ui_AlcMeterSegments, 30, dots.alc, false, 0, alc_meter_on_colors);
     }
-    int final_sm_value = (s_meter_ema_scaled + 128) >> 8;  // Round, not floor
-    s_meter_current_value = final_sm_value;
-
-    // Power meter rescaling for TX mode
-    if (is_tx_mode) {
-        if (final_sm_value > max_sm_tx_value) {
-            max_sm_tx_value = final_sm_value;
-        }
-        if (max_sm_tx_value > 0 && max_sm_tx_value < 30) {
-            final_sm_value = (final_sm_value * 30) / max_sm_tx_value;
-            if (final_sm_value > 30) final_sm_value = 30;
-        }
-    }
-
-    uint32_t now = lv_tick_get();
-    int peak_value_to_use = final_sm_value;
-
-    if (g_peak_hold_enabled) {
-        pep_data_t *pep = is_tx_mode ? pep_get_data() : NULL;
-        if (pep && pep->enabled) {
-            // TX with PEP: PEP value is the peak indicator, decay it so it never sticks
-            if (pep->pep_power_raw > 0 && lv_tick_elaps(pep->pep_timestamp) >= g_peak_decay_interval_ms) {
-                pep->pep_power_raw -= PEAK_DECAY_RATE;
-                if (pep->pep_power_raw < s_meter_current_value) pep->pep_power_raw = s_meter_current_value;
-                if (pep->pep_power_raw < 0) pep->pep_power_raw = 0;
-                pep->pep_power_watts = convert_raw_power_to_watts(pep->pep_power_raw);
-                pep->pep_timestamp = now;
-            }
-            peak_value_to_use = pep->pep_power_raw;
-        } else {
-            // Latch on rise, hold for the configured interval, then decay one segment per interval
-            if (final_sm_value > s_meter_peak_value) {
-                s_meter_peak_value = final_sm_value;
-                s_meter_peak_last_update_time = now;
-            } else if (s_meter_peak_value > 0 &&
-                       (now - s_meter_peak_last_update_time) >= g_peak_decay_interval_ms) {
-                s_meter_peak_value -= PEAK_DECAY_RATE;
-                if (s_meter_peak_value < final_sm_value) s_meter_peak_value = final_sm_value;
-                if (s_meter_peak_value < 0) s_meter_peak_value = 0;
-                s_meter_peak_last_update_time = now;
-            }
-            peak_value_to_use = s_meter_peak_value;
-        }
-    } else {
-        s_meter_peak_value = final_sm_value;
-    }
-
-    update_meter_display(ui_SMeterSegments, 30, final_sm_value, g_peak_hold_enabled,
-                         peak_value_to_use, s_meter_on_colors);
 }
 
-static void apply_filter_mode(int cat_mode);
+// COMP is only shown while the processor works on a transmission
+static void update_meter_layout() {
+    const bool with_comp = s_proc_enabled && radio_model().transmit().transmitting();
+    switch_meter_layout_mode(with_comp ? METER_LAYOUT_DUAL_ALC_COMP : METER_LAYOUT_SINGLE_ALC);
+    draw_meters();
+}
 
 // Track RIT/XIT state from RT/XT commands (separate from IF command)
 static bool s_rit_enabled = false;
@@ -659,11 +492,6 @@ static void update_rit_freq_observer_cb(lv_observer_t *observer, lv_subject_t *s
     update_rit_xit_freq_display(lv_subject_get_int(subject));
 }
 
-// Forward declarations
-static void refresh_vfo_active_display();
-static void format_memory_channel_text(char *buffer, size_t buffer_size, uint16_t channel);
-static void update_memory_channel_display(const memory_channel_data_t *mem_data);
-
 // Helper function to update display from IF data
 static void update_if_data_display(const kenwood_if_data_t *if_data) {
     if (!if_data) {
@@ -678,9 +506,6 @@ static void update_if_data_display(const kenwood_if_data_t *if_data) {
         last_rit_logged = if_data->rit_on;
         last_xit_logged = if_data->xit_on;
     }
-
-    // VFO A frequency: updated via radio_vfo_a_freq_subject observer
-    // to ensure a single, transverter-aware source of truth.
 
     // --- RIT/XIT Status and Frequency Update from IF data ---
     // Sync local state variables with IF data (authoritative source)
@@ -713,56 +538,15 @@ static void update_if_data_display(const kenwood_if_data_t *if_data) {
         }
     }
 
-    // --- TX/RX Label Update ---
-    // IF command is the authoritative source for TX/RX state - update timestamp
-    s_tx_last_confirmed_time = lv_tick_get();
-
-    // Only update UI when TX/RX state actually changes (avoids expensive S-meter clear on every IF)
-    bool tx_state_changed = (s_tx_active != if_data->tx_rx);
-    if (tx_state_changed) {
-        if (s_tx_active && !if_data->tx_rx) {
-            ESP_LOGI("UI_Screen1", "IF confirms RX while display showed TX - syncing state");
-        }
-        s_tx_active = if_data->tx_rx; // Sync with authoritative IF state
-
-        if (lv_obj_is_valid(ui_RxTxLabel)) {
-            update_rxtx_label_status(if_data->tx_rx);
-        }
-    }
-
     // --- Mode Label Update (only when mode changes) ---
     if (s_current_radio_mode != if_data->mode && lv_obj_is_valid(ui_ModeLabel)) {
         const char* mode_str = get_mode_string(if_data->mode);
         lv_label_set_text(ui_ModeLabel, mode_str);
     }
 
-    // --- Split status tracking ---
-    // Update global split status from IF data and refresh UI if changed
-    if (g_split_mode_active != if_data->split_on) {
-        g_split_mode_active = if_data->split_on;
-        refresh_vfo_active_display();
-    }
-
-    // --- Memory Channel Label Update (when in memory mode) ---
-    // Update M.CH label directly from IF data so it shows immediately
-    if (if_data->function == 2 && if_data->memory_channel >= 0 && if_data->memory_channel <= 999) {
-        if (lv_obj_is_valid(ui_MemoryChannelLabel)) {
-            static int16_t s_last_displayed_channel = -1;
-            if (if_data->memory_channel != s_last_displayed_channel) {
-                char channel_text[16];
-                format_memory_channel_text(channel_text, sizeof(channel_text), (uint16_t)if_data->memory_channel);
-                lv_label_set_text(ui_MemoryChannelLabel, channel_text);
-                ESP_LOGI("UI", "IF M.CH update: %d -> %d ('%s')",
-                         s_last_displayed_channel, if_data->memory_channel, channel_text);
-                s_last_displayed_channel = if_data->memory_channel;
-            }
-        }
-    }
-
-    // Only update filter visibility when mode actually changes (avoids UART spam)
     if (s_current_radio_mode != if_data->mode) {
         s_current_radio_mode = if_data->mode; // Store current mode
-        apply_filter_mode(if_data->mode);
+        ui_radio_passband_refresh(ui_PassbandScope, if_data->mode);
     }
 }
 
@@ -774,37 +558,6 @@ static void update_if_data_observer_cb(lv_observer_t *observer, lv_subject_t *su
 }
 
 // Legacy deferred screen change removed (Screen2 is pre-created)
-
-// Query the filter settings that apply to a new mode, and show what is known already
-static void apply_filter_mode(int cat_mode) {
-    switch (cat_mode) {
-        case 1: // LSB
-        case 2: // USB
-            uart_write_message("SH;");
-            uart_write_message("SL;");
-            uart_write_message("DA;"); // DATA mode decides between EX028 and EX029
-            break;
-        case 4: // FM
-        case 5: // AM
-        case 11: // DATA-LSB
-        case 12: // DATA-USB
-            uart_write_message("SH;");
-            uart_write_message("SL;");
-            break;
-        case 3: // CW
-        case 7: // CW-R
-            uart_write_message("FW;");
-            uart_write_message("IS;");
-            break;
-        case 6: // FSK
-        case 9: // FSK-R
-            uart_write_message("FW;");
-            break;
-        default:
-            break;
-    }
-    ui_radio_passband_refresh(ui_PassbandScope, cat_mode);
-}
 
 // LVGL 9 observer callback for every setting that shapes the receive filter
 static void update_passband_observer_cb(lv_observer_t *observer, lv_subject_t *subject) {
@@ -820,389 +573,79 @@ static void update_passband_style_observer_cb(lv_observer_t *observer, lv_subjec
                                 lv_subject_get_int(subject) != 0 ? PassbandStyle::Solid : PassbandStyle::Combined);
 }
 
-// Refreshes the VFO A/B active indicator based on g_current_vfo_function and g_split_mode_active
-// g_current_vfo_function now represents the currently active VFO (RX when receiving, TX when transmitting)
-// g_current_vfo_function: 0=VFO A, 1=VFO B, 2=Memory
-static void refresh_vfo_active_display() {
-    if (!lv_obj_is_valid(ui_VfoAButtonBackground) || !lv_obj_is_valid(ui_VfoBButtonBackground)) {
+static void set_shown(lv_obj_t *object, bool shown) {
+    if (lv_obj_has_flag(object, LV_OBJ_FLAG_HIDDEN) != shown) return;
+    if (shown) {
+        lv_obj_remove_flag(object, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(object, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+// Draws the label again only when its text changed: while tuning mostly the last digits move
+static void set_text(lv_obj_t *label, const char *text) {
+    if (strcmp(lv_label_get_text(label), text) != 0) lv_label_set_text(label, text);
+}
+
+static void set_font(lv_obj_t *label, const lv_font_t *font) {
+    if (lv_obj_get_style_text_font(label, LV_PART_MAIN) != font) {
+        lv_obj_set_style_text_font(label, font, LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+}
+
+static void draw_main_frequency(uint32_t hz) {
+    if (hz == 0) return;  // Not known yet
+    char text[4];
+    snprintf(text, sizeof(text), "%u", static_cast<unsigned>(hz / 1000000 % 1000));
+    set_text(ui_VfoAFreqMHz, text);
+    snprintf(text, sizeof(text), "%03u", static_cast<unsigned>(hz / 1000 % 1000));
+    set_text(ui_VfoAFreqKHz, text);
+    snprintf(text, sizeof(text), "%03u", static_cast<unsigned>(hz % 1000));
+    set_text(ui_VfoAFreqHz, text);
+}
+
+// The line below the main frequency: the other VFO, or the name of the memory channel
+static void draw_second_line(const radio::VfoView::Shown &vfo, bool on_memory) {
+    set_shown(ui_VfoBValue, vfo.second_shown || on_memory);
+    if (!on_memory) {
+        set_font(ui_VfoBValue, ui_freq_small_font());
+        if (vfo.second_hz != 0) set_text(ui_VfoBValue, radio::frequency_text(vfo.second_hz).data());
         return;
     }
-
-    // State tracking to avoid unnecessary UI updates that cause jittering
-    static bool s_last_memory_mode = false;
-    static bool s_last_split_mode = false;
-    static int s_last_vfo_highlight = -1;  // 0=A, 1=B, -1=none
-
-    bool is_memory_mode = (g_current_vfo_function == 2);
-    bool memory_mode_changed = (is_memory_mode != s_last_memory_mode);
-    bool split_mode_changed = (g_split_mode_active != s_last_split_mode);
-
-    // Determine which VFO to highlight (only relevant in VFO mode)
-    int vfo_highlight = -1;
-    if (!is_memory_mode) {
-        if (g_current_vfo_function == 0) {
-            vfo_highlight = 0;
-        } else if (g_current_vfo_function == 1) {
-            vfo_highlight = 1;
-        }
-    }
-    bool vfo_highlight_changed = (vfo_highlight != s_last_vfo_highlight);
-
-    // Only update UI if something actually changed
-    if (!memory_mode_changed && !split_mode_changed && !vfo_highlight_changed) {
-        return;
-    }
-
-    // Handle Memory mode display changes
-    if (memory_mode_changed) {
-        if (is_memory_mode) {
-            // Entering memory mode - hide VFO A/B labels, show Memory labels
-            if (lv_obj_is_valid(ui_VfoALabel)) {
-                lv_obj_add_flag(ui_VfoALabel, LV_OBJ_FLAG_HIDDEN);
-            }
-            if (lv_obj_is_valid(ui_VfoBLabel)) {
-                lv_obj_add_flag(ui_VfoBLabel, LV_OBJ_FLAG_HIDDEN);
-            }
-            if (lv_obj_is_valid(ui_MemoryLabel)) {
-                lv_obj_add_state(ui_MemoryLabel, LV_STATE_CHECKED);
-                lv_obj_remove_flag(ui_MemoryLabel, LV_OBJ_FLAG_HIDDEN);
-            }
-            if (lv_obj_is_valid(ui_MemoryChannelLabel)) {
-                lv_obj_remove_flag(ui_MemoryChannelLabel, LV_OBJ_FLAG_HIDDEN);
-            }
-            if (lv_obj_is_valid(ui_VfoBValue)) {
-                lv_obj_remove_flag(ui_VfoBValue, LV_OBJ_FLAG_HIDDEN);
-                // The frequency font (ui_freq_small_font) only has digit/'.'/'/'/':' glyphs.
-                // Memory names are alphanumeric, so switch to a text-capable font while in
-                // memory mode. Restored to the frequency font when exiting memory mode.
-                lv_obj_set_style_text_font(ui_VfoBValue, ui_btn_small_med_font(),
-                                           LV_PART_MAIN | LV_STATE_DEFAULT);
-                // Immediately show memory name (or placeholder) when entering memory mode
-                // This clears the old VFO B frequency text
-                memory_channel_data_t* mem_data = radio_get_memory_channel_buffer();
-                ESP_LOGI("UI", "Entering memory mode: mem_data=%p, valid=%d",
-                         mem_data, mem_data ? mem_data->valid : 0);
-                if (mem_data && mem_data->valid) {
-                    ESP_LOGI("UI", "Calling update_memory_channel_display with ch=%u name='%s'",
-                             mem_data->channel, mem_data->name);
-                    update_memory_channel_display(mem_data);
-                } else {
-                    // No valid memory data yet - show placeholder
-                    ESP_LOGI("UI", "No valid memory data, showing placeholder");
-                    lv_label_set_text(ui_VfoBValue, "---");
-                }
-            }
-            // Hide VFO A/B backgrounds in memory mode
-            if (lv_obj_is_valid(ui_VfoAButtonBackground)) {
-                lv_obj_add_flag(ui_VfoAButtonBackground, LV_OBJ_FLAG_HIDDEN);
-            }
-            if (lv_obj_is_valid(ui_VfoBButtonBackground)) {
-                lv_obj_add_flag(ui_VfoBButtonBackground, LV_OBJ_FLAG_HIDDEN);
-            }
-            // Split indicator in memory mode is managed by the memory-mode split
-            // block below (driven by the IF-authoritative g_split_mode_active).
-        } else {
-            // Exiting memory mode - show VFO A/B labels, hide Memory labels
-            // Restore the frequency font for the inactive-VFO frequency text.
-            if (lv_obj_is_valid(ui_VfoBValue)) {
-                lv_obj_set_style_text_font(ui_VfoBValue, ui_freq_small_font(),
-                                           LV_PART_MAIN | LV_STATE_DEFAULT);
-            }
-            if (lv_obj_is_valid(ui_VfoALabel)) {
-                lv_obj_remove_flag(ui_VfoALabel, LV_OBJ_FLAG_HIDDEN);
-            }
-            if (lv_obj_is_valid(ui_VfoBLabel)) {
-                lv_obj_remove_flag(ui_VfoBLabel, LV_OBJ_FLAG_HIDDEN);
-            }
-            if (lv_obj_is_valid(ui_MemoryLabel)) {
-                lv_obj_remove_state(ui_MemoryLabel, LV_STATE_CHECKED);
-                lv_obj_add_flag(ui_MemoryLabel, LV_OBJ_FLAG_HIDDEN);
-            }
-            if (lv_obj_is_valid(ui_MemoryChannelLabel)) {
-                lv_obj_add_flag(ui_MemoryChannelLabel, LV_OBJ_FLAG_HIDDEN);
-            }
-        }
-        s_last_memory_mode = is_memory_mode;
-    }
-
-    // Handle split mode and VFO highlight changes (only in VFO mode)
-    if (!is_memory_mode && (split_mode_changed || vfo_highlight_changed || memory_mode_changed)) {
-        if (g_split_mode_active) {
-            if (lv_obj_is_valid(ui_SplitButton)) {
-                lv_obj_add_state(ui_SplitButton, LV_STATE_CHECKED);
-                lv_obj_remove_flag(ui_SplitButton, LV_OBJ_FLAG_HIDDEN);
-            }
-            if (lv_obj_is_valid(ui_VfoBValue)) {
-                lv_obj_remove_flag(ui_VfoBValue, LV_OBJ_FLAG_HIDDEN);
-            }
-        } else {
-            if (lv_obj_is_valid(ui_SplitButton)) {
-                lv_obj_remove_state(ui_SplitButton, LV_STATE_CHECKED);
-                lv_obj_add_flag(ui_SplitButton, LV_OBJ_FLAG_HIDDEN);
-            }
-            if (lv_obj_is_valid(ui_VfoBValue)) {
-                lv_obj_add_flag(ui_VfoBValue, LV_OBJ_FLAG_HIDDEN);
-            }
-        }
-        s_last_split_mode = g_split_mode_active;
-
-        // Update VFO backgrounds
-        if (lv_obj_is_valid(ui_VfoAButtonBackground)) {
-            if (vfo_highlight == 0) {
-                lv_obj_remove_flag(ui_VfoAButtonBackground, LV_OBJ_FLAG_HIDDEN);
-            } else {
-                lv_obj_add_flag(ui_VfoAButtonBackground, LV_OBJ_FLAG_HIDDEN);
-            }
-        }
-        if (lv_obj_is_valid(ui_VfoBButtonBackground)) {
-            if (vfo_highlight == 1) {
-                lv_obj_remove_flag(ui_VfoBButtonBackground, LV_OBJ_FLAG_HIDDEN);
-            } else {
-                lv_obj_add_flag(ui_VfoBButtonBackground, LV_OBJ_FLAG_HIDDEN);
-            }
-        }
-        s_last_vfo_highlight = vfo_highlight;
-    }
-
-    // Handle split indicator while in memory mode.
-    // The VFO A/B backgrounds are hidden in memory mode, but a recalled split
-    // memory still operates split, which the radio reports via IF P12
-    // (g_split_mode_active). Surface it with the same SplitButton indicator.
-    if (is_memory_mode && (split_mode_changed || memory_mode_changed)) {
-        if (lv_obj_is_valid(ui_SplitButton)) {
-            if (g_split_mode_active) {
-                lv_obj_add_state(ui_SplitButton, LV_STATE_CHECKED);
-                lv_obj_remove_flag(ui_SplitButton, LV_OBJ_FLAG_HIDDEN);
-            } else {
-                lv_obj_remove_state(ui_SplitButton, LV_STATE_CHECKED);
-                lv_obj_add_flag(ui_SplitButton, LV_OBJ_FLAG_HIDDEN);
-            }
-        }
-        s_last_split_mode = g_split_mode_active;
+    // The frequency font has no letters
+    set_font(ui_VfoBValue, ui_btn_small_med_font());
+    if (!vfo.memory_name_known) {
+        set_text(ui_VfoBValue, "---");
+    } else if (vfo.memory_name[0] != '\0') {
+        set_text(ui_VfoBValue, vfo.memory_name.data());
+    } else {
+        set_text(ui_VfoBValue, radio::frequency_text(vfo.main_hz).data());
     }
 }
 
-// Core Split status display update logic
-static void update_split_status_display(int split_status) {
-    bool new_split_status = (split_status != 0);
+static void draw_vfo() {
+    const auto &vfo = radio_model().vfo();
+    const bool on_memory = vfo.main_vfo == 'M';
 
-    if (g_split_mode_active != new_split_status) {
-        g_split_mode_active = new_split_status;
-        refresh_vfo_active_display(); // Refresh display if split status changed
-    }
-}
+    draw_main_frequency(vfo.main_hz);
+    draw_second_line(vfo, on_memory);
 
-// LVGL 9 observer callback for Split status updates
-static void update_split_observer_cb(lv_observer_t *observer, lv_subject_t *subject) {
-    LV_UNUSED(observer);
-    update_split_status_display(lv_subject_get_int(subject));
-}
+    set_shown(ui_VfoALabel, !on_memory);
+    set_shown(ui_VfoBLabel, !on_memory);
+    set_shown(ui_VfoAButtonBackground, vfo.main_vfo == 'A');
+    set_shown(ui_VfoBButtonBackground, vfo.main_vfo == 'B');
 
-
-// Helper function to update VFO display from consolidated update
-static void update_vfo_consolidated_display(const vfo_update_t *update) {
-    if (!update) return;
-
-    // Initialize shared frequency cache once
-    init_freq_cache();
-
-    // Static state for change detection
-    static uint32_t s_prev_active_freq = 0xFFFFFFFF;
-    static uint32_t s_prev_inactive_freq = 0xFFFFFFFF;
-    static int8_t s_prev_active_vfo = -1;
-
-    // ---- Update Active VFO Frequency (main display) ----
-    if (update->active_freq != s_prev_active_freq) {
-        static char mhz_buf[12];
-        static uint32_t prev_mhz = 0xFFFFFFFF;
-        static uint32_t prev_khz = 0xFFFFFFFF;
-        static uint32_t prev_hz = 0xFFFFFFFF;
-
-        uint32_t new_freq = update->active_freq;
-        if (new_freq >= 30000 && new_freq <= 300000000) {
-            if (lv_obj_is_valid(ui_VfoAFreqMHz) && lv_obj_is_valid(ui_VfoAFreqKHz) && lv_obj_is_valid(ui_VfoAFreqHz)) {
-                uint32_t mhz_val = new_freq / 1000000;
-                uint32_t khz_val = (new_freq % 1000000) / 1000;
-                uint32_t hz_val = new_freq % 1000;
-
-                if (mhz_val != prev_mhz) {
-                    if (mhz_val < 1000) {
-                        lv_label_set_text_static(ui_VfoAFreqMHz, g_mhz_cache[mhz_val]);
-                    } else {
-                        snprintf(mhz_buf, sizeof(mhz_buf), "%lu", mhz_val);
-                        lv_label_set_text_static(ui_VfoAFreqMHz, mhz_buf);
-                    }
-                    prev_mhz = mhz_val;
-                }
-                if (khz_val != prev_khz && khz_val < 1000) {
-                    lv_label_set_text_static(ui_VfoAFreqKHz, g_khz_cache[khz_val]);
-                    prev_khz = khz_val;
-                }
-                if (hz_val != prev_hz && hz_val < 1000) {
-                    lv_label_set_text_static(ui_VfoAFreqHz, g_hz_cache[hz_val]);
-                    prev_hz = hz_val;
-                }
-            }
-            s_prev_active_freq = new_freq;
-        }
+    lv_obj_set_state(ui_MemoryLabel, LV_STATE_CHECKED, on_memory);
+    set_shown(ui_MemoryLabel, on_memory);
+    set_shown(ui_MemoryChannelLabel, on_memory);
+    if (vfo.memory_channel >= 0) {
+        char text[16];
+        snprintf(text, sizeof(text), "M.CH %s", radio::memory_channel_text(vfo.memory_channel).data());
+        set_text(ui_MemoryChannelLabel, text);
     }
 
-    // ---- Update Inactive VFO Frequency (small label) ----
-    // Skip this update when in memory mode - ui_VfoBValue shows memory name instead
-    if (update->inactive_freq != s_prev_inactive_freq && g_current_vfo_function != 2) {
-        static char inactive_buf[32];
-        uint32_t new_freq = update->inactive_freq;
-
-        if (new_freq >= 30000 && new_freq <= 300000000 && lv_obj_is_valid(ui_VfoBValue)) {
-            uint32_t mhz_val = new_freq / 1000000;
-            uint32_t khz_val = (new_freq % 1000000) / 1000;
-            uint32_t hz_val = new_freq % 1000;
-
-            snprintf(inactive_buf, sizeof(inactive_buf), "%lu.%03lu.%03lu", mhz_val, khz_val, hz_val);
-            lv_label_set_text_static(ui_VfoBValue, inactive_buf);
-            s_prev_inactive_freq = new_freq;
-        }
-    }
-
-    // ---- Update VFO Function (A/B indicator) ----
-    if (update->active_vfo != s_prev_active_vfo) {
-        g_current_vfo_function = update->active_vfo;
-        refresh_vfo_active_display();
-        s_prev_active_vfo = update->active_vfo;
-    }
-}
-
-// LVGL 9 observer callback for VFO consolidated updates
-static void update_vfo_consolidated_observer_cb(lv_observer_t *observer, lv_subject_t *subject) {
-    LV_UNUSED(observer);
-    const vfo_update_t *update = (const vfo_update_t *)lv_subject_get_pointer(subject);
-    update_vfo_consolidated_display(update);
-}
-
-// Shared helper to update the top segmented frequency display from either VFO
-// Set force=true to bypass throttle/equality checks (e.g., on VFO function toggle)
-void set_top_segmented_frequency(uint32_t new_freq, bool force) {
-    // Validate segmented UI objects exist
-    if (!lv_obj_is_valid(ui_VfoAFreqContainer) || !lv_obj_is_valid(ui_VfoAFreqMHz) ||
-        !lv_obj_is_valid(ui_VfoAFreqKHz) || !lv_obj_is_valid(ui_VfoAFreqHz)) {
-        return;
-    }
-
-    static char mhz_buf[12];
-    static uint32_t prev_mhz = 0xFFFFFFFF;
-    static uint32_t prev_khz = 0xFFFFFFFF;
-    static uint32_t prev_hz = 0xFFFFFFFF;
-    static uint32_t displayed_freq = 0xFFFFFFFF;
-    static uint32_t last_ui_update_time = 0;
-
-    if (new_freq < 30000 || new_freq > 300000000) return;
-
-    if (!force && new_freq == displayed_freq) return;
-    if (!force && displayed_freq != 0xFFFFFFFF && abs((int32_t)new_freq - (int32_t)displayed_freq) < 5) return;
-
-    uint32_t current_time = lv_tick_get();
-    if (!force && lv_tick_elaps(last_ui_update_time) < VFO_UPDATE_THROTTLE_MS) return;
-
-    uint32_t new_mhz = new_freq / 1000000;
-    uint32_t new_khz = (new_freq % 1000000) / 1000;
-    uint32_t new_actual_hz = new_freq % 1000;
-
-    bool updated = false;
-    bool mhz_valid = lv_obj_is_valid(ui_VfoAFreqMHz);
-    bool khz_valid = lv_obj_is_valid(ui_VfoAFreqKHz);
-    bool hz_valid = lv_obj_is_valid(ui_VfoAFreqHz);
-
-    if (new_mhz != prev_mhz && mhz_valid && new_mhz < 1000) {
-        lv_label_set_text_static(ui_VfoAFreqMHz, g_mhz_cache[new_mhz]);
-        prev_mhz = new_mhz;
-        updated = true;
-    } else if (new_mhz != prev_mhz && mhz_valid && new_mhz >= 1000) {
-        snprintf(mhz_buf, sizeof(mhz_buf), "%lu", new_mhz);
-        lv_label_set_text_static(ui_VfoAFreqMHz, mhz_buf);
-        prev_mhz = new_mhz;
-        updated = true;
-    }
-
-    if (new_khz != prev_khz && new_khz < 1000 && khz_valid) {
-        lv_label_set_text_static(ui_VfoAFreqKHz, g_khz_cache[new_khz]);
-        prev_khz = new_khz;
-        updated = true;
-    }
-
-    if (new_actual_hz != prev_hz && new_actual_hz < 1000 && hz_valid) {
-        lv_label_set_text_static(ui_VfoAFreqHz, g_hz_cache[new_actual_hz]);
-        prev_hz = new_actual_hz;
-        updated = true;
-    }
-
-    if (updated || force) {
-        displayed_freq = new_freq;
-        last_ui_update_time = current_time;
-
-        static uint32_t last_invalidation_time = 0;
-        uint32_t time_since_last_invalidation = current_time - last_invalidation_time;
-        bool major_change = (new_mhz != prev_mhz);
-        if (force || (time_since_last_invalidation >= 10 || major_change)) {
-            if (lv_obj_is_valid(ui_VfoAFreqContainer)) lv_obj_invalidate(ui_VfoAFreqContainer);
-            last_invalidation_time = current_time;
-        }
-    }
-}
-
-// LVGL 9 observer callback for S-meter updates. Stores the sample only;
-// s_meter_tick_cb does the drawing once per frame.
-static void update_s_meter_observer_cb(lv_observer_t *observer, lv_subject_t *subject) {
-    LV_UNUSED(observer);
-    int value = lv_subject_get_int(subject);
-    if (value < 0) value = 0;
-    if (value > 30) value = 30;
-    s_meter_raw_value = value;
-}
-
-// Core SWR meter display update logic (extracted for observer pattern)
-static void update_swr_meter_display(int swr_new_value) {
-    static uint32_t last_update_time_obs = 0;
-    static bool had_swr_during_tx = false;  // Track if we've seen SWR > 0 during this TX
-
-    if (lv_tick_elaps(last_update_time_obs) < METER_UPDATE_INTERVAL_MS) {
-        return;
-    }
-    last_update_time_obs = lv_tick_get();
-
-    if (!lv_obj_is_valid(ui_SwrMeterSegmentsContainer)) {
-        return;
-    }
-
-    // Check TX status from subject
-    bool is_transmitting = (lv_subject_get_int(&radio_tx_status_subject) != 0);
-
-    // Reset tracking when not transmitting
-    if (!is_transmitting) {
-        had_swr_during_tx = false;
-    }
-
-    // Direct value - no smoothing for responsive SWR display
-    swr_display_value = swr_new_value;
-
-    if (is_transmitting && swr_new_value > 0) {
-        had_swr_during_tx = true;
-    }
-
-    // During TX, if we've seen SWR and it drops to 0, keep showing 1 segment
-    // This prevents flickering of the first segment during normal TX
-    if (is_transmitting && had_swr_during_tx && swr_display_value == 0) {
-        swr_display_value = 1;
-    }
-
-    if (lv_obj_is_valid(ui_SwrMeterSegmentsContainer)) {
-        update_meter_display(ui_SwrMeterSegments, 30, swr_display_value, false, 0, swr_meter_on_colors);
-    }
-}
-
-// LVGL 9 observer callback for SWR meter updates
-static void update_swr_meter_observer_cb(lv_observer_t *observer, lv_subject_t *subject) {
-    LV_UNUSED(observer);
-    update_swr_meter_display(lv_subject_get_int(subject));
+    lv_obj_set_state(ui_SplitButton, LV_STATE_CHECKED, vfo.split);
+    set_shown(ui_SplitButton, vfo.split);
 }
 
 // Core mode display update logic
@@ -1219,103 +662,13 @@ static void update_mode_display(int cat_mode) {
     s_current_radio_mode = cat_mode;
     ESP_LOGD("UI_Screen1", "Mode Updated: CAT mode %d (%s)", cat_mode, mode_str);
 
-    apply_filter_mode(cat_mode);
+    ui_radio_passband_refresh(ui_PassbandScope, cat_mode);
 }
 
 // LVGL 9 observer callback for mode updates
 static void update_mode_observer_cb(lv_observer_t *observer, lv_subject_t *subject) {
     LV_UNUSED(observer);
     update_mode_display(lv_subject_get_int(subject));
-}
-
-// Core ALC meter display update logic (extracted for observer pattern)
-static void update_alc_meter_display(int alc_new_value) {
-    static uint32_t last_update_time_obs = 0;
-
-    if (lv_tick_elaps(last_update_time_obs) < METER_UPDATE_INTERVAL_MS) {
-        return;
-    }
-    last_update_time_obs = lv_tick_get();
-
-    if (!lv_obj_is_valid(ui_AlcMeterSegmentsContainer)) {
-        return;
-    }
-
-    // Debounce: ignore updates immediately after mode switch to prevent stale values
-    if (lv_tick_elaps(s_meter_mode_switch_time) < METER_MODE_SWITCH_DEBOUNCE_MS) {
-        return;
-    }
-
-    // Fast attack, slow decay for smooth meter behavior
-    if (alc_new_value > alc_display_value) {
-        alc_display_value = alc_new_value;
-    } else {
-        alc_display_value = (alc_display_value * 3 + alc_new_value) >> 2;
-    }
-
-    // In dual mode, map 30 dots to 15 segments (each segment = 2 dots)
-    // In single mode, use full 30 segments
-    int display_value = alc_display_value;
-    int segment_count = 30;
-
-    if (s_current_meter_layout == METER_LAYOUT_DUAL_ALC_COMP) {
-        display_value = alc_display_value / 2; // Map 0-30 dots to 0-15 segments
-        segment_count = 15;
-    }
-
-    if (lv_obj_is_valid(ui_AlcMeterSegmentsContainer)) {
-        update_meter_display(ui_AlcMeterSegments, segment_count, display_value, false, 0, alc_meter_on_colors);
-    }
-}
-
-// Core COMP meter display update logic (mirrors ALC meter pattern)
-static void update_comp_meter_display(int comp_new_value) {
-    static uint32_t last_update_time_comp = 0;
-
-    if (lv_tick_elaps(last_update_time_comp) < METER_UPDATE_INTERVAL_MS) {
-        return;
-    }
-    last_update_time_comp = lv_tick_get();
-
-    // Only update COMP meter in dual mode
-    if (s_current_meter_layout != METER_LAYOUT_DUAL_ALC_COMP) {
-        return;
-    }
-
-    if (!lv_obj_is_valid(ui_CompMeterSegmentsContainer)) {
-        return;
-    }
-
-    // Debounce: ignore updates immediately after mode switch to prevent stale values
-    if (lv_tick_elaps(s_meter_mode_switch_time) < METER_MODE_SWITCH_DEBOUNCE_MS) {
-        return;
-    }
-
-    // Fast attack, slow decay for smooth meter behavior
-    if (comp_new_value > comp_display_value) {
-        comp_display_value = comp_new_value;
-    } else {
-        comp_display_value = (comp_display_value * 3 + comp_new_value) >> 2;
-    }
-
-    // Map 0-30 dots from radio to 0-15 segments (each segment = 2 dots)
-    int display_value = comp_display_value / 2;
-
-    if (lv_obj_is_valid(ui_CompMeterSegmentsContainer)) {
-        update_meter_display(ui_CompMeterSegments, 15, display_value, false, 0, comp_meter_on_colors);
-    }
-}
-
-// LVGL 9 observer callback for ALC meter updates
-static void update_alc_meter_observer_cb(lv_observer_t *observer, lv_subject_t *subject) {
-    LV_UNUSED(observer);
-    update_alc_meter_display(lv_subject_get_int(subject));
-}
-
-// LVGL 9 observer callback for COMP meter updates
-static void update_comp_meter_observer_cb(lv_observer_t *observer, lv_subject_t *subject) {
-    LV_UNUSED(observer);
-    update_comp_meter_display(lv_subject_get_int(subject));
 }
 
 // Core AGC display update logic
@@ -1332,8 +685,6 @@ static void update_agc_display(int agc_val) {
             break;
         case 2: // FAST
             lv_label_set_text(ui_AgcLabel, "AGC-F");
-            break;
-        case 3: // Restore previous (no change while AGC already ON)
             break;
         default:
             lv_label_set_text(ui_AgcLabel, "AGC-?"); // Unknown or other state
@@ -1508,59 +859,6 @@ static void update_preamp_observer_cb(lv_observer_t *observer, lv_subject_t *sub
     update_preamp_display(lv_subject_get_int(subject));
 }
 
-// Core Peak Hold status display update logic
-static void update_peak_hold_status_display(bool enabled) {
-    g_peak_hold_enabled = enabled;
-
-    if (!g_peak_hold_enabled) {
-        // Drop the held peak; the tick redraws without the dot on its next pass
-        s_meter_peak_value = 0;
-        s_meter_peak_last_update_time = 0;
-        reset_s_meter_state_tracking();
-    }
-}
-
-// LVGL 9 observer callback for Peak Hold status updates
-static void update_peak_hold_status_observer_cb(lv_observer_t *observer, lv_subject_t *subject) {
-    LV_UNUSED(observer);
-    update_peak_hold_status_display(lv_subject_get_int(subject) != 0);
-}
-
-// Core Peak Hold duration update logic
-static void update_peak_hold_duration_display(uint32_t new_duration) {
-    // Validate range (same as settings storage validation)
-    if (new_duration >= 10 && new_duration <= 1000) {
-        g_peak_decay_interval_ms = new_duration;
-        ESP_LOGI("UI_Screen1", "Peak Hold duration updated to: %lu ms", g_peak_decay_interval_ms);
-    } else {
-        ESP_LOGW("UI_Screen1", "Invalid peak hold duration received: %lu ms", new_duration);
-    }
-}
-
-// LVGL 9 observer callback for Peak Hold duration updates
-static void update_peak_hold_duration_observer_cb(lv_observer_t *observer, lv_subject_t *subject) {
-    LV_UNUSED(observer);
-    update_peak_hold_duration_display((uint32_t)lv_subject_get_int(subject));
-}
-
-// Core S-Meter Averaging update logic
-static void update_smeter_averaging_display(bool new_averaging_state) {
-    // If the state changed, reset S-meter tracking to prevent stuck segments
-    if (s_meter_averaging_enabled != new_averaging_state) {
-        reset_s_meter_state_tracking();
-        ESP_LOGI("UI_Screen1", "S-meter state reset due to averaging toggle");
-    }
-
-    s_meter_averaging_enabled = new_averaging_state;
-    ESP_LOGI("UI_Screen1", "S-Meter averaging %s", s_meter_averaging_enabled ? "enabled" : "disabled");
-}
-
-// LVGL 9 observer callback for S-Meter Averaging updates
-static void update_smeter_averaging_observer_cb(lv_observer_t *observer, lv_subject_t *subject) {
-    LV_UNUSED(observer);
-    update_smeter_averaging_display(lv_subject_get_int(subject) != 0);
-}
-
 // Core XVTR label visibility update logic
 static void update_xvtr_label_visibility(void) {
     if (!lv_obj_is_valid(ui_XvtrLabel)) {
@@ -1603,52 +901,6 @@ static void update_transverter_enabled_observer_cb(lv_observer_t *observer, lv_s
     ESP_LOGD("UI_Screen1", "Transverter enabled (UIXD) update received");
     update_xvtr_label_visibility();
     cat_request_transverter_display_refresh();
-}
-
-// Core TX status display update logic
-// Note: IF command is the authoritative source - this handles faster TX/RX notifications
-static void update_tx_status_display(int tx_status) {
-    if (!lv_obj_is_valid(ui_RxTxLabel)) {
-        return;
-    }
-    bool new_tx_state = (tx_status != 0);
-
-    // TX stuck protection: If transitioning TO TX, reset the confirmation timer
-    // The IF command (polled every 100ms) will confirm this state
-    if (new_tx_state && !s_tx_active) {
-        s_tx_last_confirmed_time = lv_tick_get();
-        ESP_LOGD("UI_Screen1", "TX command received - awaiting IF confirmation");
-    }
-
-    // Only update UI if TX state has actually changed to avoid clearing meters unnecessarily
-    if (s_tx_active != new_tx_state) {
-        update_rxtx_label_status(new_tx_state);
-
-        // If we just transitioned away from TX, clear metering segments that require live telemetry
-        if (s_tx_active && !new_tx_state) {
-            // Use explicit force_clear functions for reliable segment clearing
-            force_clear_swr_meter_segments();
-            force_clear_alc_meter_segments();
-            // Reset S-meter cached segment counts so the next reading draws correctly
-            s_meter_prev_current = -1;
-            s_meter_prev_peak = -1;
-            s_meter_prev_peak_enabled = false;
-        }
-    }
-
-    // Always update state tracker to prevent desync
-    s_tx_active = new_tx_state;
-
-    // In split mode, TX status change affects which VFO is active, so refresh VFO indicators
-    if (g_split_mode_active) {
-        refresh_vfo_active_display();
-    }
-}
-
-// LVGL 9 observer callback for TX status updates
-static void update_tx_status_observer_cb(lv_observer_t *observer, lv_subject_t *subject) {
-    LV_UNUSED(observer);
-    update_tx_status_display(lv_subject_get_int(subject));
 }
 
 // Core AF gain display update logic
@@ -1699,8 +951,7 @@ static void update_proc_display(int proc_status) {
         return;
     }
 
-    bool proc_on = (proc_status != 0);
-    bool state_changed = (s_proc_enabled != proc_on);
+    const bool proc_on = (proc_status != 0);
     s_proc_enabled = proc_on;
 
     // Update button visual state
@@ -1710,23 +961,7 @@ static void update_proc_display(int proc_status) {
         lv_obj_remove_state(ui_ProcButton, LV_STATE_CHECKED);
     }
 
-    // Check if we need to switch meter layout mode
-    // Dual mode: TX + PROC both enabled
-    // Single mode: RX or PROC disabled
-    if (state_changed) {
-        meter_layout_mode_t target_mode = METER_LAYOUT_SINGLE_ALC;
-
-        if (s_tx_active && s_proc_enabled) {
-            target_mode = METER_LAYOUT_DUAL_ALC_COMP;
-        }
-
-        if (s_current_meter_layout != target_mode) {
-            ESP_LOGI("PROC_UPDATE", "PROC=%d TX=%d -> switching to %s mode",
-                     s_proc_enabled, s_tx_active,
-                     (target_mode == METER_LAYOUT_DUAL_ALC_COMP) ? "DUAL" : "SINGLE");
-            switch_meter_layout_mode(target_mode);
-        }
-    }
+    update_meter_layout();
 }
 
 // LVGL 9 observer callback for Processor status updates
@@ -1759,95 +994,6 @@ static void update_antenna_select_display(int antenna_select) {
 static void update_antenna_select_observer_cb(lv_observer_t *observer, lv_subject_t *subject) {
     LV_UNUSED(observer);
     update_antenna_select_display(lv_subject_get_int(subject));
-}
-
-// Helper function to format memory channel number according to TS-590SG conventions
-// Channels 0-99: "M.CH 00" to "M.CH 99"
-// Channels 100-109: "M.CH P00" to "M.CH P09" (Program Memory)
-// Channels 110-119: "M.CH E00" to "M.CH E09" (Emergency Memory)
-// Channels 120-299: "M.CH 120" to "M.CH 299"
-static void format_memory_channel_text(char *buffer, size_t buffer_size, uint16_t channel) {
-    if (channel >= 100 && channel <= 109) {
-        // Program Memory: P00-P09
-        snprintf(buffer, buffer_size, "M.CH P%02d", channel - 100);
-    } else if (channel >= 110 && channel <= 119) {
-        // Emergency Memory: E00-E09
-        snprintf(buffer, buffer_size, "M.CH E%02d", channel - 110);
-    } else if (channel < 100) {
-        // Standard channels: 00-99
-        snprintf(buffer, buffer_size, "M.CH %02d", channel);
-    } else {
-        // Extended channels: 120-299
-        snprintf(buffer, buffer_size, "M.CH %d", channel);
-    }
-}
-
-// Core Memory Channel display update logic
-static void update_memory_channel_display(const memory_channel_data_t *mem_data) {
-    if (!mem_data || !mem_data->valid) {
-        ESP_LOGW("UI", "update_memory_channel_display: mem_data invalid (ptr=%p, valid=%d)",
-                 mem_data, mem_data ? mem_data->valid : 0);
-        return;
-    }
-
-    // Ignore updates once we've left memory mode (a late MR response would
-    // otherwise clobber the inactive-VFO frequency text).
-    if (g_current_vfo_function != 2) {
-        return;
-    }
-
-    // Ignore stale MR responses for a channel we've already moved past. MR is
-    // requested per channel change and answers arrive asynchronously, so a late
-    // answer for the previous channel can carry the wrong channel/name. Only
-    // apply when the MR channel matches the radio's current memory channel (IF).
-    kenwood_if_data_t *ifd = radio_get_if_data_buffer();
-    if (ifd && ifd->function == 2 && ifd->memory_channel != mem_data->channel) {
-        ESP_LOGD("UI", "Ignoring stale MR ch=%u (current IF ch=%d)",
-                 mem_data->channel, ifd->memory_channel);
-        return;
-    }
-
-    ESP_LOGI("UI", "update_memory_channel_display: ch=%u name='%s'",
-             mem_data->channel, mem_data->name);
-
-    // Keep the M.CH label in sync from MR as well. The IF path is the fast,
-    // authoritative writer; this is a redundant confirm that is safe because the
-    // stale-response guard above ensures mem_data->channel is the current channel.
-    if (lv_obj_is_valid(ui_MemoryChannelLabel)) {
-        char channel_text[16];
-        format_memory_channel_text(channel_text, sizeof(channel_text), mem_data->channel);
-        lv_label_set_text(ui_MemoryChannelLabel, channel_text);
-    }
-
-    // Update VFO B value area with the memory name.
-    if (lv_obj_is_valid(ui_VfoBValue)) {
-        // Memory names are alphanumeric; ensure the text-capable font is active
-        // (the frequency font cannot render letters).
-        lv_obj_set_style_text_font(ui_VfoBValue, ui_btn_small_med_font(),
-                                   LV_PART_MAIN | LV_STATE_DEFAULT);
-        if (mem_data->name[0] != '\0') {
-            ESP_LOGI("UI", "Setting memory name: '%s'", mem_data->name);
-            lv_label_set_text(ui_VfoBValue, mem_data->name);
-        } else {
-            // No stored name. Show the channel's frequency rather than repeating
-            // the M.CH number (which read as a confusing duplicate).
-            char freq_text[20];
-            uint32_t f = mem_data->frequency;
-            snprintf(freq_text, sizeof(freq_text), "%lu.%03lu.%03lu",
-                     (unsigned long)(f / 1000000u),
-                     (unsigned long)((f % 1000000u) / 1000u),
-                     (unsigned long)(f % 1000u));
-            ESP_LOGI("UI", "No name, showing frequency: '%s'", freq_text);
-            lv_label_set_text(ui_VfoBValue, freq_text);
-        }
-    }
-}
-
-// LVGL 9 observer callback for Memory Channel updates
-static void update_memory_channel_observer_cb(lv_observer_t *observer, lv_subject_t *subject) {
-    LV_UNUSED(observer);
-    const memory_channel_data_t *mem_data = (const memory_channel_data_t *)lv_subject_get_pointer(subject);
-    update_memory_channel_display(mem_data);
 }
 
 // Helper function to update AT status display
@@ -1930,66 +1076,42 @@ static void update_xi_data_observer_cb(lv_observer_t *observer, lv_subject_t *su
     update_xi_data_display(xi_data);
 }
 
-// New LVGL Timer callback to check for CAT data activity using cat_parser flag
-static void ui_cat_activity_check_timer_cb(lv_timer_t *timer) {
-    LV_UNUSED(timer);
+static void draw_link() {
+    using State = radio::LinkMonitor::State;
+    const State link = radio_model().link();
+    // With the radio off ARCI still answers. The two letters are the symbols of the font
+    set_text(ui_CatConnectedLabel, link == State::Connected || link == State::RadioOff ? "H" : "I");
+}
 
-    if (!lv_obj_is_valid(ui_CatConnectedLabel)) {
-        return;
+static ui_control_type_t popup_control(radio::Control control) {
+    using radio::Control;
+    switch (control) {
+        case Control::Power: return UI_CONTROL_POWER;
+        case Control::TxMonitor: return UI_CONTROL_CARRIER_LEVEL;
+        case Control::CwCarrier: return UI_CONTROL_CW_CARRIER_LEVEL;
+        case Control::KeyingSpeed: return UI_CONTROL_KEYING_SPEED;
+        case Control::Nr1Level: return UI_CONTROL_NR_LEVEL;
+        case Control::Nr2Speed: return UI_CONTROL_NR2_SPEED;
+        case Control::NbLevel: return UI_CONTROL_NB_LEVEL;
+        case Control::ProcInput: return UI_CONTROL_PROC_INPUT_LEVEL;
+        case Control::ProcOutput: return UI_CONTROL_PROC_OUTPUT_LEVEL;
+        case Control::Notch: return UI_CONTROL_NOTCH_FREQUENCY;
+        case Control::IfShift: return UI_CONTROL_IF_SHIFT;
+        case Control::RitXitOffset: return UI_CONTROL_RIT_XIT_OFFSET;
+        case Control::DataMode: return UI_CONTROL_DATA_MODE;
+        case Control::AfGain: return UI_CONTROL_AF_GAIN;
+        case Control::RfGain: return UI_CONTROL_RF_GAIN;
     }
+    return UI_CONTROL_NONE;
+}
 
-    if (cat_check_and_reset_activity_flag()) {
-        // Activity was detected by cat_parser since the last check
-        const char *current_text = lv_label_get_text(ui_CatConnectedLabel);
-        if (current_text == NULL || strcmp(current_text, "H") != 0) {
-            lv_label_set_text(ui_CatConnectedLabel, "H"); // Set to "Connected"
-        }
-        ui_last_cat_activity_time = lv_tick_get(); // Update timestamp of last known activity
-        ESP_LOGD("UI_Screen1", "CAT activity detected by UI timer. Label set to Connected.");
+static void draw_turned_value() {
+    if (const auto &turned = radio_model().turned_value()) {
+        ui_power_popup_show(popup_control(turned->control), turned->value);
     } else {
-        // No new activity in this check cycle. Check if timeout has occurred.
-        if (lv_tick_elaps(ui_last_cat_activity_time) > CAT_INACTIVITY_TIMEOUT_MS) {
-            const char *current_text = lv_label_get_text(ui_CatConnectedLabel);
-            if (current_text == NULL || strcmp(current_text, "I") != 0) {
-                lv_label_set_text(ui_CatConnectedLabel, "I"); // Set to "Inactive/Disconnected"
-                ESP_LOGI("UI_Screen1", "CAT Inactivity timeout (UI timer). Label set to Inactive.");
-                // Clear all meters when CAT connection is lost to prevent stuck segments
-                force_clear_all_meters();
-                reset_s_meter_state_tracking();
-                s_meter_reset_envelope();
-            }
-        }
-    }
-
-    // TX stuck protection: If display shows TX but IF hasn't confirmed it recently, force RX
-    // This handles cases where TX command arrived but radio didn't actually transmit,
-    // or IF responses were lost/delayed. 2 second timeout allows for queue backlog during
-    // heavy TX traffic (meters, SWR, ALC all generate messages).
-    if (s_tx_active && s_tx_last_confirmed_time > 0) {
-        uint32_t elapsed = lv_tick_elaps(s_tx_last_confirmed_time);
-        if (elapsed > TX_STUCK_TIMEOUT_MS) {
-            ESP_LOGW("UI_Screen1", "TX stuck timeout: no IF confirmation for %lu ms - forcing RX display",
-                     (unsigned long)elapsed);
-            s_tx_active = false;
-            s_tx_last_confirmed_time = 0; // Reset to prevent repeated warnings
-            update_rxtx_label_status(false);
-        }
+        ui_power_popup_hide();
     }
 }
-
-// Core Actual SWR Float update logic
-static void update_actual_swr_float_display(float actual_swr) {
-    ESP_LOGD("UI_Screen1", "Actual SWR (float) received: %.2f", actual_swr);
-    // TODO: Use this float value in the UI if needed in the future, e.g., display as text.
-}
-
-// LVGL 9 observer callback for Actual SWR Float updates
-#if LV_USE_FLOAT
-static void update_actual_swr_float_observer_cb(lv_observer_t *observer, lv_subject_t *subject) {
-    LV_UNUSED(observer);
-    update_actual_swr_float_display(lv_subject_get_float(subject));
-}
-#endif
 
 // event functions
 void ui_event_Switch1(lv_event_t *e) {
@@ -2045,138 +1167,15 @@ void ui_event_RxTxLabel(lv_event_t *e) {
     // lv_obj_t *target = (lv_obj_t*)lv_event_get_target(e); // Unused variable
 
     if (event_code == LV_EVENT_CLICKED) {
-        // UI update logic moved to update_rxtx_label_status via TX status observer.
+        // The label follows the radio, see draw_transmit()
         // If this button is intended to initiate TX/RX, it should send a CAT command.
     }
 }
 
-// Force clear all S-meter segments to ensure clean visual state
-// Uses delta tracking to only clear segments that are actually on
-static void force_clear_s_meter_segments(void) {
-    if (!lv_obj_is_valid(ui_SMeterSegmentsContainer)) return;
-
-    int cleared = 0;
-    for (int i = 0; i < 30; i++) {
-        // Only clear if tracking says it's on - avoids redundant LVGL calls
-        if (s_meter_prev_state[i] != 0 &&
-            ui_SMeterSegments[i] != NULL && lv_obj_is_valid(ui_SMeterSegments[i])) {
-            lv_bar_set_value(ui_SMeterSegments[i], 0, LV_ANIM_OFF);
-            s_meter_prev_state[i] = 0;
-            cleared++;
-        }
-    }
-    if (cleared > 0) {
-        ESP_LOGD("UI_Screen1", "Cleared %d S-meter segments", cleared);
-    }
-}
-
-// Force clear all SWR meter segments using delta tracking
-static void force_clear_swr_meter_segments(void) {
-    if (!lv_obj_is_valid(ui_SwrMeterSegmentsContainer)) return;
-
-    int cleared = 0;
-    for (int i = 0; i < 30; i++) {
-        if (swr_meter_prev_state[i] != 0 &&
-            ui_SwrMeterSegments[i] != NULL && lv_obj_is_valid(ui_SwrMeterSegments[i])) {
-            lv_bar_set_value(ui_SwrMeterSegments[i], 0, LV_ANIM_OFF);
-            swr_meter_prev_state[i] = 0;
-            cleared++;
-        }
-    }
-    swr_meter_prev_current = 0;
-    swr_display_value = 0;
-    if (cleared > 0) {
-        ESP_LOGD("UI_Screen1", "Cleared %d SWR meter segments", cleared);
-    }
-}
-
-// Force clear all ALC meter segments using delta tracking
-static void force_clear_alc_meter_segments(void) {
-    if (!lv_obj_is_valid(ui_AlcMeterSegmentsContainer)) return;
-
-    int cleared = 0;
-    for (int i = 0; i < 30; i++) {
-        if (alc_meter_prev_state[i] != 0 &&
-            ui_AlcMeterSegments[i] != NULL && lv_obj_is_valid(ui_AlcMeterSegments[i])) {
-            lv_bar_set_value(ui_AlcMeterSegments[i], 0, LV_ANIM_OFF);
-            alc_meter_prev_state[i] = 0;
-            cleared++;
-        }
-    }
-    alc_meter_prev_current = 0;
-    alc_display_value = 0;
-    if (cleared > 0) {
-        ESP_LOGD("UI_Screen1", "Cleared %d ALC meter segments", cleared);
-    }
-}
-
-// Force clear all meters (S-meter, SWR, ALC)
-static void force_clear_all_meters(void) {
-    force_clear_s_meter_segments();
-    force_clear_swr_meter_segments();
-    force_clear_alc_meter_segments();
-}
-
-// Debug function to verify S-meter state consistency
-static void debug_s_meter_state(const char *context) {
-    if (!lv_obj_is_valid(ui_SMeterSegmentsContainer)) return;
-    
-    int segments_on = 0;
-    int tracking_on = 0;
-    
-    for (int i = 0; i < 30; i++) {
-        if (ui_SMeterSegments[i] != NULL && lv_obj_is_valid(ui_SMeterSegments[i])) {
-            int visual_state = lv_bar_get_value(ui_SMeterSegments[i]);
-            if (visual_state == 1) segments_on++;
-        }
-        if (s_meter_prev_state[i] == 1) tracking_on++;
-    }
-    
-    if (segments_on != tracking_on) {
-        ESP_LOGW("UI_Screen1", "%s: State mismatch - Visual:%d vs Tracking:%d", 
-                context, segments_on, tracking_on);
-    } else {
-        ESP_LOGD("UI_Screen1", "%s: State consistent - %d segments on", context, segments_on);
-    }
-}
-
-// Reset S-meter state tracking so the next update rewrites every segment.
-// -1 marks the on-screen state as unknown: a 0 here would let segments that
-// are lit on screen but above the next level be skipped and stay lit.
-static void reset_s_meter_state_tracking(void) {
-    for (int i = 0; i < 30; i++) {
-        s_meter_prev_state[i] = -1;
-    }
-    s_meter_prev_current = -1;
-    s_meter_prev_peak = -1;
-    s_meter_prev_peak_enabled = false;
-}
-
-// Function to update RX/TX label and related UI elements
-static void update_rxtx_label_status(bool is_transmitting) {
-    s_meter_reset_envelope(); // Meter restarts from silence whenever TX/RX state changes
-
-    // Reset power meter calibration when exiting TX mode
-    if (!is_transmitting) {
-        max_sm_tx_value = 30;  // Reset to default for next TX session
-    }
-
-    // Clear segments BEFORE resetting tracking - force_clear uses tracking to know which segments need clearing
-    force_clear_s_meter_segments();
-    reset_s_meter_state_tracking(); // Reset delta tracking for clean state
-
-    // Check if we need to switch meter layout mode based on TX/RX and PROC states
-    meter_layout_mode_t target_mode = METER_LAYOUT_SINGLE_ALC;
-    if (is_transmitting && s_proc_enabled) {
-        target_mode = METER_LAYOUT_DUAL_ALC_COMP;
-    }
-
-    if (s_current_meter_layout != target_mode) {
-        ESP_LOGI("RXTX_UPDATE", "TX=%d PROC=%d -> switching to %s mode",
-                 is_transmitting, s_proc_enabled,
-                 (target_mode == METER_LAYOUT_DUAL_ALC_COMP) ? "DUAL" : "SINGLE");
-        switch_meter_layout_mode(target_mode);
-    }
+// The RX/TX label, and the scale and layout of the meters
+static void draw_transmit() {
+    const bool is_transmitting = radio_model().transmit().transmitting();
+    update_meter_layout();
 
     if (lv_obj_is_valid(ui_RxTxLabel)) {
         if (is_transmitting) {
@@ -2277,9 +1276,9 @@ void ui_event_ProcButton(lv_event_t *e) {
     const bool is_cw = (s_current_radio_mode == 3 || s_current_radio_mode == 7);
     if (is_cw) {
         if (event_code == LV_EVENT_LONG_PRESSED) {
-            if (ui_power_popup_is_visible() &&
-                ui_power_popup_get_type() == UI_CONTROL_CW_CARRIER_LEVEL) {
-                uart_write_message("UIMN0;");  // dismiss the carrier popup
+            const auto &turned = radio_model().turned_value();
+            if (turned && turned->control == radio::Control::CwCarrier) {
+                radio_model().close_turned_value();
             } else {
                 uart_write_message("UICG;");   // ask ARCI to enter CW carrier UI mode
             }
@@ -2493,8 +1492,7 @@ static void switch_meter_layout_mode(meter_layout_mode_t new_mode) {
             }
         }
 
-        // Reset ALC display value and state tracking for fresh start
-        alc_display_value = 0;
+        // Reset ALC state tracking for fresh start
         alc_meter_prev_current = -1; // Force redraw on next update
         for (int i = 0; i < 30; i++) {
             alc_meter_prev_state[i] = 0;
@@ -2552,9 +1550,6 @@ static void switch_meter_layout_mode(meter_layout_mode_t new_mode) {
                                                 : lv_color_hex(COLOR_RED_METER_HIGH);
         }
 
-        // Reset COMP display value for fresh start
-        comp_display_value = 0;
-
         // Create COMP meter segments
         lv_obj_set_width(ui_CompMeterSegmentsContainer, single_meter_width);
         create_meter_segments(ui_CompMeterSegmentsContainer, ui_CompMeterSegments, dual_segment_count,
@@ -2608,8 +1603,7 @@ static void switch_meter_layout_mode(meter_layout_mode_t new_mode) {
             }
         }
 
-        // Reset ALC display value and state tracking for fresh start
-        alc_display_value = 0;
+        // Reset ALC state tracking for fresh start
         alc_meter_prev_current = -1; // Force redraw on next update
         for (int i = 0; i < 30; i++) {
             alc_meter_prev_state[i] = 0;
@@ -2639,36 +1633,9 @@ static void switch_meter_layout_mode(meter_layout_mode_t new_mode) {
     }
 
     s_current_meter_layout = new_mode;
-    s_meter_mode_switch_time = lv_tick_get(); // Start debounce timer
-    ESP_LOGI("METER_LAYOUT", "Layout switch complete, debounce for %dms", METER_MODE_SWITCH_DEBOUNCE_MS);
 }
 
 void ui_Screen1_screen_init(void) {
-    // Initialize peak decay interval and S-meter averaging from settings
-    user_settings_t settings;
-    if (settings_load(&settings) == ESP_OK) {
-        g_peak_decay_interval_ms = settings.peak_hold_duration_ms;
-        // Initialize the static variable in the message callback scope
-        s_meter_averaging_enabled = settings.smeter_averaging_enabled;
-        // Initialize peak hold enabled state and timer based on stored setting
-        g_peak_hold_enabled = settings.peak_hold_enabled;
-        ESP_LOGI("UI_Screen1", "Loaded peak hold: %s, duration: %lu ms, S-meter averaging: %s",
-                 g_peak_hold_enabled ? "ON" : "OFF",
-                 g_peak_decay_interval_ms,
-                 s_meter_averaging_enabled ? "ON" : "OFF");
-    } else {
-        g_peak_decay_interval_ms = DEFAULT_PEAK_HOLD_DURATION;
-        ESP_LOGW("UI_Screen1", "Failed to load settings, using default peak hold duration: %d ms", DEFAULT_PEAK_HOLD_DURATION);
-    }
-
-    s_meter_reset_envelope();
-    if (s_meter_tick_timer == NULL) {
-        s_meter_tick_timer = lv_timer_create(s_meter_tick_cb, S_METER_TICK_MS, NULL);
-        if (s_meter_tick_timer == NULL) {
-            ESP_LOGE("UI_Screen1", "Failed to create S-meter tick timer");
-        }
-    }
-
     ui_Screen1 = lv_obj_create(NULL);
     lv_obj_add_event_cb(ui_Screen1, screen1_del_cb, LV_EVENT_DELETE, NULL); // Register delete event handler
     lv_obj_remove_flag(ui_Screen1, (lv_obj_flag_t)(LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_SCROLL_ELASTIC |
@@ -4063,35 +3030,21 @@ void ui_Screen1_screen_init(void) {
     lv_obj_add_event_cb(ui_DebugMode, ui_event_DebugMode, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_SettingsButton, ui_event_SettingsButton, LV_EVENT_ALL, NULL);
 
-    // Initialize RX/TX label status
-    // The update_rxtx_label_status function itself now contains lv_obj_is_valid checks for its UI elements.
-    // We still need to ensure ui_RxTxLabel is valid before calling.
-    if (lv_obj_is_valid(ui_RxTxLabel)) {
-        update_rxtx_label_status(cat_get_transmit_status());
-    }
-
     // Register LVGL 9 subject observers for ui_Screen1
     if (lv_obj_is_valid(ui_Screen1)) {
-        // VFO consolidated updates (LVGL 9 observer only)
-        lv_subject_add_observer_obj(&radio_vfo_consolidated_subject, update_vfo_consolidated_observer_cb, ui_Screen1, NULL);
+        // Initialize power/carrier popup for RRC panel integration
+        ui_power_popup_init(ui_Screen1);
 
-        // S-Meter updates (LVGL 9 observer only)
-        lv_subject_add_observer_obj(&radio_s_meter_subject, update_s_meter_observer_cb, ui_Screen1, NULL);
+        using Part = RadioModel::Part;
+        RadioModel &model = radio_model();
+        model.observe(Part::Transmit, [](lv_observer_t *, lv_subject_t *) { draw_transmit(); }, ui_Screen1);
+        model.observe(Part::Meters, [](lv_observer_t *, lv_subject_t *) { draw_meters(); }, ui_Screen1);
+        model.observe(Part::Vfo, [](lv_observer_t *, lv_subject_t *) { draw_vfo(); }, ui_Screen1);
+        model.observe(Part::Link, [](lv_observer_t *, lv_subject_t *) { draw_link(); }, ui_Screen1);
+        model.observe(Part::TurnedValue, [](lv_observer_t *, lv_subject_t *) { draw_turned_value(); }, ui_Screen1);
 
         // Mode updates (LVGL 9 observer only)
         lv_subject_add_observer_obj(&radio_mode_subject, update_mode_observer_cb, ui_Screen1, NULL);
-
-        // SWR Meter updates (LVGL 9 observer only)
-        lv_subject_add_observer_obj(&radio_swr_subject, update_swr_meter_observer_cb, ui_Screen1, NULL);
-
-        // ALC Meter updates (LVGL 9 observer only)
-        lv_subject_add_observer_obj(&radio_alc_subject, update_alc_meter_observer_cb, ui_Screen1, NULL);
-
-        // COMP Meter updates (LVGL 9 observer only)
-        lv_subject_add_observer_obj(&radio_comp_subject, update_comp_meter_observer_cb, ui_Screen1, NULL);
-
-        // TX status updates (LVGL 9 observer only)
-        lv_subject_add_observer_obj(&radio_tx_status_subject, update_tx_status_observer_cb, ui_Screen1, NULL);
 
         // AGC updates (LVGL 9 observer only)
         lv_subject_add_observer_obj(&radio_agc_subject, update_agc_observer_cb, ui_Screen1, NULL);
@@ -4113,18 +3066,10 @@ void ui_Screen1_screen_init(void) {
         lv_subject_add_observer_obj(&radio_at_status_subject, update_at_status_observer_cb, ui_Screen1, NULL);
         // Antenna select updates (LVGL 9 observer only)
         lv_subject_add_observer_obj(&radio_antenna_select_subject, update_antenna_select_observer_cb, ui_Screen1, NULL);
-        // Memory channel updates (LVGL 9 observer only)
-        lv_subject_add_observer_obj(&radio_memory_channel_subject, update_memory_channel_observer_cb, ui_Screen1, NULL);
         // AF Gain updates (LVGL 9 observer only)
         lv_subject_add_observer_obj(&radio_af_gain_subject, update_af_gain_observer_cb, ui_Screen1, NULL);
         // RF Gain updates (LVGL 9 observer only)
         lv_subject_add_observer_obj(&radio_rf_gain_subject, update_rf_gain_observer_cb, ui_Screen1, NULL);
-        // Peak Hold status updates (LVGL 9 observer only)
-        lv_subject_add_observer_obj(&radio_peak_hold_enabled_subject, update_peak_hold_status_observer_cb, ui_Screen1, NULL);
-        // Peak Hold duration updates (LVGL 9 observer only)
-        lv_subject_add_observer_obj(&radio_peak_hold_duration_subject, update_peak_hold_duration_observer_cb, ui_Screen1, NULL);
-        // S-Meter Averaging updates (LVGL 9 observer only)
-        lv_subject_add_observer_obj(&radio_smeter_averaging_subject, update_smeter_averaging_observer_cb, ui_Screen1, NULL);
         // Transverter updates (LVGL 9 observer only)
         lv_subject_add_observer_obj(&radio_transverter_state_subject, update_transverter_observer_cb, ui_Screen1, NULL);
         lv_subject_add_observer_obj(&radio_transverter_xo_subject, update_transverter_observer_cb, ui_Screen1, NULL);
@@ -4138,8 +3083,6 @@ void ui_Screen1_screen_init(void) {
         // RIT/XIT frequency updates (LVGL 9 observer only)
         lv_subject_add_observer_obj(&radio_rit_freq_subject, update_rit_freq_observer_cb, ui_Screen1, NULL);
         lv_subject_add_observer_obj(&radio_xit_freq_subject, update_rit_freq_observer_cb, ui_Screen1, NULL);
-        // Split status updates (LVGL 9 observer only)
-        lv_subject_add_observer_obj(&radio_split_subject, update_split_observer_cb, ui_Screen1, NULL);
         // Processor status updates (LVGL 9 observer only)
         lv_subject_add_observer_obj(&radio_proc_subject, update_proc_observer_cb, ui_Screen1, NULL);
         // Receive filter: what SH and SL mean depends on the other settings, so any change redraws it
@@ -4152,45 +3095,12 @@ void ui_Screen1_screen_init(void) {
         lv_subject_add_observer_obj(&radio_solid_filter_graph_subject, update_passband_style_observer_cb, ui_Screen1, NULL);
         // XI data updates (LVGL 9 observer only)
         lv_subject_add_observer_obj(&radio_xi_data_subject, update_xi_data_observer_cb, ui_Screen1, NULL);
-        // Actual SWR Float updates (LVGL 9 observer only)
-#if LV_USE_FLOAT
-        lv_subject_add_observer_obj(&radio_actual_swr_float_subject, update_actual_swr_float_observer_cb, ui_Screen1, NULL);
-#endif
-
-        // Peak decay timer is now created/deleted dynamically in update_peak_hold_status_cb
-
-        // Initialize CAT activity timestamp and start UI-based check timer
-        ui_last_cat_activity_time = 0; // Start as if no data received yet, label will show "I"
-
-        if (ui_cat_activity_check_timer == NULL) {
-            ui_cat_activity_check_timer = lv_timer_create(ui_cat_activity_check_timer_cb, 1000, NULL); // Check every 1 second
-            if (ui_cat_activity_check_timer) {
-                lv_timer_set_repeat_count(ui_cat_activity_check_timer, -1); // Repeat indefinitely
-                ESP_LOGI("UI_Screen1", "UI CAT activity check timer created.");
-            } else {
-                ESP_LOGE("UI_Screen1", "Failed to create ui_cat_activity_check_timer");
-            }
-        }
     }
-
-    // Initialize power/carrier popup for RRC panel integration
-    ui_power_popup_init(ui_Screen1);
 }
 
 void ui_Screen1_screen_destroy(void) {
     // Cleanup power popup
     ui_power_popup_cleanup();
-
-    // Explicitly delete timers before deleting the screen object
-    if (s_meter_tick_timer != NULL) {
-        lv_timer_del(s_meter_tick_timer);
-        s_meter_tick_timer = NULL;
-    }
-    if (ui_cat_activity_check_timer != NULL) {
-        lv_timer_del(ui_cat_activity_check_timer);
-        ui_cat_activity_check_timer = NULL;
-        ESP_LOGI("UI_Screen1", "UI CAT activity check timer deleted in screen_destroy.");
-    }
 
     // LVGL handles deletion of child objects when ui_Screen1 is deleted.
     if (ui_Screen1 != NULL) {
@@ -4223,7 +3133,10 @@ void ui_Screen1_screen_destroy(void) {
         ui_SMeterSegments[i] = NULL;
         ui_SwrMeterSegments[i] = NULL;
         ui_AlcMeterSegments[i] = NULL;
+        s_meter_prev_state[i] = swr_meter_prev_state[i] = alc_meter_prev_state[i] = 0;
     }
+    s_meter_prev_current = swr_meter_prev_current = alc_meter_prev_current = -1;
+    s_current_meter_layout = METER_LAYOUT_SINGLE_ALC;
     ui_AlcLabel = NULL;
     ui_CompMeterSegmentsContainer = NULL;
     for (int i = 0; i < 15; i++) {

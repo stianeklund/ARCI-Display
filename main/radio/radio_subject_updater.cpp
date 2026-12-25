@@ -179,6 +179,11 @@ bool radio_subject_set_float_async(lv_subject_t* subject, float value)
 
 bool radio_subject_set_pointer_async(lv_subject_t* subject, const void* data, size_t len)
 {
+    return radio_subject_set_pointer_async_wait(subject, data, len, 0);
+}
+
+bool radio_subject_set_pointer_async_wait(lv_subject_t* subject, const void* data, size_t len, uint32_t wait_ms)
+{
     if (!ensure_queue_initialized() || subject == NULL) {
         return false;
     }
@@ -214,7 +219,7 @@ bool radio_subject_set_pointer_async(lv_subject_t* subject, const void* data, si
         item.payload.heap_ptr = p;
     }
 
-    if (xQueueSendToBack(s_update_queue, &item, 0) != pdPASS) {
+    if (xQueueSendToBack(s_update_queue, &item, pdMS_TO_TICKS(wait_ms)) != pdPASS) {
         s_dropped.fetch_add(1, std::memory_order_relaxed);
         // Free heap payload if queue is full
         if (item.flags & 0x01) {

@@ -97,7 +97,6 @@ static void safe_lv_timer_set_repeat_count(lv_timer_t* timer, int32_t count) {
 #define POLLING_INTERVAL_FT    500   // FT command - TX VFO
 #define POLLING_INTERVAL_FILTER 2000 // SH/SL filter commands - check every 2 seconds
 #define POLLING_INTERVAL_AI_STATUS 10000 // AI status monitoring - check every 10 seconds
-#define CAT_ACTIVITY_TIMEOUT_MS 5000 // Consider CAT inactive after 5 seconds
 #define AGC_QUERY_INTERVAL_MS 1000   // Retry AGC read until response is received
 
 // Global polling state
@@ -387,19 +386,6 @@ void cat_polling_mark_activity(void) {
         g_polling_state.cat_connection_active = true;
         update_polling_state();
     }
-}
-
-bool cat_polling_is_cat_active(void) {
-    uint64_t now = esp_timer_get_time() / 1000;
-    uint64_t time_since_activity = now - g_polling_state.last_cat_activity;
-
-    if (g_polling_state.cat_connection_active && time_since_activity > CAT_ACTIVITY_TIMEOUT_MS) {
-        ESP_LOGW(TAG, "CAT connection timeout - no activity for %llu ms", time_since_activity);
-        g_polling_state.cat_connection_active = false;
-        update_polling_state();
-    }
-
-    return g_polling_state.cat_connection_active;
 }
 
 uint64_t cat_polling_get_last_activity_time(void) {
@@ -827,12 +813,10 @@ void cat_polling_handle_agc_response(void) {
 // Memory Channel Polling
 // ============================================================================
 
-static uint16_t s_last_memory_channel = 0xFFFF;  // 0xFFFF = not yet requested
-
-void cat_polling_request_memory_channel(uint16_t channel) {
+esp_err_t cat_polling_request_memory_channel(uint16_t channel) {
     if (channel > 999) {
         ESP_LOGW(TAG, "Invalid memory channel: %u", channel);
-        return;
+        return ESP_ERR_INVALID_ARG;
     }
 
     // Build MR command: MR0[hundreds][tens][units];
@@ -842,13 +826,8 @@ void cat_polling_request_memory_channel(uint16_t channel) {
 
     ESP_LOGI(TAG, "Requesting memory channel %u: %s", channel, cmd);
     esp_err_t ret = uart_write_message(cmd);
-    if (ret == ESP_OK) {
-        s_last_memory_channel = channel;
-    } else {
+    if (ret != ESP_OK) {
         ESP_LOGW(TAG, "Failed to send MR command: %s", esp_err_to_name(ret));
     }
-}
-
-uint16_t cat_polling_get_last_memory_channel(void) {
-    return s_last_memory_channel;
+    return ret;
 }

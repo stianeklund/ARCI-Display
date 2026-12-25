@@ -44,3 +44,15 @@ foreach(size 800x480 1280x720)
     endif()
   endforeach()
 endforeach()
+
+# The state behind the screens. It is the same for every screen size
+set(MAIN ${CMAKE_SOURCE_DIR}/../../main)
+file(GLOB RADIO_UNITS CONFIGURE_DEPENDS ${MAIN}/radio/*.cpp)
+list(FILTER RADIO_UNITS EXCLUDE REGEX radio_subject_updater)
+add_executable(radio_model model/radio_model.cpp ${UI}/radio_model.cpp ${RADIO_UNITS} sim/sim.c)
+target_include_directories(radio_model PRIVATE model/esp sim ${MAIN} ${UI})
+target_link_libraries(radio_model PRIVATE lvgl)
+# As the firmware, which also uses the older functions for subjects
+target_compile_options(radio_model PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti -Wall -Wextra -Werror
+  -Wno-deprecated-declarations -Wno-missing-field-initializers -Wno-missing-braces>)
+add_test(NAME radio_model COMMAND radio_model)

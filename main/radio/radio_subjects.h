@@ -17,26 +17,16 @@
 #include "cat_parser.h"
 #include "cat_shared_types.h"
 #include "antenna_control.h"
+#include "radio_event.h"
+#include "vfo_view.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 // ============================================================================
-// Metering Subjects (high-frequency updates, INT type)
+// Metering Subjects (INT type)
 // ============================================================================
-
-/** S-meter reading (0-30 raw value) */
-extern lv_subject_t radio_s_meter_subject;
-
-/** SWR meter reading (0-30 raw value) */
-extern lv_subject_t radio_swr_subject;
-
-/** ALC meter reading (0-30 raw value) */
-extern lv_subject_t radio_alc_subject;
-
-/** COMP (compression) meter reading (0-30 raw value) */
-extern lv_subject_t radio_comp_subject;
 
 /** Power meter reading (0-30 raw value) */
 extern lv_subject_t radio_power_subject;
@@ -48,11 +38,11 @@ extern lv_subject_t radio_ri_subject;
 // TX State Subjects (boolean as INT, 0/1)
 // ============================================================================
 
-/** Transmit status (0=RX, 1=TX) */
-extern lv_subject_t radio_tx_status_subject;
+/** Transmit, tuner and meter messages in the order they came in (pointer to radio::RadioEvent) */
+extern lv_subject_t radio_event_subject;
 
-/** Split mode status (0=OFF, 1=ON) */
-extern lv_subject_t radio_split_subject;
+/** Transmit status (0=RX, 1=TX). Written by RadioModel only */
+extern lv_subject_t radio_tx_status_subject;
 
 /** RIT status (0=OFF, 1=ON) */
 extern lv_subject_t radio_rit_status_subject;
@@ -79,7 +69,7 @@ extern lv_subject_t radio_data_mode_subject;
 /** VOX status (0=OFF, 1=ON) */
 extern lv_subject_t radio_vox_subject;
 
-/** AGC mode (0=OFF, 1=SLOW, 2=MED, 3=FAST) */
+/** AGC mode (0=OFF, 1=SLOW, 2=FAST) */
 extern lv_subject_t radio_agc_subject;
 
 /** Preamp level (0=OFF, 1=ON) */
@@ -109,17 +99,11 @@ extern lv_subject_t radio_proc_subject;
 /** Auto tuner status (0=OFF, 1=ON) */
 extern lv_subject_t radio_at_status_subject;
 
-/** VFO function (0=VFO A, 1=VFO B, 2=MEM) */
-extern lv_subject_t radio_vfo_function_subject;
-
 /** AF gain level (0-255) */
 extern lv_subject_t radio_af_gain_subject;
 
 /** RF gain level (0-255) */
 extern lv_subject_t radio_rf_gain_subject;
-
-/** Power status (0=OFF, 1=RX, 2=TX) */
-extern lv_subject_t radio_ps_status_subject;
 
 /** Filter selection */
 extern lv_subject_t radio_filter_subject;
@@ -128,7 +112,7 @@ extern lv_subject_t radio_filter_subject;
 // VFO/Frequency Subjects (POINTER to static buffers)
 // ============================================================================
 
-/** Consolidated VFO update (pointer to vfo_update_t) */
+/** Frequencies and roles of the VFOs (pointer to radio::VfoState) */
 extern lv_subject_t radio_vfo_consolidated_subject;
 
 /** VFO A frequency (uint32_t direct, fits in INT) */
@@ -265,27 +249,11 @@ extern lv_subject_t radio_antenna_names_subject;
 extern lv_subject_t radio_cat_polling_state_subject;
 
 // ============================================================================
-// PEP (Peak Envelope Power) Subject
-// ============================================================================
-
-/** PEP data (pointer to pep_data_t) */
-extern lv_subject_t radio_pep_subject;
-
-// ============================================================================
 // Time Subject
 // ============================================================================
 
 /** Time update (time_t cast to int32_t for low 32 bits) */
 extern lv_subject_t radio_time_subject;
-
-// ============================================================================
-// Actual SWR Float Subject (requires LV_USE_FLOAT)
-// ============================================================================
-
-#if LV_USE_FLOAT
-/** Actual SWR as float value */
-extern lv_subject_t radio_actual_swr_float_subject;
-#endif
 
 // ============================================================================
 // Initialization
@@ -312,12 +280,6 @@ bool radio_subjects_initialized(void);
 // Static Buffer Accessors (for producers that need to update data in-place)
 // ============================================================================
 
-/** Get pointer to VFO update buffer (for in-place modification) */
-vfo_update_t* radio_get_vfo_buffer(void);
-
-/** Get pointer to IF data buffer (for in-place modification) */
-kenwood_if_data_t* radio_get_if_data_buffer(void);
-
 /** Get pointer to XI data buffer (for in-place modification) */
 kenwood_xi_data_t* radio_get_xi_data_buffer(void);
 
@@ -326,12 +288,6 @@ transverter_state_t* radio_get_transverter_state_buffer(void);
 
 /** Get pointer to antenna state buffer (for in-place modification) */
 antenna_system_state_t* radio_get_antenna_state_buffer(void);
-
-/** Get pointer to PEP data buffer (for in-place modification) */
-pep_data_t* radio_get_pep_buffer(void);
-
-/** Get pointer to memory channel data buffer (for in-place modification) */
-memory_channel_data_t* radio_get_memory_channel_buffer(void);
 
 #ifdef __cplusplus
 }

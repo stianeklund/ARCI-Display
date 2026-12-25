@@ -8,7 +8,7 @@
  *
  * Usage:
  *   // From CAT parser task:
- *   radio_subject_set_int_async(&radio_s_meter_subject, sm_value);
+ *   radio_subject_set_int_async(&radio_mode_subject, mode);
  *
  *   // For POINTER subjects with data copy:
  *   radio_subject_set_pointer_async(&radio_if_data_subject, &if_data, sizeof(if_data));
@@ -94,6 +94,15 @@ bool radio_subject_set_float_async(lv_subject_t* subject, float value);
  * @return true if queued successfully, false if queue full or data too large
  */
 bool radio_subject_set_pointer_async(lv_subject_t* subject, const void* data, size_t len);
+
+/**
+ * @brief The same, but waits for a place when the queue is full
+ *
+ * For data that is sent only once. Not from the LVGL task: that empties the queue.
+ *
+ * @param wait_ms Longest time to wait
+ */
+bool radio_subject_set_pointer_async_wait(lv_subject_t* subject, const void* data, size_t len, uint32_t wait_ms);
 
 /**
  * @brief Queue a subject notification (no value change, just notify observers)
