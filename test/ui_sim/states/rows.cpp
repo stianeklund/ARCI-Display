@@ -1,3 +1,109 @@
+#include <cstring>
+
+#include "main_screen/bottom_row.h"
+#include "main_screen/function_row.h"
+#include "main_screen/key_names.h"
 #include "states.h"
 
-void show_rows(lv_obj_t *, const char *) {}
+namespace {
+
+using ui::FunctionKey;
+using ui::LampState;
+using ui::RadioState;
+
+constexpr auto Off = LampState::Off, On = LampState::On, Idle = LampState::OnWithoutEffect, Busy = LampState::Busy,
+               Blocked = LampState::Blocked;
+
+// Only what differs from "SSB receive", as in the scenarios of the design
+struct Scene {
+    const char *name;
+    RadioState radio = RadioState::Receive;
+    LampState vox = Off, xvtr = Off, tuner = On, proc = Off, preamp = On, attenuator = Off, notch = Off, nr = On, nb = On;
+    const char *vox_text = nullptr, *proc_text = nullptr, *notch_text = nullptr, *nr_text = "NR1", *nb_text = "NB1";
+    const char *mode = "USB", *band = "20 m", *agc = "SLOW", *antenna = "Triband";
+    bool data_available = true, data = false, rit = false, xit = false;
+    const char *split = nullptr, *offset = "0";
+};
+
+const Scene kScenes[] = {
+    {.name = "SSB_receive"},
+    {.name = "SSB_transmit", .radio = RadioState::Transmit, .preamp = Idle, .nr = Idle, .nb = Idle},
+    {.name = "Transmit_with_PROC", .radio = RadioState::Transmit, .proc = On, .preamp = Idle, .nr = Idle, .nb = Idle},
+    {.name = "CW_with_RIT", .vox = On, .nr = Off, .vox_text = "BK-IN", .proc_text = "CARR", .nr_text = nullptr, .mode = "CW",
+     .band = "40 m", .antenna = "Inverted V", .data_available = false, .rit = true, .offset = "+0.12"},
+    {.name = "CW_transmit", .radio = RadioState::Transmit, .vox = On, .preamp = Idle, .nr = Off, .nb = Idle, .vox_text = "BK-IN",
+     .proc_text = "CARR", .nr_text = nullptr, .mode = "CW", .band = "40 m", .antenna = "Inverted V", .data_available = false,
+     .rit = true, .offset = "+0.12"},
+    {.name = "FT8_receive", .proc = Blocked, .nr = Off, .nb = Off, .nr_text = nullptr, .nb_text = nullptr, .agc = "FAST",
+     .data = true},
+    {.name = "FT8_transmit", .radio = RadioState::Transmit, .proc = Blocked, .preamp = Idle, .nr = Off, .nb = Off, .nr_text = nullptr,
+     .nb_text = nullptr, .agc = "FAST", .data = true},
+    {.name = "High_SWR", .radio = RadioState::Transmit, .preamp = Idle, .nr = Idle, .nb = Idle},
+    {.name = "Tuning", .radio = RadioState::Transmit, .tuner = Busy, .preamp = Idle, .nr = Idle, .nb = Idle},
+    {.name = "Everything_on", .vox = On, .xvtr = On, .proc = Blocked, .attenuator = On, .notch = On, .notch_text = "A.NOTCH",
+     .nr_text = "NR2", .nb_text = "NB3", .mode = "FSK-R", .band = "6 m", .antenna = "Fan Dipole", .data_available = false,
+     .rit = true, .xit = true, .split = "+10.0", .offset = "\u22121.23"},
+    {.name = "Link_lost", .radio = RadioState::NoLink},
+    {.name = "Radio_off", .radio = RadioState::Off},
+    {.name = "Memory_channel", .notch = Blocked, .mode = "FM", .band = "6 m", .antenna = "Fan Dipole"},
+    {.name = "Largest_offsets", .antenna = "2", .rit = true, .xit = true, .split = "+198", .offset = "\u22129.99"},
+    {.name = "Lowest_frequency", .mode = "LSB", .band = "\u2013"},
+    {.name = "Split_pile_up", .split = "+7.3"},
+    {.name = "Split_transmit", .radio = RadioState::Transmit, .preamp = Idle, .nr = Idle, .nb = Idle, .split = "+7.3"},
+};
+
+// States that look like another one here
+constexpr const char *kSame[][2] = {
+    {"Turn_CW_speed", "CW_with_RIT"},
+    {"Turn_RIT", "CW_with_RIT"},
+    {"PROC_level_on_transmit", "Transmit_with_PROC"},
+    {"Turn_RF_power_at_high_SWR", "High_SWR"},
+};
+
+const Scene &find_scene(const char *name) {
+    for (const auto &same : kSame) {
+        if (std::strcmp(same[0], name) == 0) name = same[1];
+    }
+    for (const Scene &scene : kScenes) {
+        if (std::strcmp(scene.name, name) == 0) return scene;
+    }
+    return kScenes[0];
+}
+
+}  // namespace
+
+void show_rows(lv_obj_t *screen, const char *state) {
+    static ui::FunctionRow functions;
+    static ui::BottomRow bottom;
+    static ui::KeyNames key_names;
+    const Scene &s = find_scene(state);
+
+    functions.create(screen, {[](void *, FunctionKey) {}, nullptr});
+    bottom.create(screen, {[](void *, ui::BottomKey) {}, nullptr});
+    key_names.create(screen);
+
+    functions.show({.words = {{{s.vox, s.vox_text},
+                               {s.xvtr},
+                               {s.tuner},
+                               {s.proc, s.proc_text},
+                               {s.preamp},
+                               {s.attenuator},
+                               {s.notch, s.notch_text},
+                               {s.nr, s.nr_text},
+                               {s.nb, s.nb_text}}},
+                    .radio = s.radio});
+    bottom.show({.radio = s.radio,
+                 .mode = s.mode,
+                 .band = s.band,
+                 .agc = s.agc,
+                 .antenna = s.antenna,
+                 .data_available = s.data_available,
+                 .data = s.data,
+                 .split = s.split != nullptr,
+                 .rit = s.rit,
+                 .xit = s.xit,
+                 .split_offset = s.split != nullptr ? s.split : "",
+                 .offset = s.offset});
+    key_names.show({.names = {"20M FT8", "10M FT8", "30M CW", "CQ CALL", "TNX 73", nullptr},
+                    .radio = s.radio});
+}

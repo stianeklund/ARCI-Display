@@ -10,6 +10,10 @@ Needs clang, cmake, ninja, and Python with `pip install pillow numpy`. Build out
     python test/ui_sim/compare.py <build>                                       # everything
     python test/ui_sim/compare.py <build> SSB_receive --only 16,10,340,86       # one part, in logical units
 
+The other programs check what is drawn again after a change, touch, and the fonts:
+
+    ctest --test-dir <build> -j 8
+
 `<build>/pictures/<state>_<size>_compare.png` shows ours, the design and the differences below each other:
 red is wrong, yellow is a difference inside a word.
 
@@ -17,6 +21,10 @@ red is wrong, yellow is a difference inside a word.
 |---|---|
 | `states/` | Fills each part of the UI with the values of a named state |
 | `tests/render.cpp` | Draws one state to a file and prints the touch areas |
+| `tests/fonts.cpp` | Checks the characters, line height and kerning of the fonts, and cutting long names. Run it after `tools/make_ui_fonts.py` |
+| `tests/key.cpp` | Text in two lines, and a held key that disappears |
+| `tests/*_updates.cpp` | Counts the pixels and areas of small changes, compares each result with a complete redraw, and tries the touch areas |
+| `tests/settings_touch.cpp` | The same for the settings pages: every key, holding, sliding |
 | `sim/` | Display in memory, simulated time and finger, counters for drawing work |
 | `reference/` | The design, from the mockup with `import_reference.py` |
 | `config/sdkconfig.h` | The LVGL options of the firmware. The LVGL version must be the one in `dependencies.lock` |

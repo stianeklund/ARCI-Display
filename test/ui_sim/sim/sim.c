@@ -6,6 +6,8 @@
 #include "lvgl_private.h"
 
 sim_stats_t sim_stats;
+sim_letter_t sim_letters[1024];
+uint32_t sim_letter_count;
 static uint16_t *s_fb;
 static int s_w, s_h;
 static uint32_t s_ms;
@@ -40,11 +42,25 @@ static void touch_read(lv_indev_t *i, lv_indev_data_t *data) {
     data->point = s_at;
     data->state = s_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
+/* A letter on the border of two strips is drawn twice */
+static void note_letter(uint32_t code, int x, int y) {
+    for (uint32_t i = 0; i < sim_letter_count; i++) {
+        if (sim_letters[i].code == code && sim_letters[i].at.x == x && sim_letters[i].at.y == y) return;
+    }
+    if (sim_letter_count == sizeof sim_letters / sizeof sim_letters[0]) return;
+    sim_letters[sim_letter_count].code = code;
+    sim_letters[sim_letter_count].at.x = x;
+    sim_letters[sim_letter_count++].at.y = y;
+}
 /* a draw unit that never draws and only sees each task go by */
 static int32_t count_eval(lv_draw_unit_t *u, lv_draw_task_t *t) {
     LV_UNUSED(u);
     sim_stats.tasks++;
     sim_stats.by_type[t->type & 31]++;
+    /* lv_draw_letter() gives the task an area that starts at the point it was called with */
+    if (t->type == LV_DRAW_TASK_TYPE_LETTER) {
+        note_letter(((const lv_draw_letter_dsc_t *)t->draw_dsc)->unicode, t->area.x1, t->area.y1);
+    }
     return 0;
 }
 static int32_t count_dispatch(lv_draw_unit_t *u, lv_layer_t *l) { LV_UNUSED(u); LV_UNUSED(l); return LV_DRAW_UNIT_IDLE; }
@@ -69,7 +85,11 @@ lv_display_t *sim_init(int w, int h, uint32_t buf_px, bool count) {
     lv_indev_set_read_cb(in, touch_read);
     return s_disp;
 }
-void sim_reset_stats(void) { memset(&sim_stats, 0, sizeof sim_stats); }
+void sim_reset_stats(void) {
+    memset(&sim_stats, 0, sizeof sim_stats);
+    sim_letter_count = 0;
+}
+const uint16_t *sim_pixels(void) { return s_fb; }
 double sim_refresh_us(void) {
     const double t = sim_now_us();
     lv_refr_now(s_disp);
