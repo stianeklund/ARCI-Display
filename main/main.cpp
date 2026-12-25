@@ -417,12 +417,7 @@ extern "C" void app_main(void) {
         }
     }
     log_heap_status("After task creation");
-    // cat_parser_init_activity_monitor(); // Removed: CAT activity is now checked by an LVGL timer in ui_Screen1.c
-
-    // Main application loop
-    while (1) {
-        vTaskDelay(1000 / portTICK_PERIOD_MS);
-    }
+    // Returning ends the main task and frees its 3.5 KB stack in internal RAM
 }
 
 void monitoring_task(void *pvParameters) {
