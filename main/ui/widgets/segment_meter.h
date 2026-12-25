@@ -1,23 +1,34 @@
 // A measured value: a name and a bar of segments, with a peak segment and a red part at the end.
+// The radio reports every meter as 0 to 30 dots, and a segment stands for one or more whole dots.
 #pragma once
-
-#include <array>
 
 #include "widgets/part.h"
 
 namespace ui {
 
+enum class MeterUse : uint8_t { Measuring, Resting, NoLink };
+lv_color_t meter_text_color(MeterUse use);
+
 class SegmentMeter final : public Part {
 public:
+    static constexpr int kDots = 30;
+
     struct Values {
         float fraction = 0;  // 0 to 1 of the bar
         float peak = 0;      // 0 shows no peak
-        bool dimmed = false;
+        MeterUse use = MeterUse::Measuring;
         bool warning = false;  // Red name
     };
 
-    // The bar takes what name_width leaves of the row. Segments from the fraction hot_from are red
-    void create(lv_obj_t *parent, const char *name, const Rect &row, float name_width, float hot_from);
+    struct Name {
+        const char *text = "";
+        float width = 0;
+        TextSize size = TextSize::k18;
+    };
+
+    // The bar takes what the name leaves of the row: a whole number of pixels for each segment.
+    // Segments that begin above last_blue_dot are red
+    void create(lv_obj_t *parent, const Name &name, const Rect &row, int segments, int last_blue_dot);
     void set(const Values &values);
 
 private:
@@ -26,20 +37,19 @@ private:
         int peak = -1;  // Index of the peak segment
         bool on(int segment) const { return segment < count || segment == peak; }
     };
-    struct Segment {
-        int16_t left, right;  // Pixels
-    };
-    static constexpr int kMaxSegments = 52;
 
     void draw(Painter &painter) const override;
+    int lit_segments(float fraction) const;
+    int left_px(int segment) const;
     lv_area_t area_px(int first, int last) const;
 
-    const char *name_ = "";
+    Name name_;
     Rect row_ = {}, name_area_ = {};
-    std::array<Segment, kMaxSegments> positions_ = {};
-    int segments_ = 0, hot_ = 0;
+    int bar_px_ = 0, pitch_px_ = 0;
+    int segments_ = kDots, first_red_ = kDots;
     Lit lit_;
-    bool dimmed_ = false, warning_ = false;
+    MeterUse use_ = MeterUse::Measuring;
+    bool warning_ = false;
 };
 
 }  // namespace ui

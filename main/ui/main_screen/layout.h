@@ -1,4 +1,4 @@
-// Measurements shared by the parts of the main screen, in logical units. Numbers are the ones of the mockup.
+// Measurements shared by the parts of the main screen, in logical units. Most numbers are the ones of the mockup.
 #pragma once
 
 #include "theme/screen_size.h"
@@ -6,13 +6,13 @@
 namespace ui::main_layout {
 
 inline constexpr float kMargin = 16;
-inline constexpr float kTopPanelHeight = 140;
+inline constexpr float kTopPanelHeight = 168;
 inline constexpr float kBottomRowY = 368;   // Also the top of every strip
 inline constexpr float kKeyNamesY = 442;    // Names of F1 to F6
-inline constexpr float kFirstLineY = 27;    // Centre of the first line of text in the top panel
+inline constexpr float kFirstLineY = 20;    // Centre of the first line of text in the top panel
 
 // Touch areas are higher than what is seen
-inline constexpr float kWordsTouchY = 97, kWordsTouchHeight = 54;  // Function words. The frequency starts below them
+inline constexpr float kWordsTouchY = kTopPanelHeight - 43, kWordsTouchHeight = 54;  // Function words. The frequency starts below them
 inline constexpr float kBottomTouchY = kBottomRowY - 2;
 
 // Nine columns shared by the function words and the bottom row, with a gap after the sixth

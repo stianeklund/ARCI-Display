@@ -4,7 +4,7 @@
 #include <array>
 #include <cstddef>
 
-#include "widgets/part.h"
+#include "widgets/segment_meter.h"
 
 namespace ui {
 
@@ -14,11 +14,11 @@ public:
         float at;          // Fraction of the bar
         const char *text;  // nullptr is the infinity sign
     };
-    static constexpr size_t kMaxMarks = 8;
+    static constexpr size_t kMaxMarks = 9;
 
-    // Figures without room beside the previous one are left out. Those above the fraction hot_from are red
+    // The figure at an end of the bar starts or ends with it. Figures above the fraction hot_from are red
     void create(lv_obj_t *parent, const Mark *marks, size_t count, float x, float y, float width, float hot_from);
-    void set_dimmed(bool dimmed);
+    void set(MeterUse use);
 
 private:
     struct Figure {
@@ -32,7 +32,7 @@ private:
     size_t count_ = 0;
     ShapeMask infinity_;
     float y_ = 0;
-    bool dimmed_ = false;
+    MeterUse use_ = MeterUse::Measuring;
 };
 
 }  // namespace ui

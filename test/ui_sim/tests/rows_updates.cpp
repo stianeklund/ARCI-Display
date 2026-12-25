@@ -82,7 +82,7 @@ Data receiving() {
     return data;
 }
 
-Rect word_column(FunctionKey key) { return {column_x(int(key)), 99, kColumnPitch, 41}; }
+Rect word_column(FunctionKey key) { return {column_x(int(key)), kTopPanelHeight - 41, kColumnPitch, 41}; }
 Rect field_column(int column, int columns = 1) { return {column_x(column), kBottomRowY, columns * kColumnPitch, 74}; }
 Rect name_cell(int key) {
     const float width = ui::kWidth * 148 / 905;
@@ -236,6 +236,7 @@ std::vector<Touch> touches_of_design() {
         if (hits && std::sscanf(line.c_str(), "{\"name\": \"%39[^\"]\", \"x\": %f, \"y\": %f, \"w\": %f, \"h\": %f", name, &x, &y, &w,
                                 &h) == 5 &&
             (y == 97 || y == 366)) {
+            if (y == 97) y = kWordsTouchY;  // It moves with the height of the panel
             touches.push_back({name, x + w / 2, y + h / 2});
         }
     }

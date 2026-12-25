@@ -1,12 +1,18 @@
-"""Draws states of the UI with the real firmware code and compares them with the design.
+"""Draws states of the UI with the real firmware code and compares them with the design and with our approved pictures.
 
     python compare.py BUILD_DIR                         every state that has a reference picture
     python compare.py BUILD_DIR SSB_receive             some states
-    python compare.py BUILD_DIR SSB_receive --only 16,20,340,72     one part of the screen, in logical units
+    python compare.py BUILD_DIR SSB_receive --only 16,380,340,60    one part of the screen, in logical units
+    python compare.py BUILD_DIR --approve [state...]    save the pictures of the main screen as approved, after looking at them
 
-Everything outside the words must be equal. A word may differ a little, because the browser places letters on
-parts of a pixel, but its ink must start and end at the same place. Every touch area of the design must exist
-with the same size, and no others but OWN_TOUCH. Needs: pip install pillow numpy
+The settings, and the main screen below the frequencies, must be as in reference/, the design. Everything outside the
+words must be equal. A word may differ a little, because the browser places letters on parts of a pixel, but its ink
+must start and end at the same place. Every touch area of the design must exist with the same size, and no others but
+OWN_TOUCH.
+
+The top panel and the frequencies are no longer drawn as in the design. There the design only decides the texts and the
+touch areas: all of them must be there, and no others. How it looks is in approved/, pictures and touch areas of our
+own firmware, which must be the same to the last pixel. Needs: pip install pillow numpy
 """
 import argparse
 import json
@@ -20,7 +26,7 @@ from PIL import Image
 
 HERE = pathlib.Path(__file__).parent
 # The colours in main/ui/theme/palette.h
-PALETTE = (0x000000, 0x111317, 0x23272E, 0x2E333A, 0x272B31, 0x1A86E8, 0xD46AD0, 0xF2A93B, 0xFF4232, 0x55D884, 0xFFFFFF,
+PALETTE = (0x000000, 0x111317, 0x23272E, 0x2E333A, 0x363B43, 0x1A86E8, 0xD46AD0, 0xF2A93B, 0xFF4232, 0x55D884, 0xFFFFFF,
            0x969CA5, 0x5F656E)
 SIZES = {"800x480": 1.0, "1280x720": 1.5}
 EDGE_LIMIT = 48         # of 255: smooth edges may differ this much. Everywhere else the colour must be the same
@@ -31,13 +37,16 @@ VERTICAL_LIMIT = 1.0
 TOUCH_LIMIT = 1.0       # logical units an edge of a touch area may differ
 INK_COLOR_LIMIT = 20    # of 255: the strongest ink of a word. The greys of an idle and an unlit word are 55 apart
 SHARE_LIMIT = 0.45      # part of the ink that may differ, which catches a wrong weight or place
-# States that are compared in one place only: the rest of them belongs to parts that do not exist yet
-FILTER_BOX = {"800x480": (376, 0, 176, 97), "1280x720": (402, 0, 192, 97)}
+OLD_UNLIT, UNLIT = (0x272B31, 0x363B43)     # The design, and the lighter one we use
+OWN_LAYOUT_HEIGHT = 368  # Above this the main screen has its own layout
+# Beside one large meter the filter keeps its title, width and touch area while a place in it is turned
+FILTER_STAYS = {"Large_Set_notch", "Large_Turn_low_cut"}
+FILTER_TEXTS, FILTER_TOUCH = ["FILTER A", "2.6k"], {"name": "filter", "x": 408, "y": 0, "w": 193, "h": 96}
+OWN_LAYOUT_ONLY = {"Turn_notch"}  # The large filter that the design has below does not exist yet
 # Until the antenna strip exists a touch on ANT changes ANT 1 and 2. The design only shows the antenna
 OWN_TOUCH = {"800x480": (346.0, 366.0, 166.0, 76.0), "1280x720": (369.3, 366.0, 178.7, 76.0)}
 TYPED_IN = ("NAME", "CAT COMMANDS")     # Touch areas of the fields with a cursor. It stands after a word
 CURSOR_Y, CURSOR_H = 29, 26
-AREAS = {"Turn_notch": FILTER_BOX, "Outline_filter_with_notch": FILTER_BOX}
 
 
 def load(path):
@@ -52,6 +61,16 @@ def screen_colors(image):
         value = (image[..., channel] * top + 127) // 255
         out[..., channel] = value << (8 - bits) | value >> (2 * bits - 8)
     return out
+
+
+def is_main_screen(state):
+    return not state.startswith(("Settings", "Edit", "New", "Confirm"))
+
+
+def with_our_unlit(design):
+    old, new = (screen_colors(np.array([[[c >> 16, c >> 8 & 255, c & 255]]]))[0, 0] for c in (OLD_UNLIT, UNLIT))
+    design[(design == old).all(axis=2)] = new
+    return design
 
 
 def word_box(text, scale, shape):
@@ -132,9 +151,74 @@ def check_touch(hits, printed, only, own):
     return problems
 
 
-def check(render, size, state, only, out):
-    if not only and state in AREAS:
-        only = [AREAS[state][size]]
+def check_texts(state, texts, letters):
+    """Every text of the design in our own layout, and no other. The place does not matter"""
+    lines = []  # Letters on one line, from left to right
+    for code, x, y in sorted(letters, key=lambda letter: letter[2]):
+        if y >= OWN_LAYOUT_HEIGHT:
+            continue
+        if not lines or y - lines[-1][-1][0] > 0.5:
+            lines.append([])
+        lines[-1].append((y, x, chr(int(code))))
+    lines = ["".join(letter for _, _, letter in sorted(line, key=lambda i: i[1])) for line in lines]
+    wanted = [t["str"] for t in texts if t["y"] < OWN_LAYOUT_HEIGHT] + (FILTER_TEXTS if state in FILTER_STAYS else [])
+    problems = []
+    for text in sorted(wanted, key=len, reverse=True):
+        plain_text = text.replace(" ", "").replace("\u221e", "")  # The infinity sign is a shape, not a letter
+        line = next((i for i, line in enumerate(lines) if plain_text in line), None)
+        if line is None:
+            problems.append(f'the text "{text}" is missing')
+        else:
+            lines[line] = lines[line].replace(plain_text, "\0", 1)
+    left = [part for line in lines for part in line.split("\0") if part]
+    return problems + [f'the text "{part}" is not in the design' for part in left]
+
+
+def touch_areas(printed):
+    return [line for line in printed.splitlines() if line.startswith("touch ")]
+
+
+def check_own_touch(hits, printed):
+    """In our own layout an area may have another place, but not a smaller size"""
+    found = [tuple(map(float, line.split()[1:])) for line in touch_areas(printed)]
+    found = [f for f in found if f[1] < OWN_LAYOUT_HEIGHT - 10]
+    problems = []
+    for hit in (h for h in hits if h["y"] < OWN_LAYOUT_HEIGHT - 10):
+        fits = [f for f in found if f[2] > hit["w"] - TOUCH_LIMIT and f[3] > hit["h"] - TOUCH_LIMIT]
+        if fits:
+            found.remove(min(fits, key=lambda f: abs(f[0] + f[2] / 2 - hit["x"] - hit["w"] / 2) + abs(f[1] - hit["y"])))
+        else:
+            problems.append(f'touch area "{hit.get("name", "")}" is missing or smaller')
+    return problems + ["touch area that is not in the design: " + " ".join(f"{v:.1f}" for v in f) for f in found]
+
+
+def check_approved(size, state, ours, printed, out):
+    path = HERE / "approved" / size / f"{state}.png"
+    if not path.exists():
+        return ["no approved picture"]
+    height = round(OWN_LAYOUT_HEIGHT * SIZES[size])
+    approved, mine = load(path), ours[:height]
+    problems = []
+    different = (approved != mine).any(axis=2)
+    if different.any():
+        ys, xs = np.where(different)
+        problems.append(f"{different.sum()} pixels differ from the approved picture, x {xs.min() / SIZES[size]:.0f} to "
+                        f"{xs.max() / SIZES[size]:.0f}, y {ys.min() / SIZES[size]:.0f} to {ys.max() / SIZES[size]:.0f}")
+        picture = np.vstack([mine, approved, np.where(different[..., None], [255, 0, 0], mine // 4)])
+        Image.fromarray(picture.astype(np.uint8)).save(out / f"{state}_{size}_approved.png")
+    if path.with_suffix(".txt").read_text().splitlines() != touch_areas(printed):
+        problems.append("the touch areas differ from the approved ones")
+    return problems
+
+
+def approve(size, state, ours, printed):
+    path = HERE / "approved" / size / f"{state}.png"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(ours[:round(OWN_LAYOUT_HEIGHT * SIZES[size])].astype(np.uint8)).save(path, optimize=True)
+    path.with_suffix(".txt").write_text("\n".join(touch_areas(printed)) + "\n", newline="\n")
+
+
+def check(render, size, state, only, out, approving):
     scale = SIZES[size]
     reference = HERE / "reference" / size
     ours_path = out / f"{state}_{size}.png"
@@ -142,6 +226,9 @@ def check(render, size, state, only, out):
     if run.returncode:
         return [f"render failed with code {run.returncode}: {(run.stdout + run.stderr).strip()[:300]}"]
     ours, design = load(ours_path), load(reference / f"{state}.png")
+    if approving:
+        approve(size, state, ours, run.stdout)
+        return []
     log = json.loads((reference / f"{state}.json").read_text(encoding="utf8"))
     texts = log["texts"]
     counts = np.ones(ours.shape[:2], bool)
@@ -149,6 +236,12 @@ def check(render, size, state, only, out):
         counts[:] = False
         for x, y, w, h in only:
             counts[round(y * scale):round((y + h) * scale), round(x * scale):round((x + w) * scale)] = True
+    main_screen = is_main_screen(state)
+    if main_screen:
+        design = with_our_unlit(design)
+        counts[:round(OWN_LAYOUT_HEIGHT * scale)] = False
+        if state in OWN_LAYOUT_ONLY:
+            counts[:] = False
     letters = [tuple(map(float, line.split()[1:])) for line in run.stdout.splitlines() if line.startswith("letter ")]
     problems, words = [], np.zeros(ours.shape[:2], bool)
     for text in texts:
@@ -179,7 +272,15 @@ def check(render, size, state, only, out):
         share = (np.abs(theirs - mine).max(axis=2) > 96).sum() / max(1, (ink_a | ink_b).sum())
         if share > SHARE_LIMIT:
             problems.append(f"{where}: {share:.0%} of the ink differs, wrong weight?")
-    problems += check_touch(log["hits"], run.stdout, only, OWN_TOUCH[size])
+    if not main_screen:
+        problems += check_touch(log["hits"], run.stdout, only, OWN_TOUCH[size])
+    else:
+        if state not in OWN_LAYOUT_ONLY:
+            below = [(0, OWN_LAYOUT_HEIGHT - 10, 1000, 200)]
+            problems += check_touch(log["hits"], run.stdout, only or below, OWN_TOUCH[size])
+            problems += check_own_touch(log["hits"] + ([FILTER_TOUCH] if state in FILTER_STAYS else []), run.stdout)
+        problems += check_texts(state, texts, letters)
+        problems += check_approved(size, state, ours, run.stdout, out)
     mask_cursor(log["hits"], words, ours, design, scale)
     difference = np.abs(ours - design).max(axis=2)
     different = difference > np.where(plain(design) & ~words, 0, EDGE_LIMIT)
@@ -203,6 +304,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("build", type=pathlib.Path)
     parser.add_argument("states", nargs="*")
+    parser.add_argument("--approve", action="store_true", help="save ours as approved instead of comparing")
     parser.add_argument("--only", action="append", type=lambda s: tuple(float(v) for v in s.split(",")))
     parser.add_argument("--size", choices=SIZES, action="append")
     parser.add_argument("--out", type=pathlib.Path, help="folder for the pictures: ours, design, difference")
@@ -211,10 +313,11 @@ def main():
     out = args.out or args.build / "pictures"
     out.mkdir(parents=True, exist_ok=True)
     jobs = [(size, state) for size in args.size or SIZES
-            for state in args.states or sorted(p.stem for p in (HERE / "reference" / size).glob("*.png"))]
+            for state in args.states or sorted(p.stem for p in (HERE / "reference" / size).glob("*.png"))
+            if not args.approve or is_main_screen(state)]
     render = {size: args.build / f"render_{size}{'.exe' if sys.platform == 'win32' else ''}" for size in SIZES}
     with ThreadPoolExecutor(8) as pool:
-        results = list(pool.map(lambda j: check(render[j[0]], *j, args.only, out), jobs))
+        results = list(pool.map(lambda j: check(render[j[0]], *j, args.only, out, args.approve), jobs))
     for (size, state), problems in zip(jobs, results):
         print(f"{'DIFFERS' if problems else 'equal  '} {size:9} {state}")
         for problem in problems:

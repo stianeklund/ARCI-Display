@@ -127,8 +127,12 @@ void ssb_again() {
 
 // ---- The screen
 
-constexpr ui::Rect kClock = {ui::top_layout::kRightX + 60, 10, 100, 34}, kOffClock = {ui::main_layout::kMargin, 10, 100, 34};
-constexpr ui::Rect kClockWithLargeMeter = {ui::main_layout::kMargin + 60, 10, 100, 34};
+constexpr ui::Rect clock_area(float x) {
+    constexpr float kHeight = 1.2f * static_cast<float>(ui::top_layout::kClockSize);
+    return {x - 2, ui::main_layout::kFirstLineY - kHeight / 2, ui::top_layout::kClockWidth + 4, kHeight};
+}
+constexpr ui::Rect kClock = clock_area(ui::top_layout::kClockX), kOffClock = clock_area(ui::main_layout::kMargin);
+constexpr ui::Rect kClockWithLargeMeter = clock_area(ui::top_layout::half::kClockX);
 
 bool large_meter() { return lv_subject_get_int(&radio_meters_at_top_subject) == static_cast<int>(ui::MetersAtTop::OneLarge); }
 
@@ -304,14 +308,62 @@ unsigned largest_picture(uint32_t ms) {
     return static_cast<unsigned>(largest);
 }
 
-void test_large_changes_are_spread() {
-    constexpr unsigned kMost = ui::kWide ? 57'000 : 24'000;
+// A transmission changes nearly all, but only once
+void test_large_changes_are_spread(unsigned most_allowed) {
     for (const Kind kind : {Kind::Tx, Kind::Rx}) {
         event(kind);
         const unsigned most = largest_picture(300);
         std::printf("%s draws at most %u pixels in a picture\n", kind == Kind::Tx ? "Transmit" : "Receive", most);
-        check(most <= kMost, "too much is drawn in one picture");
+        check(most <= most_allowed, "too much is drawn in one picture");
     }
+    ssb_again();
+}
+
+// Words and Morse code, with the new values of all meters in the same moment
+void test_moving_meters() {
+    constexpr unsigned kMost = ui::kWide ? 55'000 : 20'000;
+    struct Way {
+        const char *name;
+        uint32_t on_ms, off_ms;
+        bool processor;
+        int swr, alc, compression;
+        bool peak_hold = false;
+    };
+    static constexpr Way kWays[] = {
+        {"Speech", 200, 130, false, 4, 15, 0},
+        {"Speech with PROC", 200, 130, true, 4, 15, 12},
+        {"CW", 60, 60, false, 4, 15, 0},
+        // Into a poor match. After a pause ALC and COMP start from 0, too
+        {"Speech, SWR 3", 200, 130, false, 15, 21, 0},
+        {"CW, SWR 3", 60, 60, false, 15, 21, 0},
+        {"Slow words, SWR 3", 200, 1500, false, 15, 21, 0},
+        {"Everything at full scale", 200, 130, false, 30, 30, 0},
+        {"Everything with PROC", 200, 1500, true, 30, 30, 30},
+        {"Everything with peak hold", 200, 1500, false, 30, 30, 0, true},
+    };
+    const int peak_hold = lv_subject_get_int(&radio_peak_hold_enabled_subject);
+    for (const Way &way : kWays) {
+        set(radio_proc_subject, way.processor);
+        set(radio_peak_hold_enabled_subject, way.peak_hold);
+        event(Kind::Tx);
+        const auto levels = [&](bool on) {
+            event(Kind::MainMeter, on ? 30 : 0);
+            event(Kind::Swr, on ? way.swr : 0);
+            event(Kind::Alc, on ? way.alc : 0);
+            if (way.processor) event(Kind::Compression, on ? way.compression : 0);
+            return largest_picture(on ? way.on_ms : way.off_ms);
+        };
+        const unsigned first = levels(true);
+        unsigned most = levels(false);
+        for (int i = 0; i < 10; i++) most = std::max({most, levels(true), levels(false)});
+        std::printf("%s draws at most %u pixels in a picture, and %u at its start\n", way.name, most, first);
+        check(most <= kMost, "the meters draw too much in one picture");
+        event(Kind::Rx);
+        event(Kind::MainMeter, 21);
+        run_with_messages(300);
+    }
+    set(radio_peak_hold_enabled_subject, peak_hold);
+    set(radio_proc_subject, 0);
     ssb_again();
 }
 
@@ -808,6 +860,8 @@ void test_large_meter() {
     choose(ui::MetersAtTop::OneLarge);
     check_picture("Large_SSB_receive", "one large meter");
     test_equal_data();
+    test_large_changes_are_spread(ui::kWide ? 185'000 : 80'000);  // Less than a strip that opens
+    test_moving_meters();
     take_sent();
     tap(ui::top_layout::half::kRightX + 40, 50);
     check(take_sent() == "FL2;FL;SH;SL;", "the filter answers in its other place");
@@ -954,7 +1008,8 @@ int main() {
     test_equal_data();
     test_one_update_for_many_values();
     test_cuts_that_meet();
-    test_large_changes_are_spread();
+    test_large_changes_are_spread(ui::kWide ? 72'000 : 30'000);
+    test_moving_meters();
     test_transmit();
     test_tuning();
     test_tune_when_its_meaning_changes();

@@ -2,32 +2,67 @@
 #pragma once
 
 #include "main_screen/layout.h"
+#include "theme/typography.h"
 
 namespace ui::top_layout {
 
 using main_layout::kMargin;
 
-inline constexpr float kGap = 28;
-inline constexpr float kMetersWidth = kWide ? 366 : 340;
-inline constexpr float kFilterX = kMargin + kMetersWidth + kGap;
-inline constexpr float kFilterWidth = kWide ? 176 : 160;
-inline constexpr float kRightX = kFilterX + kFilterWidth + kGap;
+inline constexpr float kGap = 26;  // Between the meters, the filter and the right-hand column
 inline constexpr float kRightEdge = kWidth - kMargin;
-inline constexpr float kRightWidth = kRightEdge - kRightX;
-inline constexpr float kRuleY = 98;  // The line between the values and the function words
-inline constexpr float kClockWidth = 90;
-inline constexpr float kGearX = kRightEdge - 22;
+inline constexpr float kRuleY = main_layout::kTopPanelHeight - 42;  // The line between the values and the function words
+inline constexpr TextSize kNameSize = TextSize::k22;  // Of the meters and the gains
+inline constexpr TextSize kClockSize = TextSize::k40;
+inline constexpr float kClockWidth = 145;
+inline constexpr float kFilterWidth = kWide ? 200 : 160;
+inline constexpr float kFilterHeight = kWide ? 38 : 34;  // In proportion to its width, as in the mockup
 
-// With one large meter the panel has two halves
+// Meters: a segment for each dot the radio reports. The pitch is a whole number of pixels, so that all are equal
+inline constexpr int kSegments = 30;
+inline constexpr float kMeterNameWidth = 48;
+
+// The three meters
+inline constexpr float kSegmentPitch = kWide ? 28 / 3.0f : 9;
+inline constexpr float kMeterBarWidth = kSegmentPitch * kSegments;
+inline constexpr float kMeterBarHeight = 22;
+inline constexpr float kMeterPitch = kWide ? 82 / 3.0f : 27;
+inline constexpr float kFirstMeterY = kWide ? 76 / 3.0f : 25;
+inline constexpr float kMeterBarX = kMargin + kMeterNameWidth;
+inline constexpr float kMetersWidth = kMeterNameWidth + kMeterBarWidth;
+inline constexpr float kUpperFiguresY = 12.5f;              // Centre of the figures of S and PWR
+inline constexpr float kLowerFiguresY = kWide ? 114 : 113;  // Of SWR
+
+// Beside them
+inline constexpr float kFilterX = kMargin + kMetersWidth + kGap;
+inline constexpr float kRightX = kFilterX + kFilterWidth + kGap;
+inline constexpr float kRightWidth = kRightEdge - kRightX;
+inline constexpr float kClockX = kRightX + 55;
+inline constexpr float kGearSize = 28;
+inline constexpr float kGearX = kRightEdge - kGearSize;
+inline constexpr float kLevelsY = main_layout::kFirstLineY + 19;  // AF and RF gain, or the turned value
+
+// With one large meter the panel has two halves. The large meter has the wider one
 namespace half {
-inline constexpr float kGap = 16;  // On both sides of the line in the middle
-inline constexpr float kRightX = ui::kWidth / 2 + kGap;
-inline constexpr float kWidth = kRightEdge - kRightX;  // Of each half
-inline constexpr float kGearX = ui::kWidth / 2 - kGap - 22;
-inline constexpr float kMeterY = 71, kMeterHeight = 18, kMeterNameWidth = 42;
-inline constexpr float kScaleY = 59;  // Above the meter
-inline constexpr float kShapeY = kWide ? 43 + 1 / 3.0f : 43, kShapeHeight = 32;  // The filter, on whole pixels
-inline constexpr Rect kArea = {ui::kWidth / 2, 0, ui::kWidth / 2, kRuleY - 1};  // The right half
+inline constexpr float kLargePitch = kWide ? 40 / 3.0f : 12;
+inline constexpr float kPitch = kWide ? 34 / 3.0f : 11;     // Of ALC and SWR
+inline constexpr float kShortPitch = kWide ? 26 / 3.0f : 8;  // Of two meters beside each other, with half the segments
+inline constexpr float kLeftWidth = kLargePitch * kSegments;
+inline constexpr float kWidth = kMeterNameWidth + kPitch * kSegments;  // Of the right half
+inline constexpr float kRightX = kRightEdge - kWidth;
+inline constexpr float kMiddleX = (kMargin + kLeftWidth + kRightX) / 2;  // The line between them
+inline constexpr float kMeterY = 76, kMeterHeight = 38;
+inline constexpr float kTopY = 6, kFootY = kMeterY + kMeterHeight;  // Of all that is in the panel
+inline constexpr float kScaleY = 63;                     // Above the meters
+inline constexpr float kClockX = kMargin + 55;
+inline constexpr float kGearSize = 32;
+inline constexpr float kGearX = kMargin + kLeftWidth - kGearSize;
+inline constexpr float kFilterWidth = kWide ? 200 : 180;
+inline constexpr float kFilterHeight = 38;
+inline constexpr float kFilterY = kFootY - 20 - kFilterHeight;  // Its figures end at the foot of the meter
+inline constexpr float kGainsX = kRightX + kFilterWidth + 28;
+inline constexpr float kGainsY[] = {42, 87};
+inline constexpr Rect kGainsArea = {kGainsX, 0, ui::kWidth - kGainsX, kRuleY - 1};
+inline constexpr Rect kArea = {kMiddleX, 0, ui::kWidth - kMiddleX, kRuleY - 1};  // The right half
 }  // namespace half
 
 }  // namespace ui::top_layout

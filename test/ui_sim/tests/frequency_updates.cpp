@@ -144,7 +144,7 @@ int main() {
     sim_touch(false, ui::px(x), ui::px(y));
     sim_run(60);
     check(opened == 1, "touch", "holding or letting go does something");
-    tap(x, 300);
+    tap(x, 310);
     check(opened == 1, "touch", "the second frequency answers");
     data.locked = true;  // Refused by the caller, who shows why
     field.show(data);

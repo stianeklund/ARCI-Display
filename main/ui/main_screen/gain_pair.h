@@ -15,7 +15,6 @@ public:
     struct Place {
         float x, width;
         float af_y, rf_y;  // Centre of each line
-        float marker_height;
     };
 
     void create(lv_obj_t *parent, const Place &place);

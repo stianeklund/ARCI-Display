@@ -39,6 +39,9 @@ Defaults: three meters, F-key names on press, antenna show only, large filter by
 - **Macros:** the name can have 31 characters, and name and commands together 53. The display cannot send a longer frame.
 
 ### Where the firmware must differ from the mockup
+- **Top panel:** 168 high instead of 140, and the frequencies are 14 lower. Each meter has 30 segments, one for each dot the radio reports, and its bars, names and figures are larger. So are the clock and the gear. The filter picture keeps its shape. You chose this from several versions. Section 3.4 has the measurements.
+- **One large meter at the top:** the same panel height, segments, text sizes and colours. The S and PWR bar is 38 high instead of 18 and fills the left half, with its name on the line of the scale figures. ALC, COMP and SWR are as high. While the notch or a filter edge is turned, the small filter stays as it is and the value replaces AF and RF. The mockup stretches the filter over the whole half.
+- **Notch in a narrow filter:** the drawn notch takes at most a third of the filter. In the mockup it hides a CW filter of 100 Hz completely.
 - **SSB in width/shift mode** (radio menus 28 and 29): the filter strip needs handles for width and shift instead of low and high cut.
 - **Antennas:** the mockup invents which antenna covers which band, and picks one by itself. The firmware uses only the "available" flag from your antenna server.
 - **DATA** is also offered in AM. **AGC** is not offered in FM. **Power** stops at 25 W in AM.
@@ -64,11 +67,13 @@ Pixel edges are `round(v * scale)`, and a width is the difference between two ro
 ### 3.2 Colours
 | bg | panel | raise | line | unlit | meas | filt |
 |---|---|---|---|---|---|---|
-| 000000 | 111317 | 23272e | 2e333a | 272b31 | 1a86e8 | d46ad0 |
+| 000000 | 111317 | 23272e | 2e333a | 363b43 | 1a86e8 | d46ad0 |
 
 | on | onInk | tx | rx | val | idle | off |
 |---|---|---|---|---|---|---|
 | f2a93b | 000000 | ff4232 | 55d884 | ffffff | 969ca5 | 5f656e |
+
+`unlit` is lighter than in the mockup (272b31), so that the scale of an empty meter can be seen. Names and figures of the meters that rest on receive are `idle`, not `off`. They are `off` only without the link.
 
 LVGL cuts the low bits for 16-bit colour, which turns the blue-grey panel plain grey. The palette is rounded to the nearest 16-bit colour at compile time.
 
@@ -91,21 +96,29 @@ Roboto Condensed Bold and Medium, plus Vernier Bold for the digits of the freque
 - Long names are cut in our own code and end in "…".
 
 ### 3.4 Main measurements (logical units, 800 / 853 wide)
-The drawing code in the mockup is the full source.
+The drawing code in the mockup is the full source, except for the top panel and the places of the frequencies. The simulator keeps approved pictures of those (`test/ui_sim/approved`).
 
 | Part | Place |
 |---|---|
-| Top panel / field / bottom row / F-key names | y 0-140 / 140-368 / 368-442 / 442-480 |
+| Top panel / field / bottom row / F-key names | y 0-168 / 168-368 / 368-442 / 442-480 |
 | Side margin | 16 |
 | Column pitch, 9 columns | 84.22 / 90.15, with a 26 gap after column 6 |
-| Meters | x 16, bars from 59, y 27, 46, 65, height 14, 43 / 46 segments |
-| With PROC on transmit | ALC takes 46 % of its row, then a 10 gap, then COMP |
-| Small filter | x 384 w 160 / x 410 w 176, y 44, h 34 |
-| State, clock, AF, RF | from x 572 / 614 |
-| Lamps | text centre y 119, bar y 135 h 5, touch 86 / 92 x 54 |
-| Main frequency digits | 88 / 96 high, centre y 218 / 215 |
-| Second frequency digits | 48 / 52 high, centre y 310 / 315 |
-| A/B square | 56 x 56 at 648,190 / 698,187 |
+| Meters | x 16, bars x 64-334 / 64-344, tops y 25, 52, 79 / 25.33, 52.67, 80, height 22, 30 segments, pitch 9 / 9.33 (14 px) |
+| Names and figures of the meters | size 22, figures centre y 12.5 above and 113 / 114 below |
+| With PROC on transmit | ALC and COMP share a row, two equal bars of 15 segments, COMP in size 20 |
+| Small filter | shape x 360 w 160 h 34 / x 370 w 200 h 38, foot y 100 / 100.67, title centre y 20, figures size 20, centre y 113 / 114 |
+| State, clock, AF, RF | from x 546 / 596, centre y 20, 20, 68, 109, clock size 40, gear 28 |
+| Value being turned | label size 20 and value size 28, centre y 68, track y 106. Without a track centre y 88.5 |
+| One large meter: halves | left x 16-376 / 16-416, line x 391 / 432.67, right from x 406 / 449.33, all between y 6 and 114 |
+| One large meter: S, PWR | tops y 76, height 38, 30 segments, pitch 12 / 13.33 (20 px), name and figures size 22 centre y 63 |
+| One large meter: ALC, SWR | tops y 6 and 76, height 38, bar 330 / 340 after a name of 48, pitch 11 / 11.33 (17 px). ALC and COMP beside each other: 15 segments, pitch 8 / 8.67 (13 px) |
+| One large meter: state, clock, gear | state x 16, clock x 71 size 40, gear 32 at x 344 / 384 with a touch area of 55 x 54 |
+| One large meter: filter, AF, RF | shape w 180 / 200, h 38, foot y 94, figures size 20; AF and RF centre y 42 and 87 |
+| One large meter: value being turned | label size 22 and value size 28, track 10 thick with a marker of 34, scale figures size 20 |
+| Lamps | text centre y 147, bar y 163 h 5, touch 86 / 92 x 54 |
+| Main frequency digits | 88 / 96 high, centre y 232 / 229 |
+| Second frequency digits | 48 / 52 high, centre y 324 / 329 |
+| A/B square | 56 x 56 at 648,204 / 698,201 |
 | Bottom row | label y 390, value y 420, touch 82 / 88 x 76 |
 | Strip | y 368-480, 3 px amber line, CLOSE 112 wide at the right |
 | Strip keys | one row 68 high (touch 109) or two rows 46 high (touch 54.5) |
@@ -171,7 +184,7 @@ Sunton cost, from logs of your board: 0.35-0.63 µs per pixel. A full screen tak
 
 | Update | Pixels | Sunton |
 |---|---|---|
-| Three meters, all segments | 12,500 | 4-8 ms |
+| Three meters, all segments | 17,700 | 6-11 ms |
 | One frequency digit | 5,000 | 2-3 ms |
 | Whole main frequency | 47,000 | 16-30 ms |
 | Whole graph band of the large filter | about 54,000 | 19-34 ms, too slow for a drag |
@@ -185,6 +198,21 @@ Sunton cost, from logs of your board: 0.35-0.63 µs per pixel. A full screen tak
 6. Settings pages never scroll. They fit, or they have page keys.
 7. No logging and no flash writes from the drawing task.
 8. Frame buffer count and offset, DMA burst, bounce buffers and pixel clock stay as they are. They were tuned against the picture shifting.
+
+**Counted in the simulator with the larger top panel (pixels, 800 / 1280):**
+
+| Update | Three meters | One large meter |
+|---|---|---|
+| Speech, most in one picture | 7,392 / 17,259 | 16,796 / 41,439 |
+| S meter, one segment | 154 / 363 | 380 / 969 |
+| S meter, full swing | 5,896 / 13,761 | 13,604 / 34,029 |
+| All meters full swing at once | 17,688 / 41,283 | 38,532 / 91,827 |
+| Receive to transmit, first picture, once | 29,287 / 71,190 | 76,821 / 181,706 |
+| Value being turned, one step | 2,492 / 5,559 | 2,992 / 6,642 |
+
+With one large meter, all meters at full swing in the same picture is more than rule 1 allows. Speech after a pause, or into a poor match, would do that. So all bars together move at most 40 dots in one tick of 33 ms (`meter_ballistics`). A bar that would pass that waits, and goes first in the next tick. When all four swing fully, the last one waits three ticks. The red SWR name does not wait. With every meter at full scale, speech and Morse code then stay under 17,000 / 42,000. The start of a transmission changes the whole panel once.
+
+The measured times below are from before the meters got larger (three meters were 12,500 pixels then).
 
 **1280 board, measured with the old screens (average, ms):**
 
@@ -388,7 +416,7 @@ Done with today's screens, results in section 5:
 - [x] Main screen page with the filter shape and the meters at the top (one large or three), saved with the other settings.
 - [x] Delete `ui_Screen2.cpp` and the old fonts. `ui_scale.h` and one font stay as long as `ui_passband_scope.cpp` uses them.
 
-- [x] One large meter at the top in every state, also with the AT strip open, split and a value being turned. It equals the design at both sizes.
+- [x] One large meter at the top in every state, also with the AT strip open, split and a value being turned. It has its own layout since the top panel became higher (section 3.4).
 - [x] A touch that wakes the display reaches no key of the settings. Open questions (restart, delete) close when the display goes dark, and the brightness row cannot make it dark.
 - [ ] Seen on both boards: every page, the large meter, saved values after a restart.
 
@@ -409,7 +437,7 @@ Done with today's screens, results in section 5:
 
 ## 8. How each stage is checked
 1. **Unit tests** on the PC for the logic, compiled the way the present PC tests are. `idf.py test` is not set up in this project; if a test must run on the board, I ask you to run it.
-2. **Image comparison** at both sizes for every state the stage covers.
+2. **Image comparison** at both sizes for every state the stage covers: with the mockup for the settings and below the frequencies, with our own approved pictures above that.
 3. **Drawing counts** in the simulator: changed areas and pixels for each update, held against section 5.
 4. **On the Sunton:** webcam pictures and the timing log. I ask before each flash and check the board's MAC first. No simulated taps on the board, because they reach your real radio.
 5. **On the 1280 board:** the same, once it is connected.

@@ -106,6 +106,7 @@ void test_fractions_go_to_the_meter_that_is_shown() {
     rig.meters.sample(Reading::Compression, 12);
     rig.meters.sample(Reading::Swr, 6);
     rig.show(Reading::Power, 18);
+    rig.tick();  // More than all bars may move in one tick
     TEST_ASSERT_EQUAL_FLOAT(0, rig.meters.fractions().signal);
     TEST_ASSERT_EQUAL_FLOAT(0, rig.meters.fractions().signal_peak);
     TEST_ASSERT_EQUAL_FLOAT(0.6f, rig.meters.fractions().power);
@@ -205,7 +206,7 @@ void test_alc_and_compression_fall_to_the_last_value_without_more_messages() {
     Rig rig = transmitting();
     rig.meters.sample(Reading::Alc, 20);
     rig.meters.sample(Reading::Compression, 24);
-    rig.tick();
+    rig.tick(2);  // More than all bars may move in one tick
     TEST_ASSERT_EQUAL_INT(20, rig.alc());
     TEST_ASSERT_EQUAL_INT(24, rig.meters.dots().compression);
 
@@ -246,6 +247,57 @@ void test_swr_follows_at_once_and_keeps_one_dot() {
     rig.meters.set_transmit(true);
     rig.show(Reading::Swr, 0);
     TEST_ASSERT_EQUAL_INT(0, rig.swr());
+}
+
+// With one large meter all bars at once are too much to draw in one frame
+void test_large_jumps_are_spread_over_ticks() {
+    Rig rig = transmitting();
+    int before[4] = {};
+    bool on = false;
+    for (int i = 0; i < 40; i++) {
+        if (i % 4 == 0) {
+            on = !on;
+            for (const Reading reading : {Reading::Power, Reading::Alc, Reading::Compression, Reading::Swr}) {
+                rig.meters.sample(reading, on ? 30 : 0);
+            }
+        }
+        rig.tick();
+        const auto dots = rig.meters.dots();
+        const int now[] = {dots.signal_or_power, dots.alc, dots.compression, dots.swr};
+        int moved = 0;
+        for (int bar = 0; bar < 4; bar++) {
+            moved += now[bar] > before[bar] ? now[bar] - before[bar] : before[bar] - now[bar];
+            before[bar] = now[bar];
+        }
+        TEST_ASSERT_LESS_OR_EQUAL_INT(MeterBallistics::kMostDotsInTick, moved);
+        if (on && i % 4 == 3) {
+            for (const int bar : now) TEST_ASSERT_EQUAL_INT(30, bar);
+        }
+    }
+}
+
+// Every bar gets its turn, also when power never rests
+void test_no_bar_waits_for_ever() {
+    Rig rig = transmitting();
+    rig.meters.sample(Reading::Alc, 30);
+    rig.meters.sample(Reading::Compression, 30);
+    rig.meters.sample(Reading::Swr, 30);
+    for (int i = 0; i < 6; i++) rig.show(Reading::Power, i % 2 == 0 ? 30 : 0);
+    TEST_ASSERT_EQUAL_INT(30, rig.alc());
+    TEST_ASSERT_EQUAL_INT(30, rig.meters.dots().compression);
+    TEST_ASSERT_EQUAL_INT(30, rig.swr());
+}
+
+// High SWR is shown in the same tick, also when its bar waits
+void test_high_swr_does_not_wait() {
+    Rig rig = transmitting();
+    rig.meters.sample(Reading::Power, 30);
+    rig.show(Reading::Swr, 30);
+    TEST_ASSERT_EQUAL_INT(0, rig.swr());
+    TEST_ASSERT_TRUE(rig.high_swr());
+    TEST_ASSERT_FALSE(rig.meters.idle());
+    rig.tick();
+    TEST_ASSERT_EQUAL_INT(30, rig.swr());
 }
 
 void test_swr_of_3_is_not_high_yet() {
@@ -439,6 +491,9 @@ int main() {
     RUN_TEST(test_alc_and_compression_fall_to_the_last_value_without_more_messages);
     RUN_TEST(test_a_steady_value_stays);
     RUN_TEST(test_swr_follows_at_once_and_keeps_one_dot);
+    RUN_TEST(test_large_jumps_are_spread_over_ticks);
+    RUN_TEST(test_no_bar_waits_for_ever);
+    RUN_TEST(test_high_swr_does_not_wait);
     RUN_TEST(test_swr_of_3_is_not_high_yet);
     RUN_TEST(test_high_swr_stays_between_words);
     RUN_TEST(test_short_high_swr_is_not_missed);

@@ -11,29 +11,24 @@ using namespace top_layout;
 using main_layout::kFirstLineY;
 using namespace meter_marks;
 
-constexpr Rect kRow = {kMargin, half::kMeterY, half::kWidth, half::kMeterHeight};
-constexpr float kBarX = kMargin + half::kMeterNameWidth, kBarWidth = half::kWidth - half::kMeterNameWidth;
-constexpr float kClockX = kMargin + 66;
-constexpr float kFilterPart = floor_px(half::kWidth * 0.48f + 0.5f);
-constexpr float kGainsX = half::kRightX + kFilterPart + 28;
-constexpr GainPair::Place kGainsPlace = {
-    .x = kGainsX, .width = kRightEdge - kGainsX, .af_y = 36, .rf_y = 74, .marker_height = 20};
-constexpr Rect kMiddleLine = {kWidth / 2, 14, 1, 76};
+constexpr Rect kRow = {kMargin, half::kMeterY, half::kLeftWidth, half::kMeterHeight};  // The name is on the line of the figures
+constexpr Rect kMiddleLine = {half::kMiddleX, half::kTopY, 1, half::kFootY - half::kTopY};
 }  // namespace
 
 void LargeMeterTop::create(lv_obj_t *parent, const Action &open_filter) {
-    clock_.create(parent, kClockX, kFirstLineY, kClockWidth, {.size = TextSize::k24});
+    clock_.create(parent, half::kClockX, kFirstLineY, kClockWidth, {.size = kClockSize});
     mark_.create(parent, kMargin);
-    signal_.create(parent, "S", kRow, half::kMeterNameWidth, kSignalHot);
-    power_.create(parent, "PWR", kRow, half::kMeterNameWidth, kPowerHot);
-    signal_scale_.create(parent, kSignal, std::size(kSignal), kBarX, half::kScaleY, kBarWidth, kSignalHot);
-    power_scale_.create(parent, kPower, std::size(kPower), kBarX, half::kScaleY, kBarWidth, kPowerHot);
+    signal_.create(parent, {}, kRow, kSegments, kSignalBlue);
+    power_.create(parent, {}, kRow, kSegments, kPowerBlue);
+    signal_scale_.create(parent, kNamedSignal, std::size(kNamedSignal), kMargin, half::kScaleY, half::kLeftWidth, fraction(kSignalBlue));
+    power_scale_.create(parent, kNamedPower, std::size(kNamedPower), kMargin, half::kScaleY, half::kLeftWidth, fraction(kPowerBlue));
 
     right_ = create_panel(parent, half::kArea, color::kPanel);
     listening_ = create_panel(right_, half::kArea, color::kPanel);
-    filter_.create(listening_, {.x = half::kRightX, .width = kFilterPart, .shape_y = half::kShapeY, .shape_height = half::kShapeHeight});
+    filter_.create(listening_, {.x = half::kRightX, .width = half::kFilterWidth, .shape_y = half::kFilterY, .shape_height = half::kFilterHeight});
     filter_.set_action(Trigger::Press, open_filter);
-    gains_.create(listening_, kGainsPlace);
+    gains_area_ = create_panel(listening_, half::kGainsArea, color::kPanel);
+    gains_.create(gains_area_, {.x = half::kGainsX, .width = kRightEdge - half::kGainsX, .af_y = half::kGainsY[0], .rf_y = half::kGainsY[1]});
     turned_.create(right_);
     transmit_.create(right_);
     create_panel(parent, kMiddleLine, color::kLine);
@@ -48,6 +43,7 @@ void LargeMeterTop::set(const TopPanelData &data) {
 
 void LargeMeterTop::set_left(const TopPanelData &data) {
     const bool lost = data.radio == RadioState::NoLink, transmit = data.radio == RadioState::Transmit;
+    const MeterUse use = lost ? MeterUse::NoLink : MeterUse::Measuring;
     mark_.set(data.radio);
     lv_obj_set_hidden(clock_.obj(), lost);  // The mark needs its place
     clock_.set(data.clock);
@@ -55,21 +51,23 @@ void LargeMeterTop::set_left(const TopPanelData &data) {
     lv_obj_set_hidden(signal_scale_.obj(), transmit);
     lv_obj_set_hidden(power_.obj(), !transmit);
     lv_obj_set_hidden(power_scale_.obj(), !transmit);
-    signal_.set({.fraction = data.meters.signal, .peak = data.meters.signal_peak, .dimmed = lost});
-    signal_scale_.set_dimmed(lost);
+    signal_.set({.fraction = data.meters.signal, .peak = data.meters.signal_peak, .use = use});
+    signal_scale_.set(use);
     power_.set({.fraction = data.meters.power, .peak = data.meters.power_peak});
 }
 
 void LargeMeterTop::set_right(const TopPanelData &data) {
     const bool transmit = data.radio == RadioState::Transmit;
-    const bool listening = !transmit && data.turned == nullptr;
+    // A value without a track is a place in the filter: the filter stays, and the value takes the place of the gains
+    const bool listening = !transmit && (data.turned == nullptr || data.turned->track == TurnedValue::Track::None);
     lv_obj_set_hidden(listening_, !listening);
+    lv_obj_set_hidden(gains_area_, data.turned != nullptr);
     lv_obj_set_clickable(filter_.obj(), !data.strip_open);
     if (listening) {
         filter_.set(data.filter);
         gains_.set(data.gains);
     }
-    turned_.set(data.turned, transmit, data.filter.graph);
+    turned_.set(data.turned, transmit);
 
     using Mode = TransmitMeters::Mode;
     transmit_.set(!transmit                ? Mode::Hidden

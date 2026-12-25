@@ -4,7 +4,7 @@
 
 namespace ui {
 
-Rect RadioMark::box(RadioState state) const { return {x_, 12, state == RadioState::NoLink ? 114.0f : 50.0f, 30}; }
+Rect RadioMark::box(RadioState state) const { return {x_, main_layout::kFirstLineY - 15, state == RadioState::NoLink ? 114.0f : 44.0f, 30}; }
 
 void RadioMark::create(lv_obj_t *parent, float x) {
     x_ = x;

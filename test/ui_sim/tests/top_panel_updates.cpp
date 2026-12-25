@@ -1,4 +1,5 @@
 // What the top panel redraws after small changes, that nothing old stays on the screen, and its touch areas.
+#include <algorithm>
 #include <cstdio>
 
 #include "main_screen/top_layout.h"
@@ -10,12 +11,18 @@ using ui::TopPanelData;
 using Radio = ui::RadioState;
 using Track = ui::TurnedValue::Track;
 using Judge = ui::TurnedValue::Judge;
-namespace half = ui::top_layout::half;
 
-// Three full rows of the 800 wide screen. The bars of the design are 26 longer on the wide screen
-constexpr double kFullSwingLimit = 12500.0 * (ui::top_layout::kMetersWidth - 42) / 298;
+using namespace ui::top_layout;
 // What the panel may draw in one frame of 33 ms, in real pixels. Only changes that come once may cost more
 constexpr double kFrameLimit = (ui::kWide ? 55000 : 20000) / (ui::kScale * ui::kScale);
+constexpr double kFullSwingLimit = 3 * kMeterBarHeight * kMeterBarWidth;  // The three bars
+constexpr double kColumnLimit = (kRuleY + 8 - kLevelsY) * kRightWidth;    // Gains or a value, and its line
+constexpr double kClockLarger = static_cast<double>(kClockSize) / 24;
+constexpr double kClockArea = kClockLarger * kClockLarger;  // The limits of the clock are for text of 24
+// With one large meter all bars at full swing are more than a frame. main_view.cpp measures how the radio moves them
+constexpr double kLargeBar = half::kLeftWidth * half::kMeterHeight, kLongBar = (half::kWidth - kMeterNameWidth) * half::kMeterHeight;
+constexpr double kShortBar = half::kShortPitch * kSegments / 2 * half::kMeterHeight;
+constexpr double kUpperLine = (ui::kWidth - half::kRightX + 20) * 50, kLowerLine = (half::kWidth + 8) * (half::kMeterHeight + 24);
 constexpr uint32_t kMostAreas = 9;
 
 ui::TopPanel s_panel;
@@ -74,18 +81,18 @@ void measure_updates() {
     data = receive();
     s_panel.set(data);
     sim_refresh_us();
-    data.meters.signal += 1.0f / 43;
-    measure("S meter, one segment", data, 10 * 14);
+    data.meters.signal += 1.0f / 30;
+    measure("S meter, one dot", data, kMeterBarHeight * kSegmentPitch);
 
     data = receive();
     s_panel.set(data);
     sim_refresh_us();
     data.clock = "11:26:35";
-    measure("clock, next second", data, 600);
+    measure("clock, next second", data, 600 * kClockArea);
     data.clock = "11:26:40";
-    measure("clock, next ten seconds", data, 1000);
+    measure("clock, next ten seconds", data, 1000 * kClockArea);
     data.clock = "12:00:00";
-    measure("clock, next hour", data, 2600);
+    measure("clock, next hour", data, 2600 * kClockArea);
 
     data.filter.graph.low_hz = 300;
     data.filter.width_text = "2.5k";
@@ -103,12 +110,12 @@ void measure_updates() {
 
     ui::TurnedValue value = {"RF POWER", "PWR", "95 W", Track::Level, 90 / 95.0f};
     data.turned = &value;
-    measure("a value opens", data, 13500);
+    measure("a value opens", data, kColumnLimit);
     value.text = "90 W";
     value.fraction = 85 / 95.0f;
-    measure("value, one step", data, 2200);
+    measure("value, one step", data, 3000);
     data.turned = nullptr;
-    measure("a value closes", data, 13500);
+    measure("a value closes", data, kColumnLimit);
 
     s_panel.set(receive());
     sim_refresh_us();
@@ -119,9 +126,9 @@ void measure_updates() {
     data.meters.power = data.meters.alc = data.meters.swr = 0;
     measure("three meters, back to zero", data, kFullSwingLimit);
     data.meters.high_swr = true;
-    measure("high SWR", data, 42 * 14 + 50);
+    measure("high SWR", data, kMeterNameWidth * kMeterBarHeight + 50);
     data.processor = true;
-    measure("PROC on", data, 7000);
+    measure("PROC on", data, 1.2 * kMetersWidth * kMeterBarHeight);
 }
 
 void measure_large_meter() {
@@ -132,14 +139,14 @@ void measure_large_meter() {
     s_panel.set(data);
     sim_refresh_us();
     data.meters.signal = 1;
-    measure("large S meter, full swing", data, half::kWidth * half::kMeterHeight);
+    measure("large S meter, full swing", data, kLargeBar);
     data.meters.signal = 0.7f;
     s_panel.set(data);
     sim_refresh_us();
-    data.meters.signal += 1.0f / 50;
-    measure("large S meter, one segment", data, 10 * half::kMeterHeight);
+    data.meters.signal += 1.0f / 30;
+    measure("large S meter, one dot", data, half::kLargePitch * half::kMeterHeight);
     data.clock = "11:26:35";
-    measure("clock, next second", data, 600);
+    measure("clock, next second", data, 600 * kClockArea);
     data.filter.graph.low_hz = 300;
     data.filter.width_text = "2.5k";
     measure("low cut, one step", data, 3500);
@@ -157,19 +164,19 @@ void measure_large_meter() {
     data.radio = Radio::Transmit;
     measure("receive to transmit", data, 1e9);
     data.meters.power = data.meters.alc = data.meters.swr = 1;
-    measure("large meters, full swing", data, kFrameLimit);
+    measure("large meters, full swing", data, kLargeBar + 2 * kLongBar);
     data.meters.power = data.meters.alc = data.meters.swr = 0;
-    measure("large meters, back to zero", data, kFrameLimit);
+    measure("large meters, back to zero", data, kLargeBar + 2 * kLongBar);
     data.meters.high_swr = true;
-    measure("high SWR", data, half::kMeterNameWidth * half::kMeterHeight + 50);
+    measure("high SWR", data, kMeterNameWidth * half::kMeterHeight + 50);
     data.processor = true;
     measure("PROC on", data, kFrameLimit);
     data.meters.power = data.meters.alc = data.meters.compression = data.meters.swr = 1;
-    measure("large meters with PROC, full swing", data, kFrameLimit);
+    measure("large meters with PROC, full swing", data, kLargeBar + kLongBar + 2 * kShortBar);
     data.turned = &value;
-    measure("a value opens on transmit", data, kFrameLimit);
+    measure("a value opens on transmit", data, kUpperLine);
     value.judge = Judge::Alc;
-    measure("another value turns", data, kFrameLimit);
+    measure("another value turns", data, kLowerLine);
     data = transmit();
     measure("to three meters", data, 1e9);
 }
@@ -223,6 +230,101 @@ void check_nothing_old_stays() {
     }
 }
 
+// Both figures of the narrowest filters, wherever they are: inside the graph and with room between them
+void check_filter_figures(ui::MetersAtTop meters, float x, float width, float y) {
+    const uint16_t *pixels = sim_pixels();
+    const auto ink = [&](int column) {
+        for (int row = ui::px(y - 6); row <= ui::px(y + 6); row++) {
+            if (pixels[row * ui::kScreenWidthPx + column] != lv_color_to_u16(ui::color::kPanel)) return true;
+        }
+        return false;
+    };
+    TopPanelData data = receive();
+    data.meters_at_top = meters;
+    float least = 1000;
+    for (const int full_scale : {1800, 3600, 5000}) {
+        for (int low = 0; low <= full_scale; low += 50) {
+            for (const int wide : {0, 50, 100, 500}) {
+                data.filter.graph = {.low_hz = low, .high_hz = std::min(low + wide, full_scale), .full_scale_hz = full_scale};
+                s_panel.set(data);
+                sim_refresh_us();
+                int last = -1, gap = 0;
+                bool inside = true;
+                for (int column = ui::px(x - 14); column < ui::px(x + width + 12); column++) {
+                    if (!ink(column)) continue;
+                    inside &= column >= ui::px(x - 1) && column <= ui::px(x + width + 1);
+                    if (last >= 0) gap = std::max(gap, column - last - 1);
+                    last = column;
+                }
+                least = std::min(least, gap / ui::kScale);
+                check(inside, "a figure of the filter is outside its graph");
+            }
+        }
+    }
+    std::printf("the figures of the filter are at least %.1f apart\n", least);
+    check(least >= 8, "the figures of a narrow filter are too close");
+}
+
+// A narrow filter must be seen on both sides of a notch in its middle
+void check_notch_in_narrow_filter(ui::MetersAtTop meters, float x, float width, float y, float height) {
+    const uint16_t *pixels = sim_pixels();
+    // Pixels of the shape left and right of the middle of the filter
+    struct Sides {
+        int left = 0, right = 0;
+    };
+    const auto shape = [&](float middle) {
+        Sides sides;
+        for (int row = ui::px(y); row < ui::px(y + height); row++) {
+            for (int column = ui::px(x); column < ui::px(x + width); column++) {
+                if (pixels[row * ui::kScreenWidthPx + column] == lv_color_to_u16(ui::color::kPanel)) continue;
+                (column < ui::px(middle) ? sides.left : sides.right)++;
+            }
+        }
+        return sides;
+    };
+    TopPanelData data = receive();
+    data.meters_at_top = meters;
+    for (const bool solid : {true, false}) {
+        for (const int wide : {100, 150, 250, 500}) {
+            constexpr int kPitch = 800, kFullScale = 1800;
+            data.filter.graph = {.low_hz = kPitch - wide / 2, .high_hz = kPitch + wide / 2, .full_scale_hz = kFullScale, .solid = solid};
+            const float middle = x + width * kPitch / kFullScale;
+            s_panel.set(data);
+            sim_refresh_us();
+            const Sides whole = shape(middle);
+            data.filter.graph.notch_hz = kPitch;
+            data.filter.graph.notch_wide = true;
+            s_panel.set(data);
+            sim_refresh_us();
+            const Sides cut = shape(middle);
+            std::printf("notch in %d Hz, %s: %d + %d of %d + %d pixels stay\n", wide, solid ? "filled" : "outline", cut.left,
+                        cut.right, whole.left, whole.right);
+            check(cut.left + cut.right < whole.left + whole.right, "the notch is not seen");
+            check(2 * cut.left >= whole.left && 2 * cut.right >= whole.right, "the notch hides a narrow filter");
+        }
+    }
+}
+
+// On transmit the track is beside the value: the marker at full scale must not look like a part of the value
+void check_room_before_value() {
+    const uint16_t *line = sim_pixels() + ui::px(ui::main_layout::kFirstLineY) * ui::kScreenWidthPx;
+    TopPanelData data = transmit();
+    data.meters_at_top = ui::MetersAtTop::OneLarge;
+    for (const char *text : {"100 W", "100%", "60 WPM", "20 ms", "MUTED"}) {
+        const ui::TurnedValue value = {"CW SPEED", "WPM", text, Track::Level, 1};
+        data.turned = &value;
+        s_panel.set(data);
+        sim_refresh_us();
+        int marker_end = 0;
+        for (int x = ui::px(half::kRightX); x < ui::px(kRightEdge); x++) {
+            if (line[x] == lv_color_to_u16(ui::color::kOn)) marker_end = x + 1;
+        }
+        const float room = kRightEdge - ui::text_width(text, ui::TextSize::k28) - marker_end / ui::kScale;
+        std::printf("%.1f between the track and %s\n", room, text);
+        check(room >= 15, "the track is too close to the value");
+    }
+}
+
 int s_filter_opened = 0, s_settings_opened = 0;
 
 // The finger goes down in logical units. Returns after the press only, or after the release too
@@ -235,9 +337,9 @@ void press(float x, float y, bool release) {
 }
 
 void check_touch() {
-    constexpr float kFilterLeft = ui::top_layout::kFilterX - 8, kFilterRight = kFilterLeft + ui::top_layout::kFilterWidth + 16;
+    constexpr float kFilterLeft = kFilterX - 8, kFilterRight = kFilterLeft + kFilterWidth + 16;
     s_panel.set(receive());
-    press(kFilterLeft + 1, 94, false);
+    press(kFilterLeft + 1, kRuleY - 4, false);
     check(s_filter_opened == 1, "the filter must answer on press, in its lower left corner");
     press(kFilterRight - 2, 2, true);
     check(s_filter_opened == 1, "a finger that slides must not press again");
@@ -245,7 +347,7 @@ void check_touch() {
     check(s_filter_opened == 2, "upper right corner of the filter");
     press(kFilterLeft - 2, 50, true);
     press(kFilterRight + 2, 50, true);
-    press(kFilterLeft + 50, 98, true);
+    press(kFilterLeft + 50, kRuleY, true);
     check(s_filter_opened == 2, "touch beside the filter");
     press(ui::kWidth - 2, 2, true);
     press(ui::kWidth - 53, 52, true);
@@ -274,25 +376,31 @@ void check_touch() {
 // The filter and the gear have other places beside one large meter
 void check_touch_with_large_meter() {
     s_filter_opened = s_settings_opened = 0;
-    constexpr float kFilterLeft = half::kRightX - 8, kGearLeft = half::kGearX - 17;
+    constexpr float kFilterLeft = half::kRightX - 8, kGearLeft = half::kGearX - 11;
     TopPanelData data = receive();
     data.meters_at_top = ui::MetersAtTop::OneLarge;
     s_panel.set(data);
-    press(kFilterLeft + 1, 94, true);
+    press(kFilterLeft + 1, kRuleY - 4, true);
     press(kFilterLeft + 180, 2, true);
     check(s_filter_opened == 2, "the filter beside one large meter");
     press(kGearLeft + 2, 2, true);
-    press(half::kRightX - half::kGap - 7, 52, true);
+    press(kGearLeft + 53, 52, true);
     check(s_settings_opened == 2, "the gear beside one large meter");
     press(kGearLeft - 2, 30, true);
+    press(kGearLeft + 57, 30, true);
     press(ui::kWidth - 20, 30, true);
-    press(ui::top_layout::kFilterX, 80, true);
+    press(kFilterX + 20, 120, true);
     check(s_filter_opened == 2 && s_settings_opened == 2, "nothing answers at the places of the other form");
     ui::TurnedValue value = {"RF POWER", "PWR", "95 W", Track::Level, 90 / 95.0f};
     data.turned = &value;
     s_panel.set(data);
     press(half::kRightX + 60, 60, true);
     check(s_filter_opened == 2, "no filter where a value turns");
+    value.track = Track::None;
+    s_panel.set(data);
+    press(half::kRightX + 60, 60, true);
+    check(s_filter_opened == 3, "the filter stays beside a value that is a place in it");
+    s_filter_opened = 2;
     data.turned = nullptr;
     data.meters_at_top = ui::MetersAtTop::Three;
     s_panel.set(data);
@@ -312,6 +420,13 @@ int main() {
     measure_updates();
     measure_large_meter();
     check_nothing_old_stays();
+    check_filter_figures(ui::MetersAtTop::Three, kFilterX, kFilterWidth, kLowerFiguresY);
+    check_filter_figures(ui::MetersAtTop::OneLarge, half::kRightX, half::kFilterWidth,
+                         half::kFilterY + half::kFilterHeight + ui::FilterGraph::kFigureY);
+    check_notch_in_narrow_filter(ui::MetersAtTop::Three, kFilterX, kFilterWidth, kLowerFiguresY - ui::FilterGraph::kFigureY - kFilterHeight,
+                                 kFilterHeight);
+    check_notch_in_narrow_filter(ui::MetersAtTop::OneLarge, half::kRightX, half::kFilterWidth, half::kFilterY, half::kFilterHeight);
+    check_room_before_value();
     check_touch();
     check_touch_with_large_meter();
     std::printf("%zu bytes for the panel, %d failures\n", sizeof s_panel, s_failures);

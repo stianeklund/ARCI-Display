@@ -10,8 +10,8 @@ namespace {
 
 using namespace main_layout;
 
-constexpr float kTextY = 119;
-constexpr float kTextTop = 110;
+constexpr float kTextY = kTopPanelHeight - 21;
+constexpr float kTextTop = kTopPanelHeight - 30;
 constexpr float kBarHeight = 5;
 constexpr float kBarY = kTopPanelHeight - kBarHeight;
 constexpr float kTriangleSpace = 17;

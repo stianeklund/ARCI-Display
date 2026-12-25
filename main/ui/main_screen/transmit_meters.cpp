@@ -10,15 +10,18 @@ namespace {
 using namespace top_layout;
 using namespace meter_marks;
 
-constexpr float kUpperY = 18;
-constexpr float kPairGap = 14;
-constexpr float kPairWidth = (half::kWidth - kPairGap) / 2;
-constexpr float kSecondX = half::kRightX + kPairWidth + kPairGap;
-constexpr float kNameWidth = half::kMeterNameWidth, kLongNameWidth = 55;  // As COMP needs
+constexpr int kShortSegments = kSegments / 2;
+constexpr float kLongNameWidth = 60;  // As COMP needs
+constexpr float kShortBarWidth = half::kShortPitch * kShortSegments;
 
+constexpr SegmentMeter::Name name(const char *text, float width = kMeterNameWidth) { return {text, width, kNameSize}; }
 constexpr Rect whole(float y) { return {half::kRightX, y, half::kWidth, half::kMeterHeight}; }
-constexpr Rect first(float y) { return {half::kRightX, y, kPairWidth, half::kMeterHeight}; }
-constexpr Rect second(float y) { return {kSecondX, y, kPairWidth, half::kMeterHeight}; }
+// Two beside each other, at both ends of the half
+constexpr Rect first(float y, float name_width) { return {half::kRightX, y, name_width + kShortBarWidth, half::kMeterHeight}; }
+constexpr Rect second(float y, float name_width) {
+    const float width = name_width + kShortBarWidth;
+    return {kRightEdge - width, y, width, half::kMeterHeight};
+}
 
 // A meter that is not shown gets its values when it is needed
 void show(SegmentMeter &meter, bool shown, const SegmentMeter::Values &values) {
@@ -37,16 +40,17 @@ TransmitMeters::Mode TransmitMeters::beside(TurnedValue::Judge judge) {
 }
 
 void TransmitMeters::create(lv_obj_t *parent) {
-    alc_.create(parent, "ALC", whole(kUpperY), kNameWidth, kAlcHot);
-    short_alc_.create(parent, "ALC", first(kUpperY), kNameWidth, kAlcHot);
-    compression_.create(parent, "COMP", second(kUpperY), kLongNameWidth, kCompressionHot);
-    lower_alc_.create(parent, "ALC", first(half::kMeterY), kLongNameWidth, kAlcHot);
-    lower_compression_.create(parent, "COMP", first(half::kMeterY), kLongNameWidth, kCompressionHot);
-    swr_.create(parent, "SWR", whole(half::kMeterY), kNameWidth, kSwrHot);
-    short_swr_.create(parent, "SWR", second(half::kMeterY), kNameWidth, kSwrHot);
-    swr_scale_.create(parent, kSwr, std::size(kSwr), half::kRightX + kNameWidth, half::kScaleY, half::kWidth - kNameWidth, kSwrHot);
-    short_swr_scale_.create(parent, kShortSwr, std::size(kShortSwr), kSecondX + kNameWidth, half::kScaleY, kPairWidth - kNameWidth,
-                            kSwrHot);
+    alc_.create(parent, name("ALC"), whole(half::kTopY), kSegments, kAlcBlue);
+    short_alc_.create(parent, name("ALC"), first(half::kTopY, kMeterNameWidth), kShortSegments, kAlcBlue);
+    compression_.create(parent, name("COMP", kLongNameWidth), second(half::kTopY, kLongNameWidth), kShortSegments, kCompressionBlue);
+    lower_alc_.create(parent, name("ALC"), first(half::kMeterY, kMeterNameWidth), kShortSegments, kAlcBlue);
+    lower_compression_.create(parent, name("COMP", kLongNameWidth), first(half::kMeterY, kLongNameWidth), kShortSegments, kCompressionBlue);
+    swr_.create(parent, name("SWR"), whole(half::kMeterY), kSegments, kSwrBlue);
+    short_swr_.create(parent, name("SWR"), second(half::kMeterY, kMeterNameWidth), kShortSegments, kSwrBlue);
+    swr_scale_.create(parent, kSwr, std::size(kSwr), half::kRightX + kMeterNameWidth, half::kScaleY, half::kWidth - kMeterNameWidth,
+                      fraction(kSwrBlue));
+    short_swr_scale_.create(parent, kShortSwr, std::size(kShortSwr), kRightEdge - kShortBarWidth, half::kScaleY, kShortBarWidth,
+                            fraction(kSwrBlue));
 }
 
 void TransmitMeters::set(Mode mode, const MeterBlock::Values &v) {

@@ -29,6 +29,7 @@ private:
     lv_obj_t *right_ = nullptr;     // Needs the link
     lv_obj_t *listening_ = nullptr;  // Filter and gains
     FilterBox filter_;
+    lv_obj_t *gains_area_ = nullptr;
     GainPair gains_;
     TurnedHalf turned_;
     TransmitMeters transmit_;
