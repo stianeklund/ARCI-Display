@@ -1,0 +1,36 @@
+// Whether messages come in from ARCI, and whether the radio behind it is on.
+#pragma once
+
+#include <cstdint>
+
+namespace radio {
+
+class LinkMonitor {
+public:
+    enum class State : uint8_t {
+        Unknown,  // Nothing received since the start. Not the same as off
+        Connected,
+        RadioOff,  // The link works, the radio says it is off
+        Lost,      // No message for the time limit
+    };
+
+    LinkMonitor(uint32_t lost_after_ms, uint32_t now_ms) : lost_after_ms_(lost_after_ms), last_message_ms_(now_ms) {}
+
+    void message(uint32_t now_ms);         // Any message from ARCI
+    // PS1 is on, PS0 and PS9 are off. RadioOff only ends with PS1: ask PS; when the state goes from Lost to
+    // RadioOff, because the message can have been lost with the link
+    void power(bool on, uint32_t now_ms);
+    void tick(uint32_t now_ms);            // About once a second
+
+    State state() const { return state_; }
+
+private:
+    uint32_t lost_after_ms_;
+    uint32_t last_message_ms_;
+    // Kept while the link is lost: the first message after that is seldom PS
+    bool radio_off_ = false;
+    uint32_t radio_off_since_ms_ = 0;
+    State state_ = State::Unknown;
+};
+
+}  // namespace radio
