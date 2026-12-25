@@ -14,13 +14,15 @@ set(LVGL_DIR ${CMAKE_SOURCE_DIR}/../../managed_components/lvgl__lvgl CACHE PATH 
 file(GLOB_RECURSE LVGL_SOURCES ${LVGL_DIR}/src/*.c)
 add_library(lvgl STATIC ${LVGL_SOURCES})
 target_include_directories(lvgl PUBLIC ${LVGL_DIR} ${LVGL_DIR}/include ${LVGL_DIR}/src ${CMAKE_SOURCE_DIR}/config)
-target_compile_definitions(lvgl PUBLIC LV_CONF_SKIP LV_CONF_KCONFIG_EXTERNAL_INCLUDE="sdkconfig.h" _CRT_SECURE_NO_WARNINGS)
+# LV_INV_BUF_SIZE: as in the CMakeLists.txt of the firmware
+target_compile_definitions(lvgl PUBLIC LV_INV_BUF_SIZE=64 LV_CONF_SKIP LV_CONF_KCONFIG_EXTERNAL_INCLUDE="sdkconfig.h" _CRT_SECURE_NO_WARNINGS)
 target_compile_options(lvgl PRIVATE -w)
 
 file(GLOB_RECURSE UI_SOURCES CONFIGURE_DEPENDS
   ${UI}/theme/*.cpp ${UI}/widgets/*.cpp ${UI}/main_screen/*.cpp ${UI}/settings/*.cpp)
 file(GLOB STATES CONFIGURE_DEPENDS states/*.cpp)
 file(GLOB TESTS CONFIGURE_DEPENDS tests/*.cpp)
+enable_testing()
 
 # The screen size is fixed when the UI is compiled, so there is one set of programs for each board
 foreach(size 800x480 1280x720)
@@ -37,5 +39,8 @@ foreach(size 800x480 1280x720)
     add_executable(${name}_${size} ${test})
     target_link_libraries(${name}_${size} PRIVATE ui_${size})
     target_compile_options(${name}_${size} PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra)
+    if(NOT name STREQUAL render)
+      add_test(NAME ${name}_${size} COMMAND ${name}_${size})
+    endif()
   endforeach()
 endforeach()

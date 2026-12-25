@@ -78,12 +78,12 @@ Roboto Condensed Bold and Medium, plus Vernier Bold for the digits of the freque
 | Role | Sunton px | 1280 px |
 |---|---|---|
 | Bold | 16 18 20 22 24 26 28 40 | 24 27 30 33 36 39 42 60 |
-| Medium (grey notes) | 16 | 24 |
+| Medium (grey notes 16, settings menu 18) | 16 18 | 24 27 |
 | Frequency, main / second | 114 / 62 | 187 / 101 |
-| Flash | 126 KB | 257 KB |
+| Flash | 176 KB | 361 KB |
 
 - The present fonts use about 523 KB on the Sunton, so flash use falls.
-- `lv_font_conv` silently loses most kerning in this font. The kerning table is flattened first (script saved).
+- `lv_font_conv` silently loses most kerning in this font. The kerning table is flattened first. `python tools/make_ui_fonts.py` makes every font file again, byte for byte.
 - The generated `.c` files are committed, so a build never needs npm.
 - One helper centres text on its capital letters. `LV_ALIGN_CENTER` centres the line box and sits wrong.
 - Icons, arrows, + and − are drawn, so no icon font is needed.
@@ -178,7 +178,7 @@ Sunton cost, from logs of your board: 0.35-0.63 µs per pixel. A full screen tak
 | A strip opening | 90,000 | 31-56 ms, once |
 
 1. Continuous updates stay under 20,000 pixels per 33 ms on the Sunton and under 55,000 on the 1280 board.
-2. Under 10 changed areas per refresh. Above 32, LVGL redraws the whole screen. Today every meter segment is its own object, so a large swing can trigger that.
+2. Under 10 changed areas for each part that changes. LVGL redraws the whole screen when it runs out of places for them. A new band and mode gives 44, so `CMakeLists.txt` raises the limit from 32 to 64. That costs about 0.5 KB.
 3. Only changed digits and segments are redrawn. Compare before setting any label.
 4. During a drag, only the part between the old and the new edge and the changing number are redrawn.
 5. No shadows, gradients, transparency, rounded clipping, slides or fades. New objects do not use the default theme.
@@ -186,7 +186,7 @@ Sunton cost, from logs of your board: 0.35-0.63 µs per pixel. A full screen tak
 7. No logging and no flash writes from the drawing task.
 8. Frame buffer count and offset, DMA burst, bounce buffers and pixel clock stay as they are. They were tuned against the picture shifting.
 
-**1280 board, measured with today's screens (average, ms):**
+**1280 board, measured with the old screens (average, ms):**
 
 | Update | Before | Now |
 |---|---|---|
@@ -198,6 +198,22 @@ Sunton cost, from logs of your board: 0.35-0.63 µs per pixel. A full screen tak
 | Opening settings | 262 | 76 |
 
 "Now" is one draw buffer of 50 lines in internal RAM, copied to the panel by DMA2D. Rotation by the PPA gave nothing extra and is not used. About 141 KB of internal RAM stays free, largest block 37 KB.
+
+**1280 board, the new parts (ms):**
+
+| Update | Average | Worst |
+|---|---|---|
+| One frequency digit | 1.2 | 1.3 |
+| Whole main frequency | 7.9 | 9.2 |
+| S meter, one step / full swing | 0.4 / 1.1 | 0.7 / 1.2 |
+| Three meters, full swing | 3.9 | 8.8 |
+| Small filter, one step of a drag | 3.5 | 8.0 |
+| Receive to transmit | 7.6 | 8.0 |
+| New band and mode, nearly everything changes | 35 | 36 |
+| Whole main screen | 80 | 81 |
+| Opening settings, and back | 67 | 80 |
+
+The new main screen takes 19 KB of internal RAM and a settings page 18 KB. The old screens are deleted when the new ones replace them.
 
 **Memory on the Sunton:** 36.5 KB of internal RAM is free today, and the largest block is 14.8 KB. Stage 2 may use up to 2 KB more, because both old screens still exist. Every later stage must end with at least today's numbers.
 
@@ -247,9 +263,9 @@ Each stage ends with firmware that works on the Sunton, and with your review.
 
 ### Stage 0: Baseline
 - [ ] Fresh build for both boards with LVGL 9.6.1. This folder still holds 9.5.0 from March.
-- [ ] Remove `main/lv_conf.h` (it has no effect), its CMake block and the `patch_lvgl` scripts.
-- [ ] Print where the Sunton draw buffers are. The code says internal RAM, but they are probably in PSRAM.
-- [ ] Log free memory just before and after each screen is built.
+- [x] Remove `main/lv_conf.h` (it has no effect), its CMake block and the `patch_lvgl` scripts.
+- [ ] Read where the Sunton draw buffers are. The start log prints it now. By the source and an old log they are in PSRAM.
+- [x] Log free memory just before and after each screen is built.
 
 **Done when:** both boards build and the Sunton numbers are recorded.
 
@@ -289,9 +305,10 @@ Done with today's screens, results in section 5:
 
 ### Stage 1: Theme, widgets, simulator
 - [x] Palette, scale, text helper, fonts, painter.
-- [ ] Meter, frequency, lamp, small filter, icons, key, slider.
+- [x] Meter, frequency, lamp, small filter, icons, key, slider.
 - [x] Simulator in `test/ui_sim` with the reference images, and a comparison that fails on any geometry difference or wrong touch area, and allows a limit for text.
-- [ ] Layout of the receive screen and of Settings > Display.
+- [x] Layout of the receive screen and of Settings > Display. 26 states of the main screen and 9 of Settings are drawn already and equal the design at both sizes. The states with an open strip or the large filter come with their stages.
+- [x] The same test on the 1280 board, with photos of both screens. Results in section 5.
 - [ ] Small test on the Sunton: filter drag and a full meter swing, timed.
 
 **Done when:** those two screens match at both sizes on the PC, and the drag is within section 5 on the Sunton.
