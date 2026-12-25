@@ -1,6 +1,6 @@
 # New UI: implementation plan
 
-Branch `new-ui`. This is a plan only; no firmware has been changed yet.
+Branch `new-ui`. Work started on 25 December; finished steps are ticked in section 7.
 
 **Reference:** `RemoteRadioDisplay combined 6.html`, which is "combined 5" with your comments worked in and a few values corrected to what the radio really sends.
 Reference images for both sizes are in `new-ui working files/images`: 68 states with your defaults, and 71 with the other main-screen choices.
@@ -16,7 +16,7 @@ Yes. The receive screen and the Display settings page of "combined 5" were drawn
 | Filter shape | 2 of 6,156 | 6 of 15,219 |
 | Text | same place, up to about 7 px wider | up to about 5 units wider |
 
-Not proven yet: speed and look on the real panels, strips, icons and the keyboard. The Sunton costs below come from earlier logs of your board. **There are no speed numbers at all for the 1280x720 board.**
+Not proven yet: speed and look of the new UI on the real panels, strips, icons and the keyboard. The Sunton costs below come from earlier logs of your board. The 1280x720 board was measured on 25 December, see section 5.
 
 ## 2. Your comments, and what they became
 
@@ -177,7 +177,7 @@ Sunton cost, from logs of your board: 0.35-0.63 µs per pixel. A full screen tak
 | Whole graph band of the large filter | about 54,000 | 19-34 ms, too slow for a drag |
 | A strip opening | 90,000 | 31-56 ms, once |
 
-1. Continuous updates stay under 20,000 pixels per 33 ms on the Sunton. The assumed limit is 55,000 on the 1280 board until it is measured.
+1. Continuous updates stay under 20,000 pixels per 33 ms on the Sunton and under 55,000 on the 1280 board.
 2. Under 10 changed areas per refresh. Above 32, LVGL redraws the whole screen. Today every meter segment is its own object, so a large swing can trigger that.
 3. Only changed digits and segments are redrawn. Compare before setting any label.
 4. During a drag, only the part between the old and the new edge and the changing number are redrawn.
@@ -185,6 +185,19 @@ Sunton cost, from logs of your board: 0.35-0.63 µs per pixel. A full screen tak
 6. Settings pages never scroll. They fit, or they have page keys.
 7. No logging and no flash writes from the drawing task.
 8. Frame buffer count and offset, DMA burst, bounce buffers and pixel clock stay as they are. They were tuned against the picture shifting.
+
+**1280 board, measured with today's screens (average, ms):**
+
+| Update | Before | Now |
+|---|---|---|
+| One frequency digit | 1.5 | 1.0 |
+| Whole main frequency | 19.5 | 6.2 |
+| Three meters, all segments | 13.6 | 5.7 |
+| A strip | 62.9 | 16.0 |
+| Whole main screen | 223 | 75 |
+| Opening settings | 262 | 76 |
+
+"Now" is one draw buffer of 50 lines in internal RAM, copied to the panel by DMA2D. Rotation by the PPA gave nothing extra and is not used. About 141 KB of internal RAM stays free, largest block 37 KB.
 
 **Memory on the Sunton:** 36.5 KB of internal RAM is free today, and the largest block is 14.8 KB. Stage 2 may use up to 2 KB more, because both old screens still exist. Every later stage must end with at least today's numbers.
 
@@ -230,7 +243,7 @@ These were found by reading the code. Each gets a test that fails first where th
 Each stage ends with firmware that works on the Sunton, and with your review.
 
 ### Before stage 1
-- [ ] You review and commit the open passband changes in this folder. The small filter builds on those files.
+- [ ] You decide about the open passband changes in this folder. The new small filter follows the mockup's own formulas and does not use those files, so nothing waits for this.
 
 ### Stage 0: Baseline
 - [ ] Fresh build for both boards with LVGL 9.6.1. This folder still holds 9.5.0 from March.
@@ -240,7 +253,7 @@ Each stage ends with firmware that works on the Sunton, and with your review.
 
 **Done when:** both boards build and the Sunton numbers are recorded.
 
-### Stage 0b: 1280 board, whenever it is connected
+### Stage 0b: 1280 board
 Board: Waveshare ESP32-P4-WIFI6 with a 5" DSI panel. The code was set up for the Guition JC-ESP32P4-M3. Compared with Waveshare's circuit diagram:
 
 | Item | Code | Waveshare board | Action |
@@ -250,36 +263,34 @@ Board: Waveshare ESP32-P4-WIFI6 with a 5" DSI panel. The code was set up for the
 | Touch and backlight (I2C) | SDA 7, SCL 8 | The same, also on the display cable | None |
 | Touch reset | GPIO23 | Only on the header, not on the display cable | Remove it if touch works without |
 | ESP32-C6 link (SDIO) | GPIO14-19 | The same | None |
-| Chip version | Build needs 3.1 or newer | **1.3** (read 25 Dec) | **Must change:** `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y`. One build cannot serve both chip generations. |
+| Chip version | Build needs 3.1 or newer | **1.3** (read 25 Dec) | Done: `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y`. One build cannot serve both chip generations. |
 | Flash | 16 MB | 32 MB | None |
 
 **Read from the board, 25 Dec:** 360 MHz, 32 MB flash and 32 MB PSRAM. It runs our own firmware built in March. Panel, touch and backlight all start. Free internal RAM is 314 KB, largest block 238 KB, so the draw buffers can move from PSRAM to internal RAM.
 
-**Rotation:** on, 270 degrees, done by the CPU. The panel itself is 720 wide and 1280 high, and it cannot swap width and height. A landscape screen therefore always needs a quarter turn in the firmware, and turning the panel around only changes 270 to 90, at the same cost. The chip's PPA can do the turn instead of the CPU.
+**Rotation:** on, 270 degrees, done by the CPU. The panel itself is 720 wide and 1280 high, and it cannot swap width and height. A landscape screen therefore always needs a quarter turn in the firmware, and turning the panel around only changes 270 to 90, at the same cost. Turning with the chip's PPA was tried and gave no gain.
 
 **CAT for tests, over the USB port:** the board's USB port is one serial line (UART0, TX 37 and RX 38), shared by flashing, log and CAT.
-- [ ] Build option: CAT on UART0, and every log line sent whole with a marker in front.
-- [ ] Small PC program that connects the board to one of ARCI's USB ports, saves the log lines to a file, and releases the port for flashing.
-- [ ] The program stops the display's own `UI..;` commands. ARCI does not check which port they come from, so they would act on the Sunton.
-- [ ] Record radio data once and play it back, so every speed test gets the same input without the radio.
+- [x] Build option: CAT on UART0, and every log line sent whole with a marker in front.
+- [x] Small PC program that connects the board to one of ARCI's USB ports, saves the log lines to a file, and releases the port for flashing.
+- [x] The program stops the display's own `UI..;` commands. ARCI does not check which port they come from, so they would act on the Sunton.
+- [x] Record radio data once and play it back, so every speed test gets the same input without the radio.
 
 Limit: ARCI sends its `UI..;` messages (values being turned, dimming, F-key layer) only to the real display port. Over USB those must be played back from a file. The final wiring in the console still uses the header pins above.
 
-Then, after your yes to flash, with today's screens:
-- [ ] Startup log, and free memory (internal and PSRAM, largest block).
-- [ ] Drawing time for one digit, a meter swing, the whole screen and opening settings.
-- [ ] The same with hardware rotation (PPA), and then with DMA2D, one at a time.
-- [ ] Webcam check for tearing, wrong colours and picture shift after each change.
-- [ ] A long run with radio data: no restarts, no lost messages, steady free memory.
+Done with today's screens, results in section 5:
+- [x] Startup log and free memory.
+- [x] Drawing time for one digit, a meter swing, the whole screen and opening settings.
+- [x] The same with hardware rotation (PPA) and with DMA2D.
+- [x] Webcam check for tearing, wrong colours and picture shift.
+- [x] 10 minutes with live radio data: no restarts, no lost messages, steady free memory.
 
-The results set the limits in section 5 for this board.
-
-**Must be done before stage 3 is approved for that board.** Stages 1 and 2 do not wait for it.
+**Left for this board:** the CAT transmit pin, before it is wired to a radio.
 
 ### Stage 1: Theme, widgets, simulator
-- [ ] Palette, scale, text helper, styles, fonts, painter.
+- [x] Palette, scale, text helper, fonts, painter.
 - [ ] Meter, frequency, lamp, small filter, icons, key, slider.
-- [ ] Simulator in `test/ui_sim` with small stand-ins for ESP-IDF headers, the reference images, and a comparison that fails on any geometry difference and allows a limit for text.
+- [x] Simulator in `test/ui_sim` with the reference images, and a comparison that fails on any geometry difference or wrong touch area, and allows a limit for text.
 - [ ] Layout of the receive screen and of Settings > Display.
 - [ ] Small test on the Sunton: filter drag and a full meter swing, timed.
 
@@ -330,6 +341,7 @@ The results set the limits in section 5 for this board.
 **Done when:** each choice matches its images, alone and in the two tightest combinations.
 
 ### Stage 8: Finish
+- [ ] Waveshare: as close to 60 Hz as possible (wanted, not a priority). LVGL redraws at most every 33 ms today, and the panel runs at about 55 Hz by its timing. Try 16 ms with the new UI, measure a filter drag, meters and tuning, then check whether a higher pixel clock is stable. The panel (Waveshare 5-DSI-TOUCH-A, HX8394) supports up to 60 Hz. The newest `waveshare/esp_lcd_hx8394` (2.2.1) has two sets of timing: V1 is what we use (58 MHz, about 55 Hz), V2 is 65 MHz with other porches, about 59 Hz. Find out first which version this panel is, because its start commands may differ too. The Sunton keeps 33 ms (30 fps): its panel runs at about 39 Hz by its timing, so a faster rate gains almost nothing. The setting goes in the defaults file of each board.
 - [ ] Try internal draw buffers on the Sunton if memory allows. Keep them only if faster.
 - [ ] One hour on each board while receiving: no memory loss, no picture shift.
 - [ ] Before and after table, short validation log, PR.
@@ -342,7 +354,7 @@ The results set the limits in section 5 for this board.
 5. **On the 1280 board:** the same, once it is connected.
 
 ## 9. ARCI
-Nothing in ARCI is required for this plan. The first change below is approved (25 Dec) and is done by a separate agent on its own branch in ARCI, `feat/display-opens-adjustment`. The second is not planned.
+Nothing in ARCI is required for this plan. The first change below is done on its own branch in ARCI, `feat/display-opens-adjustment`, and runs on the console since 25 December. It is not merged: turning the knob and the console's NTCH, NR, NB and CW carrier keys are **not tested on the radio yet**. The second change is not planned.
 
 | Change | Size | Gives |
 |---|---|---|
@@ -353,7 +365,6 @@ Nothing in ARCI is required for this plan. The first change below is approved (2
 | Risk | Handling |
 |---|---|
 | The code's CAT transmit pin is not on the Waveshare header | Settled in stage 0b, before any radio test on that board |
-| The 1280 board may be too slow: it has 2.4 times the pixels and rotates in software | Stage 0b |
 | Strips and settings open as a visible wipe on the Sunton (about 50 ms and up to 240 ms) | Accepted, as today. Removing it needs a second frame buffer, which risks the picture-shift fault. |
 | The display runs out of internal RAM | Recorded at each stage |
 | Asking for transverter data at start once crashed with heap corruption, and is switched off | Found and fixed in stage 2, or the "DISPLAY" choice is left out |
@@ -365,5 +376,4 @@ Nothing in ARCI is required for this plan. The first change below is approved (2
 
 4. **CAT on the Waveshare board:** not wired. Tests run over USB, see stage 0b.
 5. **Rotation on the 1280 board:** on, and needed. Turning the panel does not remove it.
-
-**Still open:** which of ARCI's USB ports may the test program use?
+6. **USB port of ARCI for tests:** either of the two.
