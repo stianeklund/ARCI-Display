@@ -3,7 +3,8 @@
 #include "../ui_scale.h"
 #include "../../cat_parser.h"
 #include "../../cat_polling.h"
-#include "../../settings_storage.h"
+#include "../../macro_library.h"
+#include "../../settings_boot.h"
 #include "../../task_handles.h"
 #include "../../gfx/lcd_init.h"
 #include "../../radio/radio_subjects.h"  // LVGL 9 native observer subjects
@@ -14,9 +15,6 @@
 #include "../../screensaver.h"  // For screensaver control
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "freertos/queue.h"
-#include "freertos/timers.h"
-#include "esp_lvgl_port.h"  // For lvgl_port_lock/unlock
 #include "esp_log.h"
 
 static const char *TAG = "ui_Screen2";
@@ -65,7 +63,6 @@ lv_obj_t * ui_PlaceholderButton3;
 lv_obj_t * ui_PlaceholderLabel3;
 lv_obj_t * ui_PeakHoldLabel;
 lv_obj_t * ui_PeakHoldSwitch;
-lv_obj_t * ui_PeakHoldDurationLabel;
 lv_obj_t * ui_PeakHoldDurationSlider;
 lv_obj_t * ui_PeakHoldDurationValueLabel; // New: Value label for peak duration
 lv_obj_t * ui_BrightnessValueLabel; // New: Value label for brightness
@@ -90,24 +87,7 @@ static lv_obj_t * ui_MenuPageMacros;
 static lv_obj_t * ui_MenuPageSystem;
 static bool ui_MenuDeferredBuilt = false;
 
-// Macro management state
-#define MAX_UI_MACROS 50
-#define MACRO_NAME_MAX 32
-#define MACRO_COMMAND_MAX 64
-#define MACRO_FKEY_SLOTS 6  // F1-F6
-
-typedef struct {
-    uint8_t id;
-    uint8_t fkey;  // 0=unassigned, 1-6=F1-F6
-    char name[MACRO_NAME_MAX];
-    char command[MACRO_COMMAND_MAX];
-    lv_obj_t *row_container;  // For dynamic updates/deletion
-} ui_macro_item_t;
-
-static ui_macro_item_t ui_macro_cache[MAX_UI_MACROS] = {0};
-static uint8_t ui_macro_count = 0;
-static uint8_t ui_macro_fkey_assignments[MACRO_FKEY_SLOTS] = {0};  // macro_id for each F-key slot (0=empty)
-static int ui_macro_selected_index = -1;  // Currently selected row for deletion (-1=none)
+static uint8_t ui_macro_selected_id = 0;  // Macro of the selected row, 0 = none
 
 // Inline macro editor state (context-aware dual-pane editing)
 typedef struct {
@@ -123,17 +103,16 @@ typedef struct {
     lv_obj_t *context_fkey_label; // Context: "F-Key: F3" or "F-Key: Unassigned"
     lv_obj_t *table_container;    // Main table container for scrolling
     lv_obj_t *fkey_popup;         // F-key assignment popup
-    uint8_t editing_macro_id;     // 0 = new macro, 1-50 = existing
+    uint8_t editing_macro_id;     // 1-50, 0 = none
     bool is_editing;              // Currently in edit mode
     bool editing_name;            // true=editing name, false=editing command
 } ui_macro_editor_t;
 
 static ui_macro_editor_t macro_editor = {0};
 
-// Debounced refresh timer for macro list (avoid flashing when receiving many MXR responses)
-static TimerHandle_t macro_refresh_timer = NULL;
-static const uint32_t MACRO_REFRESH_DEBOUNCE_MS = 100;  // Wait 100ms after last update before refresh
-static const uint32_t MACRO_REFRESH_LOCK_TIMEOUT_MS = 20;
+// Builds the macro list once the answers of ARCI have stopped coming. It asks for ten macros every 300 ms
+static lv_timer_t *macro_refresh_timer = NULL;
+static const uint32_t MACRO_REFRESH_DEBOUNCE_MS = 400;
 
 // Theme colors for menu icons (from ui_Screen1.c)
 #define COLOR_AQUA_LIGHT     0x2DD6C7  // middle icon glow
@@ -142,17 +121,11 @@ static const uint32_t MACRO_REFRESH_LOCK_TIMEOUT_MS = 20;
 #define COLOR_ARGENTINIAN_BLUE   0x4DAAFF  // lighter, for hovers or highlights
 #define COLOR_PURPLE_ACCENT      0x9C27B0  // for antenna menu icon
 
-// The settings as they are now, saved whenever one changes
-static user_settings_t current_settings = {};
-
 // Static variable to track XVTR offset mix toggle state
 static bool xvtr_offset_mix_enabled = false;
 
 // Static variable to track Transverter (UIXD) enabled state
 static bool transverter_enabled = false;
-
-// Static variable to track Auto IF Filter B on Split+CW (UIFF) enabled state
-static bool auto_filter_b_split_cw_enabled = false;
 
 // Static variable to track Panel Data (UIDE) enabled state (default: enabled)
 static bool panel_data_enabled = true;
@@ -171,9 +144,10 @@ typedef struct {
     lv_obj_t *value_label;
     const char *suffix;
     bool show_off;
+    int (*for_radio)(int shown);  // NULL: the radio counts as the slider shows
 } radio_menu_slider_t;
 
-static radio_menu_slider_t g_radio_menu_fm_mic_gain = {53, 1, 3, 1, &radio_fm_mic_gain_subject, NULL, NULL, NULL, false};
+static radio_menu_slider_t g_radio_menu_fm_mic_gain = {53, 1, 3, 1, &radio_fm_mic_gain_subject, NULL, NULL, NULL, false, radio::fm_mic_gain_for_radio};
 static radio_menu_slider_t g_radio_menu_usb_input = {71, 0, 9, 1, &radio_usb_input_level_subject, NULL, NULL, NULL, false};
 static radio_menu_slider_t g_radio_menu_usb_output = {72, 0, 9, 1, &radio_usb_output_level_subject, NULL, NULL, NULL, false};
 static radio_menu_slider_t g_radio_menu_acc2_input = {73, 0, 9, 1, &radio_acc2_input_level_subject, NULL, NULL, NULL, false};
@@ -185,7 +159,6 @@ static bool s_radio_menu_internal_update = false;
 
 // Forward declarations
 void ui_update_polling_controls(void);
-static void ui_load_saved_settings(void);
 // static void post_screen2_init_cb(lv_timer_t *t);  // Commented out - not used
 static void ui_event_PlaceholderButton1_clicked(lv_event_t * e);
 static void ui_event_TransverterButton_clicked(lv_event_t * e);
@@ -210,17 +183,16 @@ static void ui_update_radio_menu_item(radio_menu_slider_t *item, int value);
 
 // Macro management functions
 static void ui_macro_populate_list(void);
-static void ui_macro_sort_cache(void);
 static void ui_macro_show_fkey_popup(uint8_t macro_id);
 static void ui_macro_hide_fkey_popup(void);
 static void ui_macro_show_delete_confirm(uint8_t macro_id);
-static void ui_macro_start_inline_edit(int cache_index, bool edit_name);
-static void ui_macro_end_inline_edit(bool save);
+static void ui_macro_start_inline_edit(uint8_t macro_id, bool edit_name);
+static void ui_macro_end_inline_edit(void);
 static void ui_macro_keyboard_event_cb(lv_event_t *e);
-void ui_macro_refresh_list(void);  // Non-static: called from cat_parser.cpp
-void ui_macro_request_refresh(void);  // Non-static: debounced refresh for batch MXR updates
-void ui_macro_set_cached(uint8_t id, const char *name, const char *cmd);  // Non-static: called from cat_parser.cpp
-void ui_macro_set_fkey_assignment(uint8_t fkey, uint8_t macro_id);  // Non-static: called from cat_parser.cpp
+static void ui_macro_refresh_list(void);
+static void ui_macro_page_shown_cb(lv_event_t *e);
+static void ui_macro_changed_observer_cb(lv_observer_t *observer, lv_subject_t *subject);
+static void ui_macro_refresh_timer_cb(lv_timer_t *timer);
 
 // Antenna state cache for smart updates
 typedef struct {
@@ -460,13 +432,6 @@ static void ui_send_ex_menu_value(uint16_t menu, int value, int max_val)
     uart_write_message(cmd);
 }
 
-static void save_current_settings(void) {
-    esp_err_t ret = settings_request_save(&current_settings);
-    if (ret != ESP_OK) {
-        ESP_LOGW("UI_Screen2", "Settings save not scheduled: %s", esp_err_to_name(ret));
-    }
-}
-
 // event funtions
 void ui_event_ReturnToScreen1Button(lv_event_t * e)
 {
@@ -498,8 +463,8 @@ static void event_handler_brightness_slider(lv_event_t * e)
 
     // Off is not kept, or the display would start up black
     if (brightness_level > 0) {
-        current_settings.brightness = brightness_level;
-        save_current_settings();
+        settings_in_use().brightness = brightness_level;
+        settings_in_use_save();
     }
 }
 
@@ -513,8 +478,8 @@ static void ui_event_PlaceholderButton1_clicked(lv_event_t * e)
         bool is_checked = lv_obj_has_state(switch_obj, LV_STATE_CHECKED);
 
         xvtr_offset_mix_enabled = is_checked;
-        current_settings.xvtr_offset_mix_enabled = is_checked;
-        save_current_settings();
+        settings_in_use().xvtr_offset_mix_enabled = is_checked;
+        settings_in_use_save();
 
         ESP_LOGI("UI_Screen2", "XVTR Offset Mix toggled: %s (local offset application)",
                  is_checked ? "ON" : "OFF");
@@ -600,10 +565,9 @@ static void ui_event_AutoFilterBSplitCwSwitch(lv_event_t * e)
         lv_obj_t *switch_obj = (lv_obj_t*)lv_event_get_target(e);
         bool is_checked = lv_obj_has_state(switch_obj, LV_STATE_CHECKED);
 
-        auto_filter_b_split_cw_enabled = is_checked;
-        current_settings.auto_filter_b_split_cw_enabled = is_checked;
+        settings_in_use().auto_filter_b_split_cw_enabled = is_checked;
 
-        save_current_settings();
+        settings_in_use_save();
 
         // Send UIFF command to ARCI firmware (ARCI does not persist this itself)
         const char *cmd = is_checked ? "UIFF1;" : "UIFF0;";
@@ -882,7 +846,8 @@ static void ui_event_RadioMenuSlider(lv_event_t * e)
             lv_label_set_text(item->value_label, value_text);
         }
 
-        ui_send_ex_menu_value(item->menu, (int)clamped, item->max);
+        const int radio_value = item->for_radio ? item->for_radio((int)clamped) : (int)clamped;
+        ui_send_ex_menu_value(item->menu, radio_value, item->max);
         if (item->subject) {
             lv_subject_set_int(item->subject, clamped);
         }
@@ -928,8 +893,6 @@ static void ui_transverter_enabled_observer_cb(lv_observer_t *observer, lv_subje
 static void ui_auto_filter_b_split_cw_observer_cb(lv_observer_t *observer, lv_subject_t *subject) {
     LV_UNUSED(observer);
     bool enabled = lv_subject_get_int(subject) != 0;
-
-    auto_filter_b_split_cw_enabled = enabled;
 
     if (lv_obj_is_valid(ui_AutoFilterBSplitCwSwitch)) {
         if (enabled) {
@@ -1033,8 +996,8 @@ static void ui_event_PollingButton_clicked(lv_event_t * e)
 
         ESP_LOGI("UI_CAT", "CAT Polling toggled: %s", is_checked ? "ENABLED" : "DISABLED");
 
-        current_settings.cat_polling_enabled = is_checked;
-        save_current_settings();
+        settings_in_use().cat_polling_enabled = is_checked;
+        settings_in_use_save();
     }
 }
 
@@ -1056,8 +1019,8 @@ static void ui_event_AntennaSwitchButton_clicked(lv_event_t * e)
             g_antenna_cache.cache_valid = false;
         }
 
-        current_settings.antenna_switch_enabled = is_checked;
-        save_current_settings();
+        settings_in_use().antenna_switch_enabled = is_checked;
+        settings_in_use_save();
     }
 }
 
@@ -1091,8 +1054,8 @@ static void ui_event_AIModeButton_clicked(lv_event_t * e)
         // Set the new AI mode on the radio
         esp_err_t ret = cat_polling_set_ai_mode(new_mode);
         if (ret == ESP_OK) {
-            current_settings.ai_mode = new_mode;
-            save_current_settings();
+            settings_in_use().ai_mode = new_mode;
+            settings_in_use_save();
             
             // The button appearance will be updated by the message handler
             // triggered by update_polling_state() inside cat_polling_set_ai_mode.
@@ -1171,8 +1134,8 @@ static void ui_event_ScreensaverButton_clicked(lv_event_t * e)
 
         // Update screensaver timeout
         screensaver_set_timeout(next);
-        current_settings.screensaver_timeout = next;
-        save_current_settings();
+        settings_in_use().screensaver_timeout = next;
+        settings_in_use_save();
 
         // Update button label and color
         ui_update_screensaver_button_style(next);
@@ -1225,8 +1188,8 @@ void ui_event_PeakHoldSwitch(lv_event_t * e)
     if(event_code == LV_EVENT_VALUE_CHANGED) {
         bool is_checked = lv_obj_has_state(target, LV_STATE_CHECKED);
         
-        current_settings.peak_hold_enabled = is_checked;
-        save_current_settings();
+        settings_in_use().peak_hold_enabled = is_checked;
+        settings_in_use_save();
         
         // ESP_LOGI("UI_Screen2", "Peak Hold Switch toggled: %s", is_checked ? "ON" : "OFF");
         lv_subject_set_int(&radio_peak_hold_enabled_subject, is_checked ? 1 : 0);
@@ -1242,8 +1205,8 @@ void ui_event_PeakHoldDurationSlider(lv_event_t * e)
         int32_t value = lv_slider_get_value(target);
         uint32_t duration_ms = (uint32_t)value;
         
-        current_settings.peak_hold_duration_ms = duration_ms;
-        save_current_settings();
+        settings_in_use().peak_hold_duration_ms = duration_ms;
+        settings_in_use_save();
         
         // Update the value label to show current ms value
         if (lv_obj_is_valid(ui_PeakHoldDurationValueLabel)) {
@@ -1268,191 +1231,13 @@ void ui_event_PepToggleSwitch(lv_event_t * e)
         bool is_checked = lv_obj_has_state(target, LV_STATE_CHECKED);
         
         // Update current settings
-        current_settings.pep_enabled = is_checked;
-        save_current_settings();
+        settings_in_use().pep_enabled = is_checked;
+        settings_in_use_save();
         
-        // Update PEP system
-        pep_enable(is_checked);
+        lv_subject_set_int(&radio_pep_enabled_subject, is_checked ? 1 : 0);
         
         ESP_LOGD("UI_Screen2", "PEP Power Display toggled: %s", is_checked ? "ON" : "OFF");
     }
-}
-
-// Timer callback to push the saved auto filter B preference to ARCI after screen
-// initialization, so ARCI's non-persisted state matches ours every session
-static void auto_filter_b_restore_timer_cb(lv_timer_t* timer) {
-    const bool *enabled = (const bool*)lv_timer_get_user_data(timer);
-
-    const char *cmd = *enabled ? "UIFF1;" : "UIFF0;";
-    esp_err_t ret = uart_write_message(cmd);
-    if (ret != ESP_OK) {
-        ESP_LOGW("UI_Settings", "Failed to restore auto filter B on split+CW: %s", esp_err_to_name(ret));
-    } else {
-        ESP_LOGI("UI_Settings", "Auto IF Filter B on Split+CW restored: %s (sent %s to ARCI)",
-                 *enabled ? "ON" : "OFF", cmd);
-    }
-    lv_timer_del(timer);  // Delete one-shot timer
-}
-
-// Timer callback to restore AI mode after screen initialization
-static void ai_mode_restore_timer_cb(lv_timer_t* timer) {
-    cat_ai_mode_t* mode = (cat_ai_mode_t*)lv_timer_get_user_data(timer);
-    
-    // Set expected AI mode first (for monitoring)
-    cat_polling_set_expected_ai_mode(*mode);
-    
-    esp_err_t ai_ret = cat_polling_set_ai_mode(*mode);
-    if (ai_ret != ESP_OK) {
-        ESP_LOGW("UI_Settings", "Failed to restore AI mode: %s", esp_err_to_name(ai_ret));
-    } else {
-        ESP_LOGI("UI_Settings", "AI mode restored to: %d", *mode);
-    }
-    lv_timer_del(timer);  // Delete one-shot timer
-}
-
-// Load saved settings and apply them to UI and system state
-static void ui_load_saved_settings(void) {
-    const user_settings_t &settings = current_settings;
-    esp_err_t ret = settings_load(&current_settings);
-    
-    if (ret != ESP_OK) {
-        ESP_LOGW("UI_Settings", "Failed to load settings, using defaults: %s", esp_err_to_name(ret));
-        return;
-    }
-    
-    ESP_LOGI("UI_Settings", "Loading saved settings");
-    
-    // Observers are registered after this and run at once with the value of their subject, so
-    // every restored value that has a subject must be stored there too
-
-    // Apply brightness and screensaver time
-    lcd_set_backlight_level(settings.brightness);
-    lv_subject_set_int(&radio_backlight_subject, settings.brightness);
-    screensaver_set_timeout(settings.screensaver_timeout);
-    ui_update_screensaver_button_style(settings.screensaver_timeout);
-
-    // Apply wake-on-TX setting to the screensaver module
-    screensaver_set_wake_on_tx(settings.wake_on_tx_enabled);
-    if (lv_obj_is_valid(ui_WakeOnTxSwitch)) {
-        if (settings.wake_on_tx_enabled) {
-            lv_obj_add_state(ui_WakeOnTxSwitch, LV_STATE_CHECKED);
-        } else {
-            lv_obj_remove_state(ui_WakeOnTxSwitch, LV_STATE_CHECKED);
-        }
-    }
-    
-    // Apply filter graph style; Screen1 follows the subject
-    lv_subject_set_int(&radio_solid_filter_graph_subject, settings.solid_filter_graph_enabled ? 1 : 0);
-    if (lv_obj_is_valid(ui_SolidFilterGraphSwitch)) {
-        lv_obj_set_state(ui_SolidFilterGraphSwitch, LV_STATE_CHECKED, settings.solid_filter_graph_enabled);
-    }
-
-    // Apply XVTR offset mix setting
-    xvtr_offset_mix_enabled = settings.xvtr_offset_mix_enabled;
-    lv_subject_set_int(&radio_xvtr_offset_mix_subject, xvtr_offset_mix_enabled ? 1 : 0);
-    if (lv_obj_is_valid(ui_PlaceholderButton1)) {
-        if (xvtr_offset_mix_enabled) {
-            lv_obj_add_state(ui_PlaceholderButton1, LV_STATE_CHECKED);
-        } else {
-            lv_obj_remove_state(ui_PlaceholderButton1, LV_STATE_CHECKED);
-        }
-    }
-    
-    // Apply CAT polling setting
-    cat_polling_set_user_override(settings.cat_polling_enabled);
-    if (lv_obj_is_valid(ui_PlaceholderButton2)) {
-        if (settings.cat_polling_enabled) {
-            lv_obj_add_state(ui_PlaceholderButton2, LV_STATE_CHECKED);
-        } else {
-            lv_obj_remove_state(ui_PlaceholderButton2, LV_STATE_CHECKED);
-        }
-    }
-    
-    // Apply AI mode setting (only if it's a valid known mode, not UNKNOWN)
-    // Use a short timer to defer this until after screen initialization is complete
-    if (settings.ai_mode != AI_MODE_UNKNOWN) {
-        static cat_ai_mode_t deferred_ai_mode;
-        deferred_ai_mode = settings.ai_mode;
-        
-        // Create one-shot timer to restore AI mode after 100ms
-        lv_timer_t* ai_restore_timer = lv_timer_create(ai_mode_restore_timer_cb, 100, &deferred_ai_mode);
-        lv_timer_set_repeat_count(ai_restore_timer, 1);
-    }
-    
-    // Apply peak hold setting
-    if (settings.peak_hold_enabled) {
-        lv_obj_add_state(ui_PeakHoldSwitch, LV_STATE_CHECKED);
-    } else {
-        lv_obj_remove_state(ui_PeakHoldSwitch, LV_STATE_CHECKED);
-    }
-    // Update Screen1 state via observer
-    lv_subject_set_int(&radio_peak_hold_enabled_subject, settings.peak_hold_enabled ? 1 : 0);
-    
-    // Apply peak hold duration setting
-    if (lv_obj_is_valid(ui_PeakHoldDurationSlider)) {
-        lv_slider_set_value(ui_PeakHoldDurationSlider, settings.peak_hold_duration_ms, LV_ANIM_OFF);
-        
-        // Update the duration label
-        if (lv_obj_is_valid(ui_PeakHoldDurationLabel)) {
-            static char duration_text[32];
-            snprintf(duration_text, sizeof(duration_text), "Peak Hold Duration: %lums", settings.peak_hold_duration_ms);
-            lv_label_set_text(ui_PeakHoldDurationLabel, duration_text);
-        }
-    }
-    // Update Screen1 peak hold timing via observer
-    lv_subject_set_int(&radio_peak_hold_duration_subject, (int32_t)settings.peak_hold_duration_ms);
-
-    // Apply PEP enabled setting
-    if (settings.pep_enabled) {
-        lv_obj_add_state(ui_PepToggleSwitch, LV_STATE_CHECKED);
-    } else {
-        lv_obj_remove_state(ui_PepToggleSwitch, LV_STATE_CHECKED);
-    }
-    // Update PEP system
-    pep_enable(settings.pep_enabled);
-    
-    // Apply S-meter averaging setting
-    if (lv_obj_is_valid(ui_SMeterAveragingSwitch)) {
-        if (settings.smeter_averaging_enabled) {
-            lv_obj_add_state(ui_SMeterAveragingSwitch, LV_STATE_CHECKED);
-        } else {
-            lv_obj_remove_state(ui_SMeterAveragingSwitch, LV_STATE_CHECKED);
-        }
-    }
-    // Update Screen1 averaging behavior via observer
-    lv_subject_set_int(&radio_smeter_averaging_subject, settings.smeter_averaging_enabled ? 1 : 0);
-
-    // Apply auto IF filter B on split+CW setting
-    // ARCI does not persist this, so re-send it once the CAT link is up (deferred like AI mode)
-    auto_filter_b_split_cw_enabled = settings.auto_filter_b_split_cw_enabled;
-    if (lv_obj_is_valid(ui_AutoFilterBSplitCwSwitch)) {
-        if (auto_filter_b_split_cw_enabled) {
-            lv_obj_add_state(ui_AutoFilterBSplitCwSwitch, LV_STATE_CHECKED);
-        } else {
-            lv_obj_remove_state(ui_AutoFilterBSplitCwSwitch, LV_STATE_CHECKED);
-        }
-    }
-    lv_subject_set_int(&radio_auto_filter_b_split_cw_subject, auto_filter_b_split_cw_enabled ? 1 : 0);
-    {
-        static bool deferred_auto_filter_b;
-        deferred_auto_filter_b = auto_filter_b_split_cw_enabled;
-
-        // Create one-shot timer to push the preference to ARCI after 100ms
-        lv_timer_t* auto_filter_b_timer = lv_timer_create(auto_filter_b_restore_timer_cb, 100, &deferred_auto_filter_b);
-        lv_timer_set_repeat_count(auto_filter_b_timer, 1);
-    }
-
-    // Apply antenna switch setting; the link starts once the network is up
-    antenna_link_set_enabled(settings.antenna_switch_enabled);
-    if (lv_obj_is_valid(ui_AntennaSwitchButton)) {
-        if (settings.antenna_switch_enabled) {
-            lv_obj_add_state(ui_AntennaSwitchButton, LV_STATE_CHECKED);
-        } else {
-            lv_obj_remove_state(ui_AntennaSwitchButton, LV_STATE_CHECKED);
-        }
-    }
-
-    ESP_LOGI("UI_Settings", "Settings loaded and applied successfully");
 }
 
 void ui_Screen2_screen_init(void) {
@@ -1617,6 +1402,9 @@ void ui_Screen2_screen_init(void) {
     }
 
     // ===== Build all pages immediately with enhanced styling =====
+    // Switches without an observer start with the saved setting
+    const user_settings_t &settings = settings_in_use();
+
     // Enhanced Display page
     lv_obj_t *sec_disp = lv_menu_section_create(ui_MenuPageDisplay);
     lv_obj_set_style_bg_color(ui_MenuPageDisplay, lv_color_hex(COLOR_BG_DARK), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -1650,7 +1438,7 @@ void ui_Screen2_screen_init(void) {
     ui_WakeOnTxSwitch = lv_obj_get_child(row_wake_on_tx, -1);
     lv_obj_add_event_cb(ui_WakeOnTxSwitch, ui_event_WakeOnTxSwitch, LV_EVENT_VALUE_CHANGED, NULL);
 
-    lv_obj_t *row_solid_filter = create_switch(sec_disp, NULL, "Solid Filter Graph", false);
+    lv_obj_t *row_solid_filter = create_switch(sec_disp, NULL, "Solid Filter Graph", settings.solid_filter_graph_enabled);
     ui_SolidFilterGraphSwitch = lv_obj_get_child(row_solid_filter, -1);
     lv_obj_add_event_cb(ui_SolidFilterGraphSwitch, ui_event_SolidFilterGraphSwitch, LV_EVENT_VALUE_CHANGED, NULL);
 
@@ -1756,23 +1544,24 @@ void ui_Screen2_screen_init(void) {
     lv_obj_set_style_pad_all(sec_meter, ui_sx(20), LV_PART_MAIN | LV_STATE_DEFAULT);
 
     // S-meter averaging with icon
-    lv_obj_t *row_savg = create_switch(sec_meter, NULL, "S-Meter Averaging", true);
+    lv_obj_t *row_savg = create_switch(sec_meter, NULL, "S-Meter Averaging", settings.smeter_averaging_enabled);
     ui_SMeterAveragingSwitch = lv_obj_get_child(row_savg, -1); // Get the switch from the container
     lv_obj_add_event_cb(ui_SMeterAveragingSwitch, ui_event_SMeterAveragingSwitch, LV_EVENT_VALUE_CHANGED, NULL);
 
     // Peak hold toggle with icon
-    lv_obj_t *row_phold = create_switch(sec_meter, NULL, "Peak Hold", false);
+    lv_obj_t *row_phold = create_switch(sec_meter, NULL, "Peak Hold", settings.peak_hold_enabled);
     ui_PeakHoldSwitch = lv_obj_get_child(row_phold, -1); // Get the switch from the container
     lv_obj_add_event_cb(ui_PeakHoldSwitch, ui_event_PeakHoldSwitch, LV_EVENT_VALUE_CHANGED, NULL);
 
     // Peak hold duration with icon
-    lv_obj_t *row_phdur = create_slider(sec_meter, NULL, "Peak Duration", 10, 1000, 100);
+    lv_obj_t *row_phdur = create_slider(sec_meter, NULL, "Peak Duration", 10, 1000,
+                                        (int32_t)settings.peak_hold_duration_ms);
     ui_PeakHoldDurationSlider = lv_obj_get_child(row_phdur, -1); // Get the slider from the container
     ui_PeakHoldDurationValueLabel = lv_obj_get_child(row_phdur, -2); // Get the value label from the container
     lv_obj_add_event_cb(ui_PeakHoldDurationSlider, ui_event_PeakHoldDurationSlider, LV_EVENT_VALUE_CHANGED, NULL);
 
     // PEP display toggle with icon
-    lv_obj_t *row_pep = create_switch(sec_meter, NULL, "Peak Envelope Power", true);
+    lv_obj_t *row_pep = create_switch(sec_meter, NULL, "Peak Envelope Power", settings.pep_enabled);
     ui_PepToggleSwitch = lv_obj_get_child(row_pep, -1); // Get the switch from the container
     lv_obj_add_event_cb(ui_PepToggleSwitch, ui_event_PepToggleSwitch, LV_EVENT_VALUE_CHANGED, NULL);
 
@@ -1855,16 +1644,20 @@ void ui_Screen2_screen_init(void) {
     }
 
     // Create antenna switch enable/disable toggle at the bottom of the page
-    lv_obj_t *row_antenna_switch = create_switch(sec_antennas, NULL, "Enable", false);
+    lv_obj_t *row_antenna_switch = create_switch(sec_antennas, NULL, "Enable", settings.antenna_switch_enabled);
     ui_AntennaSwitchButton = lv_obj_get_child(row_antenna_switch, -1); // Get the switch from container
     lv_obj_add_event_cb(ui_AntennaSwitchButton, ui_event_AntennaSwitchButton_clicked, LV_EVENT_VALUE_CHANGED, NULL);
 
-    // Apply settings and control sync immediately
     ui_update_polling_controls();
-    ui_load_saved_settings();
 
-    // Initialize macro management UI
-    ui_macro_populate_list();
+    // The macro list is only built while it is on the screen: its rows take internal RAM
+    macro_refresh_timer = lv_timer_create(ui_macro_refresh_timer_cb, MACRO_REFRESH_DEBOUNCE_MS, NULL);
+    lv_timer_pause(macro_refresh_timer);
+    lv_obj_set_style_bg_color(ui_MenuPageMacros, lv_color_hex(0x303030), LV_PART_MAIN);
+    lv_obj_add_event_cb(ui_Menu, ui_macro_page_shown_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_add_event_cb(ui_Screen2, ui_macro_page_shown_cb, LV_EVENT_SCREEN_LOADED, NULL);
+    lv_obj_add_event_cb(ui_Screen2, ui_macro_page_shown_cb, LV_EVENT_SCREEN_UNLOADED, NULL);
+    lv_subject_add_observer_obj(macro_library_changed_subject(), ui_macro_changed_observer_cb, ui_Screen2, NULL);
 
     // Subscribe to messages (LVGL 9 native observers only - legacy removed)
     // Transverter state updates
@@ -2108,6 +1901,10 @@ static void ui_event_AntennaButton_clicked(lv_event_t * e)
 }
 
 void ui_Screen2_screen_destroy(void) {
+    if (macro_refresh_timer) {
+        lv_timer_delete(macro_refresh_timer);
+        macro_refresh_timer = NULL;
+    }
     if(ui_Screen2) lv_obj_delete(ui_Screen2);
 
     // NULL screen variables
@@ -2125,7 +1922,6 @@ void ui_Screen2_screen_destroy(void) {
     ui_PlaceholderLabel3 = NULL;
     ui_PeakHoldLabel = NULL;
     ui_PeakHoldSwitch = NULL;
-    ui_PeakHoldDurationLabel = NULL;
     ui_PeakHoldDurationSlider = NULL;
     ui_PeakHoldDurationValueLabel = NULL;
     ui_BrightnessValueLabel = NULL;
@@ -2147,8 +1943,8 @@ void ui_event_SMeterAveragingSwitch(lv_event_t * e)
         bool is_checked = lv_obj_has_state(target, LV_STATE_CHECKED);
 
         // Update current settings
-        current_settings.smeter_averaging_enabled = is_checked;
-        save_current_settings();
+        settings_in_use().smeter_averaging_enabled = is_checked;
+        settings_in_use_save();
 
         // Update Screen1 averaging behavior via observer
         lv_subject_set_int(&radio_smeter_averaging_subject, is_checked ? 1 : 0);
@@ -2165,10 +1961,10 @@ void ui_event_WakeOnTxSwitch(lv_event_t * e)
     if(event_code == LV_EVENT_VALUE_CHANGED) {
         bool is_checked = lv_obj_has_state(target, LV_STATE_CHECKED);
 
-        current_settings.wake_on_tx_enabled = is_checked;
+        settings_in_use().wake_on_tx_enabled = is_checked;
         screensaver_set_wake_on_tx(is_checked);
 
-        save_current_settings();
+        settings_in_use_save();
 
         ESP_LOGI("UI_Screen2", "Wake on TX toggled: %s", is_checked ? "ON" : "OFF");
     }
@@ -2179,8 +1975,8 @@ static void ui_event_SolidFilterGraphSwitch(lv_event_t * e)
     const bool is_checked = lv_obj_has_state((lv_obj_t*)lv_event_get_target(e), LV_STATE_CHECKED);
     lv_subject_set_int(&radio_solid_filter_graph_subject, is_checked ? 1 : 0);
 
-    current_settings.solid_filter_graph_enabled = is_checked;
-    save_current_settings();
+    settings_in_use().solid_filter_graph_enabled = is_checked;
+    settings_in_use_save();
 }
 
 void ui_event_RebootButton(lv_event_t * e) {
@@ -2190,7 +1986,7 @@ void ui_event_RebootButton(lv_event_t * e) {
         ESP_LOGI("UI_Screen2", "Reboot button pressed - restarting device");
 
         // A change made in the last second may not be written yet
-        settings_save(&current_settings);
+        settings_save(&settings_in_use());
 
         // Give a moment for the log to be sent
         vTaskDelay(pdMS_TO_TICKS(100));
@@ -2257,25 +2053,39 @@ static const lv_buttonmatrix_ctrl_t cat_kb_ctrl[] = {
 #define MACRO_NAV_BTN_W     ui_sx(50)
 #define MACRO_ROW_H         ui_sy(40)
 
+#define MACRO_KEY_COUNT     6  // F1-F6
+
 // ============================================================================
-// SORTING: Assigned macros first (F1-F6 order), then unassigned by ID
+// ROWS AND KEYS
 // ============================================================================
 
-static void ui_macro_sort_cache(void)
+// The row of a macro has its number as user data, and the header has none
+static void ui_macro_set_row_color(uint8_t macro_id, uint32_t color)
 {
-    // Simple bubble sort - small list so performance is fine
-    // Sort key: assigned F-keys first (1-6), then unassigned (7+) by ID
-    for (int i = 0; i < ui_macro_count - 1; i++) {
-        for (int j = 0; j < ui_macro_count - i - 1; j++) {
-            int key_a = ui_macro_cache[j].fkey > 0 ? ui_macro_cache[j].fkey : (100 + ui_macro_cache[j].id);
-            int key_b = ui_macro_cache[j + 1].fkey > 0 ? ui_macro_cache[j + 1].fkey : (100 + ui_macro_cache[j + 1].id);
-            if (key_a > key_b) {
-                ui_macro_item_t tmp = ui_macro_cache[j];
-                ui_macro_cache[j] = ui_macro_cache[j + 1];
-                ui_macro_cache[j + 1] = tmp;
-            }
+    if (macro_id == 0 || !macro_editor.table_container) return;
+
+    const uint32_t count = lv_obj_get_child_count(macro_editor.table_container);
+    for (uint32_t i = 0; i < count; i++) {
+        lv_obj_t *row = lv_obj_get_child(macro_editor.table_container, i);
+        if ((uintptr_t)lv_obj_get_user_data(row) == macro_id) {
+            lv_obj_set_style_bg_color(row, lv_color_hex(color), 0);
+            return;
         }
     }
+}
+
+static void ui_macro_select(uint8_t macro_id)
+{
+    ui_macro_set_row_color(ui_macro_selected_id, MACRO_COLOR_ROW_BG);
+    ui_macro_selected_id = macro_id;
+    ui_macro_set_row_color(ui_macro_selected_id, MACRO_COLOR_ROW_SELECTED);
+}
+
+// Places 1-6 are F1 to F6 pressed, 7-12 the same keys held
+static void ui_macro_key_text(int place, const char *hold_text, char *text, size_t size)
+{
+    const bool hold = place > MACRO_KEY_COUNT;
+    snprintf(text, size, "F%d%s", hold ? place - MACRO_KEY_COUNT : place, hold ? hold_text : "");
 }
 
 // ============================================================================
@@ -2287,34 +2097,11 @@ static uint8_t fkey_popup_macro_id = 0;  // Macro being assigned
 static void ui_macro_fkey_btn_cb(lv_event_t *e)
 {
     lv_obj_t *btn = (lv_obj_t*)lv_event_get_target(e);
-    uint8_t fkey = (uintptr_t)lv_obj_get_user_data(btn);
+    const int fkey = (int)(uintptr_t)lv_obj_get_user_data(btn);
     ESP_LOGI(TAG, "Assigning macro %d to F%d", fkey_popup_macro_id, fkey);
 
-    // Clear any existing assignment for this F-key
-    for (int i = 0; i < ui_macro_count; i++) {
-        if (ui_macro_cache[i].fkey == fkey) {
-            ui_macro_cache[i].fkey = 0;
-        }
-    }
-
-    // Assign to selected macro
-    for (int i = 0; i < ui_macro_count; i++) {
-        if (ui_macro_cache[i].id == fkey_popup_macro_id) {
-            ui_macro_cache[i].fkey = fkey;
-            break;
-        }
-    }
-
-    // Update assignment cache
-    ui_macro_fkey_assignments[fkey - 1] = fkey_popup_macro_id;
-
-    // Send MXA command to panel: MXA<fkey>,<macro_id>;
-    char cmd_buf[16];
-    snprintf(cmd_buf, sizeof(cmd_buf), "MXA%d,%02d;", fkey, fkey_popup_macro_id);
-    uart_write_message(cmd_buf);
-
+    macro_library_move(fkey_popup_macro_id, fkey);
     ui_macro_hide_fkey_popup();
-    ui_macro_sort_cache();
     ui_macro_refresh_list();
 }
 
@@ -2322,23 +2109,8 @@ static void ui_macro_fkey_clear_cb(lv_event_t *e)
 {
     ESP_LOGI(TAG, "Clearing F-key assignment for macro %d", fkey_popup_macro_id);
 
-    // Find which F-key this macro had and clear it
-    for (int i = 0; i < ui_macro_count; i++) {
-        if (ui_macro_cache[i].id == fkey_popup_macro_id && ui_macro_cache[i].fkey > 0) {
-            uint8_t old_fkey = ui_macro_cache[i].fkey;
-            ui_macro_cache[i].fkey = 0;
-            ui_macro_fkey_assignments[old_fkey - 1] = 0;
-
-            // Send MXA command to clear: MXA<fkey>,00;
-            char cmd_buf[16];
-            snprintf(cmd_buf, sizeof(cmd_buf), "MXA%d,00;", old_fkey);
-            uart_write_message(cmd_buf);
-            break;
-        }
-    }
-
+    macro_library_move(fkey_popup_macro_id, 0);
     ui_macro_hide_fkey_popup();
-    ui_macro_sort_cache();
     ui_macro_refresh_list();
 }
 
@@ -2384,18 +2156,13 @@ void ui_macro_show_fkey_popup(uint8_t macro_id)
     lv_obj_set_flex_align(grid, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_gap(grid, ui_sx(10), 0);
 
-    for (int i = 1; i <= 6; i++) {
+    for (int i = 1; i <= MACRO_KEY_COUNT; i++) {
         lv_obj_t *btn = lv_button_create(grid);
         lv_obj_set_size(btn, ui_sx(95), ui_sy(42));
 
         // Highlight if this F-key is already assigned to this macro
-        bool is_current = false;
-        for (int j = 0; j < ui_macro_count; j++) {
-            if (ui_macro_cache[j].id == macro_id && ui_macro_cache[j].fkey == i) {
-                is_current = true;
-                break;
-            }
-        }
+        const radio::Macro *on_key = macro_library_store().on_place(i);
+        const bool is_current = on_key != NULL && on_key->id == macro_id;
 
         lv_obj_set_style_bg_color(btn, lv_color_hex(is_current ? COLOR_EMERALD_GREEN : COLOR_BLUE_PRIMARY), 0);
         lv_obj_set_style_radius(btn, 6, 0);
@@ -2464,50 +2231,27 @@ void ui_macro_hide_fkey_popup(void)
 static uint8_t delete_confirm_macro_id = 0;
 static lv_obj_t *delete_confirm_popup = NULL;
 
-static void ui_macro_delete_confirm_cb(lv_event_t *e)
+static void ui_macro_hide_delete_confirm(void)
 {
-    ESP_LOGI(TAG, "Delete confirmed for macro %d", delete_confirm_macro_id);
-
-    // Send MXD command to panel
-    char cmd_buf[16];
-    snprintf(cmd_buf, sizeof(cmd_buf), "MXD%02d;", delete_confirm_macro_id);
-    uart_write_message(cmd_buf);
-
-    // Clear F-key assignment if any
-    for (int i = 0; i < ui_macro_count; i++) {
-        if (ui_macro_cache[i].id == delete_confirm_macro_id && ui_macro_cache[i].fkey > 0) {
-            ui_macro_fkey_assignments[ui_macro_cache[i].fkey - 1] = 0;
-        }
-    }
-
-    // Remove from cache
-    for (int i = 0; i < ui_macro_count; i++) {
-        if (ui_macro_cache[i].id == delete_confirm_macro_id) {
-            for (int j = i; j < ui_macro_count - 1; j++) {
-                ui_macro_cache[j] = ui_macro_cache[j + 1];
-            }
-            ui_macro_count--;
-            break;
-        }
-    }
-
-    // Close popup and refresh
     if (delete_confirm_popup) {
         lv_obj_delete(delete_confirm_popup);
         delete_confirm_popup = NULL;
     }
     delete_confirm_macro_id = 0;
-    ui_macro_selected_index = -1;
+}
+
+static void ui_macro_delete_confirm_cb(lv_event_t *e)
+{
+    ESP_LOGI(TAG, "Delete confirmed for macro %d", delete_confirm_macro_id);
+
+    macro_library_erase(delete_confirm_macro_id);
+    ui_macro_hide_delete_confirm();
     ui_macro_refresh_list();
 }
 
 static void ui_macro_delete_cancel_cb(lv_event_t *e)
 {
-    if (delete_confirm_popup) {
-        lv_obj_delete(delete_confirm_popup);
-        delete_confirm_popup = NULL;
-    }
-    delete_confirm_macro_id = 0;
+    ui_macro_hide_delete_confirm();
 }
 
 void ui_macro_show_delete_confirm(uint8_t macro_id)
@@ -2575,25 +2319,21 @@ static void ui_macro_keyboard_event_cb(lv_event_t *e)
         ui_macro_inline_save();
     } else if (code == LV_EVENT_CANCEL) {
         // Cancel - end editing without saving
-        ui_macro_end_inline_edit(false);
+        ui_macro_end_inline_edit();
     }
 }
 
-void ui_macro_start_inline_edit(int cache_index, bool edit_name)
+void ui_macro_start_inline_edit(uint8_t macro_id, bool edit_name)
 {
-    if (cache_index < 0 || cache_index >= ui_macro_count) return;
+    const radio::Macro *macro = macro_library_store().find(macro_id);
+    if (macro == NULL) return;
 
-    macro_editor.editing_macro_id = ui_macro_cache[cache_index].id;
+    macro_editor.editing_macro_id = macro_id;
     macro_editor.is_editing = true;
     macro_editor.editing_name = edit_name;
-    ui_macro_selected_index = cache_index;
-
-    ui_macro_item_t *macro = &ui_macro_cache[cache_index];
 
     // Highlight selected row before showing overlay
-    if (macro->row_container) {
-        lv_obj_set_style_bg_color(macro->row_container, lv_color_hex(MACRO_COLOR_ROW_SELECTED), 0);
-    }
+    ui_macro_select(macro_id);
 
     // Create dual-pane overlay: top 50% = context, bottom 50% = textarea + keyboard
     if (!macro_editor.edit_overlay) {
@@ -2706,19 +2446,16 @@ void ui_macro_start_inline_edit(int cache_index, bool edit_name)
     lv_label_set_text(macro_editor.context_name_label, label_txt);
 
     // Context: Command (always show current value)
+    const radio::EditText command = radio::command_to_edit(*macro);
     snprintf(label_txt, sizeof(label_txt), "Command: %s",
-             strlen(macro->command) > 0 ? macro->command : "(empty)");
+             command.text[0] != '\0' ? command.text : "(empty)");
     lv_label_set_text(macro_editor.context_cmd_label, label_txt);
 
     // Context: F-key assignment
-    const char *fkey_text = "Unassigned";
-    for (int i = 0; i < MACRO_FKEY_SLOTS; i++) {
-        if (ui_macro_fkey_assignments[i] == macro->id) {
-            static char fkey_buf[16];
-            snprintf(fkey_buf, sizeof(fkey_buf), "F%d", i + 1);
-            fkey_text = fkey_buf;
-            break;
-        }
+    char fkey_text[16] = "Unassigned";
+    const int place = macro_library_store().place_of(macro_id);
+    if (place != 0) {
+        ui_macro_key_text(place, " HOLD", fkey_text, sizeof(fkey_text));
     }
     snprintf(label_txt, sizeof(label_txt), "F-Key: %s", fkey_text);
     lv_label_set_text(macro_editor.context_fkey_label, label_txt);
@@ -2741,15 +2478,12 @@ void ui_macro_start_inline_edit(int cache_index, bool edit_name)
     snprintf(label_txt, sizeof(label_txt), "Editing %s:",
              edit_name ? "NAME" : "COMMAND");
     lv_label_set_text(macro_editor.edit_label, label_txt);
+    lv_obj_set_style_text_color(macro_editor.edit_label, lv_color_hex(COLOR_SELECTIVE_YELLOW), 0);
 
-    // Populate textarea with current value for editing
-    if (edit_name) {
-        lv_textarea_set_text(macro_editor.active_textarea, macro->name);
-        lv_textarea_set_max_length(macro_editor.active_textarea, MACRO_NAME_MAX - 1);
-    } else {
-        lv_textarea_set_text(macro_editor.active_textarea, macro->command);
-        lv_textarea_set_max_length(macro_editor.active_textarea, MACRO_COMMAND_MAX - 1);
-    }
+    // Populate textarea with current value for editing. The maximum of the text before must not cut it
+    lv_textarea_set_max_length(macro_editor.active_textarea,
+                               edit_name ? radio::kMacroNameMax : radio::kMacroCommandMax + 1);
+    lv_textarea_set_text(macro_editor.active_textarea, edit_name ? macro->name : command.text);
 
     lv_keyboard_set_textarea(macro_editor.keyboard, macro_editor.active_textarea);
     lv_obj_remove_flag(macro_editor.edit_overlay, LV_OBJ_FLAG_HIDDEN);
@@ -2761,144 +2495,62 @@ void ui_macro_start_inline_edit(int cache_index, bool edit_name)
     }
 }
 
+static const char *ui_macro_error_text(radio::MacroError error)
+{
+    switch (error) {
+        case radio::MacroError::NameMissing: return "The name is missing";
+        case radio::MacroError::NameCharacter: return "No , ; or | in the name";
+        case radio::MacroError::NameTooLong: return "The name is too long";
+        case radio::MacroError::TextsTooLong: return "Name and command together are too long";
+        case radio::MacroError::BadId:
+        case radio::MacroError::None: break;
+    }
+    return "Not saved";
+}
+
 static void ui_macro_inline_save(void)
 {
-    if (!macro_editor.is_editing || ui_macro_selected_index < 0) return;
+    if (!macro_editor.is_editing) return;
 
     const char *text = lv_textarea_get_text(macro_editor.active_textarea);
     if (!text || strlen(text) == 0) {
-        ui_macro_end_inline_edit(false);
+        ui_macro_end_inline_edit();
         return;
     }
 
-    ui_macro_item_t *macro = &ui_macro_cache[ui_macro_selected_index];
+    // The field that is not edited stays as it is
+    const uint8_t id = macro_editor.editing_macro_id;
+    const radio::Macro *stored = macro_library_store().find(id);
+    const radio::Macro macro = stored != NULL ? *stored : radio::Macro{};
 
-    if (macro_editor.editing_name) {
-        strncpy(macro->name, text, MACRO_NAME_MAX - 1);
-        macro->name[MACRO_NAME_MAX - 1] = '\0';
-    } else {
-        strncpy(macro->command, text, MACRO_COMMAND_MAX - 1);
-        macro->command[MACRO_COMMAND_MAX - 1] = '\0';
+    const radio::MacroError error = macro_library_save(id, macro_editor.editing_name ? text : macro.name,
+                                                       macro_editor.editing_name ? macro.command : text);
+    if (error != radio::MacroError::None) {
+        lv_label_set_text(macro_editor.edit_label, ui_macro_error_text(error));
+        lv_obj_set_style_text_color(macro_editor.edit_label, lv_color_hex(COLOR_RED_LIGHT), 0);
+        return;
     }
 
-    // Send MXW command: MXW<ID>,<name>,<cmd>|<cmd>|...;
-    char cmd_buf[256];
-    snprintf(cmd_buf, sizeof(cmd_buf), "MXW%02d,%s,%s;", macro->id, macro->name, macro->command);
-    ESP_LOGI(TAG, "Saving macro: %s", cmd_buf);
-    uart_write_message(cmd_buf);
-
-    ui_macro_end_inline_edit(true);
+    ESP_LOGI(TAG, "Saved macro %d", id);
+    ui_macro_end_inline_edit();
 }
 
-void ui_macro_end_inline_edit(bool save)
+static void ui_macro_stop_editing(void)
 {
-    (void)save;  // Already saved if needed
-
     macro_editor.is_editing = false;
     macro_editor.editing_macro_id = 0;
+    ui_macro_selected_id = 0;
 
-    // Restore sidebar before refreshing the list
     lv_menu_t *menu_priv = (lv_menu_t *)ui_Menu;
     if (menu_priv->sidebar) {
         lv_obj_remove_flag(menu_priv->sidebar, LV_OBJ_FLAG_HIDDEN);
     }
+}
 
-    // Hide the overlay (keeps it for reuse)
-    if (macro_editor.edit_overlay) {
-        lv_obj_add_flag(macro_editor.edit_overlay, LV_OBJ_FLAG_HIDDEN);
-    }
-
-    // Reset row color
-    if (ui_macro_selected_index >= 0 && ui_macro_selected_index < ui_macro_count) {
-        ui_macro_item_t *macro = &ui_macro_cache[ui_macro_selected_index];
-        if (macro->row_container) {
-            lv_obj_set_style_bg_color(macro->row_container, lv_color_hex(MACRO_COLOR_ROW_BG), 0);
-        }
-    }
-    ui_macro_selected_index = -1;
-
+void ui_macro_end_inline_edit(void)
+{
+    ui_macro_stop_editing();
     ui_macro_refresh_list();
-}
-
-// ============================================================================
-// CACHE MANAGEMENT
-// ============================================================================
-
-void ui_macro_set_cached(uint8_t id, const char *name, const char *cmd)
-{
-    if (id < 1 || id > 50) {
-        ESP_LOGW(TAG, "Invalid macro ID: %d", id);
-        return;
-    }
-
-    // Skip empty/undefined macros (empty name means slot is not defined)
-    bool is_empty = (!name || name[0] == '\0');
-
-    // Check if already cached
-    for (int i = 0; i < ui_macro_count; i++) {
-        if (ui_macro_cache[i].id == id) {
-            if (is_empty) {
-                // Remove from cache - shift remaining items down
-                for (int j = i; j < ui_macro_count - 1; j++) {
-                    ui_macro_cache[j] = ui_macro_cache[j + 1];
-                }
-                ui_macro_count--;
-                memset(&ui_macro_cache[ui_macro_count], 0, sizeof(ui_macro_item_t));
-                ESP_LOGD(TAG, "Removed empty macro %d from cache", id);
-            } else {
-                // Update existing
-                strncpy(ui_macro_cache[i].name, name, MACRO_NAME_MAX - 1);
-                ui_macro_cache[i].name[MACRO_NAME_MAX - 1] = '\0';
-                strncpy(ui_macro_cache[i].command, cmd, MACRO_COMMAND_MAX - 1);
-                ui_macro_cache[i].command[MACRO_COMMAND_MAX - 1] = '\0';
-            }
-            return;
-        }
-    }
-
-    // Don't add empty macros
-    if (is_empty) {
-        return;
-    }
-
-    // New macro - add to cache
-    if (ui_macro_count < MAX_UI_MACROS) {
-        ui_macro_cache[ui_macro_count].id = id;
-        ui_macro_cache[ui_macro_count].fkey = 0;  // Not assigned initially
-        strncpy(ui_macro_cache[ui_macro_count].name, name, MACRO_NAME_MAX - 1);
-        ui_macro_cache[ui_macro_count].name[MACRO_NAME_MAX - 1] = '\0';
-        strncpy(ui_macro_cache[ui_macro_count].command, cmd, MACRO_COMMAND_MAX - 1);
-        ui_macro_cache[ui_macro_count].command[MACRO_COMMAND_MAX - 1] = '\0';
-        ui_macro_cache[ui_macro_count].row_container = NULL;
-        ui_macro_count++;
-        ui_macro_sort_cache();
-    }
-}
-
-void ui_macro_set_fkey_assignment(uint8_t fkey, uint8_t macro_id)
-{
-    if (fkey < 1 || fkey > MACRO_FKEY_SLOTS) return;
-
-    // Clear old assignment for this F-key
-    for (int i = 0; i < ui_macro_count; i++) {
-        if (ui_macro_cache[i].fkey == fkey) {
-            ui_macro_cache[i].fkey = 0;
-        }
-    }
-
-    // Set new assignment
-    ui_macro_fkey_assignments[fkey - 1] = macro_id;
-
-    if (macro_id > 0) {
-        for (int i = 0; i < ui_macro_count; i++) {
-            if (ui_macro_cache[i].id == macro_id) {
-                ui_macro_cache[i].fkey = fkey;
-                break;
-            }
-        }
-    }
-
-    ui_macro_sort_cache();
 }
 
 // ============================================================================
@@ -2916,40 +2568,23 @@ static void ui_macro_row_fkey_cb(lv_event_t *e)
 static void ui_macro_row_name_cb(lv_event_t *e)
 {
     lv_obj_t *target = static_cast<lv_obj_t *>(lv_event_get_target(e));
-    int cache_idx = (intptr_t)lv_obj_get_user_data(target);
-    ESP_LOGI(TAG, "Name column clicked for cache index %d", cache_idx);
-    ui_macro_start_inline_edit(cache_idx, true);
+    uint8_t macro_id = (uintptr_t)lv_obj_get_user_data(target);
+    ESP_LOGI(TAG, "Name column clicked for macro %d", macro_id);
+    ui_macro_start_inline_edit(macro_id, true);
 }
 
 static void ui_macro_row_cmd_cb(lv_event_t *e)
 {
     lv_obj_t *target = static_cast<lv_obj_t *>(lv_event_get_target(e));
-    int cache_idx = (intptr_t)lv_obj_get_user_data(target);
-    ESP_LOGI(TAG, "Command column clicked for cache index %d", cache_idx);
-    ui_macro_start_inline_edit(cache_idx, false);
+    uint8_t macro_id = (uintptr_t)lv_obj_get_user_data(target);
+    ESP_LOGI(TAG, "Command column clicked for macro %d", macro_id);
+    ui_macro_start_inline_edit(macro_id, false);
 }
 
 static void ui_macro_row_select_cb(lv_event_t *e)
 {
     lv_obj_t *target = static_cast<lv_obj_t *>(lv_event_get_target(e));
-    int cache_idx = (intptr_t)lv_obj_get_user_data(target);
-
-    // Deselect previous
-    if (ui_macro_selected_index >= 0 && ui_macro_selected_index < ui_macro_count) {
-        if (ui_macro_cache[ui_macro_selected_index].row_container) {
-            lv_obj_set_style_bg_color(ui_macro_cache[ui_macro_selected_index].row_container,
-                                       lv_color_hex(MACRO_COLOR_ROW_BG), 0);
-        }
-    }
-
-    // Select new
-    ui_macro_selected_index = cache_idx;
-    if (cache_idx >= 0 && cache_idx < ui_macro_count) {
-        if (ui_macro_cache[cache_idx].row_container) {
-            lv_obj_set_style_bg_color(ui_macro_cache[cache_idx].row_container,
-                                       lv_color_hex(MACRO_COLOR_ROW_SELECTED), 0);
-        }
-    }
+    ui_macro_select((uintptr_t)lv_obj_get_user_data(target));
 }
 
 // ============================================================================
@@ -2960,37 +2595,19 @@ static void ui_macro_nav_add_cb(lv_event_t *e)
 {
     ESP_LOGI(TAG, "Add new macro");
 
-    // Find next available ID
-    uint8_t new_id = 1;
-    for (int i = 0; i < ui_macro_count; i++) {
-        if (ui_macro_cache[i].id >= new_id) {
-            new_id = ui_macro_cache[i].id + 1;
-        }
-    }
-
-    if (new_id > 50) {
-        ESP_LOGW(TAG, "Max macros reached (50)");
+    const uint8_t new_id = macro_library_store().free_id();
+    if (new_id == 0) {
+        ESP_LOGW(TAG, "No free macro number, or ARCI has not answered yet");
+        macro_library_ask();
         return;
     }
 
-    // Create new macro with default values
-    ui_macro_set_cached(new_id, "New Macro", "");
-
     // Immediately save to panel so it exists for F-key assignment
-    char cmd_buf[256];
-    snprintf(cmd_buf, sizeof(cmd_buf), "MXW%02d,New Macro,;", new_id);
-    uart_write_message(cmd_buf);
+    if (macro_library_save(new_id, "New Macro", "") != radio::MacroError::None) return;
     ESP_LOGI(TAG, "Created new macro %d on panel", new_id);
 
     ui_macro_refresh_list();
-
-    // Start editing name of new macro
-    for (int i = 0; i < ui_macro_count; i++) {
-        if (ui_macro_cache[i].id == new_id) {
-            ui_macro_start_inline_edit(i, true);
-            break;
-        }
-    }
+    ui_macro_start_inline_edit(new_id, true);
 }
 
 static void ui_macro_nav_up_cb(lv_event_t *e)
@@ -3021,20 +2638,13 @@ static void ui_macro_nav_sidebar_cb(lv_event_t *e)
 static void ui_macro_nav_refresh_cb(lv_event_t *e)
 {
     ESP_LOGI(TAG, "Refreshing macros from panel");
-    // Query panel for latest macro data using MX protocol
-    uart_write_message("MXA;");  // Get F-key assignments
-    // Query all macros individually (no list command in MX protocol)
-    for (int i = 1; i <= 50; i++) {
-        char cmd[16];
-        snprintf(cmd, sizeof(cmd), "MXR%02d;", i);
-        uart_write_message(cmd);
-    }
+    macro_library_ask();
 }
 
 static void ui_macro_nav_delete_cb(lv_event_t *e)
 {
-    if (ui_macro_selected_index >= 0 && ui_macro_selected_index < ui_macro_count) {
-        ui_macro_show_delete_confirm(ui_macro_cache[ui_macro_selected_index].id);
+    if (macro_library_store().find(ui_macro_selected_id) != NULL) {
+        ui_macro_show_delete_confirm(ui_macro_selected_id);
     } else {
         ESP_LOGW(TAG, "No macro selected for deletion");
     }
@@ -3048,14 +2658,8 @@ void ui_macro_populate_list(void)
 {
     ESP_LOGI(TAG, "Populating Kenwood-style macro table");
 
-    lvgl_port_lock(0);
-
-    // Sort cache before rendering
-    ui_macro_sort_cache();
-
     // Main container - horizontal layout: table on left, nav buttons on right
     lv_obj_t *main_container = lv_menu_section_create(ui_MenuPageMacros);
-    lv_obj_set_style_bg_color(ui_MenuPageMacros, lv_color_hex(0x303030), LV_PART_MAIN);
     lv_obj_set_style_pad_left(main_container, ui_sx(12), LV_PART_MAIN);  // Left padding for whole view
     lv_obj_set_style_pad_right(main_container, ui_sx(4), LV_PART_MAIN);
     lv_obj_set_style_pad_top(main_container, ui_sy(4), LV_PART_MAIN);
@@ -3118,29 +2722,12 @@ void ui_macro_populate_list(void)
     lv_obj_set_style_text_font(hdr_cmd, ui_font16(), 0);
     lv_obj_set_flex_grow(hdr_cmd, 1);
 
-    // Add sample default macros if empty
-    if (ui_macro_count == 0) {
-        ui_macro_set_cached(1, "20M FT8", "FA00014074000;MD2;DA1;");
-        ui_macro_cache[0].fkey = 1;  // Assign to F1
-        ui_macro_fkey_assignments[0] = 1;
-
-        ui_macro_set_cached(2, "10M FT8", "FA00028074000;MD2;DA1;");
-        ui_macro_cache[1].fkey = 2;  // Assign to F2
-        ui_macro_fkey_assignments[1] = 2;
-
-        ui_macro_set_cached(3, "30M CW", "FA00010105000;MD3;");
-        ui_macro_cache[2].fkey = 3;  // Assign to F3
-        ui_macro_fkey_assignments[2] = 3;
-
-        ui_macro_set_cached(4, "40M SSB", "FA00007200000;MD2;");
-        // Not assigned to F-key
-
-        ui_macro_sort_cache();
-    }
-
-    // Table rows
-    for (int i = 0; i < ui_macro_count; i++) {
-        ui_macro_item_t *macro = &ui_macro_cache[i];
+    // Table rows, those with a key first
+    const radio::MacroStore &store = macro_library_store();
+    const radio::MacroOrder order = store.order();
+    for (int i = 0; i < order.count; i++) {
+        const radio::Macro *macro = store.find(order.ids[i]);
+        void *macro_id = (void*)(uintptr_t)macro->id;
 
         lv_obj_t *row = lv_obj_create(table_area);
         lv_obj_set_size(row, LV_PCT(100), MACRO_ROW_H);
@@ -3156,9 +2743,8 @@ void ui_macro_populate_list(void)
         lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_set_user_data(row, (void*)(intptr_t)i);
+        lv_obj_set_user_data(row, macro_id);
         lv_obj_add_event_cb(row, ui_macro_row_select_cb, LV_EVENT_CLICKED, NULL);
-        macro->row_container = row;
 
         // Column 1: ID
         lv_obj_t *id_lbl = lv_label_create(row);
@@ -3174,13 +2760,14 @@ void ui_macro_populate_list(void)
         lv_obj_set_size(fkey_btn, MACRO_COL_FKEY_W, MACRO_ROW_H - ui_sy(8));
         lv_obj_set_style_radius(fkey_btn, 4, 0);
         lv_obj_set_style_pad_all(fkey_btn, 0, 0);
-        lv_obj_set_user_data(fkey_btn, (void*)(uintptr_t)macro->id);
+        lv_obj_set_user_data(fkey_btn, macro_id);
         lv_obj_add_event_cb(fkey_btn, ui_macro_row_fkey_cb, LV_EVENT_CLICKED, NULL);
 
         lv_obj_t *fkey_lbl = lv_label_create(fkey_btn);
-        if (macro->fkey > 0 && macro->fkey <= 6) {
-            char fkey_txt[4];
-            snprintf(fkey_txt, sizeof(fkey_txt), "F%d", macro->fkey);
+        const int place = store.place_of(macro->id);
+        if (place != 0) {
+            char fkey_txt[8];
+            ui_macro_key_text(place, " H", fkey_txt, sizeof(fkey_txt));  // The column has no room for HOLD
             lv_label_set_text(fkey_lbl, fkey_txt);
             lv_obj_set_style_bg_color(fkey_btn, lv_color_hex(MACRO_COLOR_FKEY_ACTIVE), 0);
             lv_obj_set_style_text_color(fkey_lbl, lv_color_hex(0xFFFFFF), 0);
@@ -3204,7 +2791,7 @@ void ui_macro_populate_list(void)
         lv_obj_set_style_border_color(name_btn, lv_color_hex(0x555555), 0);
         lv_obj_set_style_pad_left(name_btn, ui_sx(6), 0);
         lv_obj_set_style_pad_right(name_btn, ui_sx(2), 0);
-        lv_obj_set_user_data(name_btn, (void*)(intptr_t)i);
+        lv_obj_set_user_data(name_btn, macro_id);
         lv_obj_add_event_cb(name_btn, ui_macro_row_name_cb, LV_EVENT_CLICKED, NULL);
 
         lv_obj_t *name_lbl = lv_label_create(name_btn);
@@ -3226,17 +2813,21 @@ void ui_macro_populate_list(void)
         lv_obj_set_style_border_color(cmd_btn, lv_color_hex(0x444444), 0);
         lv_obj_set_style_pad_left(cmd_btn, ui_sx(6), 0);
         lv_obj_set_style_pad_right(cmd_btn, ui_sx(2), 0);
-        lv_obj_set_user_data(cmd_btn, (void*)(intptr_t)i);
+        lv_obj_set_user_data(cmd_btn, macro_id);
         lv_obj_add_event_cb(cmd_btn, ui_macro_row_cmd_cb, LV_EVENT_CLICKED, NULL);
 
         lv_obj_t *cmd_lbl = lv_label_create(cmd_btn);
-        lv_label_set_text(cmd_lbl, strlen(macro->command) > 0 ? macro->command : "(tap to edit)");
+        const radio::EditText command = radio::command_to_edit(*macro);
+        const bool has_command = command.text[0] != '\0';
+        lv_label_set_text(cmd_lbl, has_command ? command.text : "(tap to edit)");
         lv_label_set_long_mode(cmd_lbl, LV_LABEL_LONG_CLIP);
         lv_obj_set_width(cmd_lbl, LV_PCT(100));
-        lv_obj_set_style_text_color(cmd_lbl, lv_color_hex(strlen(macro->command) > 0 ? 0xBBBBBB : 0x666666), 0);
+        lv_obj_set_style_text_color(cmd_lbl, lv_color_hex(has_command ? 0xBBBBBB : 0x666666), 0);
         lv_obj_set_style_text_font(cmd_lbl, ui_font16(), 0);
         lv_obj_align(cmd_lbl, LV_ALIGN_LEFT_MID, 0, 0);
     }
+    // The macro can be gone by now
+    ui_macro_select(store.find(ui_macro_selected_id) != NULL ? ui_macro_selected_id : 0);
 
     // ===== RIGHT: Navigation buttons (5 buttons) =====
     lv_obj_t *nav_panel = lv_obj_create(main_container);
@@ -3276,77 +2867,63 @@ void ui_macro_populate_list(void)
     create_nav_btn(nav_panel, LV_SYMBOL_UP, COLOR_BLUE_PRIMARY, ui_macro_nav_up_cb);
     create_nav_btn(nav_panel, LV_SYMBOL_DOWN, COLOR_BLUE_PRIMARY, ui_macro_nav_down_cb);
 
-    lvgl_port_unlock();
-    ESP_LOGI(TAG, "Macro table populated with %d items", ui_macro_count);
+    ESP_LOGI(TAG, "Macro table populated with %d items", order.count);
 }
 
-// Async callback for LVGL task - runs with proper stack space
-static void macro_refresh_async_cb(void *user_data) {
-    (void)user_data;
-    ESP_LOGD(TAG, "Debounced macro refresh executing on LVGL task");
-    ui_macro_refresh_list();
-}
-
-// Timer callback for debounced macro refresh - schedules work on LVGL task
-static void macro_refresh_timer_cb(TimerHandle_t timer) {
-    ESP_LOGD(TAG, "Debounced macro refresh triggered");
-    // Don't call ui_macro_refresh_list() directly - timer task has small stack
-    // Schedule on LVGL task which has proper stack space for UI work.
-    // lv_async_call() edits the LVGL timer list, so it needs the lock. Keep the wait short
-    // (all FreeRTOS timers share this task) and go another debounce period if LVGL is busy.
-    if (!lvgl_port_lock(MACRO_REFRESH_LOCK_TIMEOUT_MS)) {
-        xTimerStart(timer, 0);
-        return;
-    }
-    lv_async_call(macro_refresh_async_cb, NULL);
-    lvgl_port_unlock();
-}
-
-void ui_macro_request_refresh(void)
+static bool ui_macro_page_is_shown(void)
 {
-    // Create timer on first use
-    if (macro_refresh_timer == NULL) {
-        macro_refresh_timer = xTimerCreate(
-            "macro_refresh",
-            pdMS_TO_TICKS(MACRO_REFRESH_DEBOUNCE_MS),
-            pdFALSE,  // One-shot timer
-            NULL,
-            macro_refresh_timer_cb
-        );
-        if (macro_refresh_timer == NULL) {
-            ESP_LOGW(TAG, "Failed to create macro refresh timer, using direct refresh");
-            ui_macro_refresh_list();
-            return;
-        }
-    }
-
-    // Reset timer - this debounces rapid calls
-    if (xTimerIsTimerActive(macro_refresh_timer)) {
-        xTimerReset(macro_refresh_timer, 0);
-    } else {
-        xTimerStart(macro_refresh_timer, 0);
-    }
+    return lv_screen_active() == ui_Screen2 && lv_menu_get_cur_main_page(ui_Menu) == ui_MenuPageMacros;
 }
 
-void ui_macro_refresh_list(void)
+static void ui_macro_clear_page(void)
 {
-    ESP_LOGD(TAG, "Refreshing macro list");
-
-    lvgl_port_lock(0);
-
-    // Clean up editor state
-    macro_editor.edit_overlay = NULL;
-    macro_editor.keyboard = NULL;
-    macro_editor.active_textarea = NULL;
-    macro_editor.edit_label = NULL;
-    macro_editor.table_container = NULL;
-    macro_editor.fkey_popup = NULL;
-
-    // Remove all children from macros page
+    lv_timer_pause(macro_refresh_timer);
     lv_obj_clean(ui_MenuPageMacros);
 
-    // Rebuild list (will call lvgl_port_unlock internally but we need symmetry)
-    lvgl_port_unlock();
+    // The editor and the table were on the page. The key popup is not, and stays open
+    lv_obj_t *fkey_popup = macro_editor.fkey_popup;
+    macro_editor = {};
+    macro_editor.fkey_popup = fkey_popup;
+}
 
+static void ui_macro_refresh_list(void)
+{
+    ui_macro_clear_page();
     ui_macro_populate_list();
+}
+
+// The page was opened or left, or the whole screen
+static void ui_macro_page_shown_cb(lv_event_t *e)
+{
+    LV_UNUSED(e);
+
+    if (macro_editor.is_editing) {
+        ui_macro_stop_editing();
+    }
+    ui_macro_hide_fkey_popup();
+    ui_macro_hide_delete_confirm();
+
+    if (ui_macro_page_is_shown()) {
+        ui_macro_refresh_list();
+    } else {
+        ui_macro_clear_page();
+        ui_macro_selected_id = 0;
+    }
+}
+
+static void ui_macro_changed_observer_cb(lv_observer_t *observer, lv_subject_t *subject)
+{
+    LV_UNUSED(observer);
+    LV_UNUSED(subject);
+    lv_timer_reset(macro_refresh_timer);
+    lv_timer_resume(macro_refresh_timer);
+}
+
+static void ui_macro_refresh_timer_cb(lv_timer_t *timer)
+{
+    lv_timer_pause(timer);
+    // The text being typed must not be lost. The list is built when the editor closes
+    if (ui_macro_page_is_shown() && !macro_editor.is_editing) {
+        ui_macro_refresh_list();
+    }
 }

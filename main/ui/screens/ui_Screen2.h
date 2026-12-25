@@ -22,7 +22,6 @@ extern lv_obj_t * ui_ReturnToScreen1BtnLabel;
 extern lv_obj_t * ui_PeakHoldLabel;
 extern lv_obj_t * ui_PeakHoldSwitch;
 extern void ui_event_PeakHoldSwitch(lv_event_t * e);
-extern lv_obj_t * ui_PeakHoldDurationLabel;
 extern lv_obj_t * ui_PeakHoldDurationSlider;
 extern void ui_event_PeakHoldDurationSlider(lv_event_t * e);
 extern lv_obj_t * ui_PepToggleLabel;
@@ -41,11 +40,6 @@ extern void ui_set_transverter_enabled(bool enabled);
 // Panel Data (UIDE) toggle
 extern bool ui_get_panel_data_enabled(void);
 extern void ui_set_panel_data_enabled(bool enabled);
-
-// Macro management
-extern void ui_macro_refresh_list(void);
-extern void ui_macro_set_cached(uint8_t id, const char *name, const char *cmd);
-extern void ui_macro_set_fkey_assignment(uint8_t fkey, uint8_t macro_id);
 
 // CUSTOM VARIABLES
 

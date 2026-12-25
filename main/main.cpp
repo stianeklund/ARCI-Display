@@ -268,8 +268,8 @@ extern "C" void app_main(void) {
         ESP_LOGW(TAG, "Failed to start antenna link: %s", esp_err_to_name(ret));
     }
 
-    // Initialize the CAT transport before UI settings are loaded. Screen2 applies
-    // saved polling/AI settings during ui_init(), so the UART TX queue and polling
+    // Initialize the CAT transport before the settings are loaded. settings_boot() applies
+    // the saved polling/AI settings during ui_init(), so the UART TX queue and polling
     // manager must already exist or the restore is lost during boot.
     ret = cat_parser_init();
     if (ret != ESP_OK) {
@@ -291,7 +291,7 @@ extern "C" void app_main(void) {
     }
     ESP_LOGI(TAG, "CAT polling manager initialized");
 
-    // Initialize UI after CAT so saved polling/AI settings can be applied safely.
+    // Initialize UI after CAT so settings_boot() can apply the saved polling/AI settings safely.
     // Antenna control still precedes UI so antenna names are available to Screen2.
     ui_init();
     ESP_LOGI(TAG, "UI initialized");
