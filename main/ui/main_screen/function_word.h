@@ -16,7 +16,7 @@ enum class LampState : uint8_t {
     On,
     OnWithoutEffect,  // Grey word, amber bar: a receive function during transmit
     Busy,             // Red: the tuner is tuning
-    Blocked,          // Cannot work in this mode: no bar and no touch
+    Blocked,          // Cannot work in this mode: no bar and no triangle. A touch on one with a strip still says why
 };
 
 class FunctionWord : public Part {

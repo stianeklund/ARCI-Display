@@ -8,15 +8,6 @@ namespace {
 
 using Track = TurnedText::Track;
 
-constexpr int kNotchPositions = 127;
-
-// Kenwood does not say what a position is in Hz. This is the same estimate as in passband_from_radio.cpp, to 10 Hz
-int notch_hz(int position) {
-    constexpr int kLowestHz = 300, kHighestHz = 3000;
-    const int tens = kNotchPositions * 10;
-    return kLowestHz + (position * (kHighestHz - kLowestHz) + tens / 2) / tens * 10;
-}
-
 using Judge = TurnedText::Judge;
 using Tick = TurnedText::Tick;
 
@@ -51,9 +42,27 @@ TurnedText with_offset(TurnedText turned, int hz) {
     return turned;
 }
 
+TurnedText place_in_filter(FilterControl control, int hz) {
+    const auto text = [hz](const char *label, const char *short_label) {
+        return with_value(without_track(label, short_label), hz, " Hz");
+    };
+    switch (control) {
+        case FilterControl::LowCut: return text("LOW CUT", "LO CUT");
+        case FilterControl::HighCut: return text("HIGH CUT", "HI CUT");
+        case FilterControl::Width: return text("FILTER WIDTH", "WIDTH");
+        case FilterControl::Shift: return text("IF SHIFT", "SHIFT");
+        case FilterControl::Notch: break;
+    }
+    return text("NOTCH", "NOTCH");
+}
+
 }  // namespace
 
 int gain_percent(int gain) { return (gain * 100 + 127) / 255; }
+
+TurnedText turned_text(const FilterReadings &readings, FilterControl control) {
+    return place_in_filter(control, hz_of(readings, control));
+}
 
 TurnedText turned_text(const Adjustment &adjustment) {
     const int value = adjustment.value;
@@ -67,8 +76,8 @@ TurnedText turned_text(const Adjustment &adjustment) {
         case Control::NbLevel: return with_value(level("NB LEVEL", "NB", kTenStepsTicks), value);
         case Control::ProcInput: return with_value(level("PROC INPUT", "IN", kPercentTicks, Judge::Compression), value);
         case Control::ProcOutput: return with_value(level("PROC OUTPUT", "OUT", kPercentTicks, Judge::Alc), value);
-        case Control::Notch: return with_value(without_track("NOTCH", "NOTCH"), notch_hz(value), " Hz");
-        case Control::IfShift: return with_value(without_track("IF SHIFT", "SHIFT"), value, " Hz");
+        case Control::Notch: return place_in_filter(FilterControl::Notch, notch_hz(value));
+        case Control::IfShift: return place_in_filter(FilterControl::Shift, value);
         case Control::RitXitOffset:
             return with_offset({.label = "RIT/XIT OFFSET", .short_label = "OFFSET", .track = Track::Offset, .ticks = kOffsetTicks}, value);
         case Control::DataMode: return with_word(without_track("DATA", "DATA"), value != 0 ? "ON" : "OFF");

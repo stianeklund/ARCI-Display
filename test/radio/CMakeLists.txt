@@ -13,6 +13,14 @@ target_include_directories(unity PUBLIC ${UNITY_DIR})
 
 enable_testing()
 
+# The other units that a unit calls
+set(choices_NEEDS band_choice frequency_entry pick touch_policy transverter_offset)
+set(band_choice_NEEDS frequency_entry pick touch_policy transverter_offset)
+set(frequency_entry_NEEDS transverter_offset)
+set(filter_editor_NEEDS filter_commands filter_scale)
+set(turned_filter_NEEDS filter_scale)
+set(turned_text_NEEDS filter_scale)
+
 # One program for each test file: test_<unit>.cpp tests <unit>.cpp in main/radio
 file(GLOB TESTS CONFIGURE_DEPENDS test_*.cpp)
 foreach(test ${TESTS})
@@ -22,6 +30,9 @@ foreach(test ${TESTS})
   if(NOT EXISTS ${source})
     set(source "")
   endif()
+  foreach(needed ${${unit}_NEEDS})
+    list(APPEND source ${MAIN}/radio/${needed}.cpp)
+  endforeach()
   add_executable(${name} ${test} ${source})
   target_include_directories(${name} PRIVATE ${MAIN}/radio)
   target_link_libraries(${name} PRIVATE unity)

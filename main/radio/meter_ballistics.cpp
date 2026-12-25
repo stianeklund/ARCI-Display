@@ -78,7 +78,8 @@ void MeterBallistics::tick(uint32_t now_ms) {
             (!options_.peak_hold || peak_ == main_.dots()) && !high_swr_;
 }
 
-// A bar that would pass the limit waits, and is the first one in the next tick
+// A bar that would pass the limit waits, and is the first one in the next tick. One that is too long even for a whole
+// tick goes a part of its way
 void MeterBallistics::step_bars() {
     constexpr Speed kAtOnce = {256, 256};
     constexpr Speed kSignal = {128, 32};
@@ -100,8 +101,12 @@ void MeterBallistics::step_bars() {
         const auto &[bar, speed] = bars[index];
         Bar next = bar;
         next.step(speed);
-        const int distance = std::abs(next.dots() - bar.dots());
-        if (moved + distance <= kMostDotsInTick) {
+        int distance = std::abs(next.dots() - bar.dots());
+        if (moved == 0 && distance > most_dots_) {
+            distance = most_dots_;
+            next.level = bar.level + (next.level > bar.level ? distance : -distance) * 256;
+        }
+        if (moved + distance <= most_dots_) {
             bar = next;
             moved += distance;
         } else if (!waiting) {

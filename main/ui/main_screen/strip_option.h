@@ -10,24 +10,32 @@ struct StripOption {
     const char *note = "";        // Small, below the label
     bool chosen = false;
     bool transmits = false;       // Red frame, apart from the others, and it answers when the finger is lifted
+    bool available = true;        // False: grey. It still answers, so that the caller can say why
+    bool wide = false;            // Takes two columns
 };
 
 class StripCell : public Part {
 public:
+    struct Place {
+        Rect key;
+        Rect touch;
+        TextSize size;  // Of the label
+    };
+
     void create(lv_obj_t *strip, int number, Callback<int> on_touch);
-    void show(const StripOption &option, const Rect &key, TextSize size);  // Texts are copied
+    void show(const StripOption &option, const Place &place);  // Texts are copied, and cut when they are too long
 
 private:
     void draw(Painter &painter) const override;
 
     Callback<int> on_touch_;
     int number_ = 0;
-    Rect key_ = {};
-    TextSize size_ = TextSize::k26;
-    char label_[16] = "";
+    Place place_ = {{}, {}, TextSize::k26};
+    char label_[32] = "";
     char note_[16] = "";
     bool chosen_ = false;
     bool transmits_ = false;
+    bool available_ = true;
 };
 
 }  // namespace ui

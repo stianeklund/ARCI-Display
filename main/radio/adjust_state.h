@@ -63,6 +63,8 @@ public:
     void tick(uint32_t now_ms);
 
     std::optional<Adjustment> shown() const;
+    // Also while a gain is shown on top of it
+    std::optional<Control> open_in_arci() const { return console_ ? std::optional(console_->control) : std::nullopt; }
 
 private:
     struct Entry {

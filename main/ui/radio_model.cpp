@@ -153,8 +153,7 @@ void RadioModel::on_data_mode() { ask_for_mode(); }
 void RadioModel::on_transverter() { cat_request_transverter_display_refresh(); }
 
 void RadioModel::on_notch() {
-    const int notch = lv_subject_get_int(&radio_notch_subject);
-    if (notch == NOTCH_MANUAL_NORMAL || notch == NOTCH_MANUAL_WIDE) ask("BP;");
+    if (is_manual_notch(lv_subject_get_int(&radio_notch_subject))) ask("BP;");
 }
 
 void RadioModel::on_options() {

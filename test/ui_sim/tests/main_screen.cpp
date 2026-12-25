@@ -2,6 +2,7 @@
 // at points all over the screen, compared with the touch areas of the design.
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -36,6 +37,7 @@ const MainScreen::Actions kActions = {
     .open_bands = {[](void *) { pressed += "bands"; }, nullptr},
     .choose = {[](void *, int option) { pressed += "option " + std::to_string(option); }, nullptr},
     .close_strip = {[](void *) { pressed += "CLOSE"; }, nullptr},
+    .large_filter = {},
 };
 
 // The picture of a state on a screen that never showed anything else
@@ -87,6 +89,17 @@ void check_message(MainScreen &shown) {
     check(picture() == before, "Message", "is still there, or left something");
 }
 
+// The number of an option by its name in the design
+std::string option_named(const char *state, const char *name) {
+    const StripData strip = strip_state(without_large_meter(state));
+    for (int i = 0; i < StripData::kMaxOptions; i++) {
+        const char *label = strip.options[i].label;
+        if (label != nullptr && std::strcmp(label, name) == 0) return "option " + std::to_string(i);
+    }
+    const bool extra = strip.extra.label != nullptr && std::strcmp(strip.extra.label, name) == 0;
+    return extra ? "option " + std::to_string(StripData::kExtra) : "unknown option";
+}
+
 struct Hit {
     std::string action;
     float x, y, w, h;
@@ -101,7 +114,6 @@ std::vector<Hit> hits_of_design(const char *state) {
     std::ifstream in(file);
     std::vector<Hit> hits;
     bool started = false;
-    int options = 0;
     for (std::string line; std::getline(in, line);) {
         started |= line.find("\"hits\"") != std::string::npos;
         char name[40];
@@ -116,7 +128,7 @@ std::vector<Hit> hits_of_design(const char *state) {
         if (hit.y > 60 && hit.y < 300) hit.y += kHigher;  // Function words and frequency move with the panel
         if (hit.y == main_layout::kWordsTouchY) hit.action = "word " + std::to_string(column);
         if (hit.y == main_layout::kBottomTouchY) hit.action = "field " + std::to_string(column < 5 ? column : column - 2);
-        if (hit.y == main_layout::kBottomRowY + 3) hit.action = "option " + std::to_string(options++);
+        if (hit.y > main_layout::kBottomRowY) hit.action = option_named(state, name);
         if (hit.action == "frequency: bands") hit.action = "bands";
         // The filter and the gear have other places than in the design. They must not become smaller
         namespace half = top_layout::half;
@@ -136,6 +148,12 @@ std::vector<Hit> hits_of_design(const char *state) {
         using namespace main_layout;
         hits.push_back({"field " + std::to_string(int(BottomKey::Antenna)), column_x(4), kBottomTouchY, 2 * kColumnPitch,
                         kKeyNamesY - kBottomTouchY});
+    }
+    // Nor the notch in FM, which says why not
+    constexpr int kNotch = static_cast<int>(FunctionKey::Notch);
+    if (function_row_state(state)[FunctionKey::Notch].state == LampState::Blocked) {
+        using namespace main_layout;
+        hits.push_back({"word " + std::to_string(kNotch), column_x(kNotch) - 1, kWordsTouchY, kColumnPitch + 2, kWordsTouchHeight});
     }
     return hits;
 }
@@ -177,9 +195,11 @@ int main() {
         check_changes(shown, screen);
         check_message(shown);
         for (const char *state : {"SSB_receive", "SSB_transmit", "CW_with_RIT", "FT8_receive", "Everything_on", "Memory_channel",
-                                  "Refused_on_air", "Choose_tuner", "Choose_tuner_refused_when_locked", "Link_lost", "Radio_off",
-                                  "Large_SSB_receive", "Large_Turn_AF_gain", "Large_SSB_transmit", "Large_Link_lost",
-                                  "Large_Radio_off"}) {
+                                  "Refused_on_air", "Choose_tuner", "Choose_tuner_refused_when_locked", "Choose_mode", "Choose_mode_in_CW",
+                                  "Choose_mode_with_some_not_available", "Choose_AGC", "Choose_NR", "Choose_NB", "Choose_band",
+                                  "Choose_filter", "Type_a_frequency", "Link_lost", "Radio_off",
+                                  "Large_SSB_receive", "Large_Turn_AF_gain", "Large_SSB_transmit", "Large_Choose_tuner",
+                                  "Large_Link_lost", "Large_Radio_off"}) {
             check_touch(shown, state);
         }
         lv_screen_load(create_screen());

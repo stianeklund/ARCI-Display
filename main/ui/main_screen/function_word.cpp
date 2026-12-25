@@ -54,9 +54,9 @@ void FunctionWord::create(lv_obj_t *parent, FunctionKey key, Callback<FunctionKe
 void FunctionWord::show(const char *text, LampState state, bool touch) {
     char shown[sizeof text_] = "";
     fit_text(text, kWidth, TextSize::k20, shown, sizeof shown);  // Only copied: no word is that wide
-    touch = touch && state != LampState::Blocked;
-    lv_obj_set_clickable(obj(), touch);
-    const bool wants_triangle = touch && opens_strip(key_);
+    const bool blocked = state == LampState::Blocked, strip = opens_strip(key_);
+    lv_obj_set_clickable(obj(), touch && (strip || !blocked));
+    const bool wants_triangle = touch && strip && !blocked;
     const bool new_shape = std::strcmp(shown, text_) != 0 || wants_triangle != wants_triangle_;
     if (!new_shape && state == state_) return;
 

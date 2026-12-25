@@ -1,5 +1,7 @@
 #include "radio_text.h"
 
+#include "bands.h"
+
 namespace radio {
 namespace {
 
@@ -26,18 +28,6 @@ char *put_tenths(char *out, uint32_t tenths) {
     *out++ = '.';
     return put_number(out, tenths % 10, 1);
 }
-
-struct Band {
-    const char *name;
-    uint32_t low_hz, high_hz;
-};
-
-constexpr Band kBands[] = {
-    {"160 m", 1'800'000, 2'000'000},  {"80 m", 3'500'000, 3'800'000},   {"60 m", 5'250'000, 5'450'000},
-    {"40 m", 7'000'000, 7'200'000},   {"30 m", 10'100'000, 10'150'000}, {"20 m", 14'000'000, 14'350'000},
-    {"17 m", 18'068'000, 18'168'000}, {"15 m", 21'000'000, 21'450'000}, {"12 m", 24'890'000, 24'990'000},
-    {"10 m", 28'000'000, 29'700'000}, {"6 m", 50'000'000, 54'000'000},
-};
 
 }  // namespace
 
@@ -98,10 +88,8 @@ std::array<char, 9> clock_text(int64_t utc_seconds) {
 }
 
 const char *band_name(uint32_t hz) {
-    for (const Band &band : kBands) {
-        if (hz >= band.low_hz && hz <= band.high_hz) return band.name;
-    }
-    return "\xE2\x80\x93";  // U+2013
+    const int band = band_index(hz);
+    return band >= 0 ? kBands[band].name : "\xE2\x80\x93";  // U+2013
 }
 
 std::array<char, 12> split_offset_text(uint32_t receive_hz, uint32_t transmit_hz) {

@@ -42,9 +42,13 @@ public:
     // Who answers a question of a screen. Also None while everything is asked, or soon will be: then no question is needed
     Answers answers() const;
     const std::optional<radio::Adjustment> &turned_value() const { return turned_value_; }
+    std::optional<radio::Control> open_in_arci() const { return adjust_.open_in_arci(); }
 
     // The operator closes the value on the display. False when none was open
     bool close_turned_value();
+
+    // Something else on the screen moves too, so the meters get less of each picture
+    void set_screen_busy(bool busy) { meters_.set_busy(busy); }
 
 private:
     bool create_timers();

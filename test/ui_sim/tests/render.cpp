@@ -17,9 +17,17 @@ static bool is_same(const lv_area_t &a, const lv_area_t &b) {
 }
 
 // The part of every visible touch area that can be reached, not those behind an open strip or page
-static lv_obj_tree_walk_res_t find_touch(lv_obj_t *obj, void *) {
+static lv_obj_tree_walk_res_t find_touch(lv_obj_t *obj, void *main_screen) {
     using ui::kScale;
     if (lv_obj_is_hidden(obj)) return LV_OBJ_TREE_WALK_SKIP_CHILDREN;
+    const auto &filter = static_cast<const ui::MainScreen *>(main_screen)->large_filter();
+    if (obj == filter.obj()) {  // One object with a place for each handle
+        for (const auto &zone : filter.touch()) {
+            const float top = ui::main_layout::kBottomRowY + 3;
+            touch_areas.push_back({zone.left, top, zone.right - zone.left, ui::kHeight - top});
+        }
+        return LV_OBJ_TREE_WALK_NEXT;
+    }
     lv_area_t area;
     lv_obj_get_click_area(obj, &area);
     for (const lv_obj_t *parent = lv_obj_get_parent(obj); parent != nullptr; parent = lv_obj_get_parent(parent)) {
@@ -62,7 +70,7 @@ int main(int argc, char **argv) {
     lv_screen_load(screen);
     const double us = sim_refresh_us();
     sim_run(500);  // A strip that has just opened ignores touch
-    lv_obj_tree_walk(screen, find_touch, nullptr);
+    lv_obj_tree_walk(screen, find_touch, &main_screen);
     for (const ui::Rect &area : touch_areas) std::printf("touch %.2f %.2f %.2f %.2f\n", area.x, area.y, area.w, area.h);
     for (const sim_letter_t &letter : std::span(sim_letters, sim_letter_count)) {
         std::printf("letter %u %.2f %.2f\n", static_cast<unsigned>(letter.code),

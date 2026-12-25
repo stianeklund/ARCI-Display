@@ -2,8 +2,6 @@
 // The radio, ARCI, the antenna switch and the board are made up (made_up_device).
 #include "settings_view.h"
 
-#include <malloc.h>
-
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -11,6 +9,7 @@
 #include <string>
 #include <utility>
 
+#include "growth.h"
 #include "macro_library.h"
 #include "made_up_device.h"
 #include "main_screen/top_layout.h"
@@ -113,19 +112,6 @@ int object_count() {
     // Of all screens
     lv_obj_tree_walk(nullptr, [](lv_obj_t *, void *n) { ++*static_cast<int *>(n); return LV_OBJ_TREE_WALK_NEXT; }, &count);
     return count;
-}
-
-int timer_count() {
-    int count = 0;
-    for (lv_timer_t *timer = lv_timer_get_next(nullptr); timer != nullptr; timer = lv_timer_get_next(timer)) count++;
-    return count;
-}
-
-size_t heap_used() {
-    size_t used = 0;
-    _HEAPINFO entry = {};
-    while (_heapwalk(&entry) == _HEAPOK) used += entry._useflag == _USEDENTRY ? entry._size : 0;
-    return used;
 }
 
 // ---- Tests

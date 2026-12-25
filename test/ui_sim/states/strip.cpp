@@ -1,5 +1,6 @@
 #include <cstring>
 
+#include "main_screen/strip_choices.h"
 #include "states.h"
 
 namespace {
@@ -11,9 +12,69 @@ ui::StripData tuner(bool in) {
                          {.label = "TUNE", .note = "transmits", .transmits = true}}}};
 }
 
+constexpr int kUsb = 1, kCw = 2, kCwReverse = 3, kFsk = 4, kFskReverse = 5;
+
+ui::StripData some_not_available() {
+    ui::StripData data = ui::mode_strip(kUsb, false);
+    for (const int option : {kCwReverse, kFsk, kFskReverse}) data.options[option].available = false;
+    return data;
+}
+
+// Only offered when there is no large filter
+ui::StripData filter() {
+    return {.name = "FILTER", .options = {{{.label = "A", .note = "wide", .chosen = true}, {.label = "B", .note = "narrow"}}}};
+}
+
+ui::StripData longest_names() {
+    return {.name = "ANTENNA",
+            .options = {{{.label = "Triband"},
+                         {.label = "Inverted V", .chosen = true},
+                         {.label = "Fan Dipole"},
+                         {.label = "Vertical"},
+                         {.label = "DXC"},
+                         {.label = "Inverted L"},
+                         {.label = "Long wire to the north"},
+                         {.label = "Kortb\u00f8lge \u00d8stfold"}}}};
+}
+
+ui::StripData band(const char *metres) {
+    ui::StripData data = ui::band_strip(-1);
+    for (ui::StripOption &option : data.options) option.chosen = option.label != nullptr && std::strcmp(option.label, metres) == 0;
+    return data;
+}
+
+struct State {
+    const char *name;
+    ui::StripData data;
+};
+
 }  // namespace
 
 ui::StripData strip_state(const char *state) {
+    static const State kStates[] = {
+        {"Choose_mode", ui::mode_strip(kUsb, false)},
+        {"Choose_mode_refused_when_locked", ui::mode_strip(kUsb, false)},
+        {"Choose_mode_with_DATA_on", ui::mode_strip(kUsb, true)},
+        {"Choose_mode_in_CW", ui::mode_strip(kCw, {})},
+        {"Choose_mode_with_some_not_available", some_not_available()},
+        {"Choose_AGC", ui::agc_strip(0)},
+        {"Choose_AGC_on_transmit", ui::agc_strip(0)},
+        {"Choose_NR", ui::noise_reduction_strip(1)},
+        {"Choose_NR_off", ui::noise_reduction_strip(0)},
+        {"Choose_NB", ui::noise_blanker_strip(1)},
+        {"Choose_filter", filter()},
+        {"Choose_longest_names", longest_names()},
+        {"Choose_band", band("20")},
+        {"Choose_band_refused_on_air", band("20")},
+    };
+    for (const State &one : kStates) {
+        if (std::strcmp(one.name, state) == 0) return one.data;
+    }
+    if (std::strncmp(state, "Choose_band_", 12) == 0) return band(state + 12);  // Each band by its name
+    if (std::strncmp(state, "Type_a_frequency", 16) == 0) return ui::frequency_strip();
+    // The large filter lies in the frame of the strip
+    if (large_filter_state(state).form == ui::LargeFilterData::Form::Filter) return {.name = "FILTER"};
+    if (large_filter_state(state).form == ui::LargeFilterData::Form::Notch) return {.name = "NOTCH"};
     if (std::strncmp(state, "Choose_tuner", 12) == 0) return tuner(std::strcmp(state, "Choose_tuner_out") != 0);
     return {};
 }

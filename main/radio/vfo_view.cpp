@@ -52,24 +52,14 @@ void VfoView::memory_answer(int channel, std::string_view name) {
     update();
 }
 
-uint32_t VfoView::frequency(Vfo vfo) const {
-    switch (vfo) {
-        case Vfo::A: return state_.a_hz;
-        case Vfo::B: return state_.b_hz;
-        case Vfo::Memory: return state_.memory_hz;
-    }
-    return 0;
-}
-
 void VfoView::update() {
-    const bool transmit_side = state_.split && (transmitting_ || state_.tf_set);
-    const Vfo main = transmit_side ? state_.transmit : state_.receive;
+    const Vfo main = state_.split && transmitting_ ? state_.transmit : state_.in_use();
     const Vfo second = other(main);
     const bool on_memory = main == Vfo::Memory;
 
     // While a frequency is not known the last one stays, instead of a flash of zeros
-    if (const uint32_t hz = frequency(main); hz != 0) shown_.main_hz = hz;
-    if (const uint32_t hz = frequency(second); hz != 0 && !on_memory) shown_.second_hz = hz;
+    if (const uint32_t hz = state_.hz(main); hz != 0) shown_.main_hz = hz;
+    if (const uint32_t hz = state_.hz(second); hz != 0 && !on_memory) shown_.second_hz = hz;
     shown_.main_vfo = letter(main);
     shown_.second_vfo = letter(second);
     shown_.split = state_.split;

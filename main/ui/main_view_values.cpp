@@ -3,6 +3,7 @@
 #include "lvgl.h"
 #include "radio/radio_subjects.h"
 #include "radio_model.h"
+#include "settings_boot.h"
 
 namespace {
 struct Place {
@@ -24,6 +25,28 @@ constexpr Place kPlaces[] = {
     {&radio::RadioValues::filter, &radio_filter_subject},
     {&radio::RadioValues::tuner, &radio_at_status_subject},
 };
+
+template <typename T>
+const T &data_of(lv_subject_t &subject) {
+    return *static_cast<const T *>(lv_subject_get_pointer(&subject));
+}
+
+int value_of(lv_subject_t &subject) { return lv_subject_get_int(&subject); }
+// Of the subjects that are 0 until the radio has told the value
+int known(lv_subject_t &subject) { return value_of(subject) > 0 ? value_of(subject) : -1; }
+
+radio::TransverterOffset offset_in_use() {
+    const auto &menu = data_of<transverter_ex056_data_t>(radio_transverter_ex056_subject);
+    const auto &xo = data_of<transverter_xo_data_t>(radio_transverter_xo_subject);
+    radio::TransverterReport report = {.arci_adds = value_of(radio_transverter_enabled_subject) > 0,
+                                       .display_adds = settings_in_use().xvtr_offset_mix_enabled};
+    if (menu.valid) report.menu_on = menu.enabled;
+    if (xo.valid) {
+        report.xo_hz = xo.offset_frequency;
+        report.xo_minus = !xo.direction_plus;
+    }
+    return radio::transverter_offset(report);
+}
 }  // namespace
 
 radio::TouchState touch_state(std::optional<bool> split) {
@@ -33,9 +56,9 @@ radio::TouchState touch_state(std::optional<bool> split) {
         .link = model.link() == radio::LinkMonitor::State::Connected,
         .transmitting = model.transmit().transmitting(),
         .tuning = model.transmit().tuner_active(),
-        .locked = lv_subject_get_int(&radio_lock_subject) > 0,
-        .cat_mode = lv_subject_get_int(&radio_mode_subject),
-        .receive = static_cast<const radio::VfoState *>(lv_subject_get_pointer(&radio_vfo_consolidated_subject))->receive,
+        .locked = value_of(radio_lock_subject) > 0,
+        .cat_mode = value_of(radio_mode_subject),
+        .receive = data_of<radio::VfoState>(radio_vfo_consolidated_subject).receive,
         .carrier_open = turned && turned->control == radio::Control::CwCarrier,
     };
     for (const Place &place : kPlaces) state.values.*place.value = lv_subject_get_int(place.subject);
@@ -43,12 +66,40 @@ radio::TouchState touch_state(std::optional<bool> split) {
     return state;
 }
 
+radio::ChoiceState choice_state(std::optional<bool> split) {
+    return {.touch = touch_state(split),
+            .vfo = data_of<radio::VfoState>(radio_vfo_consolidated_subject),
+            .agc = value_of(radio_agc_subject),
+            .offset = offset_in_use()};
+}
+
+radio::FilterReadings filter_readings() {
+    return {.cat_mode = value_of(radio_mode_subject),
+            .data = value_of(radio_data_mode_subject) > 0,
+            .width_shift = value_of(radio_ssb_filter_mode_subject) == 1,
+            .data_width_shift = value_of(radio_ssb_data_filter_mode_subject) == 1,
+            .filter = known(radio_filter_subject),
+            .sh = value_of(radio_sh_filter_subject),
+            .sl = value_of(radio_sl_filter_subject),
+            .fw_hz = known(radio_cw_bandwidth_subject),
+            .pitch_hz = value_of(radio_cw_pitch_hz_subject),
+            .shift_hz = known(radio_cw_shift_hz_subject),
+            .notch = value_of(radio_notch_subject),
+            .notch_position = value_of(radio_notch_freq_subject)};
+}
+
 void show_at_once(const radio::RadioValues &values) {
     for (const Place &place : kPlaces) lv_subject_set_int(place.subject, values.*place.value);
 }
 
+void show_at_once(const radio::Pick &pick) {
+    show_at_once(pick.values);
+    lv_subject_set_int(&radio_agc_subject, pick.agc);
+    lv_subject_set_int(&radio_mode_subject, pick.cat_mode);
+}
+
 void take_values_of_if() {
-    const auto &data = *static_cast<const kenwood_if_data_t *>(lv_subject_get_pointer(&radio_if_data_subject));
+    const auto &data = data_of<kenwood_if_data_t>(radio_if_data_subject);
     if (data.mode <= 0) return;  // No IF yet, or a damaged one
     lv_subject_set_int(&radio_mode_subject, data.mode);
     lv_subject_set_int(&radio_rit_status_subject, data.rit_on);

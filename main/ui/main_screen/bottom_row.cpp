@@ -40,6 +40,10 @@ void BottomRow::show(const BottomRowValues &values) {
     band_.show(values.band, opens);
     opens.triangle = link;
     if (transmit) opens.value_color = color::kIdle;
+    if (!values.agc_available) {
+        opens.name_color = opens.value_color = color::kOff;
+        opens.triangle = false;
+    }
     agc_.show(values.agc, opens);
 
     // Looks as if it only shows, as in the design. Until the antenna strip exists a touch changes ANT 1 and 2

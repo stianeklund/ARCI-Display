@@ -5,20 +5,18 @@
 #include <optional>
 
 #include "main_screen/main_screen.h"
-#include "radio/touch_policy.h"
+#include "main_view_filter.h"
 
 ui::RadioState radio_state();
 
-// strip_open: with a choice in show_strip()
-void show_top(ui::MainScreen &screen, bool strip_open);
+// strip_open: with a choice in the strip
+void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_open);
 // split: as it was set by touch, until the radio reports it. Empty when it is not known
-void show_field(ui::MainScreen &screen, std::optional<bool> split, bool strip_open);
+// typed: a frequency that is being typed. Null: none
+void show_field(ui::MainScreen &screen, std::optional<bool> split, const char *typed, bool strip_open);
 void show_functions(ui::MainScreen &screen, bool strip_open);
 void show_bottom(ui::MainScreen &screen, std::optional<bool> split);
 void show_key_names(ui::MainScreen &screen);
-// choice: the key it belongs to, or nothing to close it
-void show_strip(ui::MainScreen &screen, std::optional<radio::Touch> choice);
-radio::Touch touch_of_option(int option);  // Of the strip, from the left
 
 // Whether the antenna server chooses the antenna, and whether it is connected. Nobody tells when these change
 struct AntennaSwitch {

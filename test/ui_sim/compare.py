@@ -30,6 +30,7 @@ PALETTE = (0x000000, 0x111317, 0x23272E, 0x2E333A, 0x363B43, 0x1A86E8, 0xD46AD0,
            0x969CA5, 0x5F656E)
 SIZES = {"800x480": 1.0, "1280x720": 1.5}
 EDGE_LIMIT = 48         # of 255: smooth edges may differ this much. Everywhere else the colour must be the same
+STRAY = 8               # of 255: one step of a 16-bit colour. One pixel at the tip of a smooth edge may be that much off
 INK = 48                # of 255: more than this away from the background is ink
 SIDE_LIMIT = 1.5        # logical units a word may start or end away from the design,
 SIDE_SHARE = 0.015      # or this part of its width: over a long word the parts of a pixel add up
@@ -42,9 +43,12 @@ OWN_LAYOUT_HEIGHT = 368  # Above this the main screen has its own layout
 # Beside one large meter the filter keeps its title, width and touch area while a place in it is turned
 FILTER_STAYS = {"Large_Set_notch", "Large_Turn_low_cut"}
 FILTER_TEXTS, FILTER_TOUCH = ["FILTER A", "2.6k"], {"name": "filter", "x": 408, "y": 0, "w": 193, "h": 96}
-OWN_LAYOUT_ONLY = {"Turn_notch"}  # The large filter that the design has below does not exist yet
 # Until the antenna strip exists a touch on ANT changes ANT 1 and 2. The design only shows the antenna
 OWN_TOUCH = {"800x480": (346.0, 366.0, 166.0, 76.0), "1280x720": (369.3, 366.0, 178.7, 76.0)}
+# AUTO is not available in CW, but a touch on it says why
+STILL_ANSWERS = {("800x480", "Set_notch_in_CW"): (87.0, 371.0, 74.0, 55.0), ("1280x720", "Set_notch_in_CW"): (87.3, 371.3, 74.0, 54.0)}
+# What FM does not have is dim but says why, as plan.md has it. The design has an AGC in FM, and a NOTCH without touch
+REFUSED_IN_FM = {"FM_receive", "Memory_channel"}
 TYPED_IN = ("NAME", "CAT COMMANDS")     # Touch areas of the fields with a cursor. It stands after a word
 CURSOR_Y, CURSOR_H = 29, 26
 
@@ -134,7 +138,7 @@ def mask_cursor(hits, words, ours, design, scale):
 def check_touch(hits, printed, only, own):
     inside = lambda a: not only or any(x <= a[0] + a[2] / 2 < x + w and y <= a[1] + a[3] / 2 < y + h for x, y, w, h in only)
     found = [tuple(map(float, line.split()[1:5])) for line in printed.splitlines() if line.startswith("touch ")]
-    found = [f for f in found if any(abs(p - q) > 0.1 for p, q in zip(f, own))]
+    found = [f for f in found if all(any(abs(p - q) > 0.1 for p, q in zip(f, area)) for area in own)]
     problems = []
     for hit in hits:
         area = (hit["x"], hit["y"], hit["w"], hit["h"])
@@ -237,11 +241,15 @@ def check(render, size, state, only, out, approving):
         for x, y, w, h in only:
             counts[round(y * scale):round((y + h) * scale), round(x * scale):round((x + w) * scale)] = True
     main_screen = is_main_screen(state)
+    own_hits = [FILTER_TOUCH] if state in FILTER_STAYS else []
     if main_screen:
         design = with_our_unlit(design)
         counts[:round(OWN_LAYOUT_HEIGHT * scale)] = False
-        if state in OWN_LAYOUT_ONLY:
-            counts[:] = False
+    if state in REFUSED_IN_FM:
+        agc = next(h for h in log["hits"] if h["name"] == "AGC")
+        counts[:, round(agc["x"] * scale):round((agc["x"] + agc["w"]) * scale)] = False
+        usual = json.loads((reference / "SSB_receive.json").read_text(encoding="utf8"))
+        own_hits += [h for h in usual["hits"] if h["name"] == "NOTCH"]
     letters = [tuple(map(float, line.split()[1:])) for line in run.stdout.splitlines() if line.startswith("letter ")]
     problems, words = [], np.zeros(ours.shape[:2], bool)
     for text in texts:
@@ -272,20 +280,20 @@ def check(render, size, state, only, out, approving):
         share = (np.abs(theirs - mine).max(axis=2) > 96).sum() / max(1, (ink_a | ink_b).sum())
         if share > SHARE_LIMIT:
             problems.append(f"{where}: {share:.0%} of the ink differs, wrong weight?")
+    own = [OWN_TOUCH[size], STILL_ANSWERS.get((size, state), OWN_TOUCH[size])]
     if not main_screen:
-        problems += check_touch(log["hits"], run.stdout, only, OWN_TOUCH[size])
+        problems += check_touch(log["hits"], run.stdout, only, own)
     else:
-        if state not in OWN_LAYOUT_ONLY:
-            below = [(0, OWN_LAYOUT_HEIGHT - 10, 1000, 200)]
-            problems += check_touch(log["hits"], run.stdout, only or below, OWN_TOUCH[size])
-            problems += check_own_touch(log["hits"] + ([FILTER_TOUCH] if state in FILTER_STAYS else []), run.stdout)
+        below = [(0, OWN_LAYOUT_HEIGHT - 10, 1000, 200)]
+        problems += check_touch(log["hits"], run.stdout, only or below, own)
+        problems += check_own_touch(log["hits"] + own_hits, run.stdout)
         problems += check_texts(state, texts, letters)
         problems += check_approved(size, state, ours, run.stdout, out)
     mask_cursor(log["hits"], words, ours, design, scale)
     difference = np.abs(ours - design).max(axis=2)
     different = difference > np.where(plain(design) & ~words, 0, EDGE_LIMIT)
     wrong = different & ~words & counts
-    if wrong.any():
+    if wrong.sum() > 1 or difference[wrong].max(initial=0) > STRAY:
         ys, xs = np.where(wrong)
         cells = {}
         for x, y in zip(xs, ys):
