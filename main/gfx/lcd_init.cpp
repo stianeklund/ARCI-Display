@@ -286,6 +286,12 @@ esp_err_t lcd_init(esp_lcd_panel_handle_t *panel_handle)
         return ret;
     }
 
+    ret = esp_lcd_dpi_panel_enable_dma2d(*panel_handle);
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to enable DMA2D copy to the frame buffer: %s", esp_err_to_name(ret));
+        return ret;
+    }
+
     // Backlight is at full brightness from HX8394 init; lcd_backlight_i2c_init()
     // will take over control after touch_init() provides the I2C bus
     ESP_LOGI(TAG, "DSI LCD initialized: %dx%d (native), landscape %dx%d",
