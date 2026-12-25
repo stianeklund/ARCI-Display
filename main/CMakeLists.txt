@@ -103,13 +103,6 @@ if(CONFIG_IDF_TARGET_ESP32P4)
     )
 endif()
 
-# Add test sources and their include directory.
-# The TEST_MODE definition is set in the root CMakeLists.txt.
-# These paths point to the 'test' directory at the project root.
-#list(APPEND SOURCES
-#    "${CMAKE_PROJECT_DIR}/test/test_cat_parser.c"
-#    "${CMAKE_PROJECT_DIR}/test/test_runner.c"
-#)
 # Add the project's 'test' directory to the include paths for the main component
 # when compiling its sources (including the test sources).
 list(APPEND INCLUDE_DIRS

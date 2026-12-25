@@ -13,6 +13,7 @@
 #include "lvgl_init.h"
 #include "esp_log.h"
 #include "esp_lcd_panel_ops.h"
+#include "esp_memory_utils.h"
 #include "esp_lvgl_port.h"
 #include "lvgl.h"
 #include "lcd_config.h"
@@ -27,6 +28,13 @@ static const char *TAG = "LVGL_INIT";
 
 static lv_display_t *s_disp = NULL;
 static lv_indev_t *s_touch_indev = NULL;
+
+static void log_draw_buffer(void)
+{
+    const lv_draw_buf_t *buffer = lv_display_get_buf_active(s_disp);
+    ESP_LOGI(TAG, "Draw buffer: %u bytes in %s", (unsigned)buffer->data_size,
+             esp_ptr_internal(buffer->data) ? "internal RAM" : "PSRAM");
+}
 
 esp_err_t lvgl_init(esp_lcd_panel_handle_t panel_handle, esp_lcd_touch_handle_t tp)
 {
@@ -51,7 +59,7 @@ esp_err_t lvgl_init(esp_lcd_panel_handle_t panel_handle, esp_lcd_touch_handle_t 
         .io_handle = NULL,  // Not needed for RGB panels
         .panel_handle = panel_handle,
         .control_handle = NULL,
-        .buffer_size = H_RES * 20,  // 20 lines in internal SRAM (~32KB)
+        .buffer_size = H_RES * 20,  // 32 KB, plus the same again for rotation
         .double_buffer = false,
         .trans_size = 0,
         .hres = H_RES,
@@ -64,9 +72,10 @@ esp_err_t lvgl_init(esp_lcd_panel_handle_t panel_handle, esp_lcd_touch_handle_t 
         },
         .color_format = LV_COLOR_FORMAT_RGB565,
         .flags = {
+            // With neither of these set, both buffers end up in PSRAM: ESP-IDF looks there first
             .buff_dma = false,
             .buff_spiram = false,
-            .sw_rotate = true,    // SW rotation: internal SRAM -> PSRAM framebuffer
+            .sw_rotate = true,
             .swap_bytes = false,
             .full_refresh = false,
             .direct_mode = false,
@@ -90,8 +99,9 @@ esp_err_t lvgl_init(esp_lcd_panel_handle_t panel_handle, esp_lcd_touch_handle_t 
     // Apply 180 degree rotation using LVGL 9 native API
     if (lvgl_port_lock(1000)) {
         lv_display_set_rotation(s_disp, LV_DISPLAY_ROTATION_180);
+        log_draw_buffer();
         lvgl_port_unlock();
-        ESP_LOGI(TAG, "Display rotation set to 180 degrees (draw buffer in internal SRAM)");
+        ESP_LOGI(TAG, "Display rotation set to 180 degrees");
     } else {
         ESP_LOGE(TAG, "Failed to acquire LVGL lock for rotation");
     }
@@ -145,6 +155,7 @@ esp_err_t lvgl_init(esp_lcd_panel_handle_t panel_handle, esp_lcd_touch_handle_t 
     // Rotate 270 degrees (-90) for landscape (720x1280 -> 1280x720)
     if (lvgl_port_lock(1000)) {
         lv_display_set_rotation(s_disp, LV_DISPLAY_ROTATION_270);
+        log_draw_buffer();
         lvgl_port_unlock();
         ESP_LOGI(TAG, "Display rotation set to 270 degrees (landscape %dx%d)", H_RES, V_RES);
     } else {
