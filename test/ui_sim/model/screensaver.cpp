@@ -5,6 +5,7 @@
 #include <string>
 #include <utility>
 
+#include "esp_lvgl_port.h"
 #include "gfx/lcd_init.h"
 #include "radio/radio_subjects.h"
 #include "sim.h"
@@ -139,7 +140,9 @@ int main() {
     sim_init(80, 48, 80 * 20, false);
     check(radio_subjects_init() == ESP_OK, "the subjects");
     lv_obj_add_event_cb(lv_screen_active(), [](lv_event_t *) { s_keys++; }, LV_EVENT_PRESSED, nullptr);
-    check(screensaver_init() == ESP_OK, "the start");
+    g_drawing = true;
+    check(screensaver_init() == ESP_OK, "the start, while the first screen is drawn");
+    g_drawing = false;
 
     test_touch_wakes_without_a_key();
     test_console_wakes();
