@@ -1,0 +1,41 @@
+# Draws the real screens of the firmware on the PC and compares them with the design. See README.md.
+cmake_minimum_required(VERSION 3.20)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "")
+endif()
+project(ui_sim C CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_C_FLAGS_RELEASE "-O2")
+set(CMAKE_CXX_FLAGS_RELEASE "-O2")
+
+set(UI ${CMAKE_SOURCE_DIR}/../../main/ui)
+set(LVGL_DIR ${CMAKE_SOURCE_DIR}/../../managed_components/lvgl__lvgl CACHE PATH "LVGL source, the version in dependencies.lock")
+
+file(GLOB_RECURSE LVGL_SOURCES ${LVGL_DIR}/src/*.c)
+add_library(lvgl STATIC ${LVGL_SOURCES})
+target_include_directories(lvgl PUBLIC ${LVGL_DIR} ${LVGL_DIR}/include ${LVGL_DIR}/src ${CMAKE_SOURCE_DIR}/config)
+target_compile_definitions(lvgl PUBLIC LV_CONF_SKIP LV_CONF_KCONFIG_EXTERNAL_INCLUDE="sdkconfig.h" _CRT_SECURE_NO_WARNINGS)
+target_compile_options(lvgl PRIVATE -w)
+
+file(GLOB_RECURSE UI_SOURCES CONFIGURE_DEPENDS
+  ${UI}/theme/*.cpp ${UI}/widgets/*.cpp ${UI}/main_screen/*.cpp ${UI}/settings/*.cpp)
+file(GLOB STATES CONFIGURE_DEPENDS states/*.cpp)
+file(GLOB TESTS CONFIGURE_DEPENDS tests/*.cpp)
+
+# The screen size is fixed when the UI is compiled, so there is one set of programs for each board
+foreach(size 800x480 1280x720)
+  file(GLOB FONTS ${UI}/theme/fonts/${size}/*.c)
+  add_library(ui_${size} STATIC ${UI_SOURCES} ${STATES} sim/sim.c ${FONTS})
+  target_include_directories(ui_${size} PUBLIC ${UI} sim states)
+  target_link_libraries(ui_${size} PUBLIC lvgl)
+  if(size STREQUAL 1280x720)
+    target_compile_definitions(ui_${size} PUBLIC CONFIG_IDF_TARGET_ESP32P4=1)
+  endif()
+  target_compile_options(ui_${size} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti -Wall -Wextra -Werror>)
+  foreach(test ${TESTS})
+    get_filename_component(name ${test} NAME_WE)
+    add_executable(${name}_${size} ${test})
+    target_link_libraries(${name}_${size} PRIVATE ui_${size})
+    target_compile_options(${name}_${size} PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra)
+  endforeach()
+endforeach()
