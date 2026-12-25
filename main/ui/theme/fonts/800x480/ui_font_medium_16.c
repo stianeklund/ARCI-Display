@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Size: 16 px
  * Bpp: 4
- * Opts: --size 16 --bpp 4 --font prep/RRD-RobotoCondensed-Medium.ttf -r 0x20-0x7E,0xB0,0x2013,0x2014,0x2026,0x2212,0x221E --format lvgl --no-compress --force-fast-kern-format --lv-include lvgl.h -o final/ui_font_medium_16.c
+ * Opts: --size 16 --bpp 4 --font assets/fonts/RobotoCondensed-Medium.ttf --force-fast-kern-format -r 0x20-0x7E,0xB0,0x2013,0x2014,0x2026,0x2212,0x221E --format lvgl --no-compress --lv-include lvgl.h -o main/ui/theme/fonts/800x480/ui_font_medium_16.c
  ******************************************************************************/
 
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE

@@ -46,3 +46,6 @@ nul
 *~
 *.swp
 *.un~
+
+# Licence not known, see tools/make_ui_fonts.py
+/assets/fonts/bdp_fox.ttf
