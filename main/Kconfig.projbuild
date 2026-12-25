@@ -102,6 +102,15 @@ menu "Remote Radio Display"
                 bool "UART2"
         endchoice
 
+        config CAT_SHARES_LOG_PORT
+            bool "Send the log over the CAT port"
+            depends on CAT_UART_PORT_UART0
+            default n
+            help
+                For tests on a board where CAT is not wired and the USB port is the only
+                serial line. tools/usb_cat_link.py separates log and CAT on the PC.
+                Leave this off when a radio or ARCI is connected directly.
+
         config CAT_UART_BAUD
             int "Baud Rate"
             default 57600

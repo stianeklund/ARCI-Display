@@ -1,12 +1,14 @@
 #include "uart.h"
 #include "sdkconfig.h"  // For CONFIG_CAT_UART_* defines
 #include "driver/uart.h"
+#include "esp_check.h"
 #include "esp_log.h"
 #include "esp_task_wdt.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "cat_parser.h"
 #include "gps_client.h"
+#include "log_over_cat.h"
 #include "lvgl.h"
 #include "task_handles.h" // For task handle getter declarations
 #include "memory_monitor.h" // For hardware health monitoring
@@ -166,6 +168,10 @@ esp_err_t init_uart() {
         }
         return ESP_FAIL;
     }
+
+#if CONFIG_CAT_SHARES_LOG_PORT
+    ESP_RETURN_ON_ERROR(log_over_cat_start(s_uart_port), TAG, "Failed to share the port with the log");
+#endif
 
     ESP_LOGI(TAG, "UART initialized successfully");
     return ESP_OK;
