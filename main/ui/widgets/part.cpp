@@ -69,10 +69,9 @@ void Part::on_event(lv_event_t *event) {
         part.draw(painter);
     } else if (code == LV_EVENT_DELETE) {
         part.obj_ = nullptr;
-    } else if ((code == LV_EVENT_PRESSED && part.trigger_ != Trigger::Release) ||
-               (code == LV_EVENT_CLICKED && part.trigger_ == Trigger::Release) ||
-               (code == LV_EVENT_LONG_PRESSED_REPEAT && part.trigger_ == Trigger::Repeat)) {
-        if (part.action_.run != nullptr) part.action_.run(part.action_.context);
+    } else if ((code == LV_EVENT_PRESSED && part.trigger_ == Trigger::Press) ||
+               (code == LV_EVENT_CLICKED && part.trigger_ == Trigger::Release)) {
+        part.action_();
     }
 }
 
