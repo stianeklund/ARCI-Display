@@ -21,6 +21,7 @@ typedef struct {
 esp_err_t init_uart(void);
 void read_uart(void *pvParameters);
 void cat_parser_task(void *pvParameters);
+// Never waits. ESP_FAIL when the queue is full: the message is not sent, and counted
 esp_err_t uart_write_message(const char *message);
 void uart_tx_task(void *pvParameters);
 

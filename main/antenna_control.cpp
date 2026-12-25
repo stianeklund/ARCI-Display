@@ -1,5 +1,4 @@
 #include "antenna_control.h"
-#include "websocket_client.h"
 #include "esp_log.h"
 #include "lvgl.h"
 #include "radio/radio_subjects.h"
@@ -72,16 +71,6 @@ esp_err_t antenna_set_name(uint8_t antenna_id, const char *name)
     g_antenna_state.antennas[index].name[ANTENNA_NAME_MAX_LENGTH - 1] = '\0';
 
     ESP_LOGI(TAG, "Antenna %d renamed to: %s", antenna_id, name);
-    return ESP_OK;
-}
-
-esp_err_t antenna_get_system_state(antenna_system_state_t *state)
-{
-    if (!g_initialized || !state) {
-        return ESP_ERR_INVALID_STATE;
-    }
-
-    *state = g_antenna_state;
     return ESP_OK;
 }
 

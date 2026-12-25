@@ -29,12 +29,15 @@ struct RowSpec {
     void (*format)(int value, char *out, size_t size) = nullptr;    // Step and Slide
 };
 
+// The value of a row before the radio has told it
+inline constexpr int kNotKnown = -1;
+
 // Why something cannot be changed now
 enum class Reason : uint8_t { None, Locked, OnAir, LinkLost, RadioOff };
 
 // What a row shows now. Texts are constants: only their addresses are kept and compared
 struct RowValue {
-    int value = 0;               // Number of the chosen option, or the level
+    int value = 0;               // Number of the chosen option, or the level. Or kNotKnown
     const char *text = "";       // Info
     const char *note = nullptr;  // Instead of the one in the table
     Reason reason = Reason::None;

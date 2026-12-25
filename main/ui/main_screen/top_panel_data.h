@@ -1,0 +1,26 @@
+// Everything the top panel shows, however its meters are arranged.
+#pragma once
+
+#include "main_screen/filter_box.h"
+#include "main_screen/gain_pair.h"
+#include "main_screen/meter_block.h"
+#include "main_screen/meters_at_top.h"
+#include "main_screen/radio_state.h"
+#include "main_screen/turned_value.h"
+
+namespace ui {
+
+struct TopPanelData {
+    RadioState radio = RadioState::Off;
+    MetersAtTop meters_at_top = MetersAtTop::Three;
+    bool processor = false;  // Adds the COMP meter on transmit
+    MeterBlock::Values meters;
+    const char *clock = "";
+    FilterBox::Values filter;  // graph.dimmed is decided here
+    GainPair::Values gains;
+    const TurnedValue *turned = nullptr;  // The value for the hand, unless the large filter shows it
+    bool large_filter_open = false;
+    bool strip_open = false;  // A choice is open below: the panel does not react to touch
+};
+
+}  // namespace ui

@@ -6,8 +6,8 @@
 #include "main_view.h"
 #include "memory_monitor.h"
 #include "radio_model.h"
-#include "screens/ui_Screen2.h"
 #include "settings_boot.h"
+#include "settings_view.h"
 
 namespace {
 constexpr char kTag[] = "UI_INIT";
@@ -23,9 +23,6 @@ void ui_init(void)
         return;
     }
 
-    lv_display_t *display = lv_display_get_default();
-    lv_display_set_theme(display, lv_theme_default_init(display, lv_palette_main(LV_PALETTE_BLUE),
-                                                        lv_palette_main(LV_PALETTE_RED), true, LV_FONT_DEFAULT));
     settings_boot();
     ESP_ERROR_CHECK(macro_library_init());
     if (const esp_err_t error = radio_model().start(); error != ESP_OK) {
@@ -35,9 +32,6 @@ void ui_init(void)
     log_heap_status("Before main screen");
     s_main_screen = main_view_create();
     log_heap_status("After main screen");
-    // Created now, because it takes too long for a touch, and it asks the radio for its CW menu
-    ui_Screen2_screen_init();
-    log_heap_status("After settings screen");
     ui_show_main();
 
     lvgl_port_unlock();
@@ -50,5 +44,5 @@ void ui_show_main(void)
 
 void ui_show_settings(void)
 {
-    lv_screen_load(ui_Screen2);
+    settings_view_open();
 }

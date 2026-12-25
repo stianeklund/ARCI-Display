@@ -1,4 +1,4 @@
-// The test has one task
+// Everything runs in one task here, so there is nothing to lock
 #pragma once
 
 #include <cstdint>

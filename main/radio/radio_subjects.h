@@ -138,7 +138,9 @@ extern lv_subject_t radio_ssb_data_filter_mode_subject;
 // CW Menu Subjects
 // ============================================================================
 
-/** CW sidetone volume (0=OFF, 1-9) */
+// These seven follow the menu of the radio. -1 until it has answered
+
+/** CW sidetone volume (0=OFF, 1-20) */
 extern lv_subject_t radio_cw_sidetone_volume_subject;
 
 /** CW TX pitch / sidetone frequency (Hz) */
@@ -204,14 +206,17 @@ extern lv_subject_t radio_backlight_subject;
 /** Filter graph style (0=outlined and tinted, 1=solid) */
 extern lv_subject_t radio_solid_filter_graph_subject;
 
-/** XVTR Offset Mix toggle (0=OFF, 1=ON) */
-extern lv_subject_t radio_xvtr_offset_mix_subject;
+/** What the left half of the top panel shows (ui::MetersAtTop) */
+extern lv_subject_t radio_meters_at_top_subject;
 
-/** Transverter enabled (UIXD) toggle (0=OFF, 1=ON) */
+/** Transverter enabled (UIXD) toggle (0=OFF, 1=ON, -1 until ARCI has told it) */
 extern lv_subject_t radio_transverter_enabled_subject;
 
 /** Auto IF filter B on split+CW (UIFF) toggle (0=OFF, 1=ON) */
 extern lv_subject_t radio_auto_filter_b_split_cw_subject;
+
+/** Updates from ARCI (UIDE) (0=OFF: ARCI only answers UIDE;, 1=ON, -1 until ARCI has told it) */
+extern lv_subject_t radio_updates_from_arci_subject;
 
 // ============================================================================
 // Notification Subjects (increment counter to notify)
@@ -219,9 +224,6 @@ extern lv_subject_t radio_auto_filter_b_split_cw_subject;
 
 /** Antenna names updated (increment to trigger) */
 extern lv_subject_t radio_antenna_names_subject;
-
-/** CAT polling state changed (increment to trigger) */
-extern lv_subject_t radio_cat_polling_state_subject;
 
 // ============================================================================
 // Initialization
@@ -236,23 +238,6 @@ extern lv_subject_t radio_cat_polling_state_subject;
  * @return ESP_OK on success
  */
 esp_err_t radio_subjects_init(void);
-
-/**
- * @brief Check if radio subjects are initialized
- *
- * @return true if initialized, false otherwise
- */
-bool radio_subjects_initialized(void);
-
-// ============================================================================
-// Static Buffer Accessors (for producers that need to update data in-place)
-// ============================================================================
-
-/** Get pointer to transverter state buffer (for in-place modification) */
-transverter_state_t* radio_get_transverter_state_buffer(void);
-
-/** Get pointer to antenna state buffer (for in-place modification) */
-antenna_system_state_t* radio_get_antenna_state_buffer(void);
 
 #ifdef __cplusplus
 }

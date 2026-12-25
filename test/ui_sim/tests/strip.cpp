@@ -22,6 +22,7 @@ constexpr Point kClose = {kWidth - 50, kBottomRowY + 76};
 int s_failures = 0;
 std::vector<lv_area_t> s_invalidated;
 std::string s_pressed;
+MetersAtTop s_meters = MetersAtTop::Three;
 
 void check(bool good, const std::string &what) {
     if (good) return;
@@ -56,8 +57,12 @@ std::string tap(Point at) {
     return s_pressed;
 }
 
+void show_values(MainScreen &screen, const char *state) {
+    show_main_screen(screen, (s_meters == MetersAtTop::OneLarge ? std::string("Large_") + state : state).c_str());
+}
+
 void show(MainScreen &screen, const char *state) {
-    show_main_screen(screen, state);
+    show_values(screen, state);
     sim_refresh_us();
 }
 
@@ -84,7 +89,7 @@ void check_drawing(MainScreen &screen) {
         show(screen, from);
         s_invalidated.clear();
         sim_reset_stats();
-        show_main_screen(screen, to);
+        show_values(screen, to);
         for (const lv_area_t &area : s_invalidated) {
             check(inside(area, kStrip) || inside(area, kWords), std::string(to) + " draws outside the strip and the words");
         }
@@ -94,7 +99,7 @@ void check_drawing(MainScreen &screen) {
         check(sim_stats.pixels >= strip_pixels && sim_stats.pixels < strip_pixels * 12 / 10, std::string(to) + " draws too much");
 
         s_invalidated.clear();
-        show_main_screen(screen, to);
+        show_values(screen, to);
         check(s_invalidated.empty(), std::string(to) + ": equal data is drawn again");
     }
 
@@ -179,6 +184,7 @@ void check_places(MainScreen &screen) {
         check(tap({x, 125}).empty(), "a function word answers behind a strip");
     }
     check(tap({kWidth / 2, 220}).empty(), "the frequency answers behind a strip");
+    for (float x = 1; x < kWidth; x += 9) check(tap({x, 50}).empty(), "the top answers behind a strip at " + std::to_string(x));
 }
 
 void check_tune(MainScreen &screen) {
@@ -233,10 +239,13 @@ int main() {
         MainScreen screen;
         lv_screen_load(screen.create(kActions));
         sim_refresh_us();
-        check_drawing(screen);
-        check_guard(screen);
-        check_places(screen);
-        check_tune(screen);
+        for (const MetersAtTop meters : {MetersAtTop::Three, MetersAtTop::OneLarge}) {
+            s_meters = meters;
+            check_drawing(screen);
+            check_guard(screen);
+            check_places(screen);
+            check_tune(screen);
+        }
         std::printf("%zu bytes for the strip\n", sizeof(Strip));
         lv_screen_load(create_screen());
     }

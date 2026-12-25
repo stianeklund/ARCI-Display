@@ -29,7 +29,7 @@ private:
     struct Segment {
         int16_t left, right;  // Pixels
     };
-    static constexpr int kMaxSegments = 48;
+    static constexpr int kMaxSegments = 52;
 
     void draw(Painter &painter) const override;
     lv_area_t area_px(int first, int last) const;

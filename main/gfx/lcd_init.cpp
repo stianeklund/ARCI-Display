@@ -6,7 +6,6 @@
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_types.h"
 #include "esp_log.h"
-#include "lvgl.h"
 #include "sdkconfig.h"
 #include <inttypes.h>
 #include <math.h>
@@ -473,9 +472,4 @@ void lcd_set_backlight_enabled(bool enabled)
         saved_backlight_level = current_backlight_level;
     }
     lcd_set_backlight_level(0);
-}
-
-bool lcd_is_backlight_enabled(void)
-{
-    return current_backlight_level > 0;
 }

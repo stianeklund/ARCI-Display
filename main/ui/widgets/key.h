@@ -12,6 +12,8 @@ enum class KeyLook : uint8_t {
     Selected,
     SelectedOff,  // The chosen option means "off"
     Danger,
+    Alarm,        // Red: what was asked happens at once
+    Waiting,      // Works, but something else must be done first
     Refused,      // Cannot be changed right now
     Dim,
 };

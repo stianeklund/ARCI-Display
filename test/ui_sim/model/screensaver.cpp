@@ -82,6 +82,46 @@ void test_no_touch_for_a_time() {
     lv_subject_set_int(&radio_tx_status_subject, 1);
     check(s_level == 80 && !screensaver_is_active(), "a transmission wakes it");
 }
+
+void test_brightness_of_the_settings() {
+    touch();
+    s_sent.clear();
+    screensaver_set_brightness(0);
+    check(s_level == 1 && !screensaver_is_active(), "the lowest brightness is not dark");
+    check(!dark(), "the lowest brightness is told");
+    screensaver_set_brightness(200);
+    check(!dark() && s_level == 200, "another brightness is told");
+}
+
+// The settings can put a new screen in place while the display is dark
+void test_new_screen_in_the_dark() {
+    const int keys = s_keys;
+    screensaver_request_backlight(0);
+    sim_run(100);
+    lv_obj_t *screen = lv_obj_create(nullptr);
+    lv_obj_add_event_cb(screen, [](lv_event_t *) { s_keys++; }, LV_EVENT_PRESSED, nullptr);
+    lv_screen_load(screen);
+    touch();
+    check(!dark() && s_keys == keys, "the touch that wakes does not reach a new screen");
+    touch();
+    check(s_keys == keys + 1, "the next touch does");
+}
+
+// A finger that was there before the dark neither goes on nor wakes the display
+void test_dark_under_the_finger() {
+    static int released = 0;
+    lv_obj_add_event_cb(lv_screen_active(), [](lv_event_t *) { released++; }, LV_EVENT_RELEASED, nullptr);
+    sim_touch(true, 40, 24);
+    sim_run(60);
+    screensaver_request_backlight(0);
+    sim_run(500);
+    check(dark(), "a finger that stays does not wake the display");
+    sim_touch(false, 40, 24);
+    sim_run(60);
+    check(dark() && released == 0, "lifting it reaches neither the display nor the key");
+    touch();
+    check(!dark(), "the next touch wakes it");
+}
 }  // namespace
 
 void lcd_set_backlight_level(uint8_t level) {
@@ -104,6 +144,9 @@ int main() {
     test_touch_wakes_without_a_key();
     test_console_wakes();
     test_no_touch_for_a_time();
+    test_brightness_of_the_settings();
+    test_new_screen_in_the_dark();
+    test_dark_under_the_finger();
 
     if (s_failures == 0) std::printf("ok\n");
     return s_failures == 0 ? 0 : 1;

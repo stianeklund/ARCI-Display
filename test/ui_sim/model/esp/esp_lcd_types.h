@@ -1,4 +1,4 @@
-// Only the name is needed: the test has no panel
+// Only the name is needed: the test has its own display
 #pragma once
 
-typedef void *esp_lcd_panel_handle_t;
+using esp_lcd_panel_handle_t = void *;

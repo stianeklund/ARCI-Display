@@ -162,7 +162,9 @@ int main() {
         check_changes(shown, screen);
         check_message(shown);
         for (const char *state : {"SSB_receive", "SSB_transmit", "CW_with_RIT", "FT8_receive", "Everything_on", "Memory_channel",
-                                  "Refused_on_air", "Choose_tuner", "Choose_tuner_refused_when_locked", "Link_lost", "Radio_off"}) {
+                                  "Refused_on_air", "Choose_tuner", "Choose_tuner_refused_when_locked", "Link_lost", "Radio_off",
+                                  "Large_SSB_receive", "Large_Turn_AF_gain", "Large_SSB_transmit", "Large_Link_lost",
+                                  "Large_Radio_off"}) {
             check_touch(shown, state);
         }
         lv_screen_load(create_screen());

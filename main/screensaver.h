@@ -69,18 +69,18 @@ void screensaver_request_wake(void);
 void screensaver_request_backlight(uint8_t level);
 
 /**
+ * @brief The brightness of the settings, also when it is dragged. Wakes the display. LVGL task only
+ *
+ * @param level 0 counts as 1: a dark display needs the cover that takes the waking touch
+ */
+void screensaver_set_brightness(uint8_t level);
+
+/**
  * @brief Enable/disable waking the display on RX->TX transitions
  *
  * @param enabled true to wake display when radio starts transmitting
  */
 void screensaver_set_wake_on_tx(bool enabled);
-
-/**
- * @brief Get current wake-on-TX setting
- *
- * @return true if wake-on-TX is enabled
- */
-bool screensaver_get_wake_on_tx(void);
 
 #ifdef __cplusplus
 }

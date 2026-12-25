@@ -1,5 +1,7 @@
 #include "cat_replies.h"
 
+#include "radio_menu.h"
+
 namespace radio {
 
 namespace {
@@ -99,6 +101,17 @@ bool take_end(std::string_view &text) {
     return true;
 }
 
+// Only digits, and not too many for an int
+std::optional<int> parse_number(std::string_view text) {
+    if (text.empty() || text.size() > kMenuValueMax) return std::nullopt;
+    int value = 0;
+    for (const char c : text) {
+        if (!is_digit(c)) return std::nullopt;
+        value = value * 10 + (c - '0');
+    }
+    return value;
+}
+
 std::optional<bool> parse_switch(std::string_view text, std::string_view command) {
     if (!take_end(text) || !take_prefix(text, command)) return std::nullopt;
     if (text == "0") return false;
@@ -118,16 +131,22 @@ MacroReply parse_macro_reply(std::string_view text, size_t longest) {
     return text.size() == kPlaceListLength ? parse_all_places(text) : parse_one_place(text);
 }
 
-std::optional<int> parse_fm_mic_gain(std::string_view text) {
-    if (!take_end(text) || !take_prefix(text, "EX0530000")) return std::nullopt;
-    if (text.empty() || text.size() > kMenuValueMax) return std::nullopt;
-    int value = 0;
-    for (const char c : text) {
-        if (!is_digit(c)) return std::nullopt;
-        value = value * 10 + (c - '0');
+std::optional<RadioMenuAnswer> parse_radio_menu(std::string_view text) {
+    if (!take_end(text) || !take_prefix(text, "EX")) return std::nullopt;
+    const std::optional<int> number = parse_number(text.substr(0, 3));
+    if (!number || text.size() < 3) return std::nullopt;
+    text.remove_prefix(3);
+    if (!take_prefix(text, "0000")) return std::nullopt;
+    const std::optional<int> position = parse_number(text);
+    if (!position) return std::nullopt;
+
+    for (const RadioMenu &menu : {kSidetoneMenu, kCwPitchMenu, kFmMicGainMenu, kUsbInputMenu, kUsbOutputMenu,
+                                  kAcc2InputMenu, kAcc2OutputMenu}) {
+        if (menu.number != *number) continue;
+        if (*position > menu.last_position()) return std::nullopt;
+        return RadioMenuAnswer{menu.number, menu.value_at(*position)};
     }
-    if (value > 2) return std::nullopt;
-    return value + 1;
+    return std::nullopt;
 }
 
 std::optional<bool> parse_lock(std::string_view text) {
@@ -139,5 +158,9 @@ std::optional<bool> parse_lock(std::string_view text) {
 std::optional<bool> parse_fine_step(std::string_view text) { return parse_switch(text, "FS"); }
 
 std::optional<bool> parse_transverter_enabled(std::string_view text) { return parse_switch(text, "UIXD"); }
+
+std::optional<bool> parse_filter_follows_vfo(std::string_view text) { return parse_switch(text, "UIFF"); }
+
+std::optional<bool> parse_updates_from_arci(std::string_view text) { return parse_switch(text, "UIDE"); }
 
 }  // namespace radio

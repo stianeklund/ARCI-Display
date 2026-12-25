@@ -47,7 +47,8 @@ struct Adjustment {
     int min = 0, max = 0;
     bool by_console = false;  // Opened by ARCI, which also closes it. Otherwise it closes by itself
 
-    float fraction() const { return static_cast<float>(value - min) / static_cast<float>(max - min); }
+    float fraction() const { return fraction_of(value); }
+    float fraction_of(int any_value) const { return static_cast<float>(any_value - min) / static_cast<float>(max - min); }
     bool operator==(const Adjustment &) const = default;
 };
 

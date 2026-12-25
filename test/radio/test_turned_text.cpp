@@ -57,6 +57,33 @@ void test_gains_are_shown_up_to_100() {
     expect("RF GAIN", "RF", "0", Track::Level, Control::RfGain, 0);
 }
 
+void test_ticks_go_from_end_to_end() {
+    // The ranges of adjust_state.cpp
+    constexpr Adjustment kValues[] = {
+        {Control::Power, 50, 5, 100},     {Control::TxMonitor, 9, 0, 20},  {Control::CwCarrier, 50, 0, 100},
+        {Control::KeyingSpeed, 24, 4, 60}, {Control::Nr1Level, 5, 1, 10},   {Control::Nr2Speed, 3, 0, 9},
+        {Control::NbLevel, 5, 1, 10},     {Control::ProcInput, 50, 0, 100}, {Control::ProcOutput, 50, 0, 100},
+        {Control::RitXitOffset, 120, -9999, 9999}, {Control::AfGain, 115, 0, 255}, {Control::RfGain, 255, 0, 255},
+    };
+    for (const Adjustment &value : kValues) {
+        const TurnedText turned = turned_text(value);
+        TEST_ASSERT_TRUE_MESSAGE(turned.ticks.size() >= 2 && turned.ticks.size() <= 5, turned.label);
+        TEST_ASSERT_EQUAL_FLOAT_MESSAGE(0, value.fraction_of(turned.ticks.front().value), turned.label);
+        TEST_ASSERT_EQUAL_FLOAT_MESSAGE(1, value.fraction_of(turned.ticks.back().value), turned.label);
+    }
+    TEST_ASSERT_TRUE(turned_text({.control = Control::Notch}).ticks.empty());
+}
+
+void test_each_value_has_its_meter_on_transmit() {
+    using Judge = TurnedText::Judge;
+    constexpr struct { Control control; Judge judge; } kExpected[] = {
+        {Control::Power, Judge::Swr},     {Control::KeyingSpeed, Judge::Swr}, {Control::TxMonitor, Judge::Alc},
+        {Control::CwCarrier, Judge::Alc}, {Control::ProcOutput, Judge::Alc},  {Control::ProcInput, Judge::Compression},
+        {Control::RitXitOffset, Judge::Swr},
+    };
+    for (const auto &e : kExpected) TEST_ASSERT_EQUAL_INT(e.judge, turned_text({.control = e.control}).judge);
+}
+
 }  // namespace
 
 void setUp() {}
@@ -70,5 +97,7 @@ int main() {
     RUN_TEST(test_offset_has_its_sign);
     RUN_TEST(test_data_is_on_or_off);
     RUN_TEST(test_gains_are_shown_up_to_100);
+    RUN_TEST(test_ticks_go_from_end_to_end);
+    RUN_TEST(test_each_value_has_its_meter_on_transmit);
     return UNITY_END();
 }

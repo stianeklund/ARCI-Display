@@ -9,7 +9,19 @@ void GainTrack::create(lv_obj_t *parent, float x, float y, float width, const Lo
     y_ = y;
     width_ = width;
     look_ = look;
-    create_part(parent, {x - look.marker_width / 2, y - look.marker_height / 2, width + look.marker_width, look.marker_height});
+    create_part(parent, area());
+}
+
+void GainTrack::move_to(float x, float width) {
+    if (x == x_ && width == width_) return;
+    x_ = x;
+    width_ = width;
+    redraw();
+    place(obj(), area());
+}
+
+Rect GainTrack::area() const {
+    return {x_ - look_.marker_width / 2, y_ - look_.marker_height / 2, width_ + look_.marker_width, look_.marker_height};
 }
 
 Rect GainTrack::marker() const {

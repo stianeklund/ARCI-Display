@@ -1,5 +1,5 @@
 // When the radio is asked for everything the screen shows: at the start, when it is switched on, and when the link
-// is back, because ARCI only tells what changes.
+// or the updates of ARCI are back, because ARCI only tells what changes.
 #pragma once
 
 #include <cstdint>
@@ -17,8 +17,14 @@ public:
     // everything is asked a second time
     static constexpr uint32_t kAllAgainMs = 10'000;
 
+    // ARCI does not tell what changes from now on. Do not call next() until it does
+    void missed();
+
     // About once a second. power_on: the radio said it since the last call
     Ask next(LinkMonitor::State link, bool power_on, uint32_t now_ms);
+
+    // With a radio that is on, everything is asked as soon as it says so
+    bool waits_for_power() const { return step_ == Step::AskPower || step_ == Step::WaitForPower; }
 
 private:
     enum class Step : uint8_t { AskPower, WaitForPower, AskAllAgain, Done };

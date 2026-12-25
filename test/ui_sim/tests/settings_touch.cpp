@@ -9,10 +9,15 @@
 #include <vector>
 
 #include "settings/layout.h"
+#include "settings/section_antennas.h"
+#include "settings/section_audio.h"
+#include "settings/section_cat.h"
+#include "settings/section_cw.h"
 #include "settings/section_display.h"
+#include "settings/section_main_screen.h"
+#include "settings/section_meters.h"
 #include "settings/setting_rows.h"
 #include "settings/settings_frame.h"
-#include "settings_sections.h"
 #include "screen.h"
 
 using namespace ui;
@@ -39,6 +44,11 @@ struct Report {
     uint32_t time;
 };
 
+constexpr AudioValues kAudio = {.usb_input = 5, .usb_output = 5, .acc2_input = 5, .acc2_output = 5, .fm_mic_gain = 2};
+constexpr CwValues kCw = {.sidetone = 5, .pitch_hz = 700, .filter_follows = true};
+constexpr CatValues kCat = {
+    .auto_information = AutoInformation::On, .arci_updates = true, .transverter = TransverterFrequency::Off};
+
 // Stands in for the logic that owns the settings
 struct Owner {
     lv_obj_t *screen = nullptr;
@@ -46,9 +56,13 @@ struct Owner {
     SettingRows rows;
     Section section = Section::Display;
     DisplayValues display;
-    AudioValues audio;
-    CwValues cw;
-    MeterValues meters;
+    MainScreenValues main_screen;
+    MetersValues meters;
+    AntennasValues antennas;
+    CwValues cw = kCw;
+    AudioValues audio = kAudio;
+    CatValues cat = kCat;
+    std::unique_ptr<AntennasPage> antennas_page;
     std::vector<Report> reports;
     std::vector<Section> opened;
     int closed = 0;
@@ -60,13 +74,16 @@ struct Owner {
 
     void show() {
         switch (section) {
-            case Section::MainScreen: show_rows(main_screen_rows({})); break;
-            case Section::Meters: show_rows(meter_rows(meters)); break;
+            case Section::MainScreen: show_rows(main_screen_rows(main_screen)); break;
+            case Section::Meters: show_rows(meters_rows(meters)); break;
             case Section::Display: show_rows(display_rows(display)); break;
             case Section::Cw: show_rows(cw_rows(cw)); break;
             case Section::Audio: show_rows(audio_rows(audio)); break;
-            case Section::Cat: show_rows(cat_rows({})); break;
+            case Section::Cat: show_rows(cat_rows(cat)); break;
             case Section::Antennas:
+                antennas_page->show(antennas);
+                frame.show_message(antennas_message(antennas));
+                break;
             case Section::Macros: show_rows({}); break;
         }
     }
@@ -75,12 +92,17 @@ struct Owner {
         section = next;
         std::span<const RowSpec> specs;
         if (next == Section::MainScreen) specs = main_screen_specs();
-        if (next == Section::Meters) specs = meter_specs();
+        if (next == Section::Meters) specs = meters_specs();
         if (next == Section::Display) specs = display_specs();
         if (next == Section::Cw) specs = cw_specs();
         if (next == Section::Audio) specs = audio_specs();
         if (next == Section::Cat) specs = cat_specs();
+        antennas_page.reset();
         rows.open(screen, specs, {on_row, this});
+        if (next == Section::Antennas) {
+            antennas_page = std::make_unique<AntennasPage>();
+            antennas_page->create(screen, {on_row, this});
+        }
         frame.show_section(next);
         show();
     }
@@ -97,7 +119,37 @@ struct Owner {
                 return;
             }
         }
-        if (owner.section == Section::Audio) owner.audio.levels[row] = value;
+        if (owner.section == Section::MainScreen) {
+            if (row == 0) owner.main_screen.filled_filter = value != 0;
+            if (row == 1) owner.main_screen.meters_at_top = static_cast<MetersAtTop>(value);
+        }
+        if (owner.section == Section::Meters) {
+            if (row == 0) owner.meters.smoothing = value != 0;
+            if (row == 1) owner.meters.peak_hold = value != 0;
+            if (row == 2) owner.meters.pep = value != 0;
+            if (row == 3) owner.meters.peak_fall_ms = value;
+        }
+        if (owner.section == Section::Antennas) {
+            if (row == 0) owner.antennas.use_switch = value != 0;
+            if (row == 1) owner.antennas.switch_antenna = value;
+            if (row == 2) owner.antennas.radio_antenna = value;
+        }
+        if (owner.section == Section::Cw) {
+            if (row == 0) owner.cw.sidetone = value;
+            if (row == 1) owner.cw.pitch_hz = value;
+            if (row == 2) owner.cw.filter_follows = value != 0;
+        }
+        if (owner.section == Section::Audio) {
+            int *const levels[] = {&owner.audio.usb_input, &owner.audio.usb_output, &owner.audio.acc2_input,
+                                   &owner.audio.acc2_output, &owner.audio.fm_mic_gain};
+            *levels[row] = value;
+        }
+        if (owner.section == Section::Cat) {
+            if (row == 1) owner.cat.auto_information = static_cast<AutoInformation>(value);
+            if (row == 2) owner.cat.polling = value != 0;
+            if (row == 3) owner.cat.arci_updates = value != 0;
+            if (row == 4) owner.cat.transverter = static_cast<TransverterFrequency>(value);
+        }
         owner.show();
     }
 
@@ -205,16 +257,165 @@ static void check_audio_keys() {
     }
     owner.open(Section::Audio);
     check_targets(targets, [] {
-        owner.audio = {};
+        owner.audio = kAudio;
         owner.show();
     });
+}
+
+// Every option of the other rows with keys, each pressed while another one is chosen
+static void check_option_keys() {
+    const float two = kRight - 2 * kUnit - 4, three = kRight - 3 * kUnit - 8, ai = (2 * kUnit + 4 - 8) / 3;
+    const auto check = [](Section section, const Target &target, auto choose) {
+        owner.open(section);
+        check_targets({&target, 1}, [&] { choose(); owner.show(); });
+        choose();
+        owner.show();
+        const float x = target.area.x + target.area.w / 2, y = target.area.y + target.area.h / 2;
+        tap(x, y);
+        owner.reports.clear();
+        tap(x, y);
+        CHECK(owner.reports.empty(), "section %d row %d: the chosen option reported", static_cast<int>(section), target.row);
+    };
+    for (const bool on : {false, true}) {
+        const float x = on ? kRight - kUnit : two;
+        const auto key = [&](float y, int row) { return Target{on ? "ON" : "OFF", {x, y, kUnit, 56}, row, on}; };
+        check(Section::MainScreen, key(72, 0), [&] { owner.main_screen.filled_filter = !on; });
+        check(Section::MainScreen, key(168, 1), [&] { owner.main_screen.meters_at_top = static_cast<MetersAtTop>(!on); });
+        check(Section::Meters, key(72, 0), [&] { owner.meters.smoothing = !on; });
+        check(Section::Meters, key(168, 1), [&] { owner.meters.peak_hold = !on; });
+        check(Section::Meters, key(264, 2), [&] { owner.meters = {.peak_hold = true, .pep = !on}; });
+        check(Section::Cw, key(264, 2), [&] { owner.cw.filter_follows = !on; });
+        check(Section::Cat, key(66 + 2 * 84, 2), [&] { owner.cat.polling = !on; });
+        check(Section::Cat, key(66 + 3 * 84, 3), [&] { owner.cat.arci_updates = !on; });
+        check(Section::Antennas, key(408, 0), [&] { owner.antennas = {.use_switch = !on, .switch_answers = true}; });
+    }
+    for (int option = 0; option < 3; option++) {
+        const Target auto_information = {"AI", {two + option * (ai + 4), 66 + 84, ai, 56}, 1, option};
+        check(Section::Cat, auto_information, [&] { owner.cat.auto_information = static_cast<AutoInformation>((option + 1) % 3); });
+        const Target transverter = {"transverter", {three + option * (kUnit + 4), 66 + 4 * 84, kUnit, 56}, 4, option};
+        check(Section::Cat, transverter, [&] { owner.cat.transverter = static_cast<TransverterFrequency>((option + 1) % 3); });
+    }
+    owner.main_screen = {};
+    owner.meters = {};
+    owner.cat = kCat;
+    owner.cw = kCw;
+    owner.antennas = {};
+}
+
+// Both ends of every level: the value stops there, and one step back works
+static void check_limits() {
+    const float minus = kRight - 2 * kUnit + 16, plus = kRight - 20;
+    const struct { Section section; int row; float y; int min, max, step; int &value; } kLevels[] = {
+        {Section::Cw, 0, 100, 0, 20, 1, owner.cw.sidetone},
+        {Section::Cw, 1, 196, 300, 1000, 50, owner.cw.pitch_hz},
+        {Section::Audio, 0, 94, 0, 9, 1, owner.audio.usb_input},
+        {Section::Audio, 1, 178, 0, 9, 1, owner.audio.usb_output},
+        {Section::Audio, 2, 262, 0, 9, 1, owner.audio.acc2_input},
+        {Section::Audio, 3, 346, 0, 9, 1, owner.audio.acc2_output},
+        {Section::Audio, 4, 430, 1, 3, 1, owner.audio.fm_mic_gain},
+    };
+    for (const auto &level : kLevels) {
+        owner.open(level.section);
+        for (const int direction : {-1, 1}) {
+            const float key = direction < 0 ? minus : plus, back = direction < 0 ? plus : minus;
+            const int end = direction < 0 ? level.min : level.max;
+            level.value = end - direction * level.step;
+            owner.show();
+            owner.reports.clear();
+            tap(key, level.y);
+            tap(key, level.y);
+            CHECK(owner.reports.size() == 1 && owner.reports[0].row == level.row && level.value == end,
+                  "section %d row %d must stop at %d, is %d", static_cast<int>(level.section), level.row, end, level.value);
+            tap(back, level.y);
+            CHECK(level.value == end - direction * level.step, "one step back from %d gave %d", end, level.value);
+        }
+        level.value = kNotKnown;  // From here a step would set a level nobody asked for
+        owner.show();
+        owner.reports.clear();
+        tap(minus, level.y);
+        tap(plus, level.y);
+        CHECK(owner.reports.empty(), "a level that is not known reported %zu times", owner.reports.size());
+    }
+    owner.open(Section::Cw);  // A pitch between two steps, which the radio cannot send but a saved value could be
+    owner.cw.pitch_hz = 720;
+    owner.show();
+    tap(plus, 196);
+    CHECK(owner.cw.pitch_hz == 750, "up from 720 gave %d", owner.cw.pitch_hz);
+    owner.cw = kCw;
+    owner.audio = kAudio;
+
+    owner.open(Section::Meters);
+    owner.meters = {.peak_hold = true};
+    owner.show();
+    const float track = 3 * kUnit + 8 - text_width("30.0 s", TextSize::k24) - 18;
+    tap(kRight - 3 * kUnit - 6, 388);
+    CHECK(owner.meters.peak_fall_ms == 10, "the shortest fall time is %d", owner.meters.peak_fall_ms);
+    tap(kRight - 3 * kUnit - 8 + track - 2, 388);
+    CHECK(owner.meters.peak_fall_ms == 1000, "the longest fall time is %d", owner.meters.peak_fall_ms);
+    owner.meters = {};
+}
+
+static AntennasValues switch_values() {
+    return {.use_switch = true,
+            .switch_answers = true,
+            .switch_antenna = 1,
+            .names = {"Triband", "Inverted V", "Fan Dipole", "Vertical", "DXC", "Inverted L", "Relay 7", "Relay 8"},
+            .available = {true, false, true, true}};
+}
+
+static void check_antennas() {
+    const float x = 232, width = (kRight - x - 8) / 2;
+    const auto area = [&](int i, float height) { return Rect{x + (i % 2) * (width + 8), 56 + (i / 2) * (height + 8), width, height}; };
+    const auto tap_key = [&](int i, float height) { tap(area(i, height).x + width / 2, area(i, height).y + height / 2); };
+    owner.antennas = switch_values();
+    owner.open(Section::Antennas);
+    const Target of_switch[] = {{"antenna 3", area(2, 74), 1, 3}, {"antenna 4", area(3, 74), 1, 4}};
+    for (const Target &target : of_switch) {
+        check_targets({&target, 1}, [] { owner.antennas = switch_values(); owner.show(); });
+    }
+    owner.antennas = switch_values();
+    owner.show();
+    owner.reports.clear();
+    for (const int i : {0, 1, 4, 5, 6, 7}) tap_key(i, 74);
+    CHECK(owner.reports.empty(), "the chosen and the unavailable antennas reported %zu times", owner.reports.size());
+
+    owner.antennas.radio.transmitting = true;
+    owner.show();
+    tap_key(2, 74);
+    CHECK(owner.reports.size() == 1 && owner.reports[0].value == 3, "a refused antenna must answer");
+    owner.antennas = switch_values();
+    owner.antennas.switch_answers = false;
+    owner.show();
+    owner.reports.clear();
+    for (int i = 0; i < 8; i++) tap_key(i, 74);
+    CHECK(owner.reports.empty(), "without the switch the antennas reported %zu times", owner.reports.size());
+
+    // The keys change under the finger that switches it off
+    tap(kRight - kUnit * 1.5f, 436);
+    CHECK(!owner.antennas.use_switch, "OFF must switch the antenna switch off");
+    owner.antennas.radio_antenna = 0;
+    owner.show();
+    const Target second = {"ANT 2", area(1, 96), 2, 1}, first = {"ANT 1", area(0, 96), 2, 0};
+    check_targets({&second, 1}, [] { owner.antennas.radio_antenna = 0; owner.show(); });
+    check_targets({&first, 1}, [] { owner.antennas.radio_antenna = 1; owner.show(); });
+    check_targets({&first, 1}, [] { owner.antennas.radio_antenna = kNotKnown; owner.show(); });
+    owner.antennas.radio_antenna = 0;
+    owner.show();
+    owner.reports.clear();
+    tap_key(0, 96);
+    CHECK(owner.reports.empty(), "the connector in use reported");
+    owner.antennas.radio.power = false;
+    owner.show();
+    tap_key(1, 96);
+    CHECK(owner.reports.size() == 1, "a refused connector must answer");
+    owner.antennas = {};
 }
 
 static void check_repeat() {
     const float plus = kRight - 20, minus = kRight - 2 * kUnit + 16, y = 94;
     owner.open(Section::Audio);
-    owner.audio = {};
-    owner.audio.levels[0] = 0;
+    owner.audio = kAudio;
+    owner.audio.usb_input = 0;
     owner.show();
     owner.reports.clear();
     finger(true, plus, y);
@@ -222,8 +423,8 @@ static void check_repeat() {
     sim_run(500);
     finger(true, plus - 300, y + 200);  // Sliding off does not stop it, as in the design
     sim_run(2000);
-    CHECK(owner.reports.size() == 9 && owner.audio.levels[0] == 9, "held to the end: %zu reports, value %d",
-          owner.reports.size(), owner.audio.levels[0]);
+    CHECK(owner.reports.size() == 9 && owner.audio.usb_input == 9, "held to the end: %zu reports, value %d",
+          owner.reports.size(), owner.audio.usb_input);
     std::printf("hold +: reports after");
     for (size_t i = 1; i < owner.reports.size(); i++) {
         const uint32_t after = owner.reports[i].time - owner.reports[0].time, wanted = 450 + 90 * (i - 1);
@@ -233,7 +434,7 @@ static void check_repeat() {
     std::printf(" ms\n");
     finger(false, plus, y);
     tap(minus, y);
-    CHECK(owner.audio.levels[0] == 8, "minus after the end was reached: %d", owner.audio.levels[0]);
+    CHECK(owner.audio.usb_input == 8, "minus after the end was reached: %d", owner.audio.usb_input);
 
     owner.reports.clear();
     finger(true, minus, y);
@@ -260,7 +461,7 @@ static void check_repeat() {
     CHECK(owner.reports.size() == 1, "an arrow key repeated: %zu reports", owner.reports.size());
 
     owner.open(Section::Audio);  // Opening another section while a key is held
-    owner.audio = {};
+    owner.audio = kAudio;
     owner.show();
     finger(true, plus, y);
     owner.open(Section::Meters);
@@ -327,14 +528,14 @@ static void check_partial_redraw(const char *what) {
 }
 
 template <typename Change>
-static void check_cost(const char *what, uint64_t most_pixels, Change change) {
+static void check_cost(const char *what, uint64_t most_pixels, Change change, uint32_t most_areas = 9) {
     sim_refresh_us();
     sim_reset_stats();
     change();
     sim_refresh_us();
     std::printf("%-34s %2u areas %6llu pixels %3u draw tasks\n", what, sim_stats.areas,
                 static_cast<unsigned long long>(sim_stats.pixels), sim_stats.tasks);
-    CHECK(sim_stats.pixels <= most_pixels && sim_stats.areas < 10, "%s redraws too much", what);
+    CHECK(sim_stats.pixels <= most_pixels && sim_stats.areas <= most_areas, "%s redraws too much", what);
     check_partial_redraw(what);
 }
 
@@ -365,19 +566,39 @@ static void check_redraw() {
         owner.show();
         owner.frame.show_mark(StateMark::None);
     });
-    owner.audio = {};
+    owner.audio = kAudio;
     check_cost("audio levels opened", pixels(kWidth * kHeight), [] { owner.open(Section::Audio); });
-    check_cost("USB input 5 to 6", pixels(4000), [] { owner.audio.levels[0] = 6; owner.show(); });
+    check_cost("USB input 5 to 6", pixels(4000), [] { owner.audio.usb_input = 6; owner.show(); });
     check_cost("locked", pixels(120000), [] { owner.audio.radio.locked = true; owner.show(); });
     check_cost("unlocked", pixels(120000), [] { owner.audio.radio.locked = false; owner.show(); });
-    check_cost("USB input 6 to 9, + gets dim", pixels(8000), [] { owner.audio.levels[0] = 9; owner.show(); });
+    check_cost("USB input 6 to 9, + gets dim", pixels(8000), [] { owner.audio.usb_input = 9; owner.show(); });
     check_cost("link lost", pixels(290000), [] {
         owner.audio.radio.link = false;
         owner.show();
         owner.frame.show_mark(StateMark::LinkLost);
     });
-    owner.audio = {};
+    owner.audio = kAudio;
     owner.frame.show_mark(StateMark::None);
+
+    owner.antennas = switch_values();
+    owner.open(Section::Antennas);
+    check_cost("same antennas again", 0, [] { owner.show(); });
+    check_cost("antenna 1 to 3", pixels(2 * 74 * 312), [] { owner.antennas.switch_antenna = 3; owner.show(); });
+    check_cost("one antenna gets another name", pixels(74 * 312), [] { owner.antennas.names[4] = "Beverage"; owner.show(); });
+    check_cost("the switch stops answering", pixels(4 * 74 * 312 + 60000), [] { owner.antennas.switch_answers = false; owner.show(); });
+    // The two changes of a whole page have more areas, still far below the LV_INV_BUF_SIZE of 64
+    check_cost("switch off", pixels(230000), [] { owner.antennas.use_switch = false; owner.show(); }, 12);
+    check_cost("ANT 2", pixels(2 * 96 * 312), [] { owner.antennas.radio_antenna = 1; owner.show(); });
+    owner.antennas = {};
+    owner.open(Section::Cat);
+    check_cost("AI2 to AI4, with another note", pixels(36000), [] {
+        owner.cat.auto_information = AutoInformation::OnWithBackup;
+        owner.show();
+    });
+    owner.cat = kCat;
+    owner.audio = {};
+    owner.open(Section::Audio);
+    check_cost("levels are told by the radio", pixels(90000), [] { owner.audio = kAudio; owner.show(); }, 15);
 }
 
 static void check_refused_and_dead() {
@@ -453,7 +674,8 @@ static void check_sections() {
 static void check_heap() {
     static constexpr struct { Section section; const char *name; } kPages[] = {
         {Section::MainScreen, "Main screen"}, {Section::Meters, "Meters"}, {Section::Display, "Display"},
-        {Section::Cw, "CW"}, {Section::Audio, "Audio levels"}, {Section::Cat, "CAT & transverter"}};
+        {Section::Antennas, "Antennas"}, {Section::Cw, "CW"}, {Section::Audio, "Audio levels"}, {Section::Cat, "CAT & transverter"}};
+    owner.antennas = switch_values();
     owner.rows.close();
     const size_t empty = heap_used();
     for (const auto &page : kPages) {
@@ -461,6 +683,7 @@ static void check_heap() {
         const size_t open = heap_used() - empty;
         std::printf("%-20s %6zu bytes of heap, %2d objects\n", page.name, open, object_count());
         CHECK(open < 16 * 1024, "%s takes too much memory", page.name);
+        owner.antennas_page.reset();
         owner.rows.close();
         CHECK(heap_used() <= empty + 256, "%s left %zu bytes behind", page.name, heap_used() - empty);
     }
@@ -477,12 +700,15 @@ int main() {
     sim_run(100);
     check_display_keys();
     check_audio_keys();
+    check_option_keys();
+    check_limits();
+    check_antennas();
     check_repeat();
     check_slider();
     check_refused_and_dead();
     check_release_key();
     check_sections();
-    owner.cw = {};
+    owner.cw = kCw;
     check_redraw();
     check_heap();
     std::printf("%s\n", failures == 0 ? "all settings checks passed" : "settings checks FAILED");

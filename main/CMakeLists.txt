@@ -1,18 +1,9 @@
 # Add sources from ui, gfx, and radio subdirectories within the 'main' component.
 # C++ sources for UI (excluding fonts which are auto-generated C)
 file(GLOB_RECURSE SRC_UI_CPP "ui/*.cpp")
-# Auto-generated font files
-file(GLOB_RECURSE SRC_UI_FONTS "ui/fonts/*.c")
-# P4 scaled font variants (explicit list so cmake picks them up without reconfigure)
-set(P4_FONTS
-    "ui/fonts/ui_font_Font16_P4.c"
-    "ui/fonts/ui_font_Font30_P4.c"
-    "ui/fonts/ui_font_ButtonFontSmallMedium_P4.c"
-    "ui/fonts/ui_font_ButtonSmallRegular_P4.c"
-)
-list(APPEND SRC_UI_FONTS ${P4_FONTS})
-list(REMOVE_DUPLICATES SRC_UI_FONTS)
-# Fonts of the new UI: each board only gets its own sizes
+# The font of the old filter graph (ui_passband_scope.cpp)
+file(GLOB SRC_UI_FONTS "ui/fonts/*.c")
+# Fonts of the UI: each board only gets its own sizes
 if(CONFIG_IDF_TARGET_ESP32P4)
     file(GLOB SRC_THEME_FONTS "ui/theme/fonts/1280x720/*.c")
 else()

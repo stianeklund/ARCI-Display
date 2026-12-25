@@ -29,8 +29,6 @@ esp_err_t antenna_control_init(void);
 
 esp_err_t antenna_set_name(uint8_t antenna_id, const char *name);
 
-esp_err_t antenna_get_system_state(antenna_system_state_t *state);
-
 const char* antenna_get_name(uint8_t antenna_id);
 
 // NVS caching functions for antenna names persistence

@@ -21,6 +21,7 @@
 
 class RadioModel {
 public:
+    enum class Answers : uint8_t { None, ArciOnly, All };
     enum class Part : uint8_t { Meters, Transmit, Vfo, Link, TurnedValue, Count };
 
     RadioModel() = default;
@@ -38,6 +39,8 @@ public:
     const radio::TxTracker &transmit() const { return tx_; }
     const radio::VfoView::Shown &vfo() const { return vfo_.shown(); }
     radio::LinkMonitor::State link() const { return link_.state(); }
+    // Who answers a question of a screen. Also None while everything is asked, or soon will be: then no question is needed
+    Answers answers() const;
     const std::optional<radio::Adjustment> &turned_value() const { return turned_value_; }
 
     // The operator closes the value on the display. False when none was open
@@ -62,6 +65,7 @@ private:
     void on_af_gain();
     void on_rf_gain();
     void on_options();
+    void on_updates();
 
     void on_meter_tick();
     void on_console_tick();

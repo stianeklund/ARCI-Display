@@ -28,6 +28,10 @@ const Scene kScenes[] = {
     {.name = "Transmit_with_PROC", .radio = RadioState::Transmit, .proc = On, .preamp = Idle, .nr = Idle, .nb = Idle},
     {.name = "CW_with_RIT", .vox = On, .nr = Off, .vox_text = "BK-IN", .proc_text = "CARR", .nr_text = nullptr, .mode = "CW",
      .band = "40 m", .antenna = "Inverted V", .data_available = false, .rit = true, .offset = "+0.12"},
+    {.name = "Split_CW", .vox = On, .nr = Off, .vox_text = "BK-IN", .proc_text = "CARR", .nr_text = nullptr, .mode = "CW",
+     .band = "40 m", .antenna = "Inverted V", .data_available = false, .rit = true, .split = "+4.7", .offset = "\u22120.12"},
+    {.name = "Set_notch", .notch = On},
+    {.name = "Turn_NR2_speed", .nr_text = "NR2"},
     {.name = "CW_transmit", .radio = RadioState::Transmit, .vox = On, .preamp = Idle, .nr = Off, .nb = Idle, .vox_text = "BK-IN",
      .proc_text = "CARR", .nr_text = nullptr, .mode = "CW", .band = "40 m", .antenna = "Inverted V", .data_available = false,
      .rit = true, .offset = "+0.12"},
@@ -60,10 +64,17 @@ constexpr const char *kSame[][2] = {
     {"Turn_RIT", "CW_with_RIT"},
     {"PROC_level_on_transmit", "Transmit_with_PROC"},
     {"Turn_RF_power_at_high_SWR", "High_SWR"},
+    {"Turn_CW_carrier_on_transmit", "CW_transmit"},
+    {"Turn_RIT_on_transmit", "CW_transmit"},
+    {"Turn_CW_speed_on_transmit", "CW_transmit"},
+    {"Turn_low_cut_on_transmit", "SSB_transmit"},
+    {"Turn_PROC_output_on_transmit", "Transmit_with_PROC"},
     {"Refused_on_air", "SSB_transmit"},
     {"Choose_tuner_refused_on_air", "SSB_transmit"},
     {"Refused_without_link", "Link_lost"},
     {"Choose_tuner_while_tuning", "Tuning"},
+    {"Choose_tuner_split_pile_up", "Split_pile_up"},
+    {"Choose_tuner_split_transmit", "Split_transmit"},
 };
 
 const Scene &find_scene(const char *name) {

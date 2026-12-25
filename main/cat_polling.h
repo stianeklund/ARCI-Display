@@ -28,12 +28,6 @@ esp_err_t cat_polling_init(void);
 void cat_polling_set_user_override(bool enabled);
 
 /**
- * Get current user override state
- * @return true if user override is enabled, false otherwise
- */
-bool cat_polling_get_user_override(void);
-
-/**
  * Set AI mode and adjust polling accordingly
  * @param mode AI mode to set on radio (AI_MODE_ON or AI_MODE_ON_BACKUP)
  * @return ESP_OK on success, ESP_FAIL on error
@@ -64,9 +58,14 @@ void cat_polling_set_expected_ai_mode(cat_ai_mode_t mode);
 void cat_polling_ask_everything(void);
 
 /**
- * The radio is off or the link is lost: stop asking. LVGL task only
+ * Nothing answers now: the radio is off, the link is lost, or ARCI's updates are off. LVGL task only
  */
 void cat_polling_stop_asking(void);
+
+/**
+ * Whether the questions of cat_polling_ask_everything() are still going out. LVGL task only
+ */
+bool cat_polling_is_asking(void);
 
 /**
  * Request memory channel data via MR command

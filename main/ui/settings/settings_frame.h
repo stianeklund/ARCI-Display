@@ -15,6 +15,7 @@ inline constexpr size_t kSectionCount = 8;
 
 // Replaces the word "Settings" above the menu
 enum class StateMark : uint8_t { None, Transmit, LinkLost };
+void draw_state_mark(Painter &painter, StateMark mark);
 
 enum class MessageKind : uint8_t {
     Note,

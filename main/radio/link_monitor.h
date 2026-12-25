@@ -27,8 +27,9 @@ public:
     // RadioOff, because the message can have been lost with the link
     void power(bool on, uint32_t now_ms);
     void tick(uint32_t now_ms);            // About once a second
-    // True when it is time to ask ARCI something, at most once in kAskAfterMs. Goes on while the link is lost
-    bool take_question(uint32_t now_ms);
+    // True when it is time to ask ARCI something, at most once in kAskAfterMs. Goes on while the link is lost.
+    // also_with_messages: not only when nothing came in
+    bool take_question(uint32_t now_ms, bool also_with_messages = false);
 
     State state() const { return state_; }
 

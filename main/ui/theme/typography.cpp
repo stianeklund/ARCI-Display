@@ -24,15 +24,10 @@ uint32_t glyph_id(const lv_font_fmt_txt_dsc_t &tables, uint32_t character) {
     return 0;
 }
 
-const char *step_back(const char *start, const char *end) {
-    do { end--; } while (end > start && (*end & 0xC0) == 0x80);
-    return end;
-}
-
 // The length without a last character that is not complete. Antenna names can be cut there by their size in bytes.
 size_t whole_characters(const char *text, size_t length) {
     if (length == 0) return 0;
-    const size_t present = text + length - step_back(text, text + length);
+    const size_t present = length - index_before(text, static_cast<int>(length));
     const auto first = static_cast<uint8_t>(text[length - present]);
     const size_t needed = first >= 0xF0 ? 4 : first >= 0xE0 ? 3 : first >= 0xC0 ? 2 : 1;
     return present < needed ? length - present : length;
@@ -68,6 +63,17 @@ uint32_t next_character(const char *&text) {
     uint32_t character = first & (0x3F >> more);
     for (; more > 0 && (*text & 0xC0) == 0x80; more--) character = character << 6 | (*text++ & 0x3F);
     return character;
+}
+
+int index_before(const char *text, int index) {
+    while (index > 0 && (text[--index] & 0xC0) == 0x80) {}
+    return index;
+}
+
+int index_after(const char *text, int index) {
+    const char *at = text + index;
+    next_character(at);
+    return static_cast<int>(at - text);
 }
 
 float advance_px(const lv_font_t *font, uint32_t character, uint32_t next) {
@@ -116,7 +122,7 @@ void fit_text(const char *text, float width, TextSize size, char *out, size_t ou
     char *end = out + length;
     std::memcpy(end, kEllipsis, sizeof kEllipsis);
     while (text_width(out, size) > width && end > out) {
-        end = out + (step_back(out, end) - out);
+        end = out + index_before(out, static_cast<int>(end - out));
         std::memcpy(end, kEllipsis, sizeof kEllipsis);
     }
 }

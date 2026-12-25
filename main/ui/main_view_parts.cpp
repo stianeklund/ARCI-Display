@@ -105,7 +105,7 @@ ui::MeterBlock::Values meters() {
             .high_swr = f.high_swr && !radio_model().transmit().tuner_active()};
 }
 
-ui::LevelBox::Gains gains() {
+ui::GainPair::Values gains() {
     const auto fraction = [](int gain) { return static_cast<float>(gain) / kGainMax; };  // -1: not known
     const int af = value_of(radio_af_gain_subject);
     return {.af = fraction(af), .rf = fraction(value_of(radio_rf_gain_subject)), .muted = af == 0};
@@ -123,6 +123,28 @@ ui::TurnedValue::Track track_of(radio::TurnedText::Track track) {
         case radio::TurnedText::Track::None: break;
     }
     return ui::TurnedValue::Track::None;
+}
+
+ui::TurnedValue::Judge judge_of(radio::TurnedText::Judge judge) {
+    switch (judge) {
+        case radio::TurnedText::Judge::Alc: return ui::TurnedValue::Judge::Alc;
+        case radio::TurnedText::Judge::Compression: return ui::TurnedValue::Judge::Compression;
+        case radio::TurnedText::Judge::Swr: break;
+    }
+    return ui::TurnedValue::Judge::Swr;
+}
+
+ui::TurnedValue turned_value(const radio::TurnedText &text, const radio::Adjustment &adjustment) {
+    ui::TurnedValue turned = {.label = text.label,
+                              .short_label = text.short_label,
+                              .text = text.text.data(),
+                              .track = track_of(text.track),
+                              .fraction = adjustment.fraction(),
+                              .judge = judge_of(text.judge)};
+    for (size_t i = 0; i < text.ticks.size() && i < turned.ticks.size(); i++) {
+        turned.ticks[i] = {text.ticks[i].text, adjustment.fraction_of(text.ticks[i].value)};
+    }
+    return turned;
 }
 
 // ---- Frequencies
@@ -230,12 +252,12 @@ void show_top(ui::MainScreen &screen, bool strip_open) {
     const auto &adjustment = radio_model().turned_value();
     if (adjustment) {
         turned_text = radio::turned_text(*adjustment);
-        turned = {turned_text.label, turned_text.short_label, turned_text.text.data(), track_of(turned_text.track),
-                  adjustment->fraction()};
+        turned = turned_value(turned_text, *adjustment);
     }
 
     screen.show_top({
         .radio = radio_state(),
+        .meters_at_top = static_cast<ui::MetersAtTop>(lv_subject_get_int(&radio_meters_at_top_subject)),
         .processor = processor_works() && is_on(radio_proc_subject),
         .meters = meters(),
         .clock = clock.data(),

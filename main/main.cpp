@@ -225,7 +225,7 @@ extern "C" void app_main(void) {
     log_heap_status("After LVGL init");
 
     // Initialize antenna control system BEFORE UI so antenna names are available
-    // when ui_Screen2 creates antenna selection buttons
+    // when the main screen shows the antenna
     ret = antenna_control_init();
     if (ret != ESP_OK) {
         ESP_LOGW(TAG, "Failed to initialize antenna control: %s", esp_err_to_name(ret));
@@ -262,7 +262,7 @@ extern "C" void app_main(void) {
     ESP_LOGI(TAG, "CAT polling manager initialized");
 
     // Initialize UI after CAT so settings_boot() can apply the saved polling/AI settings safely.
-    // Antenna control still precedes UI so antenna names are available to Screen2.
+    // Antenna control still precedes UI so antenna names are available to the screens.
     ui_init();
     ESP_LOGI(TAG, "UI initialized");
     log_heap_status("After UI init");

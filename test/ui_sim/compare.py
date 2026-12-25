@@ -35,6 +35,8 @@ SHARE_LIMIT = 0.45      # part of the ink that may differ, which catches a wrong
 FILTER_BOX = {"800x480": (376, 0, 176, 97), "1280x720": (402, 0, 192, 97)}
 # Until the antenna strip exists a touch on ANT changes ANT 1 and 2. The design only shows the antenna
 OWN_TOUCH = {"800x480": (346.0, 366.0, 166.0, 76.0), "1280x720": (369.3, 366.0, 178.7, 76.0)}
+TYPED_IN = ("NAME", "CAT COMMANDS")     # Touch areas of the fields with a cursor. It stands after a word
+CURSOR_Y, CURSOR_H = 29, 26
 AREAS = {"Turn_notch": FILTER_BOX, "Outline_filter_with_notch": FILTER_BOX}
 
 
@@ -97,6 +99,17 @@ def drawn_text(text, letters):
     here = [(x, code) for code, x, y in letters
             if text["x"] - 2 <= x <= text["x"] + text["w"] + 2 and abs(y - text["y"] - text["h"]) < text["h"] * 0.4]
     return "".join(chr(int(code)) for _, code in sorted(here))
+
+
+def mask_cursor(hits, words, ours, design, scale):
+    """The cursor may move as much as the word it stands behind"""
+    amber = screen_colors(np.array([[[0xF2, 0xA9, 0x3B]]]))[0, 0]
+    for hit in (h for h in hits if h.get("name") in TYPED_IN):
+        y0, y1 = int((hit["y"] + CURSOR_Y) * scale), int((hit["y"] + CURSOR_Y + CURSOR_H) * scale) + 1
+        x0, x1 = int(hit["x"] * scale), int((hit["x"] + hit["w"]) * scale)
+        found = [np.where((image[y0 + 1, x0:x1] == amber).all(axis=1))[0] for image in (ours, design)]
+        if all(map(len, found)) and abs(found[0][0] - found[1][0]) <= SIDE_LIMIT * scale:
+            words[y0:y1, x0 + min(f[0] for f in found):x0 + max(f[-1] for f in found) + 1] = True
 
 
 def check_touch(hits, printed, only, own):
@@ -167,6 +180,7 @@ def check(render, size, state, only, out):
         if share > SHARE_LIMIT:
             problems.append(f"{where}: {share:.0%} of the ink differs, wrong weight?")
     problems += check_touch(log["hits"], run.stdout, only, OWN_TOUCH[size])
+    mask_cursor(log["hits"], words, ours, design, scale)
     difference = np.abs(ours - design).max(axis=2)
     different = difference > np.where(plain(design) & ~words, 0, EDGE_LIMIT)
     wrong = different & ~words & counts

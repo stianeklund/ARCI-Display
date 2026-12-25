@@ -228,6 +228,7 @@ void uart_tx_task(void *pvParameters) {
     }
 }
 
+// Nobody waits for a free place: the LVGL task would draw nothing in that time
 esp_err_t uart_write_message(const char *message) {
     if (uart_tx_queue == NULL) {
         ESP_LOGE(TAG, "UART TX queue not initialized");

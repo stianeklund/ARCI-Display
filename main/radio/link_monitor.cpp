@@ -22,8 +22,9 @@ void LinkMonitor::tick(uint32_t now_ms) {
     if (now_ms - last_message_ms_ > kLostAfterMs) state_ = State::Lost;
 }
 
-bool LinkMonitor::take_question(uint32_t now_ms) {
-    if (now_ms - last_message_ms_ < kAskAfterMs || now_ms - last_question_ms_ < kAskAfterMs) return false;
+bool LinkMonitor::take_question(uint32_t now_ms, bool also_with_messages) {
+    if (!also_with_messages && now_ms - last_message_ms_ < kAskAfterMs) return false;
+    if (now_ms - last_question_ms_ < kAskAfterMs) return false;
     last_question_ms_ = now_ms;
     return true;
 }

@@ -20,6 +20,10 @@ const lv_font_t *digit_font(DigitFont which);
 // Reads one UTF-8 character and moves text past it. Returns 0 at the end.
 uint32_t next_character(const char *&text);
 
+// Where the character before or after this place in a text starts, in bytes. Not past the start or the end.
+int index_before(const char *text, int index);
+int index_after(const char *text, int index);
+
 // Exact width of a character in pixels, with kerning to the next one. LVGL rounds this to whole pixels.
 float advance_px(const lv_font_t *font, uint32_t character, uint32_t next);
 

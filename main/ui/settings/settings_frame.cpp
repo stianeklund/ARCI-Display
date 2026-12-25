@@ -57,6 +57,14 @@ constexpr lv_color_t message_color(MessageKind kind) {
 
 }  // namespace
 
+void draw_state_mark(Painter &painter, StateMark mark) {
+    if (mark == StateMark::None) return;
+    const bool lost = mark == StateMark::LinkLost;
+    painter.rect(kMark, color::kTransmit);
+    painter.text(lost ? "LOST" : "TX", kMark.x + kMark.w / 2, kMark.y + kMark.h / 2,
+                 {.size = lost ? TextSize::k16 : TextSize::k20, .align = Align::Center});
+}
+
 Message message_for(std::span<const RowValue> rows) {
     for (const RowValue &row : rows) {
         switch (row.reason) {
@@ -99,10 +107,7 @@ void SettingsFrame::MenuHead::draw(Painter &painter) const {
         painter.text("Settings", kMark.x, kTitleY, {.size = TextSize::k20});
         return;
     }
-    const bool lost = mark_ == StateMark::LinkLost;
-    painter.rect(kMark, color::kTransmit);
-    painter.text(lost ? "LOST" : "TX", kMark.x + kMark.w / 2, kMark.y + kMark.h / 2,
-                 {.size = lost ? TextSize::k16 : TextSize::k20, .align = Align::Center});
+    draw_state_mark(painter, mark_);
 }
 
 void SettingsFrame::MenuItem::create(lv_obj_t *screen, Section section, const Callback<Section> &open) {

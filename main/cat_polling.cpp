@@ -1,8 +1,7 @@
 #include "cat_polling.h"
 #include "cat_parser.h"
+#include "radio/all_questions.h"
 #include "radio/radio_subjects.h"
-#include "radio/radio_subject_updater.h"
-#include "esp_check.h"
 #include "uart.h"
 #include "esp_log.h"
 #include "lvgl.h"
@@ -102,25 +101,6 @@ static void boot_seq_timer_cb(lv_timer_t *timer);
 static void ask_again_timer_cb(lv_timer_t *timer);
 static void agc_query_timer_cb(lv_timer_t *timer);
 
-// Commands to populate the state of the display once the radio said that it is on (PS1)
-static const char *boot_sequence[] = {
-    // First whether ARCI adds the transverter offset: it tells what the frequencies after it mean
-    "UIXD;",
-    // Query key status/state so parser updates internal/UI state
-    "AI;", "IF;", "TS;", "TP;", "PR;", "FR;", "FT;", "MD;", "ML;", "FA;", "FB;",
-    "FL;", "GC;", "NT;", "XT;", "MC;", "RT;", "SH;", "SL;", "SP;", "SQ0;", "TO;", "PC;",
-    "NR;", "NB;", "PA;", "RA;", "AC;", "VX;", "AG0;", "RG;", "LK;", "AN;", "FS;",
-    // Query filter mode settings (EX028=SSB, EX029=SSB-DATA)
-    // These determine if SH/SL are High/Low cut or Width/Shift
-    "EX0280000;", "EX0290000;",
-    // Query Radio Menu items
-    "EX0060000;", "EX0400000;", "EX0530000;",
-    "EX0710000;", "EX0720000;", "EX0730000;", "EX0740000;",
-    // Transverter offset and menu
-    "XO;", "EX0560000;"
-};
-static const size_t boot_sequence_len = sizeof(boot_sequence) / sizeof(boot_sequence[0]);
-
 // Forward declarations
 static void polling_timer_if_cb(lv_timer_t *timer);
 static void polling_timer_sm_cb(lv_timer_t *timer);
@@ -168,10 +148,6 @@ void cat_polling_set_user_override(bool enabled) {
     update_polling_state();
 }
 
-bool cat_polling_get_user_override(void) {
-    return g_polling_state.user_polling_override;
-}
-
 esp_err_t cat_polling_set_ai_mode(cat_ai_mode_t mode) {
     if (mode != AI_MODE_OFF && mode != AI_MODE_ON && mode != AI_MODE_ON_BACKUP) {
         ESP_LOGE(TAG, "Invalid AI mode for setting: %d", mode);
@@ -180,24 +156,16 @@ esp_err_t cat_polling_set_ai_mode(cat_ai_mode_t mode) {
     
     ESP_LOGI(TAG, "Setting AI mode to: AI%d", mode);
     
-    char cmd[8];
-    snprintf(cmd, sizeof(cmd), "AI%d;", mode);
-    
-    esp_err_t ret = uart_write_message(cmd);
+    // The answer corrects what is taken over below
+    char cmd[12];
+    snprintf(cmd, sizeof(cmd), "AI%d;AI;", mode);
+
+    const esp_err_t ret = uart_write_message(cmd);
     if (ret == ESP_OK) {
-        cat_ai_mode_t old_mode = g_polling_state.ai_mode;
         g_polling_state.ai_mode = mode;
         g_polling_state.expected_ai_mode = mode; // Track what we expect the radio to be set to
         
-        bool old_polling_enabled = g_polling_state.polling_enabled;
         update_polling_state();
-        bool new_polling_enabled = g_polling_state.polling_enabled;
-        
-        // If polling state didn't change, we still need to notify UI about AI mode change
-        if (old_polling_enabled == new_polling_enabled && old_mode != mode) {
-            ESP_LOGI(TAG, "AI mode changed from %d to %d, notifying UI", old_mode, mode);
-            radio_subject_notify_async(&radio_cat_polling_state_subject);
-        }
     }
     
     return ret;
@@ -244,16 +212,7 @@ void cat_polling_update_ai_mode(cat_ai_mode_t mode) {
         return; // Don't update state yet, wait for response
     }
 
-    bool old_polling_enabled = g_polling_state.polling_enabled;
-    update_polling_state(); // This will update g_polling_state.polling_enabled and notify if the state flips
-    bool new_polling_enabled = g_polling_state.polling_enabled;
-
-    // If the polling state did not change (e.g., switching from AI2 to AI4),
-    // the UI would not have been notified from update_polling_state().
-    // We must send a notification here to ensure the button text updates.
-    if (old_polling_enabled == new_polling_enabled) {
-        radio_subject_notify_async(&radio_cat_polling_state_subject);
-    }
+    update_polling_state();
 }
 
 // Private functions
@@ -284,9 +243,6 @@ static void update_polling_state(void) {
         } else {
             stop_polling_timers();
         }
-
-        // Notify UI about polling state change (marshalled to LVGL task)
-        radio_subject_notify_async(&radio_cat_polling_state_subject);
     }
 }
 
@@ -485,13 +441,13 @@ static void ask_again_timer_cb(lv_timer_t *timer) {
 }
 
 static void boot_seq_timer_cb(lv_timer_t *timer) {
-    if (boot_seq_index >= boot_sequence_len) {
+    if (boot_seq_index >= std::size(radio::kAllQuestions)) {
         lv_timer_pause(timer);
         boot_seq_done = true;
         ESP_LOGI(TAG, "CAT boot sequence completed");
         return;
     }
-    const char *cmd = boot_sequence[boot_seq_index++];
+    const char *cmd = radio::kAllQuestions[boot_seq_index++];
     esp_err_t ret = uart_write_message(cmd);
     if (ret != ESP_OK) {
         ESP_LOGW(TAG, "Boot seq send failed (%s): %s", esp_err_to_name(ret), cmd);
@@ -499,7 +455,7 @@ static void boot_seq_timer_cb(lv_timer_t *timer) {
 }
 
 void cat_polling_ask_everything(void) {
-    ESP_LOGI(TAG, "Starting CAT boot sequence (%u cmds)", (unsigned)boot_sequence_len);
+    ESP_LOGI(TAG, "Starting CAT boot sequence (%u cmds)", (unsigned)std::size(radio::kAllQuestions));
     boot_seq_index = 0;
     lv_timer_resume(boot_seq_timer);
 }
@@ -508,6 +464,8 @@ void cat_polling_stop_asking(void) {
     boot_seq_done = false;
     lv_timer_pause(boot_seq_timer);
 }
+
+bool cat_polling_is_asking(void) { return !lv_timer_get_paused(boot_seq_timer); }
 
 // ============================================================================
 // Memory Channel Polling

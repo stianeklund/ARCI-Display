@@ -16,15 +16,21 @@ public:
         FilterGraph::Values graph;
     };
 
-    void create(lv_obj_t *parent);
+    struct Place {
+        float x, width;
+        float shape_y, shape_height;
+    };
+
+    void create(lv_obj_t *parent, const Place &place);
     void set(const Values &values);
 
 private:
     void draw(Painter &painter) const override;
     void set_name(char name);
 
+    float x_ = 0, width_ = 0;
     std::array<char, 9> title_ = {};
-    TextPart width_;
+    TextPart width_text_;
     ShapeMask triangle_;
     FilterGraph graph_;
 };

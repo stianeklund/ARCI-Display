@@ -50,7 +50,7 @@ static void screensaver_deactivate(void);
 static void screensaver_overlay_pressed_cb(lv_event_t *e);
 static void screensaver_tx_status_observer_cb(lv_observer_t *observer, lv_subject_t *subject);
 
-// For the settings, and for the main screen: a choice that is open there closes when the light changes
+// The screens close what a touch meant to wake the display must not reach
 static void tell_backlight_level(void) {
     lv_subject_set_int(&radio_backlight_subject, lcd_get_backlight_level());
 }
@@ -65,14 +65,16 @@ static void screensaver_activate(void) {
 
     ESP_LOGI(TAG, "Activating screensaver");
 
-    // Create fullscreen black overlay on current screen
-    lv_obj_t *active_screen = lv_screen_active();
-    if (!active_screen) {
-        ESP_LOGW(TAG, "No active screen - cannot activate screensaver");
-        return;
+    // A finger that is down now does nothing more
+    for (lv_indev_t *indev = lv_indev_get_next(NULL); indev; indev = lv_indev_get_next(indev)) {
+        if (lv_indev_get_state(indev) == LV_INDEV_STATE_PRESSED) {
+            lv_indev_reset(indev, NULL);
+            lv_indev_wait_release(indev);
+        }
     }
 
-    g_screensaver.overlay_screen = lv_obj_create(active_screen);
+    // Above every screen: a screen can still create keys while the display is dark
+    g_screensaver.overlay_screen = lv_obj_create(lv_layer_top());
     if (!g_screensaver.overlay_screen) {
         ESP_LOGE(TAG, "Failed to create screensaver overlay");
         return;
@@ -88,9 +90,6 @@ static void screensaver_activate(void) {
     lv_obj_remove_flag(g_screensaver.overlay_screen, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(g_screensaver.overlay_screen, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(g_screensaver.overlay_screen, screensaver_overlay_pressed_cb, LV_EVENT_PRESSED, NULL);
-
-    // Move to front
-    lv_obj_move_foreground(g_screensaver.overlay_screen);
 
     // Turn off backlight
     lcd_set_backlight_enabled(false);
@@ -133,6 +132,12 @@ static void screensaver_deactivate(void) {
 static void screensaver_wake(void) {
     lv_display_trigger_activity(NULL);
     screensaver_deactivate();
+}
+
+static void light(uint8_t level) {
+    lcd_set_backlight_level(level);
+    tell_backlight_level();
+    screensaver_wake();
 }
 
 /**
@@ -189,12 +194,10 @@ static void screensaver_request_cb(lv_timer_t *timer) {
     if (request == 0) {
         // With the overlay, so that the touch that wakes the display does not reach a key nobody sees
         screensaver_activate();
-    } else {
-        if (request != kWakeRequest) {
-            lcd_set_backlight_level(static_cast<uint8_t>(request));
-            tell_backlight_level();
-        }
+    } else if (request == kWakeRequest) {
         screensaver_wake();
+    } else {
+        light(static_cast<uint8_t>(request));
     }
     // A newer request stays for the next time
     s_request.compare_exchange_strong(request, kNoRequest);
@@ -273,11 +276,11 @@ void screensaver_request_backlight(uint8_t level) {
     s_request.store(level);
 }
 
+void screensaver_set_brightness(uint8_t level) {
+    light(level > 0 ? level : 1);
+}
+
 void screensaver_set_wake_on_tx(bool enabled) {
     ESP_LOGI(TAG, "Wake on TX %s", enabled ? "enabled" : "disabled");
     g_screensaver.wake_on_tx_enabled = enabled;
-}
-
-bool screensaver_get_wake_on_tx(void) {
-    return g_screensaver.wake_on_tx_enabled;
 }
