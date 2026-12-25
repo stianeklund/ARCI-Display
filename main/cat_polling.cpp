@@ -165,10 +165,9 @@ static const char *boot_sequence[] = {
     "EX0280000;", "EX0290000;",
     // Query Radio Menu items
     "EX0060000;", "EX0400000;", "EX0530000;",
-    "EX0710000;", "EX0720000;", "EX0730000;", "EX0740000;"
-    // TEMPORARILY DISABLED: Query transverter configuration during early boot
-    // TODO: Re-enable after investigating heap corruption crash
-    // "XO;", "EX0560000;"
+    "EX0710000;", "EX0720000;", "EX0730000;", "EX0740000;",
+    // Transverter offset and menu
+    "XO;", "EX0560000;"
 };
 static const size_t boot_sequence_len = sizeof(boot_sequence) / sizeof(boot_sequence[0]);
 

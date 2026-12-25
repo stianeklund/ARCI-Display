@@ -232,7 +232,7 @@ The new main screen takes 19 KB of internal RAM and a settings page 18 KB. The o
 
 Everything that moves all the time fits in the 33 ms between two pictures. The new main screen takes 15 KB of internal RAM and a settings page 11 KB. The old settings screen alone gives back 63 KB. **The old and new screens do not fit at the same time:** with both old screens loaded, opening the new settings stopped the display. Each new screen must therefore replace its old one in the same step.
 
-**Memory on the Sunton:** when the plan was written, 36.5 KB of internal RAM was free and the largest block was 14.8 KB. After stage 1 it is 31.5 KB and 9.2 KB, although the new parts are not used yet. The cause is the task that saves settings (added 2026-12-23): its stack is 3.5 KB and must be in internal RAM. In stage 2 the main task ends after the start, which gives back its own 3.5 KB stack. Stage 2 may use up to 2 KB more, because both old screens still exist. Every later stage must end with at least the numbers from when the plan was written.
+**Memory on the Sunton:** when the plan was written, 36.5 KB of internal RAM was free and the largest block was 14.8 KB. After stage 1 it is 31.5 KB and 9.2 KB, although the new parts are not used yet. The cause is the task that saves settings (added 2026-12-23): its stack is 3.5 KB and must be in internal RAM. In stage 2 the main task ends after the start, which gives back its own 3.5 KB stack. Stage 2 may use up to 2 KB more, because both old screens still exist. Every later stage must end with at least the numbers from when the plan was written. **After stage 2 it is 83.4 KB and 61.4 KB**, measured on the board with the old screens.
 
 ## 6. Radio data that is missing today
 
@@ -331,10 +331,28 @@ Done with today's screens, results in section 5:
 **Done when:** those two screens match at both sizes on the PC, and the drag is within section 5 on the Sunton.
 
 ### Stage 2: Logic, with tests first
-- [ ] The units marked 2 in section 4.2, used by the old screens.
-- [ ] The faults marked 2 in section 6.
+- [x] The units marked 2 in section 4.2, used by the old screens.
+- [x] The faults marked 2 in section 6.
+- [x] Transverter data (`XO;`, `EX056`) is asked for at start again.
+- [x] Seen on the Sunton, with its free RAM measured: 100 s with the real radio, no fault and no lost message.
+- [ ] Used on the real radio by you.
 
 **Done when:** tests pass, and the old UI works as before on the radio with those faults gone.
+
+**Checked on 25 December, on the Waveshare board with a made-up ARCI (no radio):**
+- Receive, transmit, a 45 s transmission, a transmission whose end is lost, memory channels, split, the power popup, and radio off and on: 23 photographed cases, no crash.
+- Settings pages open in 39 to 128 ms, macros in 87 ms, with the saved values shown.
+- A macro message holds 61 characters, name and command together at most 53. 62 is refused and the editor stays open; 61 is sent and saved. ARCI's own limit on this line is 64.
+- Transverter: with full heap checking on, the start and then 3,600 rounds of transverter messages in 60 s left the heap whole. **The old crash did not come back, but its cause was never found**, and this was not run on the Sunton. 28.100.000 with a 116 MHz offset shows 144.100.000.
+- Static internal RAM on the Sunton is 28.8 KB lower according to the map files.
+
+**Known and left for later:**
+- At about 240 messages a second the queue to the screen fills, and a message that comes only once can be lost: XVTR stayed lit after "off". The new main screen must read the last known state again instead of trusting each message (stage 3).
+- On the 1280 board the old main screen draws "M.CH" over the mode, and the M mark is too small the first time. Both go away with the old screen (stage 3).
+
+**Still to try on the radio:** two transmissions with equal SWR, ALC and COMP; more than 10 s on a memory channel; split on a memory channel.
+
+**Possible changes in ARCI, not needed for this plan:** answer `RM;` with all three meters, and keep the memory channel's frequency for its own `IF;` answers.
 
 ### Stage 3: New main screen
 - [ ] Top panel, frequency field, bottom row, F-key names and message line, in every state: receive, transmit, split, memory, CW, FM, tuning, high SWR, link lost, radio off.
@@ -401,11 +419,11 @@ Nothing in ARCI is required for this plan. The first change below is done on its
 | The code's CAT transmit pin is not on the Waveshare header | Settled in stage 0b, before any radio test on that board |
 | Strips and settings open as a visible wipe on the Sunton (about 50 ms and up to 240 ms) | Accepted, as today. Removing it needs a second frame buffer, which risks the picture-shift fault. |
 | The display runs out of internal RAM | Recorded at each stage |
-| Asking for transverter data at start once crashed with heap corruption, and is switched off | Found and fixed in stage 2, or the "DISPLAY" choice is left out |
+| Asking for transverter data at start once crashed with heap corruption | On again since stage 2. The crash did not come back in a heavy test on the Waveshare, but the cause is unknown. If it returns on the Sunton, the question is switched off again and the "DISPLAY" choice is left out. |
 
 ## 11. Answers, 25 December
 1. **ARCI adjustment change:** yes, by a separate agent that follows ARCI's own rules.
-2. **Transverter frequency:** "DISPLAY + PC" is what you use today. ARCI converts the frequency for everything, logging software included. It stays unchanged. "DISPLAY" shows the converted frequency here while the PC gets the radio's own. It stays in the menu if the old crash is fixed in stage 2.
+2. **Transverter frequency:** "DISPLAY + PC" is what you use today. ARCI converts the frequency for everything, logging software included. It stays unchanged. "DISPLAY" shows the converted frequency here while the PC gets the radio's own. It stays in the menu unless the old crash returns, see section 10.
 3. **1280 board:** Waveshare ESP32-P4-WIFI6, and it can be connected. See stage 0b.
 
 4. **CAT on the Waveshare board:** not wired. Tests run over USB, see stage 0b.

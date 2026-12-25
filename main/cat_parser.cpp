@@ -92,9 +92,6 @@ static void update_frequency_displays(int rx_vfo_function, int tx_vfo_function, 
 
 /* Legacy async wrapper declarations removed */
 
-// Global flag to track if ultra-fast mode is initialized
-static bool ultra_fast_mode_initialized = false;
-
 // Helper function stubs for filter index management
 // TODO: Replace these with actual hardware/DSP control logic
 static uint8_t get_current_highcut_index() {
