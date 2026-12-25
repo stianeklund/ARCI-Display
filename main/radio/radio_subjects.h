@@ -227,6 +227,9 @@ extern lv_subject_t radio_antenna_select_subject;
 /** Peak hold enabled (0=OFF, 1=ON) */
 extern lv_subject_t radio_peak_hold_enabled_subject;
 
+/** Peak mark shows the highest power sample on transmit (0=OFF, 1=ON) */
+extern lv_subject_t radio_pep_enabled_subject;
+
 /** Peak hold duration (ms) */
 extern lv_subject_t radio_peak_hold_duration_subject;
 

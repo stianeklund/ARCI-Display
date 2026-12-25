@@ -132,6 +132,7 @@ lv_subject_t radio_antenna_select_subject;
 // ============================================================================
 
 lv_subject_t radio_peak_hold_enabled_subject;
+lv_subject_t radio_pep_enabled_subject;
 lv_subject_t radio_peak_hold_duration_subject;
 lv_subject_t radio_smeter_averaging_subject;
 lv_subject_t radio_backlight_subject;
@@ -256,6 +257,7 @@ esp_err_t radio_subjects_init(void)
 
     // UI settings subjects
     lv_subject_init_int(&radio_peak_hold_enabled_subject, 0);
+    lv_subject_init_int(&radio_pep_enabled_subject, 1);
     lv_subject_init_int(&radio_peak_hold_duration_subject, 100);  // 100ms default (matches DEFAULT_PEAK_HOLD_DURATION)
     lv_subject_init_int(&radio_smeter_averaging_subject, 0);
     lv_subject_init_int(&radio_backlight_subject, 255);  // Full brightness
