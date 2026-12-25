@@ -232,7 +232,7 @@ The new main screen takes 19 KB of internal RAM and a settings page 18 KB. The o
 
 Everything that moves all the time fits in the 33 ms between two pictures. The new main screen takes 15 KB of internal RAM and a settings page 11 KB. The old settings screen alone gives back 63 KB. **The old and new screens do not fit at the same time:** with both old screens loaded, opening the new settings stopped the display. Each new screen must therefore replace its old one in the same step.
 
-**Memory on the Sunton:** when the plan was written, 36.5 KB of internal RAM was free and the largest block was 14.8 KB. After stage 1 it is 31.5 KB and 9.2 KB, although the new parts are not used yet. The cause is not known; it must be found in stage 2. Stage 2 may use up to 2 KB more, because both old screens still exist. Every later stage must end with at least the numbers from when the plan was written.
+**Memory on the Sunton:** when the plan was written, 36.5 KB of internal RAM was free and the largest block was 14.8 KB. After stage 1 it is 31.5 KB and 9.2 KB, although the new parts are not used yet. The cause is the task that saves settings (added 2026-12-23): its stack is 3.5 KB and must be in internal RAM. In stage 2 the main task ends after the start, which gives back its own 3.5 KB stack. Stage 2 may use up to 2 KB more, because both old screens still exist. Every later stage must end with at least the numbers from when the plan was written.
 
 ## 6. Radio data that is missing today
 
