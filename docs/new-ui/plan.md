@@ -1,0 +1,369 @@
+# New UI: implementation plan
+
+Branch `new-ui`. This is a plan only; no firmware has been changed yet.
+
+**Reference:** `RemoteRadioDisplay combined 6.html`, which is "combined 5" with your comments worked in and a few values corrected to what the radio really sends.
+Reference images for both sizes are in `new-ui working files/images`: 68 states with your defaults, and 71 with the other main-screen choices.
+Both are kept outside the repository.
+
+## 1. Can it be done?
+
+Yes. The receive screen and the Display settings page of "combined 5" were drawn on the PC with the real LVGL 9.6.1, the new fonts and draw buffers of the same size as on the boards. Then they were compared with the mockup pixel by pixel.
+
+| | 800x480 | 1280x720 |
+|---|---|---|
+| Meters, AF/RF lines, lamp bars, panel edges | 0 pixels differ | 0 pixels differ |
+| Filter shape | 2 of 6,156 | 6 of 15,219 |
+| Text | same place, up to about 7 px wider | up to about 5 units wider |
+
+Not proven yet: speed and look on the real panels, strips, icons and the keyboard. The Sunton costs below come from earlier logs of your board. **There are no speed numbers at all for the 1280x720 board.**
+
+## 2. Your comments, and what they became
+
+| Comment | In combined 6 |
+|---|---|
+| RX label in settings | Removed. A red TX or LOST mark appears there only while it applies. |
+| How to set the notch | Tap NOTCH. The large filter strip opens with OFF, AUTO, MAN, WIDE, − and + keys, and the notch as an amber line with its value. Drag anywhere on the graph, or use − and +. Holding NOTCH on the console and turning MULTI shows the same strip without keys. |
+| TUNING label and thick SWR meter | Removed. The AT lamp turns red while tuning. |
+| HIGH SWR label | Removed, and high SWR no longer changes the meters. Above SWR 3 the segments and the letters "SWR" turn red (the letters are my addition). They stay red for 2 s so they do not flicker between words. |
+| Antenna, show only | Moved to the empty place in the bottom row: grey "ANT", white name below. |
+| Settings drawing | Removed. Main screen is six plain rows. |
+| Settings grounded in LVGL | Built from standard LVGL objects with one shared style set, see 4.3. |
+
+Defaults: three meters, F-key names on press, antenna show only, large filter by knob or tap, functions as touch keys, filled filter shape. If a board already has saved settings, its own filter shape is kept.
+
+### Corrected because the mockup was wrong
+- **S meter:** S9 sits at 48 %, as on your present scale, not 60 %. The radio sends 30 steps and S9 is about step 15.
+- **SWR scale:** 3 sits at half scale.
+- **Notch in CW:** uses the same position-to-Hz conversion as the other modes.
+- **Macros:** the name can have 31 characters, and name and commands together 53. The display cannot send a longer frame.
+
+### Where the firmware must differ from the mockup
+- **SSB in width/shift mode** (radio menus 28 and 29): the filter strip needs handles for width and shift instead of low and high cut.
+- **Antennas:** the mockup invents which antenna covers which band, and picks one by itself. The firmware uses only the "available" flag from your antenna server.
+- **DATA** is also offered in AM. **AGC** is not offered in FM. **Power** stops at 25 W in AM.
+- **60 m** has no band command, so that key sends a frequency.
+- **MULTI in menus and choices:** ARCI cannot send that, so version one is touch only there. See section 9 for notch, NR and NB.
+- **Notch with "Large filter graph" off:** the notch strip opens anyway. Otherwise the notch could not be set by touch.
+- **MUTE** is shown when AF is 0, because ARCI does not report mute itself.
+- **Macro editor:** the "." key is drawn at size 28, not 36, to save a font.
+
+### What changes from today
+- The second frequency is always shown, not only in split.
+- With the antenna switch on, ANT 1 / ANT 2 is chosen from Settings > Antennas after setting the switch to OFF. Today a tap on the main screen does it.
+- In CW, PROC becomes CARR and a tap opens the carrier level. Today it is a hold.
+- The two refresh buttons in Settings go. The values are read when CW, Audio levels or Macros opens.
+
+## 3. Rules for looks
+
+### 3.1 Scale
+One layout in logical units, always 480 high. Sunton: scale 1.0, 800 wide. 1280x720: scale 1.5 both ways, 853.33 wide.
+
+Pixel edges are `round(v * scale)`, and a width is the difference between two rounded edges. This gives the zero-pixel result. The present `ui_sx`/`ui_sy` stretch 1.6 across and 1.5 down, so the new UI does not use them.
+
+### 3.2 Colours
+| bg | panel | raise | line | unlit | meas | filt |
+|---|---|---|---|---|---|---|
+| 000000 | 111317 | 23272e | 2e333a | 272b31 | 1a86e8 | d46ad0 |
+
+| on | onInk | tx | rx | val | idle | off |
+|---|---|---|---|---|---|---|
+| f2a93b | 000000 | ff4232 | 55d884 | ffffff | 969ca5 | 5f656e |
+
+LVGL cuts the low bits for 16-bit colour, which turns the blue-grey panel plain grey. The palette is rounded to the nearest 16-bit colour at compile time.
+
+### 3.3 Fonts
+Roboto Condensed Bold and Medium, plus Vernier Bold for the digits of the frequency. 4 bits per pixel.
+
+| Role | Sunton px | 1280 px |
+|---|---|---|
+| Bold | 16 18 20 22 24 26 28 40 | 24 27 30 33 36 39 42 60 |
+| Medium (grey notes) | 16 | 24 |
+| Frequency, main / second | 114 / 62 | 187 / 101 |
+| Flash | 126 KB | 257 KB |
+
+- The present fonts use about 523 KB on the Sunton, so flash use falls.
+- `lv_font_conv` silently loses most kerning in this font. The kerning table is flattened first (script saved).
+- The generated `.c` files are committed, so a build never needs npm.
+- One helper centres text on its capital letters. `LV_ALIGN_CENTER` centres the line box and sits wrong.
+- Icons, arrows, + and − are drawn, so no icon font is needed.
+- Antenna names can contain æøå, so the sizes that show them also get Latin-1. ARCI drops those letters in memory and macro names, so the macro keyboard stays plain ASCII.
+- Long names are cut in our own code and end in "…".
+
+### 3.4 Main measurements (logical units, 800 / 853 wide)
+The drawing code in the mockup is the full source.
+
+| Part | Place |
+|---|---|
+| Top panel / field / bottom row / F-key names | y 0-140 / 140-368 / 368-442 / 442-480 |
+| Side margin | 16 |
+| Column pitch, 9 columns | 84.22 / 90.15, with a 26 gap after column 6 |
+| Meters | x 16, bars from 59, y 27, 46, 65, height 14, 43 / 46 segments |
+| With PROC on transmit | ALC takes 46 % of its row, then a 10 gap, then COMP |
+| Small filter | x 384 w 160 / x 410 w 176, y 44, h 34 |
+| State, clock, AF, RF | from x 572 / 614 |
+| Lamps | text centre y 119, bar y 135 h 5, touch 86 / 92 x 54 |
+| Main frequency digits | 88 / 96 high, centre y 218 / 215 |
+| Second frequency digits | 48 / 52 high, centre y 310 / 315 |
+| A/B square | 56 x 56 at 648,190 / 698,187 |
+| Bottom row | label y 390, value y 420, touch 82 / 88 x 76 |
+| Strip | y 368-480, 3 px amber line, CLOSE 112 wide at the right |
+| Strip keys | one row 68 high (touch 109) or two rows 46 high (touch 54.5) |
+| Settings | menu 212 wide, header 56, rows 70, 84 or 96 high, keys 56 high and 116 / 120 wide |
+
+## 4. Structure
+
+### 4.1 Folders
+```
+main/ui/theme/       palette, scale, text placement, shared LVGL styles, fonts
+main/ui/widgets/     painter, segment meter, frequency, lamp, filter shape, icons
+main/ui/main_screen/ top panel, field, bottom row, strips, message line, wiring
+main/ui/settings/    frame with menu, row types, one small file for each section
+main/radio/          the logic units below, without LVGL
+test/ui_sim/         PC simulator and image comparison
+```
+Views take plain data and a send function, not radio or board headers. That is what lets the real firmware views compile on the PC.
+
+### 4.2 Logic moved out of the screens
+Plain C++ without LVGL, tested on the PC. Most of this sits inside `ui_Screen1.cpp` (4,300 lines) and `ui_Screen2.cpp` (3,352 lines) today.
+
+| Unit | Job | Stage |
+|---|---|---|
+| `cat_replies` | Text parsing of each new or changed reply. `cat_parser.cpp` cannot be compiled on the PC, so it only calls this. | 2 and later |
+| `meter_ballistics` | All five meters from one tick: attack, decay, peak hold, PEP, 2 s red SWR | 2 |
+| `tx_tracker` | One transmit state from `TX`/`RX`, `IF` and a time limit | 2 |
+| `link_monitor` | Link lost, radio off, unknown | 2 |
+| `vfo_view` | Main and second frequency, A/B/M mark, memory name, split | 2 |
+| `radio_text` | Number and name formatting | 2 |
+| `mode_queries` | Which filter values to ask for after a mode or DATA change | 2 |
+| `macro_store` | 50 macros, 12 key places, `;` to `\|` conversion, moving a macro between keys | 2 |
+| `settings_boot` | Restores settings before any screen exists | 2 |
+| `adjust_state` | The value being turned, who owns it, when it closes | 2 |
+| `touch_policy` | Touch to CAT command, or refused: LOCKED, ON AIR, no link | 3, 4 |
+| `frequency_entry` | Typed text to a frequency: MHz, kHz or Hz, 30 kHz to 60 MHz | 4 |
+| `filter_scale` | Ruler, step tables, drag to value, for cut, width, shift and notch | 5 |
+
+**Who owns the data:** these units belong to the LVGL task. The parser task only posts to the existing queue. Closing a value view and the end of a transmission must not be lost when that queue is full. Today PEP values, the macro list and the transmit flag are shared between the two tasks without a lock.
+
+### 4.3 What is drawn and what is standard LVGL
+| Part | Built as |
+|---|---|
+| Meters, frequency, filter shapes, lamps, icons | One custom-drawn object each |
+| Settings menu, rows, titles, notes | `lv_obj` and `lv_label` with shared styles |
+| Choice, OFF/ON, − and + keys, strips | One `lv_button` for each key, with a larger touch area |
+| Macro keyboard, number pad, band grid | `lv_buttonmatrix` with styles |
+| RESTART, CLOSE, SAVE | `lv_button` |
+| Brightness, peak fall time | Small slider of our own. `lv_slider` ignores a press on the track until the finger moves or lifts. |
+
+`lv_buttonmatrix` is not used for the strips. It cannot give their tall touch areas, and it has one look for all keys. Where it is used, hold-repeat is on by default and must be turned off for every key except delete and the cursor keys.
+
+There is one main screen, and strips are hidden containers on it. Settings is a second screen that builds only the open section. The main screen keeps its values current while settings is open.
+
+### 4.4 Touch
+- Keys act on press, as in the mockup. Anything that can transmit (TUNE, and macros that transmit) acts on release, and sliding off cancels it.
+- A new strip ignores touch for 400 ms.
+- Refused keys look dim but still answer, and the message line says why. They are never set to LVGL's disabled state, because that makes them silent.
+- Dragging or holding − or + sends at most about 10 values per second. The newest value wins and the last one is always sent. The drawing task never waits for the send queue; today that wait can be 100 ms.
+
+## 5. Performance rules
+
+Sunton cost, from logs of your board: 0.35-0.63 µs per pixel. A full screen takes 135-240 ms.
+
+| Update | Pixels | Sunton |
+|---|---|---|
+| Three meters, all segments | 12,500 | 4-8 ms |
+| One frequency digit | 5,000 | 2-3 ms |
+| Whole main frequency | 47,000 | 16-30 ms |
+| Whole graph band of the large filter | about 54,000 | 19-34 ms, too slow for a drag |
+| A strip opening | 90,000 | 31-56 ms, once |
+
+1. Continuous updates stay under 20,000 pixels per 33 ms on the Sunton. The assumed limit is 55,000 on the 1280 board until it is measured.
+2. Under 10 changed areas per refresh. Above 32, LVGL redraws the whole screen. Today every meter segment is its own object, so a large swing can trigger that.
+3. Only changed digits and segments are redrawn. Compare before setting any label.
+4. During a drag, only the part between the old and the new edge and the changing number are redrawn.
+5. No shadows, gradients, transparency, rounded clipping, slides or fades. New objects do not use the default theme.
+6. Settings pages never scroll. They fit, or they have page keys.
+7. No logging and no flash writes from the drawing task.
+8. Frame buffer count and offset, DMA burst, bounce buffers and pixel clock stay as they are. They were tuned against the picture shifting.
+
+**Memory on the Sunton:** 36.5 KB of internal RAM is free today, and the largest block is 14.8 KB. Stage 2 may use up to 2 KB more, because both old screens still exist. Every later stage must end with at least today's numbers.
+
+## 6. Radio data that is missing today
+
+Every command is checked against `spec/ts590sg_cat_commands_v3.json` when it is implemented.
+
+| Need | Work | Stage |
+|---|---|---|
+| AF and RF lines | Ask `AG0;` and `RG;` at start. Without that they show a false 50 %. ARCI sends no "being turned" message for these, so the large value opens when the number changes and closes after 2 s. | 3 |
+| Lock | Parse `LK`, ask at start. ARCI's lock does not stop commands from the display, so the display must refuse touch itself. | 3 |
+| ANT 1 / ANT 2 | Ask `AN;` at start. The touch key uses its own copy today and can send the wrong antenna. | 3 |
+| Link lost | Ask `UIDE;` every 10 s. ARCI answers it even when "Updates from ARCI" is off. No answer for 25 s means the ARCI cable is lost. Today the limit is 190 s. | 3 |
+| Step line under the frequency | Read `FS` (fine tuning) to put the line under the 10 Hz or the 1 Hz digit. Check the steps on the radio. | 3 |
+| RIT and XIT in the large frequency | The mockup adds the offset. Check first on the radio whether the reported frequency already includes it, or it is counted twice. | 3 |
+| Mode, DATA, AGC, band, filter A/B, RIT, XIT, split, VOX, typed frequency | New set commands | 3, 4 |
+| NR and NB levels | Parse `RL` and `NL`. `RL` gives an error with NR off, and means level in NR1 but speed in NR2. | 4 |
+| Notch and filter edges | Ask `BP;` at start. Send `NT`, `BP`, `SH`, `SL`, `FW`, `IS`. | 5 |
+| Large filter by knob | In CW, SHIFT announces itself with `UIIS`. For the others the strip opens when a value changes while mode, DATA, filter and band have been unchanged for about 1 s. | 5 |
+| F-key strip | Send `MXE1;` to `MXE6;` | 7 |
+
+**After each set command:** ARCI does not echo the display's own commands. The screen updates at once and then reads the value back, so a refused command does not leave a wrong value on the screen.
+
+### Existing faults this work fixes
+These were found by reading the code. Each gets a test that fails first where the PC can test it.
+
+| Fault | Stage |
+|---|---|
+| ALC and COMP can stop halfway down, because they only fall when a new value arrives | 2 |
+| FM mic gain is one step off: the menu sends 1-3, but ARCI accepts 0-2 | 2 |
+| A macro containing `;` stores only its first command, and the rest goes to the radio as live commands | 2 |
+| Four sample macros appear at start and are never sent to ARCI | 2 |
+| A macro moved to another F-key also keeps running from the old key | 2 |
+| Replies for F-key places 7-12 are misread and overwrite F1 and F2 | 2 |
+| An old memory name can stay on screen after leaving memory mode | 2 |
+| The clock shows 18:20:30 before it has the time | 2 |
+| One tap on AT starts a tune and transmits | 3 |
+| SPLIT cannot be switched by touch: the key only appears when split is already on, and then only sends "on" again | 3 |
+| A macro reply rebuilds the page and throws away what you are typing | 6 |
+
+## 7. Stages
+
+Each stage ends with firmware that works on the Sunton, and with your review.
+
+### Before stage 1
+- [ ] You review and commit the open passband changes in this folder. The small filter builds on those files.
+
+### Stage 0: Baseline
+- [ ] Fresh build for both boards with LVGL 9.6.1. This folder still holds 9.5.0 from March.
+- [ ] Remove `main/lv_conf.h` (it has no effect), its CMake block and the `patch_lvgl` scripts.
+- [ ] Print where the Sunton draw buffers are. The code says internal RAM, but they are probably in PSRAM.
+- [ ] Log free memory just before and after each screen is built.
+
+**Done when:** both boards build and the Sunton numbers are recorded.
+
+### Stage 0b: 1280 board, whenever it is connected
+Board: Waveshare ESP32-P4-WIFI6 with a 5" DSI panel. The code was set up for the Guition JC-ESP32P4-M3. Compared with Waveshare's circuit diagram:
+
+| Item | Code | Waveshare board | Action |
+|---|---|---|---|
+| CAT transmit | GPIO1 | Goes to the 32 kHz crystal, not on the header | **Must change.** Proposed: GPIO3, header pin 14 |
+| CAT receive | GPIO2 | Header pin 15 | None |
+| Touch and backlight (I2C) | SDA 7, SCL 8 | The same, also on the display cable | None |
+| Touch reset | GPIO23 | Only on the header, not on the display cable | Remove it if touch works without |
+| ESP32-C6 link (SDIO) | GPIO14-19 | The same | None |
+| Chip version | Build needs 3.1 or newer | **1.3** (read 25 Dec) | **Must change:** `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y`. One build cannot serve both chip generations. |
+| Flash | 16 MB | 32 MB | None |
+
+**Read from the board, 25 Dec:** 360 MHz, 32 MB flash and 32 MB PSRAM. It runs our own firmware built in March. Panel, touch and backlight all start. Free internal RAM is 314 KB, largest block 238 KB, so the draw buffers can move from PSRAM to internal RAM.
+
+**Rotation:** on, 270 degrees, done by the CPU. The panel itself is 720 wide and 1280 high, and it cannot swap width and height. A landscape screen therefore always needs a quarter turn in the firmware, and turning the panel around only changes 270 to 90, at the same cost. The chip's PPA can do the turn instead of the CPU.
+
+**CAT for tests, over the USB port:** the board's USB port is one serial line (UART0, TX 37 and RX 38), shared by flashing, log and CAT.
+- [ ] Build option: CAT on UART0, and every log line sent whole with a marker in front.
+- [ ] Small PC program that connects the board to one of ARCI's USB ports, saves the log lines to a file, and releases the port for flashing.
+- [ ] The program stops the display's own `UI..;` commands. ARCI does not check which port they come from, so they would act on the Sunton.
+- [ ] Record radio data once and play it back, so every speed test gets the same input without the radio.
+
+Limit: ARCI sends its `UI..;` messages (values being turned, dimming, F-key layer) only to the real display port. Over USB those must be played back from a file. The final wiring in the console still uses the header pins above.
+
+Then, after your yes to flash, with today's screens:
+- [ ] Startup log, and free memory (internal and PSRAM, largest block).
+- [ ] Drawing time for one digit, a meter swing, the whole screen and opening settings.
+- [ ] The same with hardware rotation (PPA), and then with DMA2D, one at a time.
+- [ ] Webcam check for tearing, wrong colours and picture shift after each change.
+- [ ] A long run with radio data: no restarts, no lost messages, steady free memory.
+
+The results set the limits in section 5 for this board.
+
+**Must be done before stage 3 is approved for that board.** Stages 1 and 2 do not wait for it.
+
+### Stage 1: Theme, widgets, simulator
+- [ ] Palette, scale, text helper, styles, fonts, painter.
+- [ ] Meter, frequency, lamp, small filter, icons, key, slider.
+- [ ] Simulator in `test/ui_sim` with small stand-ins for ESP-IDF headers, the reference images, and a comparison that fails on any geometry difference and allows a limit for text.
+- [ ] Layout of the receive screen and of Settings > Display.
+- [ ] Small test on the Sunton: filter drag and a full meter swing, timed.
+
+**Done when:** those two screens match at both sizes on the PC, and the drag is within section 5 on the Sunton.
+
+### Stage 2: Logic, with tests first
+- [ ] The units marked 2 in section 4.2, used by the old screens.
+- [ ] The faults marked 2 in section 6.
+
+**Done when:** tests pass, and the old UI works as before on the radio with those faults gone.
+
+### Stage 3: New main screen
+- [ ] Top panel, frequency field, bottom row, F-key names and message line, in every state: receive, transmit, split, memory, CW, FM, tuning, high SWR, link lost, radio off.
+- [ ] The value being turned appears at the top right, replacing the popup.
+- [ ] Lock, on-air and no-link refusals, then the strip frame, then the AT strip with OUT, IN and TUNE.
+- [ ] Every touch that exists today: PRE, ATT, PROC/CARR, NR, NB, DATA, split on and off. Until their strips exist, a tap on ANT switches ANT 1/2 and a tap on FILTER switches A/B.
+- [ ] Give the old Settings screen, the clock, `ui.cpp` and the parser new links. They all use the old main screen today.
+- [ ] Delete `ui_Screen1.cpp`, `ui_events.cpp`, `ui_power_popup.cpp` and the old passband widget.
+
+**Done when:** all main states match on the PC, meters and tuning are within section 5 on the board, no touch function from today is missing, and you have used it on the radio.
+
+### Stage 4: The other strips
+- [ ] Mode, AGC, NR, NB, band and typed frequency.
+- [ ] RIT, XIT, VOX, XVTR.
+
+**Done when:** every touch area sends the command in the spec, tested on the PC and then on the radio with you.
+
+### Stage 5: Large filter and notch
+- [ ] Filter strip for cut, width and shift, by tap and by knob.
+- [ ] Notch strip as in section 2.
+- [ ] Calibrate notch position to Hz on the radio. The present 300-3000 Hz scale is an estimate.
+
+**Done when:** dragging is within section 5 and the notch line matches what you hear.
+
+### Stage 6: Settings
+- [ ] Frame and menu; Meters, Display, Antennas, CW, Audio levels, CAT & transverter.
+- [ ] Macros: list, 12 key places, editor, delete question.
+- [ ] Main screen page with the filter shape only.
+- [ ] Delete `ui_Screen2.cpp`, the old fonts and `ui_scale.h`.
+
+**Done when:** those pages match, old saved settings load correctly, and values survive a restart.
+
+### Stage 7: Main screen choices
+- [ ] Five new saved values and the full Main screen page.
+- [ ] One large meter; antenna touch key with its strip; F-key names off and press + hold; large filter off and tap only; functions show only.
+- [ ] F-KEYS strip that runs macros by touch. It exists only with one large meter and F-key names off.
+
+**Done when:** each choice matches its images, alone and in the two tightest combinations.
+
+### Stage 8: Finish
+- [ ] Try internal draw buffers on the Sunton if memory allows. Keep them only if faster.
+- [ ] One hour on each board while receiving: no memory loss, no picture shift.
+- [ ] Before and after table, short validation log, PR.
+
+## 8. How each stage is checked
+1. **Unit tests** on the PC for the logic, compiled the way the present PC tests are. `idf.py test` is not set up in this project; if a test must run on the board, I ask you to run it.
+2. **Image comparison** at both sizes for every state the stage covers.
+3. **Drawing counts** in the simulator: changed areas and pixels for each update, held against section 5.
+4. **On the Sunton:** webcam pictures and the timing log. I ask before each flash and check the board's MAC first. No simulated taps on the board, because they reach your real radio.
+5. **On the 1280 board:** the same, once it is connected.
+
+## 9. ARCI
+Nothing in ARCI is required for this plan. The first change below is approved (25 Dec) and is done by a separate agent on its own branch in ARCI, `feat/display-opens-adjustment`. The second is not planned.
+
+| Change | Size | Gives |
+|---|---|---|
+| Bare `UINF;`, `UIRL;`, `UIRS;` and `UINL;` from the display start that adjustment, as `UICG;` already does for the CW carrier | Small | MULTI turns the notch, NR or NB level after you tap it on the screen. Without it, MULTI keeps stepping the radio's own channel control, and NR and NB levels can only be opened from the console. |
+| ARCI detects that the radio has stopped answering, and tells the display | Needs its own design | LINK LOST also covers the cable between ARCI and the radio |
+
+## 10. Risks
+| Risk | Handling |
+|---|---|
+| The code's CAT transmit pin is not on the Waveshare header | Settled in stage 0b, before any radio test on that board |
+| The 1280 board may be too slow: it has 2.4 times the pixels and rotates in software | Stage 0b |
+| Strips and settings open as a visible wipe on the Sunton (about 50 ms and up to 240 ms) | Accepted, as today. Removing it needs a second frame buffer, which risks the picture-shift fault. |
+| The display runs out of internal RAM | Recorded at each stage |
+| Asking for transverter data at start once crashed with heap corruption, and is switched off | Found and fixed in stage 2, or the "DISPLAY" choice is left out |
+
+## 11. Answers, 25 December
+1. **ARCI adjustment change:** yes, by a separate agent that follows ARCI's own rules.
+2. **Transverter frequency:** "DISPLAY + PC" is what you use today. ARCI converts the frequency for everything, logging software included. It stays unchanged. "DISPLAY" shows the converted frequency here while the PC gets the radio's own. It stays in the menu if the old crash is fixed in stage 2.
+3. **1280 board:** Waveshare ESP32-P4-WIFI6, and it can be connected. See stage 0b.
+
+4. **CAT on the Waveshare board:** not wired. Tests run over USB, see stage 0b.
+5. **Rotation on the 1280 board:** on, and needed. Turning the panel does not remove it.
+
+**Still open:** which of ARCI's USB ports may the test program use?
