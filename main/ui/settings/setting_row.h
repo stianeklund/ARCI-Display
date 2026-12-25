@@ -1,0 +1,81 @@
+// One line of a settings section: name and note at the left, the control at the right.
+#pragma once
+
+#include <memory>
+#include <span>
+
+#include "widgets/key.h"
+#include "widgets/slider.h"
+
+namespace ui {
+
+enum class RowType : uint8_t {
+    Keys,    // Two or three options side by side
+    List,    // Arrow keys on both sides of the chosen option
+    Step,    // Minus key, value, plus key
+    Slide,   // A long range
+    Info,    // Only text
+    Button,  // One wide key, with the text of the only option
+};
+
+// What never changes about a row. A section is a constexpr table of these
+struct RowSpec {
+    const char *label;
+    const char *note = "";
+    RowType type = RowType::Keys;
+    std::span<const char *const> options = {};
+    bool first_is_off = false;                                      // Grey instead of amber when chosen
+    SliderRange range = {};                                         // Step and Slide
+    void (*format)(int value, char *out, size_t size) = nullptr;    // Step and Slide
+};
+
+// Why something cannot be changed now
+enum class Reason : uint8_t { None, Locked, OnAir, LinkLost, RadioOff };
+
+// What a row shows now. Texts are constants: only their addresses are kept and compared
+struct RowValue {
+    int value = 0;               // Number of the chosen option, or the level
+    const char *text = "";       // Info
+    const char *note = nullptr;  // Instead of the one in the table
+    Reason reason = Reason::None;
+    bool dead = false;           // Has no meaning now. Without this, a row with a reason still answers touch
+    bool alarm = false;          // Something is wrong: red text
+    bool operator==(const RowValue &) const = default;
+};
+
+using RowAction = Callback<int, int>;  // Number of the row and the wanted value, which is 0 for a button
+
+class SettingRow final : public Part {
+public:
+    // The spec must stay in memory. index is only handed to the action
+    void create(lv_obj_t *parent, float y, float height, const RowSpec &spec, int index, RowAction action);
+    void show(const RowValue &value);
+
+private:
+    void draw(Painter &painter) const override;
+    void create_controls();
+    void show_controls();
+    template <int kKey>
+    static void on_key(void *row) { static_cast<SettingRow *>(row)->press(kKey); }
+    static void on_slide(void *row, int value) { static_cast<SettingRow *>(row)->report(value); }
+    void press(int key);
+    void report(int value);
+    bool can_step(int direction) const;
+    int stepped(int direction) const;
+    void format_value(char *out, size_t size) const;
+    const char *note() const { return value_.note != nullptr ? value_.note : spec_->note; }
+    Rect name_area() const;
+    float slider_value_width() const;
+    Rect value_area() const;
+
+    const RowSpec *spec_ = nullptr;
+    RowAction action_;
+    int index_ = 0;
+    RowValue value_;
+    float top_ = 0, middle_ = 0;
+    Rect control_ = {};
+    std::unique_ptr<Key[]> keys_;
+    std::unique_ptr<Slider> slider_;
+};
+
+}  // namespace ui

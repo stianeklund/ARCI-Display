@@ -1,0 +1,234 @@
+#include "settings/setting_row.h"
+
+#include <algorithm>
+#include <cstdio>
+
+#include "settings/layout.h"
+
+namespace ui {
+namespace {
+
+using namespace settings_layout;
+
+constexpr TextSize kValueSize = TextSize::k24, kInfoSize = TextSize::k22;
+constexpr float kMaxKeyHeight = 56;
+constexpr float kSliderValueGap = 18;
+constexpr float kControlWidth = 2 * kUnit + kKeyGap;
+constexpr float kLongControlWidth = 3 * kUnit + 2 * kKeyGap;
+constexpr float kStepKeyWidth = std::clamp(kControlWidth * 0.26f, 56.0f, 72.0f);
+
+float key_width(float control_width, size_t count) {
+    return (control_width - kKeyGap * static_cast<float>(count - 1)) / static_cast<float>(count);
+}
+
+bool options_fit(const RowSpec &spec, float control_width, TextSize size) {
+    const float room = key_width(control_width, spec.options.size()) - Key::kTextMargin;
+    return std::ranges::all_of(spec.options, [&](const char *option) { return text_width(option, size) <= room; });
+}
+
+float control_width(const RowSpec &spec) {
+    const bool wide = spec.type == RowType::Slide ||
+                      (spec.type == RowType::Keys && !options_fit(spec, kControlWidth, TextSize::k18));
+    return wide ? kLongControlWidth : kControlWidth;
+}
+
+}  // namespace
+
+void SettingRow::create(lv_obj_t *parent, float y, float height, const RowSpec &spec, int index, RowAction action) {
+    spec_ = &spec;
+    index_ = index;
+    action_ = action;
+    top_ = y;
+    middle_ = y + height / 2;
+    const float width = control_width(spec), key_height = std::min(kMaxKeyHeight, height - 8);
+    control_ = {kContentX + kContentWidth - width, middle_ - key_height / 2, width, key_height};
+    // One unit higher than the row itself, for the line above it
+    create_part(parent, {kContentX, y - 1, kContentWidth, height});
+    create_controls();
+    show_controls();
+}
+
+void SettingRow::create_controls() {
+    static constexpr void (*kOnKey[])(void *) = {on_key<0>, on_key<1>, on_key<2>};
+    const Rect &c = control_;
+    switch (spec_->type) {
+        case RowType::Keys: {
+            const size_t count = std::min(spec_->options.size(), std::size(kOnKey));
+            const float width = key_width(c.w, count);
+            const TextSize size = options_fit(*spec_, c.w, TextSize::k18) ? TextSize::k18 : TextSize::k16;
+            keys_ = std::make_unique<Key[]>(count);
+            for (size_t i = 0; i < count; i++) {
+                keys_[i].create(obj(), {c.x + static_cast<float>(i) * (width + kKeyGap), c.y, width, c.h});
+                keys_[i].set_text(spec_->options[i], size);
+                keys_[i].set_action(Trigger::Press, {kOnKey[i], this});
+            }
+            break;
+        }
+        case RowType::List:
+        case RowType::Step: {
+            const bool list = spec_->type == RowType::List;
+            keys_ = std::make_unique<Key[]>(2);
+            keys_[0].create(obj(), {c.x, c.y, kStepKeyWidth, c.h});
+            keys_[1].create(obj(), {c.x + c.w - kStepKeyWidth, c.y, kStepKeyWidth, c.h});
+            keys_[0].set_sign(list ? KeySign::Left : KeySign::Minus);
+            keys_[1].set_sign(list ? KeySign::Right : KeySign::Plus);
+            for (int i = 0; i < 2; i++) {
+                const Action action = {kOnKey[i], this};
+                list ? keys_[i].set_action(Trigger::Press, action) : keys_[i].set_repeating_action(action);
+            }
+            break;
+        }
+        case RowType::Slide:
+            slider_ = std::make_unique<Slider>();
+            slider_->create(obj(), {c.x, c.y, c.w - slider_value_width() - kSliderValueGap, c.h}, spec_->range);
+            slider_->set_action({on_slide, this});
+            break;
+        case RowType::Button:
+            keys_ = std::make_unique<Key[]>(1);
+            keys_[0].create(obj(), c);
+            keys_[0].set_text(spec_->options[0]);
+            keys_[0].set_action(Trigger::Press, {on_key<0>, this});
+            break;
+        case RowType::Info: break;
+    }
+}
+
+void SettingRow::show_controls() {
+    const KeyLook plain = value_.reason == Reason::None ? KeyLook::Plain : KeyLook::Refused;
+    switch (spec_->type) {
+        case RowType::Keys:
+            for (int i = 0; i < static_cast<int>(spec_->options.size()); i++) {
+                const KeyLook chosen = i == 0 && spec_->first_is_off ? KeyLook::SelectedOff : KeyLook::Selected;
+                keys_[i].set_look(value_.dead ? KeyLook::Dim : i == value_.value ? chosen : plain, !value_.dead);
+            }
+            break;
+        case RowType::List:
+        case RowType::Step:
+            for (int i = 0; i < 2; i++) {
+                const bool can = can_step(i == 0 ? -1 : 1);
+                keys_[i].set_look(can ? plain : KeyLook::Dim, can);
+            }
+            break;
+        case RowType::Slide:
+            slider_->set_dim(value_.dead);
+            slider_->set_value(value_.value);
+            break;
+        case RowType::Button:
+            keys_[0].set_look(plain == KeyLook::Plain ? plain : KeyLook::Dim);
+            break;
+        case RowType::Info: break;
+    }
+}
+
+void SettingRow::show(const RowValue &value) {
+    if (value == value_) return;
+    const RowValue old = value_;
+    const char *old_note = note();
+    value_ = value;
+    // One area for all of it, because LVGL redraws the whole screen when too many places change at once
+    if (old.dead != value.dead) redraw();
+    if (old.reason != value.reason) redraw(control_);
+    if (old.alarm != value.alarm || old_note != note()) redraw(name_area());
+    const bool has_value = spec_->type != RowType::Keys && spec_->type != RowType::Button;
+    if (has_value) redraw(value_area());
+    show_controls();
+}
+
+void SettingRow::press(int key) {
+    switch (spec_->type) {
+        case RowType::Keys:
+            if (key != value_.value) report(key);
+            break;
+        case RowType::List:
+        case RowType::Step:
+            if (can_step(key == 0 ? -1 : 1)) report(stepped(key == 0 ? -1 : 1));
+            break;
+        case RowType::Button: report(0); break;
+        case RowType::Slide:
+        case RowType::Info: break;
+    }
+}
+
+void SettingRow::report(int value) {
+    action_(index_, value);
+}
+
+bool SettingRow::can_step(int direction) const {
+    if (value_.dead) return false;
+    const bool list = spec_->type == RowType::List;
+    const int first = list ? 0 : spec_->range.min;
+    const int last = list ? static_cast<int>(spec_->options.size()) - 1 : spec_->range.max;
+    return direction < 0 ? value_.value > first : value_.value < last;
+}
+
+// The next multiple of the step, also from a value between two of them
+int SettingRow::stepped(int direction) const {
+    if (spec_->type == RowType::List) return value_.value + direction;
+    const auto &[min, max, step] = spec_->range;
+    const int below = value_.value / step * step;
+    const int next = direction > 0 ? below + step : below == value_.value ? below - step : below;
+    return std::clamp(next, min, max);
+}
+
+void SettingRow::format_value(char *out, size_t size) const {
+    if (spec_->type == RowType::List) {
+        const bool known = value_.value >= 0 && value_.value < static_cast<int>(spec_->options.size());
+        std::snprintf(out, size, "%s", known ? spec_->options[value_.value] : "");
+    } else {
+        spec_->format(value_.value, out, size);
+    }
+}
+
+Rect SettingRow::name_area() const { return {kContentX, middle_ - 26, control_.x - kContentX, 52}; }
+
+// The highest value is the widest one
+float SettingRow::slider_value_width() const {
+    char widest[16];
+    spec_->format(spec_->range.max, widest, sizeof widest);
+    return text_width(widest, kValueSize);
+}
+
+Rect SettingRow::value_area() const {
+    float left = control_.x, right = control_.x + control_.w;
+    if (spec_->type == RowType::Slide) {
+        left = right - slider_value_width() - 2;
+    } else if (spec_->type != RowType::Info) {
+        left += kStepKeyWidth;
+        right -= kStepKeyWidth;
+    }
+    return {left, middle_ - 14, right - left, 30};
+}
+
+void SettingRow::draw(Painter &painter) const {
+    const bool dead = value_.dead, info = spec_->type == RowType::Info;
+    if (index_ > 0) painter.rect({kContentX, top_ - 1, kContentWidth, kLineHeight}, color::kLine);
+    const bool has_note = note()[0] != 0;
+    painter.text(spec_->label, kContentX, middle_ - (has_note ? 12 : 0),
+                 {.size = TextSize::k20, .color = dead ? color::kOff : color::kValue});
+    const lv_color_t note_color = dead ? color::kOff : value_.alarm && !info ? color::kTransmit : color::kIdle;
+    painter.text(note(), kContentX, middle_ + 13, {.size = TextSize::k16, .color = note_color, .weight = Weight::Medium});
+
+    const lv_color_t value_color = dead ? color::kOff : value_.reason != Reason::None ? color::kIdle : color::kValue;
+    const float right = control_.x + control_.w;
+    char text[24];
+    switch (spec_->type) {
+        case RowType::List:
+        case RowType::Step:
+            format_value(text, sizeof text);
+            painter.text(text, control_.x + control_.w / 2, middle_,
+                         {.size = kValueSize, .color = value_color, .align = Align::Center});
+            break;
+        case RowType::Slide:
+            format_value(text, sizeof text);
+            painter.text(text, right, middle_, {.size = kValueSize, .color = value_color, .align = Align::Right});
+            break;
+        case RowType::Info:
+            painter.text(value_.text, right, middle_,
+                         {.size = kInfoSize, .color = value_.alarm ? color::kTransmit : value_color, .align = Align::Right});
+            break;
+        case RowType::Keys:
+        case RowType::Button: break;
+    }
+}
+
+}  // namespace ui
