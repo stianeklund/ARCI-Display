@@ -7,56 +7,54 @@ namespace {
 using namespace main_layout;
 using namespace top_layout;
 
-constexpr float kConnectedX = kFilterX - 16;  // A notch at the end of the filter needs this room
-constexpr float kClockX = kRightX + 64, kClockWidth = 90;
-
-MeterBlock::Mode meter_mode(const TopPanelData &data) {
-    using Mode = MeterBlock::Mode;
-    if (data.radio == RadioState::Transmit) return data.processor ? Mode::TransmitWithProcessor : Mode::Transmit;
-    return data.radio == RadioState::NoLink ? Mode::NoLink : Mode::Receive;
+constexpr Rect turned_line(MetersAtTop meters) {
+    const bool large = meters == MetersAtTop::OneLarge;
+    return {large ? half::kRightX : kRightX, kRuleY - 1, large ? half::kWidth : kRightWidth, 3};
 }
 }  // namespace
 
 void TopPanel::create(lv_obj_t *parent, const Actions &actions) {
-    panel_ = create_panel(parent, {0, 0, kWidth, kTopPanelHeight}, color::kPanel);
-    clock_when_off_.create(panel_, main_layout::kMargin, kFirstLineY, kClockWidth, {.size = TextSize::k24, .color = color::kIdle});
+    open_filter_ = actions.open_filter;
+    lv_obj_t *panel = create_panel(parent, {0, 0, kWidth, kTopPanelHeight}, color::kPanel);
+    clock_when_off_.create(panel, kMargin, kFirstLineY, kClockWidth, {.size = TextSize::k24, .color = color::kIdle});
 
-    powered_ = create_panel(panel_, {0, 0, kWidth, kRuleY + 2}, color::kPanel);
-    create_panel(powered_, {main_layout::kMargin, kRuleY, kWidth - 2 * main_layout::kMargin, 1}, color::kLine);
-    turned_line_ = create_panel(powered_, {kRightX, kRuleY - 1, kRightWidth, 3}, color::kOn);
-    meters_.create(powered_);
+    powered_ = create_panel(panel, {0, 0, kWidth, kRuleY + 2}, color::kPanel);
+    create_panel(powered_, {kMargin, kRuleY, kWidth - 2 * kMargin, 1}, color::kLine);
+    turned_line_ = create_panel(powered_, turned_line(MetersAtTop::Three), color::kOn);
+    values_ = create_panel(powered_, {0, 0, kWidth, kRuleY - 1}, color::kPanel);
 
-    connected_ = create_panel(powered_, {kConnectedX, 0, kWidth - kConnectedX, kRuleY - 1}, color::kPanel);
-    filter_.create(connected_);
-    filter_.set_action(Trigger::Press, actions.open_filter);
-    clock_.create(connected_, kClockX, kFirstLineY, kClockWidth, {.size = TextSize::k24});
-    levels_.create(connected_);
-
-    mark_.create(powered_);
-    gear_.create(panel_);
+    gear_.create(panel, kGearX);
     gear_.set_action(Trigger::Press, actions.open_settings);
     set({});
 }
 
+MetersAtTop TopPanel::arranged() const {
+    return std::holds_alternative<LargeMeterTop>(arrangement_) ? MetersAtTop::OneLarge : MetersAtTop::Three;
+}
+
+void TopPanel::arrange(MetersAtTop meters) {
+    if (!std::holds_alternative<std::monostate>(arrangement_) && arranged() == meters) return;
+    lv_obj_clean(values_);  // The parts notice that their objects are gone
+    if (meters == MetersAtTop::OneLarge) {
+        arrangement_.emplace<LargeMeterTop>().create(values_, open_filter_);
+    } else {
+        arrangement_.emplace<ThreeMetersTop>().create(values_, open_filter_);
+    }
+    place(turned_line_, turned_line(meters));
+}
+
 void TopPanel::set(const TopPanelData &data) {
-    const bool off = data.radio == RadioState::Off, lost = data.radio == RadioState::NoLink, transmit = data.radio == RadioState::Transmit;
+    const bool off = data.radio == RadioState::Off;
+    arrange(data.meters_at_top);
     lv_obj_set_hidden(clock_when_off_.obj(), !off);
     lv_obj_set_hidden(powered_, off);
-    lv_obj_set_hidden(connected_, lost);
-    lv_obj_set_hidden(turned_line_, lost || data.turned == nullptr);
-    lv_obj_set_clickable(filter_.obj(), !data.strip_open);
+    lv_obj_set_hidden(turned_line_, data.radio == RadioState::NoLink || data.turned == nullptr);
     lv_obj_set_clickable(gear_.obj(), off || !data.strip_open);
-
+    gear_.move_to(!off && data.meters_at_top == MetersAtTop::OneLarge ? half::kGearX : kGearX);
     clock_when_off_.set(data.clock);
-    clock_.set(data.clock);
     if (off) return;
-    meters_.set(meter_mode(data), data.meters);
-    mark_.set(lost ? RadioMark::State::LinkLost : transmit ? RadioMark::State::Transmit : RadioMark::State::Receive);
-    if (lost) return;
-    FilterBox::Values filter = data.filter;
-    filter.graph.dimmed = transmit && !data.large_filter_open;
-    filter_.set(filter);
-    levels_.set(data.gains, data.turned);
+    if (auto *large = std::get_if<LargeMeterTop>(&arrangement_)) large->set(data);
+    if (auto *three = std::get_if<ThreeMetersTop>(&arrangement_)) three->set(data);
 }
 
 }  // namespace ui

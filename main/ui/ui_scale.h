@@ -35,10 +35,7 @@ static inline lv_coord_t ui_sy(int y) {
 
 // --- P4 font declarations (all guarded) ---
 #if CONFIG_IDF_TARGET_ESP32P4
-LV_FONT_DECLARE(ui_font_Font16_P4);
-LV_FONT_DECLARE(ui_font_Font30_P4);
 LV_FONT_DECLARE(ui_font_ButtonFontSmallMedium_P4);
-LV_FONT_DECLARE(ui_font_ButtonSmallRegular_P4);
 #endif
 
 // --- Font accessor functions ---
@@ -60,21 +57,7 @@ LV_FONT_DECLARE(ui_font_ButtonSmallRegular_P4);
 #define IF_P4(p4_val, s3_val) (s3_val)
 #endif
 
-// Text fonts
-UI_FONT_ACCESSOR(ui_font16,              ui_font_Font16,              ui_font_Font16_P4)
-UI_FONT_ACCESSOR(ui_font30,              ui_font_Font30,              ui_font_Font30_P4)
-
-// Button fonts
 UI_FONT_ACCESSOR(ui_btn_small_med_font,  ui_font_ButtonFontSmallMedium, ui_font_ButtonFontSmallMedium_P4)
-UI_FONT_ACCESSOR(ui_btn_small_reg_font,  ui_font_ButtonSmallRegular,    ui_font_ButtonSmallRegular_P4)
-
-// Built-in Montserrat fonts for LV_SYMBOL_* rendering (custom fonts lack 0xF000+ glyphs)
-static inline const lv_font_t *ui_symbol_font_sm(void) {
-    return IF_P4(&lv_font_montserrat_24, &lv_font_montserrat_14);
-}
-static inline const lv_font_t *ui_symbol_font_lg(void) {
-    return IF_P4(&lv_font_montserrat_36, &lv_font_montserrat_24);
-}
 
 #ifdef __cplusplus
 }

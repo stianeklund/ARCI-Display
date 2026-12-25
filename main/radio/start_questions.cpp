@@ -4,6 +4,11 @@
 
 namespace radio {
 
+void StartQuestions::missed() {
+    step_ = Step::AskPower;
+    link_before_ = LinkMonitor::State::Lost;
+}
+
 StartQuestions::Ask StartQuestions::next(LinkMonitor::State link, bool power_on, uint32_t now_ms) {
     using State = LinkMonitor::State;
     const State before = std::exchange(link_before_, link);
@@ -14,8 +19,7 @@ StartQuestions::Ask StartQuestions::next(LinkMonitor::State link, bool power_on,
     }
 
     const uint32_t waited_ms = now_ms - asked_at_ms_;
-    const bool waits_for_power = step_ == Step::AskPower || step_ == Step::WaitForPower;
-    if (waits_for_power && power_on) {
+    if (waits_for_power() && power_on) {
         step_ = Step::AskAllAgain;
         asked_at_ms_ = now_ms;
         return Ask::All;

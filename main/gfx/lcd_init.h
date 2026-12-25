@@ -14,7 +14,6 @@ esp_err_t lcd_backlight_init(void);
 void lcd_set_backlight_level(uint8_t level);
 uint8_t lcd_get_backlight_level(void);
 void lcd_set_backlight_enabled(bool enabled);  // On again: the last level above 0
-bool lcd_is_backlight_enabled(void);
 
 #if CONFIG_IDF_TARGET_ESP32P4
 // Initialize I2C backlight controller on P4.

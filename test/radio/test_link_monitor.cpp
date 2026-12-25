@@ -146,6 +146,17 @@ void test_no_question_while_messages_come() {
     }
 }
 
+// ARCI starts again with its updates on, and does not say so
+void test_question_while_messages_come_with_the_updates_off() {
+    LinkMonitor link(0);
+    int questions = 0;
+    for (uint32_t now = 0; now < 600000; now += 1000) {
+        link.message(now);
+        questions += link.take_question(now, true);
+    }
+    TEST_ASSERT_EQUAL_INT(59, questions);
+}
+
 void test_two_questions_before_the_link_is_lost() {
     LinkMonitor link(0);
     link.message(0);
@@ -199,6 +210,7 @@ int main() {
     RUN_TEST(test_quiet_radio_stays_connected_while_arci_answers);
     RUN_TEST(test_radio_that_is_off_is_not_lost_while_arci_answers);
     RUN_TEST(test_no_question_while_messages_come);
+    RUN_TEST(test_question_while_messages_come_with_the_updates_off);
     RUN_TEST(test_two_questions_before_the_link_is_lost);
     RUN_TEST(test_keeps_asking_while_lost_but_not_faster);
     RUN_TEST(test_questions_go_on_when_the_clock_wraps);

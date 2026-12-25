@@ -1,0 +1,183 @@
+#include "settings_view.h"
+
+#include <memory>
+
+#include "esp_log.h"
+#include "esp_system.h"
+#include "macro_library.h"
+#include "radio/radio_subjects.h"
+#include "radio/section_questions.h"
+#include "radio_settings.h"
+#include "settings/section_display.h"
+#include "settings_storage.h"
+#include "settings_view_changes.h"
+#include "settings_view_values.h"
+#include "ui.h"
+
+namespace {
+using ui::Reason;
+using ui::Section;
+
+constexpr char kTag[] = "SETTINGS_VIEW";
+// Everything on the screen is read again this often. Equal values draw nothing
+constexpr uint32_t kShowMs = 50;
+
+const char *questions_of(Section section) {
+    switch (section) {
+        case Section::Antennas: return radio::kAntennaQuestions;
+        case Section::Cw: return radio::kCwQuestions;
+        case Section::Audio: return radio::kAudioQuestions;
+        case Section::Cat: return radio::kCatQuestions;
+        default: return nullptr;
+    }
+}
+
+class SettingsView {
+public:
+    SettingsView();
+    ~SettingsView();
+    SettingsView(const SettingsView &) = delete;
+    SettingsView &operator=(const SettingsView &) = delete;
+
+    bool closed() const { return closed_; }
+
+private:
+    ui::SettingsScreen::Actions actions();
+    void open(Section section);
+    void show();
+    void change(int row, int value);
+    void restart();
+    void restart_when_saved();
+    void close();
+    void tick();
+
+    ui::SettingsScreen screen_;
+    Section section_ = Section::MainScreen;
+    lv_timer_t *timer_ = nullptr;
+    bool restarting_ = false;
+    bool closed_ = false;
+};
+
+std::unique_ptr<SettingsView> &settings_view() {
+    static std::unique_ptr<SettingsView> view;
+    return view;
+}
+
+SettingsView::SettingsView() {
+    lv_obj_t *screen = screen_.create(actions());
+    open(section_);
+    timer_ = lv_timer_create(
+        [](lv_timer_t *timer) {
+            auto &view = *static_cast<SettingsView *>(lv_timer_get_user_data(timer));
+            if (view.closed()) settings_view().reset();
+            else view.tick();
+        },
+        kShowMs, this);
+    // A touch meant to wake the display must not answer a question
+    lv_subject_add_observer_obj(
+        &radio_backlight_subject,
+        [](lv_observer_t *observer, lv_subject_t *level) {
+            auto &view = *static_cast<SettingsView *>(lv_observer_get_user_data(observer));
+            if (lv_subject_get_int(level) == 0) view.screen_.close_questions();
+        },
+        screen, this);
+    lv_screen_load(screen);
+}
+
+SettingsView::~SettingsView() { lv_timer_delete(timer_); }
+
+ui::SettingsScreen::Actions SettingsView::actions() {
+    return {
+        .open = {[](void *view, Section section) { static_cast<SettingsView *>(view)->open(section); }, this},
+        .change = {[](void *view, int row, int value) { static_cast<SettingsView *>(view)->change(row, value); }, this},
+        .restart = {[](void *view) { static_cast<SettingsView *>(view)->restart(); }, this},
+        .close = {[](void *view) { static_cast<SettingsView *>(view)->close(); }, this},
+        .macros = {.save = {[](void *view, const ui::MacroTexts &texts) {
+                                if (macro_library_save(texts.id, texts.name, texts.command) != radio::MacroError::None) {
+                                    ESP_LOGW(kTag, "Macro %u not saved: its texts are not valid", texts.id);
+                                }
+                                static_cast<SettingsView *>(view)->show();
+                            }, this},
+                   .move = {[](void *view, uint8_t id, int place) {
+                                macro_library_move(id, place);
+                                static_cast<SettingsView *>(view)->show();
+                            }, this},
+                   .erase = {[](void *view, uint8_t id) {
+                                 macro_library_erase(id);
+                                 static_cast<SettingsView *>(view)->show();
+                             }, this},
+                   .refused = {[](void *view) {
+                                   static_cast<SettingsView *>(view)->screen_.show_refusal(Reason::LinkLost);
+                               }, this}},
+    };
+}
+
+void SettingsView::open(Section section) {
+    section_ = section;
+    screen_.open(section);
+    radio_settings().open_section(questions_of(section));
+    if (section == Section::Macros) macro_library_ask();  // They can be changed on the PC too
+    show();
+}
+
+void SettingsView::show() {
+    screen_.show_mark(state_mark());
+    show_section(screen_, section_);
+}
+
+void SettingsView::change(int row, int value) {
+    if (section_ == Section::Display && row == static_cast<int>(ui::DisplayRow::Restart)) {
+        if (radio_access().transmitting) screen_.show_refusal(Reason::OnAir);
+        else screen_.ask_restart();
+        return;
+    }
+    if (const Reason reason = change_setting(section_, row, value); reason != Reason::None) screen_.show_refusal(reason);
+    show();
+}
+
+void SettingsView::restart() {
+    if (radio_access().transmitting) {
+        screen_.show_refusal(Reason::OnAir);
+        return;
+    }
+    screen_.show_toast("RESTARTING");
+    restarting_ = true;
+}
+
+// A change of the last second may not be in the flash yet. That is written in another task
+void SettingsView::restart_when_saved() {
+    if (!screen_.asks_restart()) {
+        restarting_ = false;
+        screen_.show_toast("");
+    } else if (radio_access().transmitting) {
+        restarting_ = false;
+        screen_.show_refusal(Reason::OnAir);
+    } else if (settings_save_pending()) {
+        screen_.show_toast("RESTARTING");  // So that it stays
+    } else {
+        esp_restart();
+    }
+}
+
+void SettingsView::close() {
+    radio_settings().open_section(nullptr);
+    ui_show_main();
+    // The finger is still on CLOSE. Without this it would press what the main screen has there
+    lv_indev_wait_release(lv_indev_active());
+    // This runs in a callback of the screen, so the timer deletes it
+    closed_ = true;
+    lv_timer_ready(timer_);
+}
+
+void SettingsView::tick() {
+    if (restarting_) restart_when_saved();
+    show();
+}
+}  // namespace
+
+void settings_view_open() {
+    std::unique_ptr<SettingsView> &view = settings_view();
+    if (view != nullptr && !view->closed()) return;
+    view.reset();
+    view = std::make_unique<SettingsView>();
+}

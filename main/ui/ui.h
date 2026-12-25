@@ -11,7 +11,7 @@ extern "C" {
 // After the subjects of the radio, the CAT transport and the antenna control
 void ui_init(void);
 
-// Both screens live from ui_init() to the end. LVGL task only
+// LVGL task only. The main screen lives from ui_init() to the end, the settings only while they are shown
 void ui_show_main(void);
 void ui_show_settings(void);
 

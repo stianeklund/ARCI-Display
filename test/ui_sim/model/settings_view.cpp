@@ -1,0 +1,802 @@
+// The settings on top of the real settings, subjects, macros and main screen, touched as a finger does it.
+// The radio, ARCI, the antenna switch and the board are made up (made_up_device).
+#include "settings_view.h"
+
+#include <malloc.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <iterator>
+#include <string>
+#include <utility>
+
+#include "macro_library.h"
+#include "made_up_device.h"
+#include "main_screen/top_layout.h"
+#include "radio/radio_subjects.h"
+#include "radio/section_questions.h"
+#include "radio_model.h"
+#include "radio_settings.h"
+#include "screen.h"
+#include "screensaver.h"
+#include "settings/macro_keyboard.h"
+#include "settings/settings_frame.h"
+#include "settings_boot.h"
+#include "settings_view_values.h"
+#include "ui.h"
+
+namespace {
+using Kind = radio::RadioEvent::Kind;
+using ui::kWidth;
+using ui::Point;
+using ui::Section;
+
+int s_failures = 0;
+lv_obj_t *s_main = nullptr;
+
+#define CHECK(condition, ...)                          \
+    do {                                               \
+        if (!(condition)) {                            \
+            s_failures++;                              \
+            std::printf("FAILED line %d: ", __LINE__); \
+            std::printf(__VA_ARGS__);                  \
+            std::printf("\n");                         \
+        }                                              \
+    } while (0)
+
+// ---- Time and touch
+
+void run(uint32_t ms) {
+    for (uint32_t done = 0; done < ms; done += 20) {
+        sim_run(20);
+        device.answer();
+    }
+}
+
+void finger(bool down, Point at) {
+    sim_touch(down, static_cast<int>(std::floor(at.x * ui::kScale)), static_cast<int>(std::floor(at.y * ui::kScale)));
+    run(40);
+}
+void tap(Point at) {
+    finger(true, at);
+    finger(false, at);
+}
+
+constexpr float kRight = kWidth - 16, kUnit = ui::kWide ? 120 : 116;
+constexpr int kSections = static_cast<int>(ui::kSectionCount);
+constexpr Point kClose = {150, 28};
+constexpr Point kYes = {kWidth / 2 + 160, 320}, kKeepIt = {kWidth / 2 - 160, 320};
+
+void tap_gear() { tap({kWidth - 20, 20}); }
+void tap_menu(Section section) { tap({80, 56 + (static_cast<int>(section) + 0.5f) * (480 - 56) / kSections}); }
+
+// The middle of a row in a section with this number of rows
+float row_y(int row, int rows) { return 52 + (static_cast<float>(row) + 0.5f) * (rows > 4 ? 84 : 96); }
+Point option(int row, int rows, int number, int count = 2) {
+    return {kRight - (count - number - 0.5f) * kUnit - (count - number - 1) * 4, row_y(row, rows)};
+}
+Point plus(int row, int rows) { return {kRight - 20, row_y(row, rows)}; }
+Point minus(int row, int rows) { return {kRight - 2 * kUnit + 16, row_y(row, rows)}; }
+Point auto_information(int number) {
+    const float width = (2 * kUnit + 4 - 8) / 3;
+    return {kRight - 2 * kUnit - 4 + number * (width + 4) + width / 2, row_y(1, 5)};
+}
+Point antenna_key(int number, float height) {
+    const float width = (kRight - 232 - 8) / 2;
+    return {232 + (number % 2) * (width + 8) + width / 2, 56 + (number / 2) * (height + 8) + height / 2};
+}
+constexpr float kConnectorHeight = 96, kSwitchHeight = 74, kUseSwitchY = 436;
+
+// ---- State
+
+bool settings_open() { return lv_screen_active() != s_main; }
+
+void open_settings(Section section) {
+    if (!settings_open()) tap_gear();
+    CHECK(settings_open(), "the gear opens the settings");
+    tap_menu(section);
+    run(400);
+}
+
+void close_settings() {
+    if (settings_open()) tap(kClose);
+    CHECK(!settings_open(), "CLOSE shows the main screen");
+    run(400);
+}
+
+std::string take_sent() { return std::exchange(device.sent, {}); }
+bool was_sent(const char *command) { return take_sent().find(command) != std::string::npos; }
+
+int object_count() {
+    int count = 0;
+    // Of all screens
+    lv_obj_tree_walk(nullptr, [](lv_obj_t *, void *n) { ++*static_cast<int *>(n); return LV_OBJ_TREE_WALK_NEXT; }, &count);
+    return count;
+}
+
+int timer_count() {
+    int count = 0;
+    for (lv_timer_t *timer = lv_timer_get_next(nullptr); timer != nullptr; timer = lv_timer_get_next(timer)) count++;
+    return count;
+}
+
+size_t heap_used() {
+    size_t used = 0;
+    _HEAPINFO entry = {};
+    while (_heapwalk(&entry) == _HEAPOK) used += entry._useflag == _USEDENTRY ? entry._size : 0;
+    return used;
+}
+
+// ---- Tests
+
+void test_opening_asks_the_radio() {
+    const std::pair<Section, const char *> kQuestions[] = {
+        {Section::Cw, radio::kCwQuestions}, {Section::Audio, radio::kAudioQuestions}, {Section::Cat, radio::kCatQuestions},
+        {Section::Antennas, radio::kAntennaQuestions}, {Section::Macros, "MXA;"}};
+    for (const auto &[section, questions] : kQuestions) {
+        open_settings(Section::MainScreen);
+        take_sent();
+        tap_menu(section);
+        run(500);
+        CHECK(was_sent(questions), "section %d asks for %s", static_cast<int>(section), questions);
+    }
+    open_settings(Section::Display);
+    run(3000);  // The macros are still being asked
+    take_sent();
+    run(3000);
+    const std::string sent = take_sent();
+    CHECK(sent.find("EX") == std::string::npos && sent.find("AN") == std::string::npos, "the display section asks %s", sent.c_str());
+    close_settings();
+}
+
+void test_main_screen_and_meters() {
+    const user_settings_t &saved = device.saved;
+    open_settings(Section::MainScreen);
+    for (const bool on : {true, false, true}) {
+        const int before = device.saves;
+        tap(option(0, 2, on));
+        CHECK(saved.solid_filter_graph_enabled == on && lv_subject_get_int(&radio_solid_filter_graph_subject) == on &&
+                  device.saves == before + 1, "filter %d", on);
+    }
+    for (const auto meters : {ui::MetersAtTop::OneLarge, ui::MetersAtTop::Three}) {
+        tap(option(1, 2, static_cast<int>(meters)));
+        CHECK(saved.meters_at_top == meters && lv_subject_get_int(&radio_meters_at_top_subject) == static_cast<int>(meters),
+              "meters %d", static_cast<int>(meters));
+    }
+    tap_menu(Section::Meters);
+    for (const bool on : {false, true}) {
+        tap(option(0, 4, on));
+        CHECK(saved.smeter_averaging_enabled == on && lv_subject_get_int(&radio_smeter_averaging_subject) == on, "smoothing %d", on);
+        tap(option(1, 4, on));
+        CHECK(saved.peak_hold_enabled == on && lv_subject_get_int(&radio_peak_hold_enabled_subject) == on, "peak hold %d", on);
+    }
+    for (const bool on : {true, false}) {
+        tap(option(2, 4, on));
+        CHECK(saved.pep_enabled == on && lv_subject_get_int(&radio_pep_enabled_subject) == on, "PEP %d", on);
+    }
+    tap({kRight - 3 * kUnit - 6, row_y(3, 4)});
+    CHECK(saved.peak_hold_duration_ms == 10 && lv_subject_get_int(&radio_peak_hold_duration_subject) == 10,
+          "the shortest fall time is %u", static_cast<unsigned>(saved.peak_hold_duration_ms));
+    close_settings();
+}
+
+void test_display() {
+    const user_settings_t &saved = device.saved;
+    open_settings(Section::Display);
+    const float left = kRight - 3 * kUnit - 6, y = row_y(0, 4);
+    tap({left, y});
+    CHECK(saved.brightness == 13 && device.backlight == 13, "5 %% is %d and %d", saved.brightness, device.backlight);
+    finger(true, {left, y});
+    for (float x = left; x < kRight - kUnit; x += 10) finger(true, {x, y});
+    finger(true, {kRight, y});
+    finger(false, {kRight, y});
+    CHECK(saved.brightness == 255 && device.backlight == 255, "100 %% is %d and %d", saved.brightness, device.backlight);
+    device.backlight = 0;  // While the screen is off
+    run(200);
+    CHECK(saved.brightness == 255, "a dark screen changes the saved brightness");
+    device.backlight = 255;
+
+    const screensaver_timeout_t kTimes[] = {SCREENSAVER_10_MIN, SCREENSAVER_15_MIN, SCREENSAVER_30_MIN, SCREENSAVER_DISABLED};
+    for (const screensaver_timeout_t time : kTimes) {
+        tap(plus(1, 4));
+        CHECK(saved.screensaver_timeout == time && screensaver_get_timeout() == time, "screen off after %d is %d", time, screensaver_get_timeout());
+    }
+    const bool wake = saved.wake_on_tx_enabled;
+    tap(option(2, 4, !wake));
+    CHECK(saved.wake_on_tx_enabled == wake, "wake on transmit has no meaning when the screen stays on");
+    tap(minus(1, 4));
+    for (const bool on : {!wake, wake}) {
+        tap(option(2, 4, on));
+        screensaver_request_backlight(0);
+        run(100);
+        device.event(Kind::Tx);
+        run(100);
+        CHECK(saved.wake_on_tx_enabled == on && (device.backlight != 0) == on, "wake on transmit %d", on);
+        device.event(Kind::Rx);
+        screensaver_request_wake();
+        run(100);
+    }
+    close_settings();
+}
+
+void test_restart() {
+    open_settings(Section::Display);
+    device.event(Kind::Tx);
+    tap(option(3, 4, 1));
+    tap(kYes);
+    CHECK(device.restarts == 0, "no restart on air");
+    device.event(Kind::Rx);
+    run(100);
+    tap(option(3, 4, 1));
+    tap(kKeepIt);
+    CHECK(device.restarts == 0 && settings_open(), "CANCEL does nothing");
+    tap(option(3, 4, 1));
+    device.save_pending = true;
+    tap(kYes);
+    run(2000);
+    CHECK(device.restarts == 0, "it waits until the settings are in the flash");
+    tap(kKeepIt);
+    device.save_pending = false;
+    run(500);
+    CHECK(device.restarts == 0, "CANCEL also works while it waits");
+    tap(option(3, 4, 1));
+    device.save_pending = true;
+    tap(kYes);
+    device.event(Kind::Tx);
+    device.save_pending = false;
+    run(500);
+    device.event(Kind::Rx);
+    run(500);
+    CHECK(device.restarts == 0, "no restart when a transmission started in the meantime");
+    tap(kYes);  // The question is still there
+    run(100);
+    CHECK(device.restarts > 0, "then it restarts");
+    tap(kKeepIt);  // The display would be gone by now. Here it goes on
+    close_settings();
+}
+
+void test_radio_values() {
+    device.menus = {{6, 5}, {40, 8}, {53, 1}, {71, 5}, {72, 4}, {73, 3}, {74, 2}};
+    open_settings(Section::Audio);
+    const radio::RadioSetting kLevels[] = {radio::RadioSetting::UsbInput, radio::RadioSetting::UsbOutput,
+                                           radio::RadioSetting::Acc2Input, radio::RadioSetting::Acc2Output,
+                                           radio::RadioSetting::FmMicGain};
+    const int kMenus[] = {71, 72, 73, 74, 53};
+    for (int row = 0; row < 5; row++) {
+        const int before = device.menus[kMenus[row]];
+        tap(plus(row, 5));
+        run(1000);
+        CHECK(device.menus[kMenus[row]] == before + 1, "level %d is %d", row, device.menus[kMenus[row]]);
+        tap(minus(row, 5));
+        run(1000);
+        CHECK(device.menus[kMenus[row]] == before, "level %d is back", row);
+        CHECK(radio_settings().value(kLevels[row]) == before + (row == 4 ? 1 : 0), "level %d is shown", row);
+    }
+    // Held: not more than about ten commands a second, and the last value arrives
+    device.menus[71] = 0;
+    tap_menu(Section::Audio);
+    run(500);
+    take_sent();
+    finger(true, plus(0, 5));
+    run(1000);
+    finger(false, plus(0, 5));
+    const std::string sent = take_sent();
+    CHECK(std::ranges::count(sent, ';') <= 11, "a held key sends %s", sent.c_str());
+    run(1500);
+    CHECK(device.menus[71] > 3 && radio_settings().value(radio::RadioSetting::UsbInput) == device.menus[71], "held to %d", device.menus[71]);
+
+    // The knob of the radio while the section is open
+    sim_refresh_us();
+    const auto before = picture();
+    lv_subject_set_int(&radio_usb_output_level_subject, 9);
+    run(100);
+    CHECK(before != picture(), "a new value of the radio is shown");
+    lv_subject_set_int(&radio_usb_output_level_subject, 4);
+    run(100);
+    CHECK(before == picture(), "the old value looks as before");
+
+    tap_menu(Section::Cw);
+    run(500);
+    tap(plus(0, 3));
+    tap(plus(1, 3));
+    run(1000);
+    CHECK(device.menus[6] == 6 && device.menus[40] == 9, "sidetone %d, pitch %d", device.menus[6], device.menus[40]);
+    for (const int on : {1, 0}) {
+        tap(option(2, 3, on));
+        run(1000);
+        CHECK(device.filter_follows == on && device.saved.auto_filter_b_split_cw_enabled == (on == 1), "the filter follows %d", on);
+    }
+    close_settings();
+}
+
+void test_cat() {
+    const user_settings_t &saved = device.saved;
+    open_settings(Section::Cat);
+    const cat_ai_mode_t kModes[] = {AI_MODE_OFF, AI_MODE_ON, AI_MODE_ON_BACKUP};
+    for (const int number : {0, 2, 1}) {
+        tap(auto_information(number));
+        CHECK(device.ai_mode == kModes[number] && saved.ai_mode == kModes[number], "AI option %d gives %d", number, device.ai_mode);
+    }
+    device.ai_can_be_sent = false;
+    tap(auto_information(0));
+    CHECK(saved.ai_mode == AI_MODE_ON, "a mode that was not sent is not saved");
+    device.ai_can_be_sent = true;
+    for (const bool on : {true, false}) {
+        tap(option(2, 5, on));
+        CHECK(device.polling == on && saved.cat_polling_enabled == on, "polling %d", on);
+    }
+    for (const int on : {0, 1}) {
+        tap(option(3, 5, on));
+        run(1000);
+        CHECK(device.updates == (on == 1), "updates from ARCI %d", on);
+    }
+
+    const auto check_offset = [&](int number, bool by_display, int by_arci) {
+        device.frequency_questions = 0;
+        tap(option(4, 5, number, 3));
+        run(1000);
+        CHECK(device.offset_by_display == by_display && saved.xvtr_offset_mix_enabled == by_display &&
+                  device.offset_by_arci == by_arci, "transverter option %d: display %d, ARCI %d", number,
+              device.offset_by_display, device.offset_by_arci);
+        CHECK(device.frequency_questions > 0, "transverter option %d asks for the frequencies", number);
+    };
+    for (const int number : {1, 2, 0, 2, 1, 0}) check_offset(number, number == 1, number == 2);
+    close_settings();
+}
+
+// It has its updates on then, whatever the display asked for before
+void test_arci_starts_again() {
+    open_settings(Section::Cat);
+    tap(option(3, 5, 0));
+    run(1000);
+    CHECK(radio_settings().value(radio::RadioSetting::UpdatesFromArci) == 0, "the updates are off");
+    tap_menu(Section::Audio);
+    device.menus[71] = 7;
+    run(12'000);
+    CHECK(radio_settings().value(radio::RadioSetting::UsbInput) != 7, "nothing is answered with the updates off");
+    device.updates = true;
+    run(12'000);
+    CHECK(radio_settings().value(radio::RadioSetting::UpdatesFromArci) == 1, "the display knows that the updates are on");
+    CHECK(radio_settings().value(radio::RadioSetting::UsbInput) == 7, "the open section is asked again");
+    close_settings();
+}
+
+void test_antennas() {
+    open_settings(Section::Antennas);
+    tap(antenna_key(1, kConnectorHeight));
+    run(1000);
+    CHECK(device.connector == 1, "ANT 2 of the radio");
+    tap(antenna_key(0, kConnectorHeight));
+    run(1000);
+    CHECK(device.connector == 0, "ANT 1 of the radio");
+
+    tap({kRight - kUnit / 2, kUseSwitchY});
+    CHECK(device.switch_used && device.saved.antenna_switch_enabled, "the switch is used");
+    device.switch_state(1);
+    run(100);
+    tap(antenna_key(2, kSwitchHeight));
+    CHECK(device.switch_wanted == 3, "antenna 3 is asked for");
+    device.switch_wanted = 0;
+    device.switch_state(3);
+    run(100);
+    for (const int number : {1, 2, 5}) tap(antenna_key(number, kSwitchHeight));
+    CHECK(device.switch_wanted == 0, "not available or in use, antenna %d is asked for", device.switch_wanted);
+
+    device.event(Kind::Tx);
+    run(100);
+    tap(antenna_key(0, kSwitchHeight));
+    tap({kRight - kUnit * 1.5f, kUseSwitchY});
+    CHECK(device.switch_wanted == 0 && device.saved.antenna_switch_enabled, "nothing changes on air");
+    device.event(Kind::Rx);
+    run(100);
+    tap({kRight - kUnit * 1.5f, kUseSwitchY});
+    CHECK(!device.switch_used && !device.saved.antenna_switch_enabled, "the switch is not used");
+    close_settings();
+}
+
+void test_locked() {
+    open_settings(Section::Audio);
+    lv_subject_set_int(&radio_lock_subject, 1);
+    run(100);
+    take_sent();
+    const int level = device.menus[72];
+    tap(plus(1, 5));
+    run(500);
+    CHECK(device.menus[72] == level && !was_sent("EX072"), "locked: no level is sent");
+    tap_menu(Section::Cat);
+    run(300);
+    tap(option(4, 5, 1, 3));
+    run(500);
+    CHECK(!device.offset_by_display && device.offset_by_arci == 0, "locked: no offset");
+    tap_menu(Section::Meters);
+    const bool smoothing = device.saved.smeter_averaging_enabled;
+    tap(option(0, 4, !smoothing));
+    CHECK(device.saved.smeter_averaging_enabled != smoothing, "locked: the settings of the display work");
+    tap(option(0, 4, smoothing));
+    lv_subject_set_int(&radio_lock_subject, 0);
+    close_settings();
+}
+
+void test_transmit_and_link_lost() {
+    open_settings(Section::Cw);
+    CHECK(state_mark() == ui::StateMark::None, "no mark on receive");
+    const auto receive = picture();
+    device.event(Kind::Tx);
+    run(200);
+    CHECK(state_mark() == ui::StateMark::Transmit && receive != picture(), "TX is shown");
+    const int sidetone = device.menus[6];
+    tap(plus(0, 3));
+    run(1000);
+    CHECK(device.menus[6] == sidetone + 1, "the sidetone can be set on air");
+    tap(minus(0, 3));
+    run(1000);
+    device.event(Kind::Rx);
+    run(1500);
+    CHECK(receive == picture(), "receive looks as before");
+
+    device.link = false;
+    sim_run(40'000);
+    CHECK(state_mark() == ui::StateMark::LinkLost && receive != picture(), "the lost link is shown");
+    take_sent();
+    tap(plus(0, 3));
+    run(500);
+    CHECK(!was_sent("EX006"), "nothing is sent without a link");
+    tap_menu(Section::MainScreen);
+    const bool filled = device.saved.solid_filter_graph_enabled;
+    tap(option(0, 2, !filled));
+    CHECK(device.saved.solid_filter_graph_enabled != filled, "the settings of the display work without a link");
+    tap(option(0, 2, filled));
+
+    tap_menu(Section::Cw);
+    device.menus[6] = 11;
+    device.link = true;
+    run(4000);
+    CHECK(state_mark() == ui::StateMark::None, "the link is back");
+    CHECK(radio_settings().value(radio::RadioSetting::Sidetone) == 11, "the section is asked again");
+
+    device.power = false;
+    run(3000);
+    CHECK(radio_model().link() == radio::LinkMonitor::State::RadioOff && state_mark() == ui::StateMark::None, "the radio is off");
+    tap(plus(0, 3));
+    run(500);
+    CHECK(device.menus[6] == 11, "a radio that is off gets nothing");
+    device.power = true;
+    run(4000);
+    device.menus[6] = 5;
+    close_settings();
+}
+
+void type(const char *text) {
+    constexpr std::string_view kLetters = "1234567890QWERTYUIOPASDFGHJKL;/-ZXCVBNM.+? ";
+    for (; *text != 0; text++) {
+        const ui::Rect key = ui::MacroKeyboard::letter_area(static_cast<int>(kLetters.find(*text)));
+        tap({key.x + key.w / 2, key.y + key.h / 2});
+    }
+}
+Point key_place(int place) { return {place > 6 ? kRight - 100 : 400, 158 + (place - 1) % 6 * 57.3f}; }
+
+void test_macros() {
+    constexpr Point kAllMacros = {420, 78}, kNew = {kRight - 40, 78}, kDelete = {kRight - 332, 28}, kSave = {kRight - 60, 28};
+    constexpr Point kName = {300, 94}, kCommand = {kRight - 4, 162}, kEditMacro = {430, 446}, kPlaceBox = {kRight - 20, 94};
+    open_settings(Section::Macros);
+    run(12'000);  // All 50 are asked, a few at a time
+    CHECK(macro_library_store().find(2) != nullptr && macro_library_store().free_id() == 3, "the macros of ARCI are known");
+
+    tap(kAllMacros);
+    tap(kNew);
+    tap(kName);
+    type("CQ DX");
+    tap(kCommand);
+    type("KY CQ DX;");
+    tap(kPlaceBox);
+    tap({kWidth * 88 / 905, 364});  // F1 hold
+    take_sent();
+    tap(kSave);
+    run(1000);
+    const radio::Macro *made = device.macros.find(3);
+    CHECK(made != nullptr && std::string(made->name) == "CQ DX" && std::string(made->command) == "KY CQ DX",
+          "ARCI has '%s' '%s'", made != nullptr ? made->name : "", made != nullptr ? made->command : "");
+    CHECK(device.macros.place_of(3) == 7, "it is on F1 hold, not place %d", device.macros.place_of(3));
+    CHECK(macro_library_store().find(3) != nullptr && macro_library_store().place_of(3) == 7, "the display has it too");
+
+    // A change of the PC while the page is open
+    tap({260, 78});
+    run(200);
+    const auto before = picture();
+    device.set_macro(1, 0, "FT8 20M", "MD2");
+    macro_library_post_reply(radio::parse_macro_reply("MXW01,FT8 20M,MD2", 103));
+    run(200);
+    CHECK(before != picture(), "a change of the PC is shown");
+
+    tap(key_place(7));
+    tap(kEditMacro);
+    tap(kName);
+    type("2");
+    tap(kSave);
+    run(1000);
+    CHECK(device.macros.find(3) != nullptr && std::string(device.macros.find(3)->name) == "CQ DX2", "the name is changed");
+
+    tap(key_place(7));
+    tap(kEditMacro);
+    tap(kDelete);
+    tap(kKeepIt);
+    CHECK(device.macros.find(3) != nullptr, "it is kept");
+    tap(kDelete);
+    device.queue_full = true;
+    tap(kYes);
+    device.queue_full = false;
+    run(12'000);
+    CHECK(device.macros.find(3) != nullptr && macro_library_store().find(3) != nullptr &&
+              macro_library_store().place_of(3) == 7, "ARCI was not told, so the macro is back");
+    tap(key_place(7));
+    tap(kEditMacro);
+    tap(kDelete);
+    tap(kYes);
+    run(1000);
+    CHECK(device.macros.find(3) == nullptr && macro_library_store().find(3) == nullptr, "it is deleted at both sides");
+    close_settings();
+}
+
+// Only the first contact of a double tap wakes the display. The second one reaches a key
+void test_waking_touch() {
+    const auto go_dark = [] {
+        screensaver_request_backlight(0);
+        run(100);
+        CHECK(device.backlight == 0, "the display is dark");
+    };
+    const auto wake_with = [](Point at) {
+        tap(at);
+        CHECK(device.backlight != 0, "a touch wakes the display");
+    };
+    open_settings(Section::Display);
+    const int restarts = device.restarts;
+    const auto section = picture();
+    go_dark();
+    wake_with(option(3, 4, 1));
+    run(100);
+    CHECK(section == picture(), "the waking touch reaches the restart key");
+    tap(option(3, 4, 1));
+    CHECK(section != picture(), "the next touch asks about the restart");
+    go_dark();
+    wake_with(kYes);
+    CHECK(section == picture(), "the question closes in the dark");
+    tap(kYes);
+    run(500);
+    CHECK(device.restarts == restarts, "a double tap to wake restarts the display");
+
+    tap(option(3, 4, 1));
+    device.save_pending = true;
+    tap(kYes);
+    go_dark();
+    device.save_pending = false;
+    run(500);
+    CHECK(device.restarts == restarts, "it does not restart in the dark");
+    wake_with(kYes);
+
+    // The display goes dark under the finger
+    tap(option(3, 4, 1));
+    device.save_pending = true;
+    finger(true, kYes);
+    screensaver_request_backlight(0);
+    finger(true, kYes);
+    finger(false, kYes);
+    CHECK(device.restarts == restarts && device.backlight == 0, "a finger from before the dark restarts or wakes");
+    device.save_pending = false;
+    wake_with(kYes);
+    open_settings(Section::Audio);
+    device.menus[71] = 0;
+    tap_menu(Section::Audio);
+    run(500);
+    finger(true, plus(0, 5));
+    screensaver_request_backlight(0);
+    run(100);
+    const int level = radio_settings().value(radio::RadioSetting::UsbInput);
+    run(2000);
+    CHECK(radio_settings().value(radio::RadioSetting::UsbInput) == level, "a held key goes on in the dark, from %d to %d", level,
+          radio_settings().value(radio::RadioSetting::UsbInput));
+    finger(false, plus(0, 5));
+    wake_with(plus(0, 5));
+    device.menus[71] = 5;
+
+    open_settings(Section::Antennas);
+    const int connector = device.connector;
+    take_sent();
+    go_dark();
+    wake_with(antenna_key(1 - connector, kConnectorHeight));
+    run(1000);
+    CHECK(device.connector == connector && !was_sent("AN"), "the waking touch changes the antenna");
+    close_settings();
+}
+
+void test_waking_touch_on_macros() {
+    constexpr Point kDelete = {kRight - 332, 28}, kEditMacro = {430, 446};
+    const auto go_dark = [] {
+        screensaver_request_backlight(0);
+        run(100);
+    };
+    open_settings(Section::Macros);
+    run(12'000);
+    tap(key_place(1));
+    tap(kEditMacro);
+    const auto editor = picture();
+    tap(kDelete);
+    CHECK(editor != picture(), "the question is there");
+    go_dark();
+    tap(kYes);
+    CHECK(editor == picture(), "the question closes in the dark, the editor does not");
+    tap(kYes);
+    run(1000);
+    CHECK(device.macros.find(1) != nullptr, "a double tap to wake deletes a macro");
+
+    // Deleted on the PC in the dark: the list for F1 comes in place of the editor
+    tap(kDelete);
+    tap(kKeepIt);
+    go_dark();
+    const radio::Macro lost = *device.macros.find(1);
+    const int place = device.macros.place_of(1);
+    device.macros.erase(1);
+    macro_library_post_reply(radio::parse_macro_reply("MXD01", 103));
+    run(12'000);  // The display asks for all of them again
+    constexpr Point kFirstOfList = {330, 140};
+    tap(kFirstOfList);
+    run(1000);
+    CHECK(device.backlight != 0 && editor != picture(), "a touch shows the list");
+    CHECK(device.macros.place_of(2) == 2, "the waking touch reaches a key that was made in the dark");
+    tap(kFirstOfList);
+    run(1000);
+    CHECK(device.macros.place_of(2) == 1, "the next touch does");
+    device.set_macro(2, 2, "CQ CALL", "KY CQ CQ");
+    device.set_macro(1, place, lost.name, lost.command);
+    close_settings();
+}
+
+void test_meters_on_the_main_screen() {
+    close_settings();
+    run(3000);
+    const auto columns = [](float from, float to) {
+        const auto all = picture();
+        std::vector<uint16_t> part;
+        for (int y = 0; y < ui::px(100); y++) {
+            for (int x = ui::px(from); x < ui::px(to); x++) part.push_back(all[static_cast<size_t>(y) * ui::kScreenWidthPx + x]);
+        }
+        return part;
+    };
+    // Without the clock
+    const auto three = columns(200, 500);
+    open_settings(Section::MainScreen);
+    tap(option(1, 2, static_cast<int>(ui::MetersAtTop::OneLarge)));
+    close_settings();
+    CHECK(three != columns(200, 500), "one large meter is seen after CLOSE");
+    sim_save_png(ui::kWide ? "settings_view_large_1280x720.png" : "settings_view_large_800x480.png");
+    tap({ui::top_layout::half::kGearX + 10, 20});
+    CHECK(settings_open(), "the gear works in its other place");
+    tap(option(1, 2, static_cast<int>(ui::MetersAtTop::Three)));
+    close_settings();
+    CHECK(three == columns(200, 500), "three meters are back");
+}
+
+void test_main_view_stays_current() {
+    open_settings(Section::Display);
+    lv_subject_set_int(&radio_preamp_subject, 1);
+    run(500);
+    close_settings();
+    const auto shown = picture();
+    lv_obj_invalidate(s_main);
+    sim_refresh_us();
+    CHECK(shown == picture(), "the main screen is drawn completely after CLOSE");
+}
+
+void test_idle_draws_nothing() {
+    for (int i = 0; i < kSections; i++) {
+        open_settings(static_cast<Section>(i));
+        run(12'000);
+        sim_refresh_us();
+        sim_reset_stats();
+        run(1000);
+        CHECK(sim_stats.pixels == 0, "section %d draws %llu pixels without a change", i,
+              static_cast<unsigned long long>(sim_stats.pixels));
+        const std::string file = "settings_view_" + std::to_string(i) + (ui::kWide ? "_1280x720.png" : "_800x480.png");
+        sim_save_png(file.c_str());
+    }
+    close_settings();
+}
+
+void test_held_close() {
+    open_settings(Section::Display);
+    take_sent();
+    finger(true, kClose);
+    CHECK(!settings_open(), "CLOSE acts when it is pressed");
+    run(1500);
+    finger(true, {kClose.x + 60, 125});  // Over the keys of the main screen
+    finger(false, {kClose.x + 60, 125});
+    run(300);
+    const std::string sent = take_sent();
+    CHECK(sent.empty(), "the finger that closed also pressed the main screen: %s", sent.c_str());
+    tap_gear();
+    CHECK(settings_open(), "the next touch counts again");
+    close_settings();
+}
+
+void test_no_growth() {
+    const auto once = [](int round) {
+        tap_gear();
+        for (int i = 0; i < kSections; i++) tap_menu(static_cast<Section>((i + round) % kSections));
+        if (round % 3 == 0) {
+            tap_menu(Section::Display);
+            tap(option(3, 4, 1));  // The question
+            tap(kKeepIt);
+        }
+        lv_subject_set_int(&radio_lock_subject, round % 2);
+        if (round % 2 == 1) {
+            tap_menu(Section::Audio);
+            tap(plus(0, 5));  // Closes while the short message is shown
+        }
+        tap(kClose);
+        CHECK(!settings_open(), "round %d: closed", round);
+    };
+    const auto settle = [] {
+        lv_subject_set_int(&radio_lock_subject, 0);
+        run(15'000);
+        device.sent = {};
+        device.sent.shrink_to_fit();
+    };
+    for (int round = 0; round < 4; round++) once(round);
+    settle();
+    const int objects = object_count(), timers = timer_count();
+    const size_t heap = heap_used();
+    for (int round = 0; round < 50; round++) once(round);
+    settle();
+    CHECK(object_count() == objects, "%d objects are left behind", object_count() - objects);
+    CHECK(timer_count() == timers, "%d timers are left behind", timer_count() - timers);
+    CHECK(heap_used() <= heap + 1024, "%lld bytes are left behind", static_cast<long long>(heap_used()) - static_cast<long long>(heap));
+    std::printf("50 times open and closed: %lld bytes\n", static_cast<long long>(heap_used()) - static_cast<long long>(heap));
+
+    tap_gear();
+    std::printf("The settings use %lld bytes\n", static_cast<long long>(heap_used()) - static_cast<long long>(heap));
+    settings_view_open();
+    CHECK(settings_open(), "opening twice does nothing");
+    tap(kClose);
+    tap_gear();
+    CHECK(settings_open(), "open again at once");
+    close_settings();
+}
+}  // namespace
+
+int main() {
+    start_display();
+    CHECK(radio_subjects_init() == ESP_OK, "the subjects");
+    device.saved = {.ai_mode = AI_MODE_ON, .smeter_averaging_enabled = true, .wake_on_tx_enabled = true,
+                    .meters_at_top = ui::MetersAtTop::Three, .brightness = 200, .screensaver_timeout = SCREENSAVER_5_MIN};
+    device.set_macro(1, 1, "20M FT8", "FA00014074000|MD2|DA1");
+    device.set_macro(2, 2, "CQ CALL", "KY CQ CQ");
+    device.switch_state(0);
+    ui_init();
+    CHECK(screensaver_init() == ESP_OK, "the screensaver");
+    s_main = lv_screen_active();
+    run(3000);
+    device.event(Kind::MainMeter, 5);
+    run(1000);
+
+    test_opening_asks_the_radio();
+    test_main_screen_and_meters();
+    test_display();
+    test_restart();
+    test_radio_values();
+    test_cat();
+    test_arci_starts_again();
+    test_antennas();
+    test_locked();
+    test_transmit_and_link_lost();
+    test_macros();
+    test_waking_touch();
+    test_waking_touch_on_macros();
+    test_meters_on_the_main_screen();
+    test_main_view_stays_current();
+    test_idle_draws_nothing();
+    test_held_close();
+    test_no_growth();
+
+    if (s_failures == 0) std::printf("ok\n");
+    return s_failures == 0 ? 0 : 1;
+}

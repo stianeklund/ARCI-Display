@@ -2,11 +2,13 @@
 
 #include <iterator>
 
+#include "main_screen/meter_marks.h"
 #include "main_screen/top_layout.h"
 
 namespace ui {
 namespace {
 using main_layout::kMargin;
+using namespace meter_marks;
 
 constexpr float kNameWidth = 42;
 constexpr float kBarX = kMargin + kNameWidth;
@@ -17,14 +19,6 @@ constexpr float kUpperScaleY = 16, kLowerScaleY = 90;
 constexpr float kShortAlcWidth = floor_px(kBarWidth * 0.46f + 0.5f);
 constexpr float kCompressionX = kBarX + kShortAlcWidth + 10;
 constexpr float kCompressionNameWidth = 53;
-
-// Where the red part of each meter starts
-constexpr float kSignalHot = 0.5f, kPowerHot = 0.6f, kAlcHot = 0.7f, kCompressionHot = 0.73f, kSwrHot = 0.5f;
-
-constexpr MeterScale::Mark kSignalMarks[] = {{0.083f, "1"}, {0.183f, "3"}, {0.283f, "5"}, {0.383f, "7"},
-                                             {0.483f, "9"}, {0.65f, "20"}, {0.85f, "40"}, {0.98f, "60"}};
-constexpr MeterScale::Mark kPowerMarks[] = {{0.2f, "10"}, {0.4f, "25"}, {0.6f, "50"}, {1.0f, "100"}};
-constexpr MeterScale::Mark kSwrMarks[] = {{0.03f, "1"}, {0.2f, "1.5"}, {0.4f, "2"}, {0.5f, "3"}, {1.0f, nullptr}};
 
 constexpr Rect full_row(int row) { return {kMargin, kRowY[row], top_layout::kMetersWidth, kBarHeight}; }
 }  // namespace
@@ -37,9 +31,9 @@ void MeterBlock::create(lv_obj_t *parent) {
     compression_.create(parent, "COMP", {kCompressionX, kRowY[1], kBarX + kBarWidth - kCompressionX, kBarHeight},
                         kCompressionNameWidth, kCompressionHot);
     swr_.create(parent, "SWR", full_row(2), kNameWidth, kSwrHot);
-    signal_scale_.create(parent, kSignalMarks, std::size(kSignalMarks), kBarX, kUpperScaleY, kBarWidth, kSignalHot);
-    power_scale_.create(parent, kPowerMarks, std::size(kPowerMarks), kBarX, kUpperScaleY, kBarWidth, kPowerHot);
-    swr_scale_.create(parent, kSwrMarks, std::size(kSwrMarks), kBarX, kLowerScaleY, kBarWidth, kSwrHot);
+    signal_scale_.create(parent, kSignal, std::size(kSignal), kBarX, kUpperScaleY, kBarWidth, kSignalHot);
+    power_scale_.create(parent, kPower, std::size(kPower), kBarX, kUpperScaleY, kBarWidth, kPowerHot);
+    swr_scale_.create(parent, kSwr, std::size(kSwr), kBarX, kLowerScaleY, kBarWidth, kSwrHot);
 }
 
 void MeterBlock::set(Mode mode, const Values &v) {

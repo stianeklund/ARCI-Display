@@ -115,21 +115,35 @@ void test_a_refused_answer_carries_nothing() {
     TEST_ASSERT_EQUAL_STRING("", macro.macro.name);
 }
 
-// The menu shows 1 to 3, the radio counts 0 to 2
-void test_fm_mic_gain_is_shown_one_higher_than_the_radio_counts() {
-    TEST_ASSERT_EQUAL_INT(1, parse_fm_mic_gain("EX05300000").value_or(-1));
-    TEST_ASSERT_EQUAL_INT(2, parse_fm_mic_gain("EX05300001;").value_or(-1));
-    TEST_ASSERT_EQUAL_INT(3, parse_fm_mic_gain("EX0530000002;").value_or(-1));
-    for (int shown = 1; shown <= 3; ++shown) {
-        const std::string answer = "EX0530000" + std::to_string(fm_mic_gain_for_radio(shown));
-        TEST_ASSERT_EQUAL_INT(shown, parse_fm_mic_gain(answer).value_or(-1));
-    }
+void expect_menu(int number, int value, const char *text) {
+    const std::optional<RadioMenuAnswer> answer = parse_radio_menu(text);
+    TEST_ASSERT_TRUE_MESSAGE(answer.has_value(), text);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(number, answer->number, text);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(value, answer->value, text);
 }
 
-void test_refuses_bad_fm_mic_gain() {
-    for (const char *text : {"", "EX", "EX0530000", "EX0530000;", "EX05300003", "EX0530000-1", "EX05300001x", "EX05300001;;",
-                             "EX05400001", "EX05310001", "EX053000000000000001"}) {
-        TEST_ASSERT_FALSE_MESSAGE(parse_fm_mic_gain(text).has_value(), text);
+// The radio counts positions from 0. ARCI passes the digits on as the radio or a PC program wrote them
+void test_reads_the_menu_as_the_radio_shows_it() {
+    expect_menu(6, 0, "EX00600000");
+    expect_menu(6, 20, "EX006000020;");
+    expect_menu(40, 300, "EX04000000");
+    expect_menu(40, 700, "EX040000008;");
+    expect_menu(40, 1000, "EX040000014;");
+    expect_menu(53, 1, "EX05300000");
+    expect_menu(53, 2, "EX05300001;");
+    expect_menu(53, 3, "EX0530000002;");
+    expect_menu(71, 0, "EX07100000;");
+    expect_menu(72, 9, "EX07200009;");
+    expect_menu(73, 4, "EX07300004");
+    expect_menu(74, 9, "EX07400009;");
+}
+
+void test_refuses_bad_menu_answers() {
+    for (const char *text : {"", "EX", "EX;", "EX05", "EX053", "EX0530000", "EX0530000;", "EX05300003", "EX0530000-1", "EX05300001x",
+                             "EX05300001;;", "EX05310001", "EX053000000000000001", "EX006000021", "EX040000015",
+                             "EX07100010", "EX074000010", "EX0x600001", "EX0-600001",
+                             "EX05600001"}) {  // Not one of these menus
+        TEST_ASSERT_FALSE_MESSAGE(parse_radio_menu(text).has_value(), text);
     }
 }
 
@@ -155,10 +169,12 @@ void expect_switch(std::optional<bool> (*parse_text)(std::string_view), std::str
     }
 }
 
-void test_reads_lock_fine_step_and_transverter() {
+void test_reads_switches() {
     expect_switch(radio::parse_lock, "LK00", "LK10");
     expect_switch(radio::parse_fine_step, "FS0", "FS1");
     expect_switch(radio::parse_transverter_enabled, "UIXD0", "UIXD1");
+    expect_switch(radio::parse_filter_follows_vfo, "UIFF0", "UIFF1");
+    expect_switch(radio::parse_updates_from_arci, "UIDE0", "UIDE1");
 }
 
 void test_refuses_bad_lock() {
@@ -168,10 +184,13 @@ void test_refuses_bad_lock() {
 }
 
 // The question itself says nothing about the state
-void test_refuses_bad_fine_step_and_transverter() {
-    for (const char *text : {"", "FS", "FS;", "FS2", "FS01", "FS10", "FS1;;", "UIXD", "UIXD;", "UIXD2", "UIXD-1", "UIXD10"}) {
+void test_refuses_bad_switches() {
+    for (const char *text : {"", "FS", "FS;", "FS2", "FS01", "FS10", "FS1;;", "UIXD", "UIXD;", "UIXD2", "UIXD-1", "UIXD10", "UIFF", "UIFF;",
+                             "UIFF2", "UIFF10", "UIDE", "UIDE;", "UIDE2", "UIDE01"}) {
         TEST_ASSERT_FALSE_MESSAGE(radio::parse_fine_step(text).has_value(), text);
         TEST_ASSERT_FALSE_MESSAGE(radio::parse_transverter_enabled(text).has_value(), text);
+        TEST_ASSERT_FALSE_MESSAGE(radio::parse_filter_follows_vfo(text).has_value(), text);
+        TEST_ASSERT_FALSE_MESSAGE(radio::parse_updates_from_arci(text).has_value(), text);
     }
 }
 
@@ -192,11 +211,11 @@ int main() {
     RUN_TEST(test_reads_the_answer_for_a_hold_place);
     RUN_TEST(test_refuses_bad_places);
     RUN_TEST(test_a_refused_answer_carries_nothing);
-    RUN_TEST(test_fm_mic_gain_is_shown_one_higher_than_the_radio_counts);
-    RUN_TEST(test_refuses_bad_fm_mic_gain);
+    RUN_TEST(test_reads_the_menu_as_the_radio_shows_it);
+    RUN_TEST(test_refuses_bad_menu_answers);
     RUN_TEST(test_reads_changes_made_on_the_pc);
-    RUN_TEST(test_reads_lock_fine_step_and_transverter);
+    RUN_TEST(test_reads_switches);
     RUN_TEST(test_refuses_bad_lock);
-    RUN_TEST(test_refuses_bad_fine_step_and_transverter);
+    RUN_TEST(test_refuses_bad_switches);
     return UNITY_END();
 }

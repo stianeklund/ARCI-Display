@@ -6,38 +6,48 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 
+#include <atomic>
+
 static const char *TAG = "SETTINGS";
 static nvs_handle_t settings_nvs_handle = 0;
 
+struct save_request_t {
+    user_settings_t settings;
+    uint32_t number;
+};
+
 // Holds only the newest settings; a later request replaces one not yet written
 static QueueHandle_t save_queue = NULL;
+static uint32_t last_request = 0;               // Only for the task that asks: the LVGL task
+static std::atomic<uint32_t> last_written{0};   // Its number, also when writing failed
 static constexpr TickType_t SAVE_QUIET_TICKS = pdMS_TO_TICKS(1000);
 static constexpr uint32_t SAVE_TASK_STACK_SIZE = 3584;  // Internal RAM: this task writes flash
 
 static void settings_save_task(void *arg) {
     (void)arg;
-    user_settings_t settings;
+    save_request_t request;
 
     while (true) {
-        xQueueReceive(save_queue, &settings, portMAX_DELAY);
+        xQueueReceive(save_queue, &request, portMAX_DELAY);
         // A slider sends many values while it is dragged; write only the last one
-        while (xQueueReceive(save_queue, &settings, SAVE_QUIET_TICKS) == pdTRUE) {
+        while (xQueueReceive(save_queue, &request, SAVE_QUIET_TICKS) == pdTRUE) {
         }
 
-        esp_err_t err = settings_save(&settings);
+        esp_err_t err = settings_save(&request.settings);
         if (err != ESP_OK) {
             ESP_LOGE(TAG, "Settings not saved: %s", esp_err_to_name(err));
         }
+        last_written.store(request.number);
     }
 }
 
 static esp_err_t start_save_task(void) {
     static StaticQueue_t queue_buffer;
-    static uint8_t queue_storage[sizeof(user_settings_t)];
+    static uint8_t queue_storage[sizeof(save_request_t)];
     static StaticTask_t task_buffer;
     static StackType_t task_stack[SAVE_TASK_STACK_SIZE];
 
-    save_queue = xQueueCreateStatic(1, sizeof(user_settings_t), queue_storage, &queue_buffer);
+    save_queue = xQueueCreateStatic(1, sizeof(save_request_t), queue_storage, &queue_buffer);
     TaskHandle_t task = xTaskCreateStaticPinnedToCore(settings_save_task, "settings_save", SAVE_TASK_STACK_SIZE, NULL,
                                                       1, task_stack, &task_buffer, 0);
     return (save_queue != NULL && task != NULL) ? ESP_OK : ESP_FAIL;
@@ -54,6 +64,10 @@ static bool is_valid_screensaver_timeout(uint8_t minutes) {
         default:
             return false;
     }
+}
+
+static bool is_valid_meters_at_top(uint8_t value) {
+    return value == (uint8_t)ui::MetersAtTop::OneLarge || value == (uint8_t)ui::MetersAtTop::Three;
 }
 
 esp_err_t settings_storage_init(void) {
@@ -210,6 +224,12 @@ esp_err_t settings_load(user_settings_t *settings) {
         ESP_LOGD(TAG, "Solid filter graph not found, using default: %s", settings->solid_filter_graph_enabled ? "ON" : "OFF");
     }
 
+    // Load what the top of the main screen shows
+    required_size = sizeof(value_u8);
+    err = nvs_get_blob(settings_nvs_handle, KEY_METERS_AT_TOP, &value_u8, &required_size);
+    settings->meters_at_top = (err == ESP_OK && is_valid_meters_at_top(value_u8)) ? (ui::MetersAtTop)value_u8
+                                                                                 : DEFAULT_METERS_AT_TOP;
+
     // Load brightness. 0 is refused: the display would start up black
     required_size = sizeof(value_u8);
     err = nvs_get_blob(settings_nvs_handle, KEY_BRIGHTNESS, &value_u8, &required_size);
@@ -222,7 +242,7 @@ esp_err_t settings_load(user_settings_t *settings) {
                                         ? (screensaver_timeout_t)value_u8
                                         : DEFAULT_SCREENSAVER_TIMEOUT;
 
-    ESP_LOGI(TAG, "Settings loaded: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, Brightness=%u, Screensaver=%dmin",
+    ESP_LOGI(TAG, "Settings loaded: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, MetersAtTop=%d, Brightness=%u, Screensaver=%dmin",
              settings->xvtr_offset_mix_enabled ? "ON" : "OFF",
              settings->cat_polling_enabled ? "ON" : "OFF",
              settings->ai_mode,
@@ -234,6 +254,7 @@ esp_err_t settings_load(user_settings_t *settings) {
              settings->wake_on_tx_enabled ? "ON" : "OFF",
              settings->auto_filter_b_split_cw_enabled ? "ON" : "OFF",
              settings->solid_filter_graph_enabled ? "ON" : "OFF",
+             (int)settings->meters_at_top,
              settings->brightness,
              (int)settings->screensaver_timeout);
 
@@ -342,6 +363,14 @@ esp_err_t settings_save(const user_settings_t *settings) {
         return err;
     }
 
+    // Save what the top of the main screen shows
+    value_u8 = (uint8_t)settings->meters_at_top;
+    err = nvs_set_blob(settings_nvs_handle, KEY_METERS_AT_TOP, &value_u8, sizeof(value_u8));
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to save meters at the top: %s", esp_err_to_name(err));
+        return err;
+    }
+
     // Save brightness
     value_u8 = settings->brightness;
     err = nvs_set_blob(settings_nvs_handle, KEY_BRIGHTNESS, &value_u8, sizeof(value_u8));
@@ -365,7 +394,7 @@ esp_err_t settings_save(const user_settings_t *settings) {
         return err;
     }
 
-    ESP_LOGI(TAG, "Settings saved: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, Brightness=%u, Screensaver=%dmin",
+    ESP_LOGI(TAG, "Settings saved: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, MetersAtTop=%d, Brightness=%u, Screensaver=%dmin",
              settings->xvtr_offset_mix_enabled ? "ON" : "OFF",
              settings->cat_polling_enabled ? "ON" : "OFF",
              settings->ai_mode,
@@ -377,6 +406,7 @@ esp_err_t settings_save(const user_settings_t *settings) {
              settings->wake_on_tx_enabled ? "ON" : "OFF",
              settings->auto_filter_b_split_cw_enabled ? "ON" : "OFF",
              settings->solid_filter_graph_enabled ? "ON" : "OFF",
+             (int)settings->meters_at_top,
              settings->brightness,
              (int)settings->screensaver_timeout);
 
@@ -391,6 +421,11 @@ esp_err_t settings_request_save(const user_settings_t *settings) {
         return ESP_ERR_INVALID_STATE;
     }
 
-    xQueueOverwrite(save_queue, settings);
+    const save_request_t request = {*settings, ++last_request};
+    xQueueOverwrite(save_queue, &request);
     return ESP_OK;
+}
+
+bool settings_save_pending(void) {
+    return last_written.load() != last_request;
 }

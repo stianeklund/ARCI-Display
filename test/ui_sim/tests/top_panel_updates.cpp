@@ -9,9 +9,13 @@ namespace {
 using ui::TopPanelData;
 using Radio = ui::RadioState;
 using Track = ui::TurnedValue::Track;
+using Judge = ui::TurnedValue::Judge;
+namespace half = ui::top_layout::half;
 
 // Three full rows of the 800 wide screen. The bars of the design are 26 longer on the wide screen
 constexpr double kFullSwingLimit = 12500.0 * (ui::top_layout::kMetersWidth - 42) / 298;
+// What the panel may draw in one frame of 33 ms, in real pixels. Only changes that come once may cost more
+constexpr double kFrameLimit = (ui::kWide ? 55000 : 20000) / (ui::kScale * ui::kScale);
 constexpr uint32_t kMostAreas = 9;
 
 ui::TopPanel s_panel;
@@ -120,14 +124,64 @@ void measure_updates() {
     measure("PROC on", data, 7000);
 }
 
+void measure_large_meter() {
+    TopPanelData data = receive();
+    data.meters_at_top = ui::MetersAtTop::OneLarge;
+    measure("to one large meter", data, 1e9);
+    data.meters.signal = data.meters.signal_peak = 0;
+    s_panel.set(data);
+    sim_refresh_us();
+    data.meters.signal = 1;
+    measure("large S meter, full swing", data, half::kWidth * half::kMeterHeight);
+    data.meters.signal = 0.7f;
+    s_panel.set(data);
+    sim_refresh_us();
+    data.meters.signal += 1.0f / 50;
+    measure("large S meter, one segment", data, 10 * half::kMeterHeight);
+    data.clock = "11:26:35";
+    measure("clock, next second", data, 600);
+    data.filter.graph.low_hz = 300;
+    data.filter.width_text = "2.5k";
+    measure("low cut, one step", data, 3500);
+
+    ui::TurnedValue value = {"RF POWER", "PWR", "95 W", Track::Level, 90 / 95.0f, Judge::Swr, {{{"5", 0}, {"100", 1}}}};
+    constexpr double kWholeHalf = (half::kArea.w + 1) * (half::kArea.h + 3);
+    data.turned = &value;
+    measure("a value opens", data, kWholeHalf);
+    value.text = "90 W";
+    value.fraction = 85 / 95.0f;
+    measure("value, one step", data, 3000);
+    data.turned = nullptr;
+    measure("a value closes", data, kWholeHalf);
+
+    data.radio = Radio::Transmit;
+    measure("receive to transmit", data, 1e9);
+    data.meters.power = data.meters.alc = data.meters.swr = 1;
+    measure("large meters, full swing", data, kFrameLimit);
+    data.meters.power = data.meters.alc = data.meters.swr = 0;
+    measure("large meters, back to zero", data, kFrameLimit);
+    data.meters.high_swr = true;
+    measure("high SWR", data, half::kMeterNameWidth * half::kMeterHeight + 50);
+    data.processor = true;
+    measure("PROC on", data, kFrameLimit);
+    data.meters.power = data.meters.alc = data.meters.compression = data.meters.swr = 1;
+    measure("large meters with PROC, full swing", data, kFrameLimit);
+    data.turned = &value;
+    measure("a value opens on transmit", data, kFrameLimit);
+    value.judge = Judge::Alc;
+    measure("another value turns", data, kFrameLimit);
+    data = transmit();
+    measure("to three meters", data, 1e9);
+}
+
 // Goes through many states, some of them small steps, and compares each with the same state drawn from nothing
 void check_nothing_old_stays() {
     static constexpr const char *kClocks[] = {"11:26:34", "11:26:35", "12:00:00", "07:41:11"};
     static constexpr const char *kWidths[] = {"2.6k", "500", "50", "1.1k"};
     static constexpr ui::TurnedValue kTurned[] = {
-        {"RF POWER", "PWR", "100 W", Track::Level, 1},
-        {"RF POWER", "PWR", "5 W", Track::Level, 0},
-        {"RIT/XIT OFFSET", "OFFSET", "\xE2\x88\x92" "9990 Hz", Track::Offset, 0.0005f},
+        {"RF POWER", "PWR", "100 W", Track::Level, 1, Judge::Swr, {{{"5", 0}, {"100", 1}}}},
+        {"RF POWER", "PWR", "5 W", Track::Level, 0, Judge::Alc, {{{"5", 0}, {"50", 0.5f}, {"100", 1}}}},
+        {"RIT/XIT OFFSET", "OFFSET", "\xE2\x88\x92" "9990 Hz", Track::Offset, 0.0005f, Judge::Compression, {}},
         {"RIT/XIT OFFSET", "OFFSET", "+120 Hz", Track::Offset, 0.506f},
         {"FILTER WIDTH", "WIDTH", "500 Hz", Track::None, 0},
     };
@@ -137,9 +191,9 @@ void check_nothing_old_stays() {
         return static_cast<int>((seed >> 16) % static_cast<uint32_t>(count));
     };
     TopPanelData data = receive();
-    for (int step = 0; step < 150; step++) {
+    for (int step = 0; step < 400; step++) {
         for (int changes = 1 + random(3); changes > 0; changes--) {
-            switch (random(12)) {
+            switch (random(13)) {
                 case 0: data.radio = static_cast<Radio>(random(4)); break;
                 case 1: data.radio = random(2) != 0 ? Radio::Transmit : Radio::Receive; break;
                 case 2: data.processor = random(2) != 0; break;
@@ -153,6 +207,7 @@ void check_nothing_old_stays() {
                         data.filter.graph.notch_marked = random(2) != 0; break;
                 case 9: data.filter.graph.solid = random(3) != 0; data.filter.graph.full_scale_hz = random(2) != 0 ? 3600 : 1800; break;
                 case 10: data.gains = {random(256) / 255.0f, random(256) / 255.0f, random(4) == 0}; break;
+                case 12: data.meters_at_top = random(2) != 0 ? ui::MetersAtTop::OneLarge : ui::MetersAtTop::Three; break;
                 case 11: data.turned = random(2) != 0 ? &kTurned[random(5)] : nullptr; data.large_filter_open = random(2) != 0; break;
             }
         }
@@ -215,6 +270,36 @@ void check_touch() {
     check(s_filter_opened == 2, "no filter without the radio");
     check(s_settings_opened == 4, "the gear works without the radio");
 }
+
+// The filter and the gear have other places beside one large meter
+void check_touch_with_large_meter() {
+    s_filter_opened = s_settings_opened = 0;
+    constexpr float kFilterLeft = half::kRightX - 8, kGearLeft = half::kGearX - 17;
+    TopPanelData data = receive();
+    data.meters_at_top = ui::MetersAtTop::OneLarge;
+    s_panel.set(data);
+    press(kFilterLeft + 1, 94, true);
+    press(kFilterLeft + 180, 2, true);
+    check(s_filter_opened == 2, "the filter beside one large meter");
+    press(kGearLeft + 2, 2, true);
+    press(half::kRightX - half::kGap - 7, 52, true);
+    check(s_settings_opened == 2, "the gear beside one large meter");
+    press(kGearLeft - 2, 30, true);
+    press(ui::kWidth - 20, 30, true);
+    press(ui::top_layout::kFilterX, 80, true);
+    check(s_filter_opened == 2 && s_settings_opened == 2, "nothing answers at the places of the other form");
+    ui::TurnedValue value = {"RF POWER", "PWR", "95 W", Track::Level, 90 / 95.0f};
+    data.turned = &value;
+    s_panel.set(data);
+    press(half::kRightX + 60, 60, true);
+    check(s_filter_opened == 2, "no filter where a value turns");
+    data.turned = nullptr;
+    data.meters_at_top = ui::MetersAtTop::Three;
+    s_panel.set(data);
+    press(ui::kWidth - 20, 20, true);
+    press(ui::top_layout::kFilterX + 20, 50, true);
+    check(s_filter_opened == 3 && s_settings_opened == 3, "back with three meters the old places answer");
+}
 }  // namespace
 
 int main() {
@@ -225,8 +310,10 @@ int main() {
                             .open_settings = {[](void *) { s_settings_opened++; }, nullptr}});
     sim_refresh_us();
     measure_updates();
+    measure_large_meter();
     check_nothing_old_stays();
     check_touch();
+    check_touch_with_large_meter();
     std::printf("%zu bytes for the panel, %d failures\n", sizeof s_panel, s_failures);
     return s_failures == 0 ? 0 : 1;
 }

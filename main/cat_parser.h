@@ -65,8 +65,6 @@ void cat_request_transverter_display_refresh(void);
 void cat_request_transverter_config_update(void);
 // Request filter mode settings (EX028 for SSB, EX029 for SSB-DATA)
 void cat_request_filter_mode_update(void);
-// Request CW menu settings (EX006, EX040)
-void cat_request_cw_menu_update(void);
 
 // What came in since the last call, for RadioModel
 enum class CatPowerReport : uint8_t { None, Off, On };  // The last PS answer

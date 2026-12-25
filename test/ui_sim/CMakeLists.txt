@@ -50,15 +50,16 @@ set(MAIN ${CMAKE_SOURCE_DIR}/../../main)
 file(GLOB RADIO_UNITS CONFIGURE_DEPENDS ${MAIN}/radio/*.cpp)
 list(FILTER RADIO_UNITS EXCLUDE REGEX radio_subject_updater)
 add_executable(radio_model model/radio_model.cpp ${UI}/radio_model.cpp ${RADIO_UNITS} sim/sim.c)
-target_include_directories(radio_model PRIVATE model/esp sim ${MAIN} ${UI})
+add_executable(radio_settings model/radio_settings.cpp ${UI}/radio_settings.cpp ${UI}/radio_model.cpp ${RADIO_UNITS} sim/sim.c)
+add_executable(settings_storage model/settings_storage.cpp ${MAIN}/settings_storage.cpp)
 add_executable(screensaver model/screensaver.cpp ${MAIN}/screensaver.cpp ${MAIN}/radio/radio_subjects.cpp sim/sim.c)
-target_include_directories(screensaver PRIVATE model/esp sim ${MAIN})
-foreach(test radio_model screensaver)
-  target_link_libraries(${test} PRIVATE lvgl)
+foreach(name radio_model radio_settings settings_storage screensaver)
+  target_include_directories(${name} PRIVATE model/esp sim ${MAIN} ${UI})
+  target_link_libraries(${name} PRIVATE lvgl)
   # As the firmware, which also uses the older functions for subjects
-  target_compile_options(${test} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti -Wall -Wextra -Werror
+  target_compile_options(${name} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti -Wall -Wextra -Werror
     -Wno-deprecated-declarations -Wno-missing-field-initializers -Wno-missing-braces>)
-  add_test(NAME ${test} COMMAND ${test})
+  add_test(NAME ${name} COMMAND ${name})
 endforeach()
 
 # The main screen on top of that state
@@ -70,4 +71,26 @@ foreach(size 800x480 1280x720)
   target_compile_options(main_view_${size} PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Werror
     -Wno-deprecated-declarations -Wno-missing-field-initializers -Wno-missing-braces)
   add_test(NAME main_view_${size} COMMAND main_view_${size})
+endforeach()
+
+# The macros page on top of the macros as they are kept
+foreach(size 800x480 1280x720)
+  add_executable(macros_page_${size} model/macros_page.cpp ${MAIN}/radio/macro_store.cpp)
+  target_include_directories(macros_page_${size} PRIVATE tests ${MAIN})
+  target_link_libraries(macros_page_${size} PRIVATE ui_${size})
+  target_compile_options(macros_page_${size} PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Werror)
+  add_test(NAME macros_page_${size} COMMAND macros_page_${size})
+endforeach()
+
+# The settings with all that they change, from the start of the UI on
+foreach(size 800x480 1280x720)
+  add_executable(settings_view_${size} model/settings_view.cpp model/made_up_device.cpp ${UI}/ui.cpp ${UI}/settings_view.cpp
+    ${UI}/settings_view_values.cpp ${UI}/settings_view_changes.cpp ${UI}/radio_settings.cpp ${UI}/main_view.cpp
+    ${UI}/main_view_parts.cpp ${UI}/main_view_values.cpp ${UI}/radio_model.cpp ${UI}/components/passband_from_radio.cpp
+    ${MAIN}/settings_boot.cpp ${MAIN}/macro_library.cpp ${MAIN}/screensaver.cpp ${RADIO_UNITS})
+  target_include_directories(settings_view_${size} PRIVATE model model/esp tests ${MAIN})
+  target_link_libraries(settings_view_${size} PRIVATE ui_${size})
+  target_compile_options(settings_view_${size} PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Werror
+    -Wno-deprecated-declarations -Wno-missing-field-initializers -Wno-missing-braces -Wno-return-type-c-linkage)
+  add_test(NAME settings_view_${size} COMMAND settings_view_${size})
 endforeach()

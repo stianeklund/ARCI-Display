@@ -1,31 +1,32 @@
 #include "main_screen/radio_mark.h"
 
-#include "main_screen/top_layout.h"
+#include "main_screen/layout.h"
 
 namespace ui {
-namespace {
-constexpr Rect kShort = {top_layout::kRightX, 12, 50, 30};
-constexpr Rect kLong = {top_layout::kRightX, 12, 114, 30};
-}  // namespace
 
-void RadioMark::create(lv_obj_t *parent) { create_part(parent, kLong); }
+Rect RadioMark::box(RadioState state) const { return {x_, 12, state == RadioState::NoLink ? 114.0f : 50.0f, 30}; }
 
-void RadioMark::set(State state) {
+void RadioMark::create(lv_obj_t *parent, float x) {
+    x_ = x;
+    create_part(parent, box(RadioState::NoLink));
+}
+
+void RadioMark::set(RadioState state) {
     if (state == state_) return;
-    const bool any_long = state == State::LinkLost || state_ == State::LinkLost;
+    const bool any_long = state == RadioState::NoLink || state_ == RadioState::NoLink;
     state_ = state;
-    redraw(any_long ? kLong : kShort);
+    redraw(box(any_long ? RadioState::NoLink : state));
 }
 
 void RadioMark::draw(Painter &painter) const {
-    const bool receive = state_ == State::Receive, lost = state_ == State::LinkLost;
-    const Rect &box = lost ? kLong : kShort;
+    const bool receive = state_ == RadioState::Receive, lost = state_ == RadioState::NoLink;
+    const Rect mark = box(state_);
     if (receive) {
-        painter.frame(box, color::kReceive);
+        painter.frame(mark, color::kReceive);
     } else {
-        painter.rect(box, color::kTransmit);
+        painter.rect(mark, color::kTransmit);
     }
-    painter.text(lost ? "LINK LOST" : receive ? "RX" : "TX", box.x + box.w / 2, main_layout::kFirstLineY,
+    painter.text(lost ? "LINK LOST" : receive ? "RX" : "TX", mark.x + mark.w / 2, main_layout::kFirstLineY,
                  {.size = TextSize::k20, .color = receive ? color::kReceive : color::kValue, .align = Align::Center});
 }
 

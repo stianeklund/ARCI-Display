@@ -3,13 +3,22 @@
 #include <cstdio>
 #include <cstring>
 #include <span>
+#include <vector>
 
 #include "screen.h"
+#include "settings/macro_keyboard.h"
 #include "states.h"
 #include "widgets/part.h"
 
-// Prints the touch areas that can be reached, not those behind an open strip. In logical units
-static lv_obj_tree_walk_res_t print_touch(lv_obj_t *obj, void *) {
+static std::vector<ui::Rect> touch_areas;  // Logical units
+
+static bool is_same(const lv_area_t &a, const lv_area_t &b) {
+    return a.x1 == b.x1 && a.y1 == b.y1 && a.x2 == b.x2 && a.y2 == b.y2;
+}
+
+// The part of every visible touch area that can be reached, not those behind an open strip or page
+static lv_obj_tree_walk_res_t find_touch(lv_obj_t *obj, void *) {
+    using ui::kScale;
     if (lv_obj_is_hidden(obj)) return LV_OBJ_TREE_WALK_SKIP_CHILDREN;
     lv_area_t area;
     lv_obj_get_click_area(obj, &area);
@@ -19,9 +28,18 @@ static lv_obj_tree_walk_res_t print_touch(lv_obj_t *obj, void *) {
         area = {std::max(area.x1, limit.x1), std::max(area.y1, limit.y1), std::min(area.x2, limit.x2), std::min(area.y2, limit.y2)};
     }
     lv_point_t middle = {(area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2};
-    if (lv_obj_is_clickable(obj) && lv_indev_search_obj(lv_obj_get_screen(obj), &middle) == obj) {
-        std::printf("touch %.2f %.2f %.2f %.2f\n", area.x1 / ui::kScale, area.y1 / ui::kScale,
-                    lv_area_get_width(&area) / ui::kScale, lv_area_get_height(&area) / ui::kScale);
+    if (!lv_obj_is_clickable(obj) || lv_indev_search_obj(lv_obj_get_screen(obj), &middle) != obj) return LV_OBJ_TREE_WALK_NEXT;
+    if (is_same(area, ui::to_px({0, 0, ui::kWidth, ui::kHeight}))) return LV_OBJ_TREE_WALK_NEXT;  // Only keeps touches away
+    static constexpr ui::Rect kKeyboard = {13, 201, ui::kWidth - 26, 270};  // The keyboard: one object with many keys
+    if (is_same(area, ui::to_px(kKeyboard))) {
+        for (int i = 0; i < ui::MacroKeyboard::kLetterCount; i++) {
+            const ui::Rect key = ui::MacroKeyboard::letter_area(i);
+            const uint16_t face = sim_pixels()[ui::px(key.y + 8) * LV_HOR_RES + ui::px(key.x + 8)];
+            if (face != lv_color_to_u16(ui::color::kPanel)) touch_areas.push_back(key);  // The ';' is not possible in a name
+        }
+    } else {
+        touch_areas.push_back({area.x1 / kScale, area.y1 / kScale, lv_area_get_width(&area) / kScale,
+                               lv_area_get_height(&area) / kScale});
     }
     return LV_OBJ_TREE_WALK_NEXT;
 }
@@ -31,8 +49,11 @@ int main(int argc, char **argv) {
     start_display();
     static ui::MainScreen main_screen;
     lv_obj_t *screen = nullptr;
-    if (std::strncmp(argv[1], "Settings", 8) == 0) {
-        screen = ui::create_screen();
+    lv_obj_t *settings = ui::create_screen();
+    if (show_macros(settings, argv[1])) {
+        screen = settings;
+    } else if (std::strncmp(argv[1], "Settings", 8) == 0) {
+        screen = settings;
         show_settings(screen, argv[1]);
     } else {
         screen = main_screen.create({});
@@ -41,7 +62,8 @@ int main(int argc, char **argv) {
     lv_screen_load(screen);
     const double us = sim_refresh_us();
     sim_run(500);  // A strip that has just opened ignores touch
-    lv_obj_tree_walk(screen, print_touch, nullptr);
+    lv_obj_tree_walk(screen, find_touch, nullptr);
+    for (const ui::Rect &area : touch_areas) std::printf("touch %.2f %.2f %.2f %.2f\n", area.x, area.y, area.w, area.h);
     for (const sim_letter_t &letter : std::span(sim_letters, sim_letter_count)) {
         std::printf("letter %u %.2f %.2f\n", static_cast<unsigned>(letter.code),
                     static_cast<float>(letter.at.x) / ui::kScale, static_cast<float>(letter.at.y) / ui::kScale);

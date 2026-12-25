@@ -53,6 +53,7 @@ int s_tunes_sent = 0, s_tunes_wanted = 0;  // AC111; makes the radio transmit
 int s_failures = 0;
 lv_obj_t *s_screen = nullptr;
 int s_redrawn = 0;  // Areas marked to be drawn again, without the clock
+bool s_drawing = false;  // LVGL then sends the event of a marked area to ask how to round its strips
 
 void check(bool good, const std::string &what) {
     if (good) return;
@@ -126,12 +127,15 @@ void ssb_again() {
 
 // ---- The screen
 
-constexpr ui::Rect kClocks[] = {{ui::top_layout::kRightX + 60, 10, 100, 34}, {ui::main_layout::kMargin, 10, 100, 34}};
+constexpr ui::Rect kClock = {ui::top_layout::kRightX + 60, 10, 100, 34}, kOffClock = {ui::main_layout::kMargin, 10, 100, 34};
+constexpr ui::Rect kClockWithLargeMeter = {ui::main_layout::kMargin + 60, 10, 100, 34};
+
+bool large_meter() { return lv_subject_get_int(&radio_meters_at_top_subject) == static_cast<int>(ui::MetersAtTop::OneLarge); }
 
 bool in_clock(int x, int y) {
-    // On the left it is only there with the radio off. The meters are below it
-    const size_t clock = radio_model().link() == radio::LinkMonitor::State::RadioOff ? 1 : 0;
-    const ui::Rect &at = kClocks[clock];
+    // On the left there are meters below it
+    const bool off = radio_model().link() == radio::LinkMonitor::State::RadioOff;
+    const ui::Rect &at = off ? kOffClock : large_meter() ? kClockWithLargeMeter : kClock;
     return x >= px(at.x) && x <= px(at.x + at.w) && y >= px(at.y) && y <= px(at.y + at.h);
 }
 
@@ -150,6 +154,7 @@ void check_picture(const char *state, const std::string &what, const char *messa
     const auto f = radio_model().meter_fractions();
     top.meters = {f.signal, f.signal_peak, f.power, f.power_peak, f.alc, f.compression, f.swr, f.high_swr};
     expected.show_top(top);
+    state = without_large_meter(state);
     expected.show_field(field_state(state));
     expected.show_functions(function_row_state(state));
     expected.show_bottom(bottom_row_state(state));
@@ -519,6 +524,14 @@ void test_tuner_strip_closes_in_the_dark() {
         }
     }
 
+    // The brightness of the settings
+    open_tuner();
+    screensaver_set_brightness(0);
+    check(s_backlight == 1, "a brightness of the settings never makes a dark display without its cover");
+    ssb_again();
+    check_picture("SSB_receive", "the strip closes when the brightness changes");
+    screensaver_set_brightness(200);
+
     // It goes dark, or so dim that it may look dark, while the finger is on TUNE
     for (const uint8_t level : {0, 1}) {
         for (const uint32_t held : {20, 200, 1000}) {
@@ -789,6 +802,86 @@ void test_radio_off() {
     ssb_again();
     check_picture("SSB_receive", "the radio is on again");
 }
+
+void test_large_meter() {
+    const auto choose = [](ui::MetersAtTop meters) { set(radio_meters_at_top_subject, static_cast<int>(meters)); };
+    choose(ui::MetersAtTop::OneLarge);
+    check_picture("Large_SSB_receive", "one large meter");
+    test_equal_data();
+    take_sent();
+    tap(ui::top_layout::half::kRightX + 40, 50);
+    check(take_sent() == "FL2;FL;SH;SL;", "the filter answers in its other place");
+    ssb_again();
+    s_settings_opened = 0;
+    tap(ui::top_layout::half::kGearX + 10, 20);
+    check(s_settings_opened == 1, "the gear answers in its other place");
+
+    set(radio_af_gain_subject, 114);
+    set(radio_af_gain_subject, 115);
+    check_picture("Large_Turn_AF_gain", "a turned value beside the large meter");
+    run_with_messages(2200);
+    event(Kind::Tx);
+    event(Kind::MainMeter, 24);
+    event(Kind::Swr, 4);
+    event(Kind::Alc, 15);
+    run_with_messages(400);
+    check_picture("Large_SSB_transmit", "transmit with the large meter");
+    choose(ui::MetersAtTop::Three);
+    check_picture("SSB_transmit", "three meters again, on air");
+    choose(ui::MetersAtTop::OneLarge);
+    event(Kind::Rx);
+    event(Kind::MainMeter, 21);
+    ssb_again();
+
+    open_tuner();
+    check_picture("Large_Choose_tuner", "the strip with the large meter");
+    take_sent();
+    s_settings_opened = 0;
+    tap(ui::top_layout::half::kRightX + 40, 50);
+    tap(ui::top_layout::half::kGearX + 10, 20);
+    check(take_sent().empty() && s_settings_opened == 0, "the filter and the gear answer behind a strip");
+    test_equal_data();
+    frequencies(14'195'000, 14'202'300, true);
+    check_picture("Large_Choose_tuner_split_pile_up", "split while the strip is open");
+    event(Kind::Tx);
+    event(Kind::MainMeter, 24);
+    event(Kind::Swr, 4);
+    event(Kind::Alc, 15);
+    run_with_messages(400);
+    check_picture("Large_Choose_tuner_split_transmit", "transmit in split while the strip is open");
+    frequencies(14'195'000, 14'200'000);
+    take_sent();
+    tap(kOptions[kTune].x, 425);
+    check(take_sent().find("AC") == std::string::npos, "TUNE is sent on air");
+    check_picture("Large_Choose_tuner_refused_on_air", "TUNE on air with the large meter", "ON AIR");
+    event(Kind::Rx);
+    event(Kind::MainMeter, 21);
+    run_with_messages(2500);
+    set(radio_af_gain_subject, 114);
+    set(radio_af_gain_subject, 115);
+    check_picture("Large_Choose_tuner_turn_AF_gain", "a turned value while the strip is open");
+    run_with_messages(2200);
+    choose(ui::MetersAtTop::Three);
+    check_picture("Choose_tuner", "three meters while the strip is open");
+    choose(ui::MetersAtTop::OneLarge);
+    tap(kClose.x, kClose.y);
+    check_picture("Large_SSB_receive", "CLOSE with the large meter");
+    choose(ui::MetersAtTop::OneLarge);
+    event(Kind::Rx);
+    event(Kind::MainMeter, 21);
+    ssb_again();
+    check_picture("Large_SSB_receive", "receive with the large meter");
+    s_power = CatPowerReport::Off;
+    run_with_messages(2200);
+    check_picture("Large_Radio_off", "the radio is off with the large meter");
+    s_power = CatPowerReport::On;
+    event(Kind::MainMeter, 21);
+    run_with_messages(1200);
+    event(Kind::MainMeter, 21);
+    choose(ui::MetersAtTop::Three);
+    ssb_again();
+    check_picture("SSB_receive", "three meters again");
+}
 }  // namespace
 
 // ---- What the firmware has in place of these
@@ -806,6 +899,7 @@ esp_err_t uart_write_message(const char *message) {
 void cat_request_transverter_display_refresh(void) {}
 void cat_polling_ask_everything(void) { s_asks++; }
 void cat_polling_stop_asking(void) {}
+bool cat_polling_is_asking(void) { return false; }
 bool cat_check_and_reset_activity_flag(void) { return std::exchange(s_message, false); }
 CatPowerReport cat_take_power_report() { return std::exchange(s_power, CatPowerReport::None); }
 radio::ConsoleMessage cat_take_console_message() { return std::exchange(s_console, {}); }
@@ -847,10 +941,13 @@ int main() {
     lv_display_add_event_cb(
         display,
         [](lv_event_t *event) {
+            if (s_drawing) return;
             const auto &area = *static_cast<const lv_area_t *>(lv_event_get_param(event));
             if (!in_clock(area.x1, area.y1) || !in_clock(area.x2, area.y2)) s_redrawn++;
         },
         LV_EVENT_INVALIDATE_AREA, nullptr);
+    lv_display_add_event_cb(display, [](lv_event_t *) { s_drawing = true; }, LV_EVENT_RENDER_START, nullptr);
+    lv_display_add_event_cb(display, [](lv_event_t *) { s_drawing = false; }, LV_EVENT_RENDER_READY, nullptr);
 
     test_nothing_known();
     test_receive();
@@ -873,6 +970,7 @@ int main() {
     test_antenna_switch();
     test_link_lost();
     test_radio_off();
+    test_large_meter();
 
     check(s_tunes_sent == s_tunes_wanted, "TUNE was sent " + std::to_string(s_tunes_sent) + " times, not " + std::to_string(s_tunes_wanted));
 

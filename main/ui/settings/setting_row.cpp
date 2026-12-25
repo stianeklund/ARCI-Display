@@ -154,7 +154,7 @@ void SettingRow::report(int value) {
 }
 
 bool SettingRow::can_step(int direction) const {
-    if (value_.dead) return false;
+    if (value_.dead || value_.value == kNotKnown) return false;
     const bool list = spec_->type == RowType::List;
     const int first = list ? 0 : spec_->range.min;
     const int last = list ? static_cast<int>(spec_->options.size()) - 1 : spec_->range.max;
@@ -171,7 +171,9 @@ int SettingRow::stepped(int direction) const {
 }
 
 void SettingRow::format_value(char *out, size_t size) const {
-    if (spec_->type == RowType::List) {
+    if (value_.value == kNotKnown) {
+        std::snprintf(out, size, "\u2013");
+    } else if (spec_->type == RowType::List) {
         const bool known = value_.value >= 0 && value_.value < static_cast<int>(spec_->options.size());
         std::snprintf(out, size, "%s", known ? spec_->options[value_.value] : "");
     } else {

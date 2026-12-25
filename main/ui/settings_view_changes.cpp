@@ -1,0 +1,198 @@
+#include "settings_view_changes.h"
+
+#include <algorithm>
+
+#include "antenna_link.h"
+#include "cat_parser.h"
+#include "cat_polling.h"
+#include "esp_log.h"
+#include "radio/radio_subjects.h"
+#include "radio_settings.h"
+#include "settings/section_antennas.h"
+#include "settings/section_audio.h"
+#include "settings/section_cat.h"
+#include "settings/section_cw.h"
+#include "settings/section_display.h"
+#include "settings/section_main_screen.h"
+#include "settings/section_meters.h"
+#include "settings_boot.h"
+#include "settings_view_values.h"
+
+namespace {
+using radio::RadioSetting;
+using ui::Reason;
+
+constexpr char kTag[] = "SETTINGS_VIEW";
+constexpr int kLowestPercent = 5;
+constexpr int kFullLevel = 255;
+
+constexpr uint8_t brightness_level(int percent) {
+    return static_cast<uint8_t>((percent * kFullLevel + 50) / 100);
+}
+
+Reason change(RadioSetting setting, int value) {
+    switch (radio_settings().change(setting, value)) {
+        case radio::Refusal::None: break;
+        case radio::Refusal::Locked: return Reason::Locked;
+        case radio::Refusal::LinkLost: return Reason::LinkLost;
+        case radio::Refusal::OnAir: return Reason::OnAir;
+        case radio::Refusal::RadioOff: return Reason::RadioOff;
+    }
+    return Reason::None;
+}
+
+void change_main_screen(ui::MainScreenRow row, int value) {
+    user_settings_t &settings = settings_in_use();
+    switch (row) {
+        case ui::MainScreenRow::Filter:
+            settings.solid_filter_graph_enabled = value != 0;
+            lv_subject_set_int(&radio_solid_filter_graph_subject, value);
+            break;
+        case ui::MainScreenRow::MetersAtTop:
+            settings.meters_at_top = static_cast<ui::MetersAtTop>(value);
+            lv_subject_set_int(&radio_meters_at_top_subject, value);
+            break;
+    }
+    settings_in_use_save();
+}
+
+void change_meters(ui::MetersRow row, int value) {
+    user_settings_t &settings = settings_in_use();
+    switch (row) {
+        case ui::MetersRow::Smoothing:
+            settings.smeter_averaging_enabled = value != 0;
+            lv_subject_set_int(&radio_smeter_averaging_subject, value);
+            break;
+        case ui::MetersRow::PeakHold:
+            settings.peak_hold_enabled = value != 0;
+            lv_subject_set_int(&radio_peak_hold_enabled_subject, value);
+            break;
+        case ui::MetersRow::Pep:
+            settings.pep_enabled = value != 0;
+            lv_subject_set_int(&radio_pep_enabled_subject, value);
+            break;
+        case ui::MetersRow::PeakFallTime:
+            settings.peak_hold_duration_ms = static_cast<uint32_t>(value);
+            lv_subject_set_int(&radio_peak_hold_duration_subject, value);
+            break;
+    }
+    settings_in_use_save();
+}
+
+void change_display(ui::DisplayRow row, int value) {
+    user_settings_t &settings = settings_in_use();
+    switch (row) {
+        case ui::DisplayRow::Brightness:
+            settings.brightness = brightness_level(value);
+            screensaver_set_brightness(settings.brightness);
+            break;
+        case ui::DisplayRow::ScreenOff:
+            settings.screensaver_timeout = kScreenOffTimes[value];
+            screensaver_set_timeout(settings.screensaver_timeout);
+            break;
+        case ui::DisplayRow::WakeOnTransmit:
+            settings.wake_on_tx_enabled = value != 0;
+            screensaver_set_wake_on_tx(settings.wake_on_tx_enabled);
+            break;
+        case ui::DisplayRow::Restart: return;
+    }
+    settings_in_use_save();
+}
+
+Reason change_antennas(ui::AntennasRow row, int value) {
+    if (row == ui::AntennasRow::RadioAntenna) return change(RadioSetting::AntennaConnector, value);
+    if (const Reason reason = why_no_change(radio_access()); reason != Reason::None) return reason;
+    if (row == ui::AntennasRow::SwitchAntenna) {
+        antenna_link_select(static_cast<uint8_t>(value));  // The switch tells when it is done
+        return Reason::None;
+    }
+    settings_in_use().antenna_switch_enabled = value != 0;
+    antenna_link_set_enabled(value != 0);
+    settings_in_use_save();
+    return Reason::None;
+}
+
+Reason change_cw(ui::CwRow row, int value) {
+    switch (row) {
+        case ui::CwRow::Sidetone: return change(RadioSetting::Sidetone, value);
+        case ui::CwRow::Pitch: return change(RadioSetting::CwPitch, value);
+        case ui::CwRow::FilterFollows: break;
+    }
+    const Reason refused = change(RadioSetting::FilterFollowsVfo, value);
+    if (refused != Reason::None) return refused;
+    settings_in_use().auto_filter_b_split_cw_enabled = value != 0;  // ARCI does not keep it
+    settings_in_use_save();
+    return Reason::None;
+}
+
+Reason change_audio(ui::AudioRow row, int value) {
+    switch (row) {
+        case ui::AudioRow::UsbInput: return change(RadioSetting::UsbInput, value);
+        case ui::AudioRow::UsbOutput: return change(RadioSetting::UsbOutput, value);
+        case ui::AudioRow::Acc2Input: return change(RadioSetting::Acc2Input, value);
+        case ui::AudioRow::Acc2Output: return change(RadioSetting::Acc2Output, value);
+        case ui::AudioRow::FmMicGain: break;
+    }
+    return change(RadioSetting::FmMicGain, value);
+}
+
+void change_auto_information(ui::AutoInformation wanted) {
+    const cat_ai_mode_t mode = wanted == ui::AutoInformation::Off  ? AI_MODE_OFF
+                               : wanted == ui::AutoInformation::On ? AI_MODE_ON
+                                                                   : AI_MODE_ON_BACKUP;
+    if (const esp_err_t error = cat_polling_set_ai_mode(mode); error != ESP_OK) {
+        ESP_LOGW(kTag, "AI mode not sent: %s", esp_err_to_name(error));
+        return;
+    }
+    settings_in_use().ai_mode = mode;
+    settings_in_use_save();
+}
+
+// One choice for two settings: only one of the two may add the offset
+Reason change_transverter(ui::TransverterFrequency wanted) {
+    if (const Reason reason = why_no_change(radio_access()); reason != Reason::None) return reason;
+    const Reason refused = change(RadioSetting::TransverterByArci, wanted == ui::TransverterFrequency::AddedByArci);
+    if (refused != Reason::None) return refused;
+    const bool by_display = wanted == ui::TransverterFrequency::AddedByDisplay;
+    if (settings_in_use().xvtr_offset_mix_enabled == by_display) return Reason::None;
+    settings_in_use().xvtr_offset_mix_enabled = by_display;
+    settings_in_use_save();
+    // The offset is added when a frequency arrives. After the answer of ARCI the radio model asks once more
+    cat_request_transverter_display_refresh();
+    return Reason::None;
+}
+
+Reason change_cat(ui::CatRow row, int value) {
+    switch (row) {
+        case ui::CatRow::RadioLink: break;
+        case ui::CatRow::AutoInformation: change_auto_information(static_cast<ui::AutoInformation>(value)); break;
+        case ui::CatRow::Polling:
+            settings_in_use().cat_polling_enabled = value != 0;
+            cat_polling_set_user_override(value != 0);
+            settings_in_use_save();
+            break;
+        case ui::CatRow::ArciUpdates: return change(RadioSetting::UpdatesFromArci, value);
+        case ui::CatRow::Transverter: return change_transverter(static_cast<ui::TransverterFrequency>(value));
+    }
+    return Reason::None;
+}
+}  // namespace
+
+ui::Reason change_setting(ui::Section section, int row, int value) {
+    using ui::Section;
+    switch (section) {
+        case Section::MainScreen: change_main_screen(static_cast<ui::MainScreenRow>(row), value); break;
+        case Section::Meters: change_meters(static_cast<ui::MetersRow>(row), value); break;
+        case Section::Display: change_display(static_cast<ui::DisplayRow>(row), value); break;
+        case Section::Antennas: return change_antennas(static_cast<ui::AntennasRow>(row), value);
+        case Section::Cw: return change_cw(static_cast<ui::CwRow>(row), value);
+        case Section::Audio: return change_audio(static_cast<ui::AudioRow>(row), value);
+        case Section::Cat: return change_cat(static_cast<ui::CatRow>(row), value);
+        case Section::Macros: break;
+    }
+    return Reason::None;
+}
+
+int brightness_percent(uint8_t level) {
+    return std::max(kLowestPercent, (level * 100 + kFullLevel / 2) / kFullLevel);
+}

@@ -365,6 +365,10 @@ Done with today's screens, results in section 5:
 
 **Done when:** all main states match on the PC, meters and tuning are within section 5 on the board, no touch function from today is missing, and you have used it on the radio.
 
+**Memory on the Sunton with the new main screen:** 128 KB of internal RAM is free and the largest block is 106 KB. 75 s of log showed no fault.
+
+**Order changed on 25 December:** Settings (stage 6) and the choice "Meters at the top: One large / Three" come next, before stages 4 and 5. Reason: you want to judge both before deciding on the smallest text, which looked a little too small on the Sunton at first sight.
+
 ### Stage 4: The other strips
 - [ ] Mode, AGC, NR, NB, band and typed frequency.
 - [ ] RIT, XIT, VOX, XVTR.
@@ -379,16 +383,20 @@ Done with today's screens, results in section 5:
 **Done when:** dragging is within section 5 and the notch line matches what you hear.
 
 ### Stage 6: Settings
-- [ ] Frame and menu; Meters, Display, Antennas, CW, Audio levels, CAT & transverter.
-- [ ] Macros: list, 12 key places, editor, delete question.
-- [ ] Main screen page with the filter shape only.
-- [ ] Delete `ui_Screen2.cpp`, the old fonts and `ui_scale.h`.
+- [x] Frame and menu; Meters, Display, Antennas, CW, Audio levels, CAT & transverter.
+- [x] Macros: list, 12 key places, editor, delete question.
+- [x] Main screen page with the filter shape and the meters at the top (one large or three), saved with the other settings.
+- [x] Delete `ui_Screen2.cpp` and the old fonts. `ui_scale.h` and one font stay as long as `ui_passband_scope.cpp` uses them.
+
+- [x] One large meter at the top in every state, also with the AT strip open, split and a value being turned. It equals the design at both sizes.
+- [x] A touch that wakes the display reaches no key of the settings. Open questions (restart, delete) close when the display goes dark, and the brightness row cannot make it dark.
+- [ ] Seen on both boards: every page, the large meter, saved values after a restart.
 
 **Done when:** those pages match, old saved settings load correctly, and values survive a restart.
 
 ### Stage 7: Main screen choices
-- [ ] Five new saved values and the full Main screen page.
-- [ ] One large meter; antenna touch key with its strip; F-key names off and press + hold; large filter off and tap only; functions show only.
+- [ ] Four more saved values and the full Main screen page.
+- [ ] Antenna touch key with its strip; F-key names off and press + hold; large filter off and tap only; functions show only.
 - [ ] F-KEYS strip that runs macros by touch. It exists only with one large meter and F-key names off.
 
 **Done when:** each choice matches its images, alone and in the two tightest combinations.

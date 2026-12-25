@@ -3,6 +3,7 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 
 #include "adjust_state.h"
 
@@ -14,10 +15,19 @@ struct TurnedText {
         Level,   // From the left end, by Adjustment::fraction()
         Offset,  // From the middle, by the same fraction
     };
+    // The meter that tells on transmit whether the value is right
+    enum class Judge : uint8_t { Swr, Alc, Compression };
+    // A figure below the track
+    struct Tick {
+        int value;
+        const char *text;
+    };
     const char *label = "";
     const char *short_label = "";  // Where the label has no room
     std::array<char, 12> text = {};
     Track track = Track::None;
+    Judge judge = Judge::Swr;
+    std::span<const Tick> ticks = {};  // At most 5
 };
 
 TurnedText turned_text(const Adjustment &adjustment);

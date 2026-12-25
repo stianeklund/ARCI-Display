@@ -1,0 +1,37 @@
+// The top panel with one large meter in the left half: S on receive, power on transmit.
+// The right half shows the filter and the gains, the other meters on transmit, or the value being turned.
+#pragma once
+
+#include "main_screen/filter_box.h"
+#include "main_screen/gain_pair.h"
+#include "main_screen/meter_scale.h"
+#include "main_screen/radio_mark.h"
+#include "main_screen/top_panel_data.h"
+#include "main_screen/transmit_meters.h"
+#include "main_screen/turned_half.h"
+
+namespace ui {
+
+class LargeMeterTop {
+public:
+    void create(lv_obj_t *parent, const Action &open_filter);
+    void set(const TopPanelData &data);  // Not for a radio that is off
+
+private:
+    void set_left(const TopPanelData &data);
+    void set_right(const TopPanelData &data);
+
+    RadioMark mark_;
+    TextPart clock_;
+    SegmentMeter signal_, power_;
+    MeterScale signal_scale_, power_scale_;
+
+    lv_obj_t *right_ = nullptr;     // Needs the link
+    lv_obj_t *listening_ = nullptr;  // Filter and gains
+    FilterBox filter_;
+    GainPair gains_;
+    TurnedHalf turned_;
+    TransmitMeters transmit_;
+};
+
+}  // namespace ui

@@ -13,6 +13,8 @@ constexpr uint16_t kShiftHz[] = {1000, 1100, 1200, 1300, 1400, 1500, 1600,
 constexpr uint16_t kWidthHz[] = {50, 80, 100, 150, 200, 250, 300, 400, 500, 600, 1000, 1500, 2000, 2500};
 constexpr uint16_t kAmHighCutHz[] = {2500, 3000, 4000, 5000};
 constexpr uint16_t kAmLowCutHz[] = {0, 100, 200, 300};
+// Until the radio has told the pitch. The width is right then, only the place can be off
+constexpr int kUsualPitchHz = 700;
 constexpr int kMinFskCwWidthHz = 50;  // Anything lower is unset or the FM narrow flag
 
 // Kenwood does not publish what BP means in Hz. These limits are an estimate, so the line is
@@ -69,7 +71,7 @@ std::optional<PassbandState> filter_from_radio(const RadioFilterReadings &r) {
             PassbandState state;
             state.mode = PassbandMode::Cw;
             state.cw_width_hz = static_cast<uint16_t>(r.fw_hz);
-            state.cw_pitch_hz = static_cast<uint16_t>(r.cw_pitch_hz);
+            state.cw_pitch_hz = static_cast<uint16_t>(r.cw_pitch_hz > 0 ? r.cw_pitch_hz : kUsualPitchHz);
             // FSK has no shift, and its filter always sits on the tone
             const bool shifted = (r.cat_mode == 3 || r.cat_mode == 7) && r.cw_shift_hz > 0;
             state.cw_center_hz = shifted ? static_cast<uint16_t>(r.cw_shift_hz) : state.cw_pitch_hz;

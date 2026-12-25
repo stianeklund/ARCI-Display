@@ -10,6 +10,8 @@ constexpr float kGap = 2;
 
 constexpr int rounded(float v) { return floor_px(v + 0.5f); }
 int16_t pixel(double v) { return static_cast<int16_t>(std::floor(v * kScale + 0.5)); }
+// Rows are placed on whole units or on thirds of them, which a float does not hold exactly
+double whole_thirds(float v) { return std::round(v * 3.0) / 3; }
 }  // namespace
 
 void SegmentMeter::create(lv_obj_t *parent, const char *name, const Rect &row, float name_width, float hot_from) {
@@ -20,7 +22,7 @@ void SegmentMeter::create(lv_obj_t *parent, const char *name, const Rect &row, f
     segments_ = std::min(rounded(width / kSegmentPitch), kMaxSegments);
     hot_ = rounded(hot_from * segments_);
     // Some edges are on half a pixel. Double and this order of steps round them to the same side as the mockup
-    const double x = row.x + name_width, pitch = static_cast<double>(width) / segments_;
+    const double x = whole_thirds(row.x) + name_width, pitch = whole_thirds(width) / segments_;
     for (int i = 0; i < segments_; i++) {
         const double left = x + i * pitch + kGap / 2;
         positions_[i] = {pixel(left), pixel(left + (pitch - kGap))};

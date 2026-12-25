@@ -94,6 +94,16 @@ void test_cw_and_fsk_are_centred_on_pitch() {
     }
 }
 
+void test_cw_width_is_shown_before_the_pitch_is_known() {
+    RadioFilterReadings r = readings(3, -1, -1);
+    r.fw_hz = 500;
+    r.cw_pitch_hz = -1;
+    const auto state = passband_from_radio(r);
+    TEST_ASSERT_TRUE(state.has_value());
+    TEST_ASSERT_EQUAL_INT(500, state->cw_width_hz);
+    TEST_ASSERT_EQUAL_INT(700, state->cw_center_hz);
+}
+
 void test_cw_shift_is_the_filter_centre() {
     for (const int mode : {kCw, kCwR}) {
         RadioFilterReadings r = readings(mode, -1, -1);
@@ -183,6 +193,7 @@ int main() {
     RUN_TEST(test_fm_ignores_width_shift_menu);
     RUN_TEST(test_index_above_table_is_clamped);
     RUN_TEST(test_cw_and_fsk_are_centred_on_pitch);
+    RUN_TEST(test_cw_width_is_shown_before_the_pitch_is_known);
     RUN_TEST(test_cw_shift_is_the_filter_centre);
     RUN_TEST(test_fsk_ignores_the_cw_shift);
     RUN_TEST(test_lsb_is_drawn_like_usb);

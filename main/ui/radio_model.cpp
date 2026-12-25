@@ -9,6 +9,8 @@
 #include "uart.h"
 
 namespace {
+bool updates_off() { return lv_subject_get_int(&radio_updates_from_arci_subject) == 0; }  // Below 0: not known
+
 constexpr char kTag[] = "RADIO_MODEL";
 constexpr uint32_t kConsoleTickMs = 40;
 constexpr uint32_t kSecondMs = 1000;
@@ -91,7 +93,8 @@ bool RadioModel::observe_radio() {
            follow<&RadioModel::on_options>(radio_smeter_averaging_subject) &&
            follow<&RadioModel::on_options>(radio_peak_hold_enabled_subject) &&
            follow<&RadioModel::on_options>(radio_peak_hold_duration_subject) &&
-           follow<&RadioModel::on_options>(radio_pep_enabled_subject);
+           follow<&RadioModel::on_options>(radio_pep_enabled_subject) &&
+           follow<&RadioModel::on_updates>(radio_updates_from_arci_subject);
 }
 
 void RadioModel::observe(Part part, lv_observer_cb_t callback, lv_obj_t *owner) {
@@ -160,6 +163,12 @@ void RadioModel::on_options() {
                          .pep = lv_subject_get_int(&radio_pep_enabled_subject) != 0,
                          .peak_interval_ms = static_cast<uint32_t>(lv_subject_get_int(&radio_peak_hold_duration_subject))});
     lv_timer_resume(meter_timer_);
+}
+
+void RadioModel::on_updates() {
+    if (!updates_off()) return;
+    cat_polling_stop_asking();
+    start_questions_.missed();
 }
 
 // ---- Meters
@@ -240,8 +249,9 @@ void RadioModel::check_link() {
     const CatPowerReport report = cat_take_power_report();
     if (report != CatPowerReport::None) link_.power(report == CatPowerReport::On, now);
     link_.tick(now);
-    // ARCI answers this one itself: also with the radio off, in transmit, and with its updates switched off
-    if (link_.take_question(now)) ask("UIDE;");
+    // ARCI answers this one itself: also with the radio off, in transmit, and with its updates switched off.
+    // After a restart ARCI has them on again and does not say so
+    if (link_.take_question(now, updates_off())) ask("UIDE;");
 
     const State after = link_.state();
     if (after != before) {
@@ -253,12 +263,21 @@ void RadioModel::check_link() {
         notify(Part::Link);
     }
 
+    if (updates_off()) return;
     using Ask = radio::StartQuestions::Ask;
     switch (start_questions_.next(after, report == CatPowerReport::On, now)) {
         case Ask::Nothing: break;
         case Ask::Power: ask("PS;"); break;
         case Ask::All: cat_polling_ask_everything(); break;
     }
+}
+
+RadioModel::Answers RadioModel::answers() const {
+    using State = radio::LinkMonitor::State;
+    if (updates_off()) return Answers::None;
+    if (link_.state() == State::RadioOff) return Answers::ArciOnly;
+    const bool all_asked = !start_questions_.waits_for_power() && !cat_polling_is_asking();
+    return link_.state() == State::Connected && all_asked ? Answers::All : Answers::None;
 }
 
 // ---- The value being turned

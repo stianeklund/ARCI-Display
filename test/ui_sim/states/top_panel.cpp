@@ -5,6 +5,7 @@
 namespace {
 using Radio = ui::RadioState;
 using Track = ui::TurnedValue::Track;
+using Judge = ui::TurnedValue::Judge;
 
 // Values of the meters once they have settled
 constexpr ui::MeterBlock::Values kVoice = {.power = 0.8f, .power_peak = 1, .alc = 0.5f, .compression = 0.4f, .swr = 0.132f};
@@ -25,6 +26,17 @@ constexpr Filter kData = {"2.8k", {.low_hz = 200, .high_hz = 3000}};
 constexpr Filter kFm = {"2.6k", {.low_hz = 200, .high_hz = 2800, .full_scale_hz = 5000}};
 constexpr Filter kOutline = {
     "2.6k", {.low_hz = 200, .high_hz = 2800, .notch_hz = 1150, .notch_wide = true, .solid = false}};
+constexpr ui::TurnedValue kPower = {"RF POWER", "PWR", "100 W", Track::Level, 1, Judge::Swr,
+                                    {{{"5", 0}, {"25", 20 / 95.0f}, {"50", 45 / 95.0f}, {"75", 70 / 95.0f}, {"100", 1}}}};
+constexpr ui::TurnedValue kCwSpeed = {"CW SPEED", "WPM", "24 WPM", Track::Level, 20 / 56.0f, Judge::Swr,
+                                      {{{"4", 0}, {"20", 16 / 56.0f}, {"40", 36 / 56.0f}, {"60", 1}}}};
+constexpr ui::TurnedValue kOffset = {"RIT/XIT OFFSET", "OFFSET", "+120 Hz", Track::Offset, 10119 / 19998.0f, Judge::Swr,
+                                     {{{"\u221210k", 0}, {"+10k", 1}}}};
+constexpr ui::TurnedValue kProcInput = {"PROC INPUT", "IN", "50", Track::Level, 0.5f, Judge::Compression};
+constexpr ui::TurnedValue af_gain(const char *text, float value) {
+    return {"AF GAIN", "AF", text, Track::Level, value, Judge::Swr, {{{"0", 0}, {"50", 128 / 255.0f}, {"100", 1}}}};
+}
+
 constexpr Filter kNotch = {"2.6k", {.low_hz = 200, .high_hz = 2800, .notch_hz = 1150, .notch_marked = true}};
 
 constexpr Filter kEqualCuts = {"0", {.low_hz = 1000, .high_hz = 1000}};
@@ -37,6 +49,7 @@ struct State {
     bool processor = false;
     bool large_filter = false;
     ui::TurnedValue turned = {};
+    bool muted = false;
 };
 constexpr State kStates[] = {
     {"SSB_receive", Radio::Receive, signal(0.7f)},  // Also for the states that are not in this table
@@ -56,6 +69,9 @@ constexpr State kStates[] = {
     {"FSK_receive", Radio::Receive, signal(0.7f), kFsk},
     {"Refused_on_air", Radio::Transmit, kVoice},
     {"Choose_tuner_refused_on_air", Radio::Transmit, kVoice},
+    {"Choose_tuner_turn_AF_gain", Radio::Receive, signal(0.7f), kSsb, false, false, af_gain("45", 115 / 255.0f)},
+    {"Choose_tuner_split_pile_up", Radio::Receive, signal(0.82f)},
+    {"Choose_tuner_split_transmit", Radio::Transmit, kVoice},
     {"Refused_without_link", Radio::NoLink, {}},
     {"Link_lost", Radio::NoLink, {}},
     {"Radio_off", Radio::Off, {}},
@@ -65,28 +81,47 @@ constexpr State kStates[] = {
     {"Lowest_frequency", Radio::Receive, signal(0.3f)},
     {"Turn_notch", Radio::Receive, signal(0.7f), kNotch, false, true},
     {"Outline_filter_with_notch", Radio::Receive, signal(0.7f), kOutline},
-    {"Turn_AF_gain", Radio::Receive, signal(0.7f), kSsb, false, false, {"AF GAIN", "AF", "45", Track::Level, 115 / 255.0f}},
-    {"Turn_CW_speed", Radio::Receive, signal(0.5f), kCw, false, false, {"CW SPEED", "WPM", "24 WPM", Track::Level, 20 / 56.0f}},
-    {"Turn_RF_power", Radio::Receive, signal(0.7f), kSsb, false, false, {"RF POWER", "PWR", "100 W", Track::Level, 1}},
-    {"Turn_RF_power_at_high_SWR", Radio::Transmit, kBadSwr, kSsb, false, false, {"RF POWER", "PWR", "100 W", Track::Level, 1}},
-    {"Turn_RIT", Radio::Receive, signal(0.5f), kCw, false, false, {"RIT/XIT OFFSET", "OFFSET", "+120 Hz", Track::Offset, 10119 / 19998.0f}},
-    {"Turn_NR_level", Radio::Receive, signal(0.7f), kSsb, false, false, {"NR1 LEVEL", "NR1", "5", Track::Level, 4 / 9.0f}},
-    {"PROC_level_on_transmit", Radio::Transmit, kVoice, kSsb, true, false, {"PROC INPUT", "IN", "50", Track::Level, 0.5f}},
+    {"Turn_AF_gain", Radio::Receive, signal(0.7f), kSsb, false, false, af_gain("45", 115 / 255.0f)},
+    {"Turn_CW_speed", Radio::Receive, signal(0.5f), kCw, false, false, kCwSpeed},
+    {"Turn_RF_power", Radio::Receive, signal(0.7f), kSsb, false, false, kPower},
+    {"Turn_RF_power_at_high_SWR", Radio::Transmit, kBadSwr, kSsb, false, false, kPower},
+    {"Turn_RIT", Radio::Receive, signal(0.5f), kCw, false, false, kOffset},
+    {"Turn_NR_level", Radio::Receive, signal(0.7f), kSsb, false, false, {"NR1 LEVEL", "NR1", "5", Track::Level, 4 / 9.0f, Judge::Swr,
+                                                                  {{{"1", 0}, {"5", 4 / 9.0f}, {"10", 1}}}}},
+    {"PROC_level_on_transmit", Radio::Transmit, kVoice, kSsb, true, false, kProcInput},
+    // Only with one large meter
+    {"Split_CW", Radio::Receive, signal(0.82f), kCw},
+    {"Muted", Radio::Receive, signal(0.7f), kSsb, false, false, {}, true},
+    {"Set_notch", Radio::Receive, signal(0.7f), kNotch, false, false, {"NOTCH", "NOTCH", "1150 Hz", Track::None}},
+    {"Turn_low_cut", Radio::Receive, signal(0.7f), kSsb, false, false, {"LOW CUT", "LO CUT", "200 Hz", Track::None}},
+    {"Turn_NR2_speed", Radio::Receive, signal(0.7f), kSsb, false, false,
+     {"NR2", "NR2", "10 ms", Track::Level, 4 / 9.0f, Judge::Swr, {{{"2", 0}, {"20", 1}}}}},
+    {"AF_gain_muted", Radio::Receive, signal(0.7f), kSsb, false, false, af_gain("MUTED", 0)},
+    {"Turn_low_cut_on_transmit", Radio::Transmit, kVoice, kSsb, false, false, {"LOW CUT", "LO CUT", "200 Hz", Track::None}},
+    {"Turn_PROC_output_on_transmit", Radio::Transmit, kVoice, kSsb, true, false,
+     {"PROC OUTPUT", "OUT", "50", Track::Level, 0.5f, Judge::Alc}},
+    {"Turn_CW_carrier_on_transmit", Radio::Transmit, kCarrier, kCw, false, false,
+     {"CW CARRIER", "CARR", "50%", Track::Level, 0.5f, Judge::Alc}},
+    {"Turn_RIT_on_transmit", Radio::Transmit, kCarrier, kCw, false, false, kOffset},
+    {"Turn_CW_speed_on_transmit", Radio::Transmit, kCarrier, kCw, false, false, kCwSpeed},
 };
 }  // namespace
 
 ui::TopPanelData top_panel_state(const char *name) {
+    const bool large = with_large_meter(name);
+    name = without_large_meter(name);
     const State *state = kStates;
     for (const State &s : kStates) {
         if (std::strcmp(s.name, name) == 0) state = &s;
     }
     const bool known = std::strcmp(name, "Nothing_known") != 0;
     return {.radio = state->radio,
+            .meters_at_top = large ? ui::MetersAtTop::OneLarge : ui::MetersAtTop::Three,
             .processor = state->processor,
             .meters = state->meters,
             .clock = "11:26:34",
             .filter = {known ? 'A' : '\0', state->filter.width, state->filter.graph},
-            .gains = known ? ui::LevelBox::Gains{115 / 255.0f, 1, false} : ui::LevelBox::Gains{-1, -1, false},
+            .gains = known ? ui::GainPair::Values{115 / 255.0f, 1, state->muted} : ui::GainPair::Values{-1, -1, false},
             .turned = state->turned.label[0] != 0 ? &state->turned : nullptr,
             .large_filter_open = state->large_filter,
             .strip_open = strip_open(name)};

@@ -261,6 +261,41 @@ void test_radio_switched_off() {
     check(model().link() == Link::Connected, "PS1 shows the radio as on");
 }
 
+// ARCI answers only UIDE; then
+void test_updates_off() {
+    const auto updates = [](int on) { lv_subject_set_int(&radio_updates_from_arci_subject, on); };
+    using Answers = RadioModel::Answers;
+    s_asking = false;
+    check(model().answers() == Answers::All, "a radio that is on answers");
+    s_asking = true;
+    check(model().answers() == Answers::None, "no question while everything is asked");
+    updates(0);
+    check(!s_asking && model().answers() == Answers::None, "the questions stop with the updates");
+    sim_run(60'000);
+    check(model().link() == Link::Connected && take_sent().empty(), "nothing but UIDE; is asked with the updates off");
+    updates(1);
+    run_with_messages(2);
+    check(take_sent() == "PS;" && model().answers() == Answers::None, "the power is asked when the updates are on again");
+    switch_on();
+    // Off and on again between two looks at the link
+    updates(0);
+    updates(1);
+    run_with_messages(1);
+    check(take_sent() == "PS;", "what changed in a short time is asked too");
+    switch_on();
+
+    s_power = CatPowerReport::Off;
+    run_with_messages(3);
+    check(model().answers() == Answers::ArciOnly, "ARCI answers with the radio off");
+    updates(0);
+    run_with_messages(5);
+    take_sent();
+    updates(1);
+    run_with_messages(5);
+    check(take_sent() == "PS;", "the radio can have been switched on in the meantime");
+    switch_on();
+}
+
 radio::VfoState on_vfo() { return {.a_hz = 14'195'000, .b_hz = 14'210'000, .memory_hz = 0}; }
 
 radio::VfoState on_channel(int channel) {
@@ -421,6 +456,7 @@ void cat_polling_ask_everything(void) {
     s_asking = true;
 }
 void cat_polling_stop_asking(void) { s_asking = false; }
+bool cat_polling_is_asking(void) { return s_asking; }
 bool cat_check_and_reset_activity_flag(void) { return std::exchange(s_message, false); }
 CatPowerReport cat_take_power_report() { return std::exchange(s_power, CatPowerReport::None); }
 radio::ConsoleMessage cat_take_console_message() { return std::exchange(s_console, {}); }
@@ -450,6 +486,7 @@ int main() {
     test_link();
     test_link_lost_while_transmitting();
     test_radio_switched_off();
+    test_updates_off();
     test_memory_channel();
     test_split();
     test_turned_value();

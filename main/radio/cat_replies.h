@@ -30,15 +30,19 @@ struct MacroReply {
 // have lost its end, and is not valid
 MacroReply parse_macro_reply(std::string_view text, size_t longest);
 
-// EX053. The menu shows 1 to 3, the radio counts 0 to 2
-std::optional<int> parse_fm_mic_gain(std::string_view text);
-constexpr int fm_mic_gain_for_radio(int shown) {
-    return shown - 1;
-}
+struct RadioMenuAnswer {
+    int number = 0;
+    int value = 0;  // As the menu of the radio shows it
+};
+
+// EX, only for the menus of radio_menu.h
+std::optional<RadioMenuAnswer> parse_radio_menu(std::string_view text);
 
 // True for on. No value for a question, and for a damaged answer
 std::optional<bool> parse_lock(std::string_view text);                // LK, the panel lock
 std::optional<bool> parse_fine_step(std::string_view text);           // FS, fine tuning
 std::optional<bool> parse_transverter_enabled(std::string_view text); // UIXD, ARCI adds the transverter offset
+std::optional<bool> parse_filter_follows_vfo(std::string_view text);  // UIFF, filter A or B with the VFO in CW split
+std::optional<bool> parse_updates_from_arci(std::string_view text);   // UIDE, off: ARCI only answers UIDE;
 
 }  // namespace radio

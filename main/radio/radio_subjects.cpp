@@ -8,6 +8,7 @@
 
 #include "radio_subjects.h"
 #include "esp_log.h"
+#include "ui/main_screen/meters_at_top.h"
 #include <string.h>
 
 static const char *TAG = "RADIO_SUBJECTS";
@@ -119,16 +120,16 @@ lv_subject_t radio_peak_hold_duration_subject;
 lv_subject_t radio_smeter_averaging_subject;
 lv_subject_t radio_backlight_subject;
 lv_subject_t radio_solid_filter_graph_subject;
-lv_subject_t radio_xvtr_offset_mix_subject;
+lv_subject_t radio_meters_at_top_subject;
 lv_subject_t radio_transverter_enabled_subject;
 lv_subject_t radio_auto_filter_b_split_cw_subject;
+lv_subject_t radio_updates_from_arci_subject;
 
 // ============================================================================
 // Subject Definitions - Notifications
 // ============================================================================
 
 lv_subject_t radio_antenna_names_subject;
-lv_subject_t radio_cat_polling_state_subject;
 
 // ============================================================================
 // Initialization
@@ -184,14 +185,14 @@ esp_err_t radio_subjects_init(void)
     lv_subject_init_int(&radio_ssb_filter_mode_subject, 0);
     lv_subject_init_int(&radio_ssb_data_filter_mode_subject, 0);
 
-    // CW menu subjects (EX006/EX040)
-    lv_subject_init_int(&radio_cw_sidetone_volume_subject, 5);  // Mid-level default
-    lv_subject_init_int(&radio_cw_pitch_hz_subject, 700);  // Common pitch default
-    lv_subject_init_int(&radio_fm_mic_gain_subject, 2);  // Mid-level default
-    lv_subject_init_int(&radio_usb_input_level_subject, 5);
-    lv_subject_init_int(&radio_usb_output_level_subject, 5);
-    lv_subject_init_int(&radio_acc2_input_level_subject, 5);
-    lv_subject_init_int(&radio_acc2_output_level_subject, 5);
+    // The menu of the radio. -1 until it has answered
+    lv_subject_init_int(&radio_cw_sidetone_volume_subject, -1);
+    lv_subject_init_int(&radio_cw_pitch_hz_subject, -1);
+    lv_subject_init_int(&radio_fm_mic_gain_subject, -1);
+    lv_subject_init_int(&radio_usb_input_level_subject, -1);
+    lv_subject_init_int(&radio_usb_output_level_subject, -1);
+    lv_subject_init_int(&radio_acc2_input_level_subject, -1);
+    lv_subject_init_int(&radio_acc2_output_level_subject, -1);
 
     // Transverter subjects (POINTER)
     lv_subject_init_pointer(&radio_transverter_state_subject, &s_transverter_state_buffer);
@@ -209,34 +210,15 @@ esp_err_t radio_subjects_init(void)
     lv_subject_init_int(&radio_smeter_averaging_subject, 0);
     lv_subject_init_int(&radio_backlight_subject, 255);  // Full brightness
     lv_subject_init_int(&radio_solid_filter_graph_subject, 0);
-    lv_subject_init_int(&radio_xvtr_offset_mix_subject, 0);  // OFF by default
-    lv_subject_init_int(&radio_transverter_enabled_subject, 0);  // OFF by default
+    lv_subject_init_int(&radio_meters_at_top_subject, static_cast<int32_t>(ui::MetersAtTop::Three));
+    lv_subject_init_int(&radio_transverter_enabled_subject, -1);
     lv_subject_init_int(&radio_auto_filter_b_split_cw_subject, 0);  // OFF by default
+    lv_subject_init_int(&radio_updates_from_arci_subject, -1);
 
     // Notification subjects (counter-based)
     lv_subject_init_int(&radio_antenna_names_subject, 0);
-    lv_subject_init_int(&radio_cat_polling_state_subject, 0);
 
     s_initialized = true;
     ESP_LOGI(TAG, "Radio subjects initialized successfully");
     return ESP_OK;
-}
-
-bool radio_subjects_initialized(void)
-{
-    return s_initialized;
-}
-
-// ============================================================================
-// Static Buffer Accessors
-// ============================================================================
-
-transverter_state_t* radio_get_transverter_state_buffer(void)
-{
-    return &s_transverter_state_buffer;
-}
-
-antenna_system_state_t* radio_get_antenna_state_buffer(void)
-{
-    return &s_antenna_state_buffer;
 }

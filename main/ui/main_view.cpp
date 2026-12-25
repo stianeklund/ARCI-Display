@@ -52,6 +52,7 @@ constexpr Source kSources[] = {
     {&radio_cw_shift_hz_subject, kTop},
     {&radio_cw_pitch_hz_subject, kTop},
     {&radio_solid_filter_graph_subject, kTop},
+    {&radio_meters_at_top_subject, kTop},
     {&radio_af_gain_subject, kTop},
     {&radio_rf_gain_subject, kTop},
     {&radio_lock_subject, kField},
@@ -195,7 +196,10 @@ ui::MainScreen::Actions MainView::actions() {
         .function_key = {[](void *view, ui::FunctionKey key) { static_cast<MainView *>(view)->on_touch(touch_of(key)); }, this},
         .bottom_key = {[](void *view, ui::BottomKey key) { static_cast<MainView *>(view)->on_touch(touch_of(key)); }, this},
         .open_filter = {[](void *view) { static_cast<MainView *>(view)->on_touch(Touch::Filter); }, this},
-        .open_settings = {[](void *) { ui_show_settings(); }, nullptr},
+        .open_settings = {[](void *view) {
+                              static_cast<MainView *>(view)->close_choice();
+                              ui_show_settings();
+                          }, this},
         .open_bands = {[](void *view) { static_cast<MainView *>(view)->on_touch(Touch::Frequency); }, this},
         .choose = {[](void *view, int option) { static_cast<MainView *>(view)->on_option(option); }, this},
         .close_strip = {[](void *view) { static_cast<MainView *>(view)->close_choice(); }, this},

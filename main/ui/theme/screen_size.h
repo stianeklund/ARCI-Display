@@ -35,7 +35,8 @@ constexpr int floor_px(float v) {
 constexpr int ceil_px(float v) { return -floor_px(-v); }
 
 // Logical units to whole pixels. Every edge is rounded by itself, so neighbours never leave a gap.
-constexpr int px(float v) { return floor_px(v * kScale + 0.5f); }
+// The extra 0.001 sends an edge on half a pixel up, also when the sum before it came out a little low.
+constexpr int px(float v) { return floor_px(v * kScale + 0.501f); }
 
 constexpr lv_area_t to_px(const Rect &r) {
     return {px(r.x), px(r.y), px(r.x + r.w) - 1, px(r.y + r.h) - 1};

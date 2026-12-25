@@ -4,7 +4,6 @@
 #include "cat_polling.h"
 #include "cat_state.hpp"
 #include "esp_log.h"
-#include "gfx/lcd_init.h"
 #include "lvgl.h"
 #include "radio/radio_subjects.h"
 #include "screensaver.h"
@@ -27,6 +26,7 @@ static user_settings_t s_settings = {
     .wake_on_tx_enabled = DEFAULT_WAKE_ON_TX,
     .auto_filter_b_split_cw_enabled = DEFAULT_AUTO_FILTER_B_SPLIT_CW,
     .solid_filter_graph_enabled = DEFAULT_SOLID_FILTER_GRAPH,
+    .meters_at_top = DEFAULT_METERS_AT_TOP,
     .brightness = DEFAULT_BRIGHTNESS,
     .screensaver_timeout = DEFAULT_SCREENSAVER_TIMEOUT,
 };
@@ -57,8 +57,7 @@ void settings_boot(void)
         ESP_LOGW(TAG, "Settings not loaded, using the defaults: %s", esp_err_to_name(ret));
     }
 
-    lcd_set_backlight_level(s_settings.brightness);
-    lv_subject_set_int(&radio_backlight_subject, s_settings.brightness);
+    screensaver_set_brightness(s_settings.brightness);
     screensaver_set_timeout(s_settings.screensaver_timeout);
     screensaver_set_wake_on_tx(s_settings.wake_on_tx_enabled);
 
@@ -67,8 +66,8 @@ void settings_boot(void)
     lv_subject_set_int(&radio_pep_enabled_subject, s_settings.pep_enabled ? 1 : 0);
     lv_subject_set_int(&radio_smeter_averaging_subject, s_settings.smeter_averaging_enabled ? 1 : 0);
     lv_subject_set_int(&radio_solid_filter_graph_subject, s_settings.solid_filter_graph_enabled ? 1 : 0);
+    lv_subject_set_int(&radio_meters_at_top_subject, static_cast<int32_t>(s_settings.meters_at_top));
     radio_set_xvtr_offset_mix_enabled(s_settings.xvtr_offset_mix_enabled);
-    lv_subject_set_int(&radio_xvtr_offset_mix_subject, s_settings.xvtr_offset_mix_enabled ? 1 : 0);
     lv_subject_set_int(&radio_auto_filter_b_split_cw_subject, s_settings.auto_filter_b_split_cw_enabled ? 1 : 0);
 
     antenna_link_set_enabled(s_settings.antenna_switch_enabled);

@@ -22,6 +22,8 @@ constexpr Colors colors(KeyLook look) {
         case KeyLook::Selected: return {color::kOn, color::kOnInk};
         case KeyLook::SelectedOff: return {color::kIdle, color::kBackground};
         case KeyLook::Danger: return {color::kKey, color::kTransmit};
+        case KeyLook::Alarm: return {color::kTransmit, color::kValue};
+        case KeyLook::Waiting: return {color::kKey, color::kIdle};
         case KeyLook::Refused: return {color::kPanel, color::kIdle};
         case KeyLook::Dim: return {color::kPanel, color::kOff};
     }

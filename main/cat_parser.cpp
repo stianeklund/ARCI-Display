@@ -14,6 +14,7 @@
 #include "macro_library.h"
 #include "radio/cat_if_frame.h"
 #include "radio/cat_replies.h"
+#include "radio/radio_menu.h"
 #include "radio/memory_frequency.h"
 #include "radio/radio_event.h"
 #include "radio/radio_subjects.h" // For LVGL 9 observer subjects
@@ -1641,21 +1642,6 @@ void cat_request_filter_mode_update(void) {
     uart_write_message("EX0290000;"); // SSB-DATA filter mode
 }
 
-// Request Radio Menu settings from radio
-void cat_request_cw_menu_update(void) {
-    if (!uart_is_ready()) {
-        return;
-    }
-    ESP_LOGI(TAG, "Requesting Radio Menu settings from radio");
-    uart_write_message("EX0060000;"); // Sidetone volume
-    uart_write_message("EX0400000;"); // Side tone/pitch frequency
-    uart_write_message("EX0530000;"); // FM mic gain
-    uart_write_message("EX0710000;"); // USB audio input level
-    uart_write_message("EX0720000;"); // USB audio output level
-    uart_write_message("EX0730000;"); // ACC2 AF input level
-    uart_write_message("EX0740000;"); // ACC2 AF output level
-}
-
 void parse_xo_command(const char *response) {
     // Command format: XOP1P2P2P2P2P2P2P2P2P2P2P2; 
     // P1: Direction (1 digit: 0=Plus, 1=Minus)
@@ -1734,83 +1720,18 @@ static void parse_ex029_filter_mode(int value) {
     ESP_LOGI(TAG, "EX029 SSB-DATA filter mode: %s", value == 0 ? "Hi/Lo Cut" : "Width/Shift");
 }
 
-// Handle EX006: CW sidetone volume (OFF=0, 1-20)
-static void parse_ex006_sidetone_volume(int value) {
-    if (value < 0 || value > 20) {
-        ESP_LOGW(TAG, "Invalid EX006 value: %d (expected 0-20)", value);
-        return;
+// The menus that the settings screen changes
+static lv_subject_t *subject_of_menu(int number) {
+    switch (number) {
+        case radio::kSidetoneMenu.number: return &radio_cw_sidetone_volume_subject;
+        case radio::kCwPitchMenu.number: return &radio_cw_pitch_hz_subject;
+        case radio::kFmMicGainMenu.number: return &radio_fm_mic_gain_subject;
+        case radio::kUsbInputMenu.number: return &radio_usb_input_level_subject;
+        case radio::kUsbOutputMenu.number: return &radio_usb_output_level_subject;
+        case radio::kAcc2InputMenu.number: return &radio_acc2_input_level_subject;
+        case radio::kAcc2OutputMenu.number: return &radio_acc2_output_level_subject;
+        default: return nullptr;
     }
-
-    radio_subject_set_int_async(&radio_cw_sidetone_volume_subject, value);
-    ESP_LOGD(TAG, "EX006 CW sidetone volume: %d", value);
-}
-
-// Handle EX040: CW TX pitch / sidetone frequency
-// Radio sends index 0-14, where Hz = 300 + index * 50
-static void parse_ex040_sidetone_pitch(int value) {
-    if (value < 0 || value > 14) {
-        ESP_LOGW(TAG, "Invalid EX040 index: %d (expected 0-14)", value);
-        return;
-    }
-    int hz = 300 + value * 50;
-    radio_subject_set_int_async(&radio_cw_pitch_hz_subject, hz);
-    ESP_LOGI(TAG, "EX040 CW pitch index %d -> %d Hz", value, hz);
-}
-
-// Handle EX053: FM mic gain (the subject has 1-3, as the menu of the radio shows it)
-static void parse_ex053_fm_mic_gain(const char *response) {
-    const std::optional<int> shown = radio::parse_fm_mic_gain(response);
-    if (!shown) {
-        ESP_LOGW(TAG, "Invalid EX053 answer: %s", response);
-        return;
-    }
-
-    radio_subject_set_int_async(&radio_fm_mic_gain_subject, *shown);
-    ESP_LOGD(TAG, "EX053 FM mic gain: %d", *shown);
-}
-
-// Handle EX071: USB audio input level (0-9)
-static void parse_ex071_usb_input_level(int value) {
-    if (value < 0 || value > 9) {
-        ESP_LOGW(TAG, "Invalid EX071 value: %d (expected 0-9)", value);
-        return;
-    }
-
-    radio_subject_set_int_async(&radio_usb_input_level_subject, value);
-    ESP_LOGD(TAG, "EX071 USB audio input level: %d", value);
-}
-
-// Handle EX072: USB audio output level (0-9)
-static void parse_ex072_usb_output_level(int value) {
-    if (value < 0 || value > 9) {
-        ESP_LOGW(TAG, "Invalid EX072 value: %d (expected 0-9)", value);
-        return;
-    }
-
-    radio_subject_set_int_async(&radio_usb_output_level_subject, value);
-    ESP_LOGD(TAG, "EX072 USB audio output level: %d", value);
-}
-
-// Handle EX073: ACC2 AF input level (0-9)
-static void parse_ex073_acc2_input_level(int value) {
-    if (value < 0 || value > 9) {
-        ESP_LOGW(TAG, "Invalid EX073 value: %d (expected 0-9)", value);
-        return;
-    }
-
-    radio_subject_set_int_async(&radio_acc2_input_level_subject, value);
-    ESP_LOGD(TAG, "EX073 ACC2 AF input level: %d", value);
-}
-
-// Handle EX074: ACC2 AF output level (0-9)
-static void parse_ex074_acc2_output_level(int value) {
-    if (value < 0 || value > 9) {
-        ESP_LOGW(TAG, "Invalid EX074 value: %d (expected 0-9)", value);
-        return;
-    }
-
-    radio_subject_set_int_async(&radio_acc2_output_level_subject, value);
-    ESP_LOGD(TAG, "EX074 ACC2 AF output level: %d", value);
 }
 
 // Handle EX056: Transverter settings
@@ -1899,37 +1820,25 @@ void parse_ex_command(const char *response) {
         value = value * 10 + (response[i] - '0');
     }
 
+    if (lv_subject_t *subject = subject_of_menu(menu_num)) {
+        if (const std::optional<radio::RadioMenuAnswer> answer = radio::parse_radio_menu(response)) {
+            radio_subject_set_int_async(subject, answer->value);
+        } else {
+            ESP_LOGW(TAG, "Invalid menu answer: %s", response);
+        }
+        return;
+    }
+
     // Dispatch to specific menu handlers
     switch (menu_num) {
-        case 6:
-            parse_ex006_sidetone_volume(value);
-            break;
         case 28:
             parse_ex028_filter_mode(value);
             break;
         case 29:
             parse_ex029_filter_mode(value);
             break;
-        case 40:
-            parse_ex040_sidetone_pitch(value);
-            break;
-        case 53:
-            parse_ex053_fm_mic_gain(response);
-            break;
         case 56:
             parse_ex056_transverter(value);
-            break;
-        case 71:
-            parse_ex071_usb_input_level(value);
-            break;
-        case 72:
-            parse_ex072_usb_output_level(value);
-            break;
-        case 73:
-            parse_ex073_acc2_input_level(value);
-            break;
-        case 74:
-            parse_ex074_acc2_output_level(value);
             break;
         default:
             ESP_LOGD(TAG, "EX%03d not handled, value=%d", menu_num, value);
@@ -2358,11 +2267,11 @@ void parse_cat_command(const char *response) {
                 // UIFF - Auto IF Filter B on Split+CW (ARCI custom command)
                 // UIFF0; = disable, UIFF1; = enable
                 // Filter switching logic lives entirely in ARCI; this is the confirmation frame
-                int state = atoi(response + 4);
-                ESP_LOGI(TAG, "UIFF received: state=%d", state);
-
-                // Update auto filter B toggle state via subject (thread-safe)
-                radio_subject_set_int_async(&radio_auto_filter_b_split_cw_subject, state);
+                if (const std::optional<bool> on = radio::parse_filter_follows_vfo(response)) {
+                    radio_subject_set_int_async(&radio_auto_filter_b_split_cw_subject, *on);
+                } else {
+                    ESP_LOGW(TAG, "Invalid UIFF: %s", response);
+                }
             } else if (response[2] == 'P' && response[3] == 'S') {
                 // UIPS - Panel Status (wake/sleep signaling from remote panel)
                 // UIPS;  = query current state
@@ -2419,22 +2328,12 @@ void parse_cat_command(const char *response) {
                     snprintf(reply, sizeof(reply), "UIDE%d;", enabled ? 1 : 0);
                     (void) uart_write_raw(reply, strlen(reply));
                     ESP_LOGD(TAG, "UIDE query answered: %s (comms %s)", reply, enabled ? "enabled" : "disabled");
-                } else if (payload[0] == '0') {
-                    // Disable display communications - only log if state changed
-                    // NOTE: No reply sent for SET operations to prevent feedback loop
-                    bool was_enabled = radio_state().display_communication_enabled.load();
-                    radio_state().display_communication_enabled.store(false);
-                    if (was_enabled) {
-                        ESP_LOGI(TAG, "UIDE: display communications disabled");
+                } else if (const std::optional<bool> on = radio::parse_updates_from_arci(response)) {
+                    // No reply to a set: ARCI would answer it again
+                    if (radio_state().display_communication_enabled.exchange(*on) != *on) {
+                        ESP_LOGI(TAG, "UIDE: updates from ARCI %s", *on ? "on" : "off");
                     }
-                } else if (payload[0] == '1') {
-                    // Enable display communications - only log if state changed
-                    // NOTE: No reply sent for SET operations to prevent feedback loop
-                    bool was_enabled = radio_state().display_communication_enabled.load();
-                    radio_state().display_communication_enabled.store(true);
-                    if (!was_enabled) {
-                        ESP_LOGI(TAG, "UIDE: display communications enabled");
-                    }
+                    radio_subject_set_int_async(&radio_updates_from_arci_subject, *on);
                 } else {
                     ESP_LOGW(TAG, "UIDE invalid parameter: %s", response);
                 }

@@ -3,6 +3,7 @@
 #include "esp_err.h"
 #include "cat_polling.h"
 #include "screensaver.h"
+#include "ui/main_screen/meters_at_top.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -21,6 +22,7 @@ extern "C" {
 #define KEY_WAKE_ON_TX "wake_on_tx"
 #define KEY_AUTO_FILTER_B_SPLIT_CW "auto_filt_b_cw"
 #define KEY_SOLID_FILTER_GRAPH "solid_filter"
+#define KEY_METERS_AT_TOP "meters_at_top"
 #define KEY_BRIGHTNESS "brightness"
 #define KEY_SCREENSAVER_TIMEOUT "saver_timeout"
 
@@ -37,6 +39,7 @@ typedef struct {
     bool wake_on_tx_enabled;
     bool auto_filter_b_split_cw_enabled;
     bool solid_filter_graph_enabled;
+    ui::MetersAtTop meters_at_top;
     uint8_t brightness;                       // 1-255
     screensaver_timeout_t screensaver_timeout;
 } user_settings_t;
@@ -53,6 +56,7 @@ typedef struct {
 #define DEFAULT_WAKE_ON_TX true
 #define DEFAULT_AUTO_FILTER_B_SPLIT_CW false
 #define DEFAULT_SOLID_FILTER_GRAPH false
+#define DEFAULT_METERS_AT_TOP ui::MetersAtTop::Three
 #define DEFAULT_BRIGHTNESS 200
 #define DEFAULT_SCREENSAVER_TIMEOUT SCREENSAVER_15_MIN
 
@@ -80,11 +84,16 @@ esp_err_t settings_save(const user_settings_t *settings);
 
 /**
  * Save all settings in the background, once no further change has arrived for a second.
- * Returns at once, so it is safe to call from UI event handlers.
+ * Returns at once, so it is safe to call from UI event handlers. LVGL task only.
  * @param settings Pointer to settings structure, copied before returning
  * @return ESP_OK if the save was scheduled
  */
 esp_err_t settings_request_save(const user_settings_t *settings);
+
+/**
+ * Whether a save asked for by settings_request_save() has not been tried yet. LVGL task only.
+ */
+bool settings_save_pending(void);
 
 #ifdef __cplusplus
 }

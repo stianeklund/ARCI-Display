@@ -74,6 +74,23 @@ void test_the_radio_was_off_when_the_link_was_lost() {
     expect(Ask::All, questions.next(State::Connected, true, 91'000));
 }
 
+void test_again_when_the_updates_are_back() {
+    StartQuestions questions;
+    TEST_ASSERT_TRUE(questions.waits_for_power());
+    questions.next(State::Connected, true, 1000);
+    TEST_ASSERT_FALSE(questions.waits_for_power());
+    questions.next(State::Connected, false, 11'000);
+    questions.missed();
+    TEST_ASSERT_TRUE(questions.waits_for_power());
+    expect(Ask::Power, questions.next(State::Connected, false, 61'000));
+    expect(Ask::All, questions.next(State::Connected, true, 62'000));
+
+    questions.next(State::RadioOff, false, 63'000);
+    questions.missed();
+    expect(Ask::Power, questions.next(State::RadioOff, false, 90'000));
+    expect_nothing(questions, State::RadioOff, 91'000, 99'000);
+}
+
 }  // namespace
 
 void setUp() {}
@@ -87,5 +104,6 @@ int main() {
     RUN_TEST(test_a_late_on_does_not_use_up_the_questions);
     RUN_TEST(test_again_when_the_link_is_back);
     RUN_TEST(test_the_radio_was_off_when_the_link_was_lost);
+    RUN_TEST(test_again_when_the_updates_are_back);
     return UNITY_END();
 }
