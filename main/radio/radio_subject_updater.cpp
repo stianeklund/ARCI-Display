@@ -32,7 +32,6 @@ typedef struct {
     uint8_t flags;  // bit0: heap_payload
     union {
         int32_t int_value;
-        float float_value;
         uint8_t inline_bytes[INLINE_PAYLOAD_SIZE];
         void* heap_ptr;
     } payload;
@@ -110,7 +109,7 @@ static bool ensure_queue_initialized(void)
         return true;
     }
 
-    // Create queue with depth 64 - same as lvgl_msg_queue
+    // Create queue with depth 64
     s_update_queue = xQueueCreate(64, sizeof(subject_update_item_t));
     if (s_update_queue == NULL) {
         ESP_LOGE(TAG, "Failed to create subject update queue");
@@ -146,35 +145,6 @@ bool radio_subject_set_int_async(lv_subject_t* subject, int32_t value)
     }
     record_queue_success();
     return true;
-}
-
-bool radio_subject_set_float_async(lv_subject_t* subject, float value)
-{
-#if LV_USE_FLOAT
-    if (!ensure_queue_initialized() || subject == NULL) {
-        return false;
-    }
-
-    subject_update_item_t item = {0};
-    item.subject = subject;
-    item.type = SUBJECT_UPDATE_FLOAT;
-    item.flags = 0;
-    item.payload.float_value = value;
-    item.queued_at_us = esp_timer_get_time();
-
-    if (xQueueSendToBack(s_update_queue, &item, 0) != pdPASS) {
-        s_dropped.fetch_add(1, std::memory_order_relaxed);
-        ESP_LOGD(TAG, "Subject update queue full (FLOAT)");
-        return false;
-    }
-    record_queue_success();
-    return true;
-#else
-    (void)subject;
-    (void)value;
-    ESP_LOGW(TAG, "FLOAT subjects not supported (LV_USE_FLOAT=0)");
-    return false;
-#endif
 }
 
 bool radio_subject_set_pointer_async(lv_subject_t* subject, const void* data, size_t len)
@@ -254,43 +224,6 @@ bool radio_subject_notify_async(lv_subject_t* subject)
 }
 
 // ============================================================================
-// Direct Update Functions (LVGL Task Only)
-// ============================================================================
-
-void radio_subject_set_int_direct(lv_subject_t* subject, int32_t value)
-{
-    if (subject != NULL) {
-        lv_subject_set_int(subject, value);
-    }
-}
-
-void radio_subject_set_float_direct(lv_subject_t* subject, float value)
-{
-#if LV_USE_FLOAT
-    if (subject != NULL) {
-        lv_subject_set_float(subject, value);
-    }
-#else
-    (void)subject;
-    (void)value;
-#endif
-}
-
-void radio_subject_set_pointer_direct(lv_subject_t* subject, void* data)
-{
-    if (subject != NULL) {
-        lv_subject_set_pointer(subject, data);
-    }
-}
-
-void radio_subject_notify_direct(lv_subject_t* subject)
-{
-    if (subject != NULL) {
-        lv_subject_notify(subject);
-    }
-}
-
-// ============================================================================
 // Queue Management
 // ============================================================================
 
@@ -326,12 +259,6 @@ int radio_subject_drain_updates(void)
         switch (item.type) {
             case SUBJECT_UPDATE_INT:
                 lv_subject_set_int(item.subject, item.payload.int_value);
-                break;
-
-            case SUBJECT_UPDATE_FLOAT:
-#if LV_USE_FLOAT
-                lv_subject_set_float(item.subject, item.payload.float_value);
-#endif
                 break;
 
             case SUBJECT_UPDATE_POINTER: {

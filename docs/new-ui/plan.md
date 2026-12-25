@@ -252,7 +252,7 @@ Every command is checked against `spec/ts590sg_cat_commands_v3.json` when it is 
 | Large filter by knob | In CW, SHIFT announces itself with `UIIS`. For the others the strip opens when a value changes while mode, DATA, filter and band have been unchanged for about 1 s. | 5 |
 | F-key strip | Send `MXE1;` to `MXE6;` | 7 |
 
-**After each set command:** ARCI does not echo the display's own commands. The screen updates at once and then reads the value back, so a refused command does not leave a wrong value on the screen.
+**After each set command:** ARCI does not echo the display's own commands. The screen updates at once and then reads the value back. ARCI can answer from its cache, so this only puts VX, PR, RT and XT right. A refused PRE, ATT or similar stays lit until ARCI tells otherwise.
 
 ### Existing faults this work fixes
 These were found by reading the code. Each gets a test that fails first where the PC can test it.
@@ -355,12 +355,13 @@ Done with today's screens, results in section 5:
 **Possible changes in ARCI, not needed for this plan:** answer `RM;` with all three meters, and keep the memory channel's frequency for its own `IF;` answers.
 
 ### Stage 3: New main screen
-- [ ] Top panel, frequency field, bottom row, F-key names and message line, in every state: receive, transmit, split, memory, CW, FM, tuning, high SWR, link lost, radio off.
-- [ ] The value being turned appears at the top right, replacing the popup.
-- [ ] Lock, on-air and no-link refusals, then the strip frame, then the AT strip with OUT, IN and TUNE.
-- [ ] Every touch that exists today: PRE, ATT, PROC/CARR, NR, NB, DATA, split on and off. Until their strips exist, a tap on ANT switches ANT 1/2 and a tap on FILTER switches A/B.
-- [ ] Give the old Settings screen, the clock, `ui.cpp` and the parser new links. They all use the old main screen today.
-- [ ] Delete `ui_Screen1.cpp`, `ui_events.cpp`, `ui_power_popup.cpp` and the old passband widget.
+- [x] Top panel, frequency field, bottom row, F-key names and message line, in every state: receive, transmit, split, memory, CW, FM, tuning, high SWR, link lost, radio off.
+- [x] The value being turned appears at the top right, replacing the popup.
+- [x] Lock, on-air and no-link refusals, then the strip frame, then the AT strip with OUT, IN and TUNE. Unlike the mockup, TUNE is refused on air, except to stop the tuner. An open strip closes when the display goes dark, so a touch to wake it cannot transmit.
+- [x] Every touch that exists today: PRE, ATT, PROC/CARR, NR, NB, DATA, split on and off. Until their strips exist, a tap on ANT switches ANT 1/2 and a tap on FILTER switches A/B.
+- [x] Give the old Settings screen, the clock, `ui.cpp` and the parser new links. They all use the old main screen today.
+- [x] Delete `ui_Screen1.cpp`, `ui_events.cpp` and `ui_power_popup.cpp`.
+- [ ] Delete the old passband widget, `ui_passband_scope`. Nothing uses it, but it has changes that are not committed.
 
 **Done when:** all main states match on the PC, meters and tuning are within section 5 on the board, no touch function from today is missing, and you have used it on the radio.
 

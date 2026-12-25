@@ -11,7 +11,7 @@ namespace ui {
 class FilterBox final : public Part {
 public:
     struct Values {
-        char name = 'A';              // FILTER A or B
+        char name = 'A';              // FILTER A or B. '\0': not known
         const char *width_text = "";  // As "2.6k" or "500"
         FilterGraph::Values graph;
     };

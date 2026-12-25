@@ -5,7 +5,6 @@
 #include "esp_check.h"
 #include "uart.h"
 #include "esp_log.h"
-#include "esp_timer.h"
 #include "lvgl.h"
 #include "esp_lvgl_port.h"
 #include "task_handles.h"
@@ -15,9 +14,7 @@
 static const char *TAG = "CAT_POLLING";
 
 // LVGL mutex timeout for timer operations (ms)
-// Use longer timeout during init when LVGL may be busy with display setup
 #define LVGL_TIMER_MUTEX_TIMEOUT_MS 100
-#define LVGL_TIMER_MUTEX_TIMEOUT_INIT_MS 500
 
 // Thread-safe LVGL timer wrappers using esp_lvgl_port
 static lv_timer_t* safe_lv_timer_create(lv_timer_cb_t cb, uint32_t period, void* user_data) {
@@ -27,30 +24,6 @@ static lv_timer_t* safe_lv_timer_create(lv_timer_cb_t cb, uint32_t period, void*
         lvgl_port_unlock();
     } else {
         ESP_LOGW(TAG, "Failed to acquire LVGL lock for timer create");
-    }
-    return timer;
-}
-
-// Timer create with retry for initialization - longer timeout and retry on failure
-static lv_timer_t* safe_lv_timer_create_with_retry(lv_timer_cb_t cb, uint32_t period, void* user_data) {
-    lv_timer_t* timer = NULL;
-
-    // First attempt with longer init timeout
-    if (lvgl_port_lock(LVGL_TIMER_MUTEX_TIMEOUT_INIT_MS)) {
-        timer = lv_timer_create(cb, period, user_data);
-        lvgl_port_unlock();
-        return timer;
-    }
-
-    // Retry after short delay if first attempt failed
-    ESP_LOGD(TAG, "LVGL lock busy, retrying timer create...");
-    vTaskDelay(pdMS_TO_TICKS(50));
-
-    if (lvgl_port_lock(LVGL_TIMER_MUTEX_TIMEOUT_INIT_MS)) {
-        timer = lv_timer_create(cb, period, user_data);
-        lvgl_port_unlock();
-    } else {
-        ESP_LOGW(TAG, "Failed to acquire LVGL lock for timer create after retry");
     }
     return timer;
 }
@@ -71,22 +44,6 @@ static void safe_lv_timer_resume(lv_timer_t* timer) {
     }
 }
 
-static void safe_lv_timer_set_period(lv_timer_t* timer, uint32_t period) {
-    if (!timer) return;
-    if (lvgl_port_lock(LVGL_TIMER_MUTEX_TIMEOUT_MS)) {
-        lv_timer_set_period(timer, period);
-        lvgl_port_unlock();
-    }
-}
-
-static void safe_lv_timer_set_repeat_count(lv_timer_t* timer, int32_t count) {
-    if (!timer) return;
-    if (lvgl_port_lock(LVGL_TIMER_MUTEX_TIMEOUT_MS)) {
-        lv_timer_set_repeat_count(timer, count);
-        lvgl_port_unlock();
-    }
-}
-
 // Polling intervals in milliseconds (optimized for ~35% UART traffic reduction)
 #define POLLING_INTERVAL_IF    150   // IF command - main status (was 100ms)
 #define POLLING_INTERVAL_SM    300   // SM command - S-meter (was 200ms, 3.3Hz is sufficient)
@@ -98,17 +55,21 @@ static void safe_lv_timer_set_repeat_count(lv_timer_t* timer, int32_t count) {
 #define POLLING_INTERVAL_FILTER 2000 // SH/SL filter commands - check every 2 seconds
 #define POLLING_INTERVAL_AI_STATUS 10000 // AI status monitoring - check every 10 seconds
 #define AGC_QUERY_INTERVAL_MS 1000   // Retry AGC read until response is received
+static constexpr int kModeFm = 4;
 
-// Global polling state
+// Polling manager state
+typedef struct {
+    bool polling_enabled;           // Manual polling enable/disable
+    bool user_polling_override;     // User override for polling
+    cat_ai_mode_t ai_mode;          // Current AI mode
+    cat_ai_mode_t expected_ai_mode; // Expected AI mode for persistence monitoring
+} cat_polling_state_t;
+
 static cat_polling_state_t g_polling_state = {
     .polling_enabled = false,
     .user_polling_override = false, 
     .ai_mode = AI_MODE_UNKNOWN,
     .expected_ai_mode = AI_MODE_UNKNOWN,
-    .rx_vfo = VFO_UNKNOWN,
-    .tx_vfo = VFO_UNKNOWN,
-    .cat_connection_active = false,
-    .last_cat_activity = 0
 };
 
 // LVGL timers for polling
@@ -119,9 +80,6 @@ static lv_timer_t *timer_fr = NULL;
 static lv_timer_t *timer_fa = NULL;
 static lv_timer_t *timer_fb = NULL;
 static lv_timer_t *timer_ft = NULL;
-static lv_timer_t *timer_ai_check = NULL;
-static lv_timer_t *timer_ai_status_monitor = NULL;
-static lv_timer_t *timer_agc_query = NULL;
 
 // RM meter type cycling state (1=SWR, 2=COMP/PWR, 3=ALC)
 static uint8_t s_rm_meter_index = 0;
@@ -131,12 +89,7 @@ static const char *s_rm_meter_commands[] = {"RM1;", "RM2;", "RM3;"};
 // Boot sequence state
 static lv_timer_t *boot_seq_timer = NULL;
 static size_t boot_seq_index = 0;
-static bool boot_seq_running = false;
 static bool boot_seq_done = false;
-
-// AGC query retry state
-static bool agc_query_active = false;
-static bool agc_state_known = false;
 
 // ARCI and the radio tell these only when they change, and the menu (EX) not even then. Asking them again
 // corrects the display after a lost message. One each time, so each of them once a minute
@@ -148,10 +101,8 @@ static size_t asked_again_index = 0;
 static void boot_seq_timer_cb(lv_timer_t *timer);
 static void ask_again_timer_cb(lv_timer_t *timer);
 static void agc_query_timer_cb(lv_timer_t *timer);
-static void start_agc_query(void);
-static void stop_agc_query(void);
 
-// Commands to populate initial state once radio responsiveness is verified (PS1)
+// Commands to populate the state of the display once the radio said that it is on (PS1)
 static const char *boot_sequence[] = {
     // First whether ARCI adds the transverter offset: it tells what the frequencies after it mean
     "UIXD;",
@@ -178,13 +129,10 @@ static void polling_timer_fr_cb(lv_timer_t *timer);
 static void polling_timer_fa_cb(lv_timer_t *timer);
 static void polling_timer_fb_cb(lv_timer_t *timer);
 static void polling_timer_ft_cb(lv_timer_t *timer);
-static void polling_timer_ai_check_cb(lv_timer_t *timer);
 static void polling_timer_ai_status_monitor_cb(lv_timer_t *timer);
 static void update_polling_state(void);
 static void start_polling_timers(void);
 static void stop_polling_timers(void);
-static void start_ai_status_monitoring(void);
-static void stop_ai_status_monitoring(void);
 
 esp_err_t cat_polling_init(void) {
     ESP_LOGI(TAG, "Initializing CAT polling manager");
@@ -194,22 +142,17 @@ esp_err_t cat_polling_init(void) {
     g_polling_state.user_polling_override = false;
     g_polling_state.ai_mode = AI_MODE_UNKNOWN;
     g_polling_state.expected_ai_mode = AI_MODE_UNKNOWN;
-    g_polling_state.rx_vfo = VFO_UNKNOWN;
-    g_polling_state.tx_vfo = VFO_UNKNOWN;
-    g_polling_state.cat_connection_active = true;  // Assume CAT is available from start
-    g_polling_state.last_cat_activity = esp_timer_get_time() / 1000;
     
-    // Create AI mode check timer (runs once to check AI mode)
-    // Use retry version during init as LVGL may be busy with display setup
-    timer_ai_check = safe_lv_timer_create_with_retry(polling_timer_ai_check_cb, 2000, NULL);
-    safe_lv_timer_set_repeat_count(timer_ai_check, 1); // Run only once
-
-    // Query AGC until we get a valid response
-    start_agc_query();
-
-    if (safe_lv_timer_create_with_retry(ask_again_timer_cb, ASK_AGAIN_INTERVAL_MS, NULL) == NULL) {
-        ESP_LOGE(TAG, "No timer to ask again: a lost message can leave the display wrong");
-    }
+    // Made here and not later: the parser task must not wait for the LVGL lock (0 = wait forever)
+    lvgl_port_lock(0);
+    boot_seq_timer = lv_timer_create(boot_seq_timer_cb, 40, NULL); // ~25 Hz pacing
+    if (boot_seq_timer) lv_timer_pause(boot_seq_timer);
+    const bool all_made = boot_seq_timer &&
+                          lv_timer_create(agc_query_timer_cb, AGC_QUERY_INTERVAL_MS, NULL) &&
+                          lv_timer_create(polling_timer_ai_status_monitor_cb, POLLING_INTERVAL_AI_STATUS, NULL) &&
+                          lv_timer_create(ask_again_timer_cb, ASK_AGAIN_INTERVAL_MS, NULL);
+    lvgl_port_unlock();
+    if (!all_made) return ESP_ERR_NO_MEM;
 
     // Check if polling should start immediately (in case user override is already enabled)
     update_polling_state();
@@ -223,10 +166,6 @@ void cat_polling_set_user_override(bool enabled) {
     
     g_polling_state.user_polling_override = enabled;
     update_polling_state();
-}
-
-bool cat_polling_is_enabled(void) {
-    return g_polling_state.polling_enabled;
 }
 
 bool cat_polling_get_user_override(void) {
@@ -253,13 +192,6 @@ esp_err_t cat_polling_set_ai_mode(cat_ai_mode_t mode) {
         bool old_polling_enabled = g_polling_state.polling_enabled;
         update_polling_state();
         bool new_polling_enabled = g_polling_state.polling_enabled;
-        
-        // Start AI status monitoring if setting AI2 or AI4
-        if (mode == AI_MODE_ON || mode == AI_MODE_ON_BACKUP) {
-            start_ai_status_monitoring();
-        } else {
-            stop_ai_status_monitoring();
-        }
         
         // If polling state didn't change, we still need to notify UI about AI mode change
         if (old_polling_enabled == new_polling_enabled && old_mode != mode) {
@@ -291,7 +223,6 @@ void cat_polling_update_ai_mode(cat_ai_mode_t mode) {
         (mode == AI_MODE_ON || mode == AI_MODE_ON_BACKUP)) {
         ESP_LOGI(TAG, "Auto-setting expected AI mode to %d (first AI response)", mode);
         g_polling_state.expected_ai_mode = mode;
-        start_ai_status_monitoring();
     }
 
     // Check for AI mode mismatch if we have an expected mode set
@@ -323,46 +254,6 @@ void cat_polling_update_ai_mode(cat_ai_mode_t mode) {
     if (old_polling_enabled == new_polling_enabled) {
         radio_subject_notify_async(&radio_cat_polling_state_subject);
     }
-}
-
-void cat_polling_update_rx_vfo(cat_vfo_t vfo) {
-    if (g_polling_state.rx_vfo != vfo) {
-        ESP_LOGI(TAG, "RX VFO updated: %d", vfo);
-        g_polling_state.rx_vfo = vfo;
-    }
-}
-
-void cat_polling_update_tx_vfo(cat_vfo_t vfo) {
-    if (g_polling_state.tx_vfo != vfo) {
-        ESP_LOGI("CAT_PARSER", "TX VFO updated: %d", vfo);
-        g_polling_state.tx_vfo = vfo;
-    }
-}
-
-cat_vfo_t cat_polling_get_rx_vfo(void) {
-    return g_polling_state.rx_vfo;
-}
-
-cat_vfo_t cat_polling_get_tx_vfo(void) {
-    return g_polling_state.tx_vfo;
-}
-
-void cat_polling_mark_activity(void) {
-    g_polling_state.last_cat_activity = esp_timer_get_time() / 1000;
-    
-    if (!g_polling_state.cat_connection_active) {
-        ESP_LOGI(TAG, "CAT connection became active");
-        g_polling_state.cat_connection_active = true;
-        update_polling_state();
-    }
-}
-
-uint64_t cat_polling_get_last_activity_time(void) {
-    return g_polling_state.last_cat_activity;
-}
-
-const cat_polling_state_t* cat_polling_get_state(void) {
-    return &g_polling_state;
 }
 
 // Private functions
@@ -459,7 +350,7 @@ static void stop_polling_timers(void) {
 static void polling_timer_if_cb(lv_timer_t *timer) {
     (void)timer;
 
-    if (g_polling_state.polling_enabled && g_polling_state.cat_connection_active) {
+    if (g_polling_state.polling_enabled) {
         esp_err_t ret = uart_write_message("IF;");
         if (ret != ESP_OK) {
             ESP_LOGW(TAG, "Failed to send IF command: %s", esp_err_to_name(ret));
@@ -470,7 +361,7 @@ static void polling_timer_if_cb(lv_timer_t *timer) {
 static void polling_timer_sm_cb(lv_timer_t *timer) {
     (void)timer;
     
-    if (g_polling_state.polling_enabled && g_polling_state.cat_connection_active) {
+    if (g_polling_state.polling_enabled) {
         esp_err_t ret = uart_write_message("SM0;");
         if (ret != ESP_OK) {
             ESP_LOGW(TAG, "Failed to send SM command: %s", esp_err_to_name(ret));
@@ -481,7 +372,7 @@ static void polling_timer_sm_cb(lv_timer_t *timer) {
 static void polling_timer_rm_cb(lv_timer_t *timer) {
     (void)timer;
 
-    if (g_polling_state.polling_enabled && g_polling_state.cat_connection_active) {
+    if (g_polling_state.polling_enabled) {
         // Cycle through RM1 (SWR), RM2 (COMP/PWR), RM3 (ALC) to get all meter readings
         // This ensures we poll all three meter types, not just the user-selected one
         const char *cmd = s_rm_meter_commands[s_rm_meter_index];
@@ -498,7 +389,7 @@ static void polling_timer_rm_cb(lv_timer_t *timer) {
 static void polling_timer_fr_cb(lv_timer_t *timer) {
     (void)timer;
     
-    if (g_polling_state.polling_enabled && g_polling_state.cat_connection_active) {
+    if (g_polling_state.polling_enabled) {
         esp_err_t ret = uart_write_message("FR;");
         if (ret != ESP_OK) {
             ESP_LOGW(TAG, "Failed to send FR command: %s", esp_err_to_name(ret));
@@ -509,7 +400,7 @@ static void polling_timer_fr_cb(lv_timer_t *timer) {
 static void polling_timer_fa_cb(lv_timer_t *timer) {
     (void)timer;
     
-    if (g_polling_state.polling_enabled && g_polling_state.cat_connection_active) {
+    if (g_polling_state.polling_enabled) {
         esp_err_t ret = uart_write_message("FA;");
         if (ret != ESP_OK) {
             ESP_LOGW(TAG, "Failed to send FA command: %s", esp_err_to_name(ret));
@@ -520,7 +411,7 @@ static void polling_timer_fa_cb(lv_timer_t *timer) {
 static void polling_timer_fb_cb(lv_timer_t *timer) {
     (void)timer;
     
-    if (g_polling_state.polling_enabled && g_polling_state.cat_connection_active) {
+    if (g_polling_state.polling_enabled) {
         esp_err_t ret = uart_write_message("FB;");
         if (ret != ESP_OK) {
             ESP_LOGW(TAG, "Failed to send FB command: %s", esp_err_to_name(ret));
@@ -531,7 +422,7 @@ static void polling_timer_fb_cb(lv_timer_t *timer) {
 static void polling_timer_ft_cb(lv_timer_t *timer) {
     (void)timer;
     
-    if (g_polling_state.polling_enabled && g_polling_state.cat_connection_active) {
+    if (g_polling_state.polling_enabled) {
         esp_err_t ret = uart_write_message("FT;");
         if (ret != ESP_OK) {
             ESP_LOGW(TAG, "Failed to send FT command: %s", esp_err_to_name(ret));
@@ -540,25 +431,8 @@ static void polling_timer_ft_cb(lv_timer_t *timer) {
 }
 
 
-static void polling_timer_ai_check_cb(lv_timer_t *timer) {
-    (void)timer;
-
-    ESP_LOGI(TAG, "Initial AI mode check");
-
-    // The answer to PS; starts the boot sequence. Nothing else asks when only the display restarted
-    esp_err_t ret = uart_write_message("PS;AI;FR;FT;");
-    if (ret != ESP_OK) {
-        ESP_LOGW(TAG, "Failed to send initial PS/AI/VFO query: %s", esp_err_to_name(ret));
-    }
-}
-
 static void polling_timer_ai_status_monitor_cb(lv_timer_t *timer) {
     (void)timer;
-    
-    // Only monitor if we expect AI2 or AI4 and CAT is active
-    if (!g_polling_state.cat_connection_active) {
-        return;
-    }
     
     if (g_polling_state.expected_ai_mode != AI_MODE_ON && 
         g_polling_state.expected_ai_mode != AI_MODE_ON_BACKUP) {
@@ -578,76 +452,22 @@ static void polling_timer_ai_status_monitor_cb(lv_timer_t *timer) {
 void cat_polling_set_expected_ai_mode(cat_ai_mode_t mode) {
     g_polling_state.expected_ai_mode = mode;
     ESP_LOGI(TAG, "Expected AI mode set to: %d", mode);
-    
-    // Start monitoring if setting AI2 or AI4
-    if (mode == AI_MODE_ON || mode == AI_MODE_ON_BACKUP) {
-        start_ai_status_monitoring();
-    } else {
-        stop_ai_status_monitoring();
-    }
-}
-
-static void start_ai_status_monitoring(void) {
-    ESP_LOGI(TAG, "Starting AI status monitoring timer");
-
-    // Create timer if it doesn't exist
-    if (timer_ai_status_monitor == NULL) {
-        timer_ai_status_monitor = safe_lv_timer_create(polling_timer_ai_status_monitor_cb, POLLING_INTERVAL_AI_STATUS, NULL);
-        if (timer_ai_status_monitor == NULL) {
-            ESP_LOGE(TAG, "Failed to create AI status monitoring timer");
-            return;
-        }
-    }
-
-    // Resume timer
-    safe_lv_timer_resume(timer_ai_status_monitor);
-}
-
-static void stop_ai_status_monitoring(void) {
-    ESP_LOGI(TAG, "Stopping AI status monitoring timer");
-    safe_lv_timer_pause(timer_ai_status_monitor);
 }
 
 static void agc_query_timer_cb(lv_timer_t *timer) {
-    if (!agc_query_active || agc_state_known) {
+    if (lv_subject_get_int(&radio_agc_subject) >= 0) {
         lv_timer_pause(timer);
         return;
     }
 
-    if (!g_polling_state.cat_connection_active) {
-        return;
-    }
+    // The radio has no AGC in FM and refuses the question
+    const int mode = lv_subject_get_int(&radio_mode_subject);
+    if (mode <= 0 || mode == kModeFm) return;
 
     esp_err_t ret = uart_write_message("GC;");
     if (ret != ESP_OK) {
         ESP_LOGW(TAG, "Failed to send AGC query: %s", esp_err_to_name(ret));
     }
-}
-
-static void start_agc_query(void) {
-    agc_query_active = true;
-    agc_state_known = false;
-
-    if (timer_agc_query == NULL) {
-        // Use retry version as this may be called during init when LVGL is busy
-        timer_agc_query = safe_lv_timer_create_with_retry(agc_query_timer_cb, AGC_QUERY_INTERVAL_MS, NULL);
-    } else {
-        safe_lv_timer_set_period(timer_agc_query, AGC_QUERY_INTERVAL_MS);
-        safe_lv_timer_resume(timer_agc_query);
-    }
-
-    if (g_polling_state.cat_connection_active) {
-        esp_err_t ret = uart_write_message("GC;");
-        if (ret != ESP_OK) {
-            ESP_LOGW(TAG, "Failed to send initial AGC query: %s", esp_err_to_name(ret));
-        }
-    }
-}
-
-// Called from the CAT parser task: must not wait for the LVGL lock, which is held while
-// drawing. The timer pauses itself on its next tick.
-static void stop_agc_query(void) {
-    agc_query_active = false;
 }
 
 static void ask_again_timer_cb(lv_timer_t *timer) {
@@ -664,32 +484,9 @@ static void ask_again_timer_cb(lv_timer_t *timer) {
     }
 }
 
-// ===== Boot sequence helpers =====
-static void start_boot_sequence(void) {
-    ESP_LOGI(TAG, "Starting CAT boot sequence (%u cmds)", (unsigned)boot_sequence_len);
-    boot_seq_index = 0;
-    boot_seq_running = true;
-    if (boot_seq_timer == NULL) {
-        boot_seq_timer = safe_lv_timer_create(boot_seq_timer_cb, 40, NULL); // ~25 Hz pacing
-    } else {
-        safe_lv_timer_set_period(boot_seq_timer, 40);
-        safe_lv_timer_resume(boot_seq_timer);
-    }
-}
-
-// Called from the CAT parser task: must not wait for the LVGL lock, which is held while
-// drawing. The timer pauses itself on its next tick.
-static void stop_boot_sequence(void) {
-    boot_seq_running = false;
-}
-
 static void boot_seq_timer_cb(lv_timer_t *timer) {
-    if (!boot_seq_running) {
-        lv_timer_pause(timer);
-        return;
-    }
     if (boot_seq_index >= boot_sequence_len) {
-        stop_boot_sequence();
+        lv_timer_pause(timer);
         boot_seq_done = true;
         ESP_LOGI(TAG, "CAT boot sequence completed");
         return;
@@ -701,25 +498,15 @@ static void boot_seq_timer_cb(lv_timer_t *timer) {
     }
 }
 
-// Public: called by parser when PS; answer parsed
-void cat_polling_handle_ps_status(bool ps_on) {
-    if (ps_on) {
-        if (!boot_seq_running && !boot_seq_done) {
-            start_boot_sequence();
-        }
-    } else {
-        // Power off or invalid; cancel any boot attempt
-        stop_boot_sequence();
-        boot_seq_done = false;
-    }
+void cat_polling_ask_everything(void) {
+    ESP_LOGI(TAG, "Starting CAT boot sequence (%u cmds)", (unsigned)boot_sequence_len);
+    boot_seq_index = 0;
+    lv_timer_resume(boot_seq_timer);
 }
 
-void cat_polling_handle_agc_response(void) {
-    if (!agc_state_known) {
-        ESP_LOGI(TAG, "AGC response received; stopping AGC query retries");
-    }
-    agc_state_known = true;
-    stop_agc_query();
+void cat_polling_stop_asking(void) {
+    boot_seq_done = false;
+    lv_timer_pause(boot_seq_timer);
 }
 
 // ============================================================================

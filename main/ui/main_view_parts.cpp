@@ -10,7 +10,6 @@
 #include "radio/filter_picture.h"
 #include "radio/radio_subjects.h"
 #include "radio/radio_text.h"
-#include "radio/touch_policy.h"
 #include "radio/turned_text.h"
 #include "radio_model.h"
 #include "settings_boot.h"
@@ -22,12 +21,16 @@ using ui::LampState;
 using ui::RadioState;
 
 constexpr int kGainMax = 255;
-constexpr int kTunerIn = 0b011;  // In the receive or the transmit path
 constexpr char kUnknown[] = "---";
 
 int value_of(lv_subject_t &subject) { return lv_subject_get_int(&subject); }
 bool is_on(lv_subject_t &subject) { return value_of(subject) > 0; }
 int cat_mode() { return value_of(radio_mode_subject); }
+
+std::optional<bool> on_if_known(lv_subject_t &subject) {
+    if (value_of(subject) < 0) return {};
+    return is_on(subject);
+}
 
 template <typename T>
 const T &data_of(lv_subject_t &subject) {
@@ -61,7 +64,7 @@ std::optional<PassbandState> passband() {
 }
 
 struct Filter {
-    int width_hz = 0;  // 0: not known
+    int width_hz = -1;  // -1: not known
     ui::FilterGraph::Values graph;
 };
 
@@ -103,7 +106,7 @@ ui::MeterBlock::Values meters() {
 }
 
 ui::LevelBox::Gains gains() {
-    const auto fraction = [](int gain) { return gain > 0 ? static_cast<float>(gain) / kGainMax : 0.0f; };
+    const auto fraction = [](int gain) { return static_cast<float>(gain) / kGainMax; };  // -1: not known
     const int af = value_of(radio_af_gain_subject);
     return {.af = fraction(af), .rf = fraction(value_of(radio_rf_gain_subject)), .muted = af == 0};
 }
@@ -156,13 +159,18 @@ LampState receive_lamp(lv_subject_t &subject) {
 
 LampState tuner_lamp() {
     if (radio_model().transmit().tuner_active()) return LampState::Busy;
-    const int tuner = value_of(radio_at_status_subject);
-    return lamp(tuner > 0 && (tuner & kTunerIn) != 0);
+    return lamp(radio::tuner_in(value_of(radio_at_status_subject)));
 }
 
 bool transverter_on() {
     const auto &menu = data_of<transverter_ex056_data_t>(radio_transverter_ex056_subject);
     return is_on(radio_transverter_enabled_subject) || (menu.valid && menu.enabled);
+}
+
+char filter_name() {
+    constexpr char kNames[] = {'\0', 'A', 'B'};
+    const int value = value_of(radio_filter_subject);
+    return value > 0 && value < static_cast<int>(std::size(kNames)) ? kNames[value] : '\0';
 }
 
 const char *noise_reduction_word() {
@@ -189,8 +197,10 @@ AntennaText antenna_text() {
         std::snprintf(text.data(), text.size(), "%s", port < 0 ? kUnknown : port == 1 ? "2" : "1");
         return text;
     }
-    const int active = data_of<antenna_system_state_t>(radio_antenna_state_subject).active_antenna;
+    const auto &state = data_of<antenna_system_state_t>(radio_antenna_state_subject);
+    const int active = state.active_antenna;
     const char *name = !server.connected ? "\u2013"
+                       : !state.reported ? kUnknown
                        : active == 0     ? "NONE"
                                          : antenna_get_name(static_cast<uint8_t>(active));
     // The server is on ANT 1, so ANT 2 has to be told
@@ -210,7 +220,7 @@ ui::RadioState radio_state() {
     return radio_model().transmit().transmitting() ? RadioState::Transmit : RadioState::Receive;
 }
 
-void show_top(ui::MainScreen &screen) {
+void show_top(ui::MainScreen &screen, bool strip_open) {
     const auto clock = radio::clock_text(std::time(nullptr));
     const Filter now = filter();
     const auto width = radio::filter_width_text(now.width_hz);
@@ -229,18 +239,20 @@ void show_top(ui::MainScreen &screen) {
         .processor = processor_works() && is_on(radio_proc_subject),
         .meters = meters(),
         .clock = clock.data(),
-        .filter = {.name = value_of(radio_filter_subject) == 2 ? 'B' : 'A', .width_text = width.data(), .graph = now.graph},
+        .filter = {.name = filter_name(), .width_text = width.data(), .graph = now.graph},
         .gains = gains(),
         .turned = adjustment ? &turned : nullptr,
+        .strip_open = strip_open,
     });
 }
 
-void show_field(ui::MainScreen &screen, bool split) {
+void show_field(ui::MainScreen &screen, std::optional<bool> split, bool strip_open) {
     const radio::VfoView::Shown &shown = radio_model().vfo();
     screen.show_field({
         .radio = radio_state(),
-        .split = split,
+        .split = split.value_or(false),
         .locked = is_on(radio_lock_subject),
+        .strip_open = strip_open,
         .main_hz = with_offset(shown),
         .second_hz = shown.second_hz,
         .main_vfo = shown.main_vfo,
@@ -252,10 +264,10 @@ void show_field(ui::MainScreen &screen, bool split) {
     });
 }
 
-void show_functions(ui::MainScreen &screen) {
+void show_functions(ui::MainScreen &screen, bool strip_open) {
     const int mode = cat_mode();
     const bool cw = radio::is_cw(mode), mode_known = mode > 0;
-    ui::FunctionRowValues values = {.radio = radio_state()};
+    ui::FunctionRowValues values = {.radio = radio_state(), .strip_open = strip_open};
     values[FunctionKey::Vox] = {lamp(is_on(radio_vox_subject)), cw ? "BK-IN" : nullptr};
     values[FunctionKey::Xvtr] = {lamp(transverter_on())};
     values[FunctionKey::Tuner] = {tuner_lamp()};
@@ -277,22 +289,24 @@ void show_functions(ui::MainScreen &screen) {
     screen.show_functions(values);
 }
 
-void show_bottom(ui::MainScreen &screen, bool split) {
+void show_bottom(ui::MainScreen &screen, std::optional<bool> split) {
     const int mode = cat_mode(), agc = value_of(radio_agc_subject);
     const AntennaText antenna = antenna_text();
     const auto split_text = split_offset();
     const auto offset = radio::offset_text(offset_hz());
+    // Where the mode has no DATA the radio refuses the question, and DATA is off
+    const bool data_available = radio::data_available(mode);
     screen.show_bottom({
         .radio = radio_state(),
         .mode = radio::mode_name(mode),
         .band = radio::band_name(with_offset(radio_model().vfo())),
         .agc = agc < 0 ? kUnknown : radio::agc_name(agc),
         .antenna = antenna.data(),
-        .data_available = radio::data_available(mode),
-        .data = is_on(radio_data_mode_subject),
+        .data_available = data_available,
+        .data = mode > 0 && !data_available ? false : on_if_known(radio_data_mode_subject),
         .split = split,
-        .rit = is_on(radio_rit_status_subject),
-        .xit = is_on(radio_xit_status_subject),
+        .rit = on_if_known(radio_rit_status_subject),
+        .xit = on_if_known(radio_xit_status_subject),
         .split_offset = split_text.data(),
         .offset = offset.data(),
     });
@@ -305,6 +319,24 @@ void show_key_names(ui::MainScreen &screen) {
         values.names[i] = macro != nullptr ? macro->name : nullptr;
     }
     screen.show_key_names(values);
+}
+
+void show_strip(ui::MainScreen &screen, std::optional<radio::Touch> choice) {
+    if (!choice) {
+        screen.show_strip({});
+        return;
+    }
+    const int tuner = value_of(radio_at_status_subject);
+    const bool in = radio::tuner_in(tuner);
+    screen.show_strip({.name = "TUNER",
+                       .options = {{{.label = "OUT", .chosen = tuner >= 0 && !in},
+                                    {.label = "IN", .chosen = in},
+                                    {.label = "TUNE", .note = "transmits", .transmits = true}}}});
+}
+
+radio::Touch touch_of_option(int option) {
+    constexpr radio::Touch kTuner[] = {radio::Touch::TunerOut, radio::Touch::TunerIn, radio::Touch::Tune};
+    return kTuner[option];
 }
 
 AntennaSwitch antenna_switch() {

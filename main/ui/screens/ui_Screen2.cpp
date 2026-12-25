@@ -435,22 +435,11 @@ static void event_handler_brightness_slider(lv_event_t * e)
     // Direct mapping - PWM function now handles the safe range mapping internally
     uint8_t brightness_level = (uint8_t)slider_value;
     
-    // Update the value label to show brightness percentage (more intuitive)
-    if (lv_obj_is_valid(ui_BrightnessValueLabel)) {
-        static char value_text[16];
-        uint8_t percentage = (brightness_level * 100) / 255;
-        snprintf(value_text, sizeof(value_text), "%u%%", percentage);
-        lv_label_set_text(ui_BrightnessValueLabel, value_text);
-    }
-    
-    // lcd_set_backlight_level is declared in gfx/lcd_init.h, which is included via ../ui.h
     lcd_set_backlight_level(brightness_level);
+    lv_subject_set_int(&radio_backlight_subject, brightness_level); // Also updates the value label
 
-    // Off is not kept, or the display would start up black
-    if (brightness_level > 0) {
-        settings_in_use().brightness = brightness_level;
-        settings_in_use_save();
-    }
+    settings_in_use().brightness = brightness_level;
+    settings_in_use_save();
 }
 
 // Event handler for XVTR offset mix toggle button
@@ -667,19 +656,6 @@ static void ui_polling_observer_cb(lv_observer_t *observer, lv_subject_t *subjec
     LV_UNUSED(observer);
     LV_UNUSED(subject);
     ui_update_polling_state();
-}
-
-// Core display refresh logic
-static void ui_force_display_refresh(void) {
-    ESP_LOGD("UI_Screen2", "Forcing display refresh after NVS operation");
-    lcd_force_display_refresh();
-}
-
-// LVGL 9 observer callback for display refresh
-static void ui_display_refresh_observer_cb(lv_observer_t *observer, lv_subject_t *subject) {
-    LV_UNUSED(observer);
-    LV_UNUSED(subject);
-    ui_force_display_refresh();
 }
 
 // Core backlight display update logic
@@ -1379,7 +1355,8 @@ void ui_Screen2_screen_init(void) {
     lv_obj_set_style_bg_color(ui_MenuPageDisplay, lv_color_hex(COLOR_BG_DARK), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_all(sec_disp, ui_sx(20), LV_PART_MAIN | LV_STATE_DEFAULT);
 
-    const lv_obj_t *row_bright = create_slider(sec_disp, NULL, "Brightness", 0, 255, lcd_get_backlight_level());
+    // Not 0: only the screensaver makes the display dark, because it also takes the touch that wakes it
+    const lv_obj_t *row_bright = create_slider(sec_disp, NULL, "Brightness", 1, 255, lcd_get_backlight_level());
     ui_BrightnessSlider = lv_obj_get_child(row_bright, -1); // Get the slider from the container
     ui_BrightnessValueLabel = lv_obj_get_child(row_bright, -2); // Get the value label from the container
     lv_obj_add_event_cb(ui_BrightnessSlider, event_handler_brightness_slider, LV_EVENT_VALUE_CHANGED, NULL);
@@ -1636,9 +1613,6 @@ void ui_Screen2_screen_init(void) {
 
     // CAT polling state updates
     lv_subject_add_observer_obj(&radio_cat_polling_state_subject, ui_polling_observer_cb, ui_Screen2, NULL);
-
-    // Display refresh notifications
-    lv_subject_add_observer_obj(&radio_force_refresh_subject, ui_display_refresh_observer_cb, ui_Screen2, NULL);
 
     // Backlight level updates
     lv_subject_add_observer_obj(&radio_backlight_subject, ui_backlight_observer_cb, ui_Screen2, NULL);

@@ -73,6 +73,7 @@ void VfoView::update() {
     shown_.main_vfo = letter(main);
     shown_.second_vfo = letter(second);
     shown_.split = state_.split;
+    shown_.split_known = state_.split_known;
     shown_.second_shown = state_.split && !on_memory;
     shown_.memory_channel = on_memory ? state_.memory_channel : -1;
     shown_.memory_name_known = on_memory && name_known_;

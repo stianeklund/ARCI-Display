@@ -24,13 +24,6 @@ typedef struct {
     int memory_channel;
 } kenwood_if_data_t;
 
-// Structure to hold data from the XI command
-typedef struct {
-    uint32_t transmit_frequency;
-    int      transmission_mode;
-    bool     data_mode_on;
-} kenwood_xi_data_t;
-
 // Structure for Antenna Tuner status
 typedef struct {
     bool rx_at_in;

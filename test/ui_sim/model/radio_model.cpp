@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "cat_parser.h"
+#include "cat_polling.h"
 #include "radio/radio_subjects.h"
 #include "sim.h"
 #include "uart.h"
@@ -24,6 +25,8 @@ bool s_arci_answers = true;  // False: the cable is lost
 int s_link_questions = 0;   // UIDE;
 CatPowerReport s_power = CatPowerReport::None;
 radio::ConsoleMessage s_console;
+int s_asks = 0;         // For all values of the radio
+bool s_asking = false;
 
 int s_failures = 0;
 int s_notified[static_cast<size_t>(Part::Count)] = {};
@@ -79,6 +82,26 @@ void test_first_state_reaches_a_screen() {
     check(model().link() == Link::Unknown, "the link is not known at the start");
     check(!model().transmit().transmitting(), "the start is receive");
     check(model().start() == ESP_OK, "a second start is no error");
+}
+
+// The radio says that it is on, and is asked for all of its values
+void switch_on() {
+    s_power = CatPowerReport::On;
+    run_with_messages(2);
+    check(s_asking && std::exchange(s_asks, 0) == 1, "PS1 starts the questions for all values");
+    run_with_messages(11);
+    check(std::exchange(s_asks, 0) == 1, "they are asked a second time");
+    take_sent();
+}
+
+void test_questions_at_the_start() {
+    run_with_messages(7);
+    check(take_sent() == "PS;PS;PS;", "the power is asked until the radio answers");
+    check(s_asks == 0, "nothing else is asked before that");
+    switch_on();
+    s_power = CatPowerReport::On;
+    run_with_messages(20);
+    check(s_asks == 0 && take_sent().empty(), "another PS1 asks nothing");
 }
 
 void test_meter_on_receive() {
@@ -187,11 +210,15 @@ void test_link() {
     check(model().link() == Link::Connected, "one lost answer is not a lost link");
     sim_run(25'000);
     check(model().link() == Link::Lost && take_notified(Part::Link) == 1, "the link is lost after 25 s");
+    check(!s_asking, "the questions stop with the link");
     sim_run(200);
     check(model().meter_dots().signal_or_power == 0, "no old value stays on the meter");
+    take_sent();
     s_arci_answers = true;
     sim_run(12'000);
     check(model().link() == Link::Connected && take_notified(Part::Link) == 1, "the answer of ARCI connects again");
+    check(take_sent().starts_with("PS;"), "the power is asked when the link is back");
+    switch_on();
     s_link_questions = 0;
     run_with_messages(60);
     check(s_link_questions == 0, "the link is not asked while messages come");
@@ -212,12 +239,14 @@ void test_link_lost_while_transmitting() {
     s_arci_answers = true;
     stop_transmitting();
     check(model().link() == Link::Connected, "connected again");
+    switch_on();
 }
 
 void test_radio_switched_off() {
     s_power = CatPowerReport::Off;
     run_with_messages(5);
     check(model().link() == Link::RadioOff, "PS0 shows the radio as off");
+    check(!s_asking, "the questions stop with the radio");
     check(take_sent().empty(), "no question while the link stands");
     sim_run(195'000);
     check(model().link() == Link::RadioOff, "a radio that is off is not a lost link");
@@ -228,8 +257,7 @@ void test_radio_switched_off() {
     run_with_messages(2);
     check(model().link() == Link::RadioOff, "the radio is still off when ARCI is back");
     check(take_sent() == "PS;", "the power is asked when ARCI is back");
-    s_power = CatPowerReport::On;
-    run_with_messages(2);
+    switch_on();
     check(model().link() == Link::Connected, "PS1 shows the radio as on");
 }
 
@@ -284,6 +312,12 @@ void test_split() {
     check(model().vfo().main_vfo == 'A', "the receive VFO comes back");
     post(radio_vfo_consolidated_subject, on_vfo());
     stop_transmitting();
+
+    take_notified(Part::Vfo);
+    radio::VfoState no_split = on_vfo();
+    no_split.split_known = true;
+    post(radio_vfo_consolidated_subject, no_split);
+    check(take_notified(Part::Vfo) && model().vfo().split_known, "no split is news too, when it was not known");
 }
 
 void test_turned_value() {
@@ -382,6 +416,11 @@ esp_err_t uart_write_message(const char *message) {
     return ESP_OK;
 }
 void cat_request_transverter_display_refresh(void) { s_sent += "FA;FB;"; }
+void cat_polling_ask_everything(void) {
+    s_asks++;
+    s_asking = true;
+}
+void cat_polling_stop_asking(void) { s_asking = false; }
 bool cat_check_and_reset_activity_flag(void) { return std::exchange(s_message, false); }
 CatPowerReport cat_take_power_report() { return std::exchange(s_power, CatPowerReport::None); }
 radio::ConsoleMessage cat_take_console_message() { return std::exchange(s_console, {}); }
@@ -400,7 +439,7 @@ int main() {
     observe<Part::TurnedValue>(screen);
 
     test_first_state_reaches_a_screen();
-    run_with_messages(1);
+    test_questions_at_the_start();
     test_meter_on_receive();
     test_equal_values_in_two_transmissions();
     test_late_samples_after_the_end();

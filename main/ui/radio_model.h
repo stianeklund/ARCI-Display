@@ -15,6 +15,7 @@
 #include "radio/meter_ballistics.h"
 #include "radio/mode_queries.h"
 #include "radio/radio_event.h"
+#include "radio/start_questions.h"
 #include "radio/tx_tracker.h"
 #include "radio/vfo_view.h"
 
@@ -78,6 +79,7 @@ private:
     radio::MeterBallistics meters_;
     radio::TxTracker tx_;
     radio::LinkMonitor link_{0};
+    radio::StartQuestions start_questions_;
     radio::AdjustState adjust_;
     radio::VfoView vfo_;
     radio::ModeQueries mode_queries_;

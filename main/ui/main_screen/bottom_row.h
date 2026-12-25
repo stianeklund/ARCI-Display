@@ -1,6 +1,8 @@
 // The settings below the frequency: MODE, DATA, BAND, AGC, the antenna in use, SPLIT, RIT and XIT.
 #pragma once
 
+#include <optional>
+
 #include "main_screen/bottom_field.h"
 #include "main_screen/radio_state.h"
 
@@ -14,10 +16,11 @@ struct BottomRowValues {
     const char *agc = "";
     const char *antenna = "";  // Its name or number, without "ANT"
     bool data_available = false;
-    bool data = false;
-    bool split = false;
-    bool rit = false;
-    bool xit = false;
+    // Empty until the radio has told it
+    std::optional<bool> data = {};
+    std::optional<bool> split = {};
+    std::optional<bool> rit = {};
+    std::optional<bool> xit = {};
     const char *split_offset = "";  // Shown when split is on
     const char *offset = "";        // Shown when RIT or XIT is on
 };

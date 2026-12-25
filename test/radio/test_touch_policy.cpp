@@ -14,13 +14,14 @@ constexpr int kLsb = 1, kUsb = 2, kCw = 3, kFm = 4, kAm = 5, kFsk = 6, kCwR = 7,
 constexpr Touch kAll[] = {Touch::Vox,        Touch::Xvtr,  Touch::Tuner,          Touch::Processor,    Touch::Preamp,
                           Touch::Attenuator, Touch::Notch, Touch::NoiseReduction, Touch::NoiseBlanker, Touch::Mode,
                           Touch::Data,       Touch::Band,  Touch::Agc,            Touch::Split,        Touch::Rit,
-                          Touch::Xit,        Touch::Antenna, Touch::Filter,       Touch::Frequency};
+                          Touch::Xit,        Touch::Antenna, Touch::Filter,       Touch::Frequency,    Touch::TunerOut,
+                          Touch::TunerIn,    Touch::Tune};
 
 TouchState receiving(int cat_mode = kUsb) {
     return {.link = true,
             .cat_mode = cat_mode,
             .values = {.vox = 0, .processor = 0, .preamp = 0, .attenuator = 0, .notch = 0, .noise_reduction = 0,
-                       .noise_blanker = 0, .data = 0, .split = 0, .rit = 0, .xit = 0, .antenna = 0, .filter = 1}};
+                       .noise_blanker = 0, .data = 0, .split = 0, .rit = 0, .xit = 0, .antenna = 0, .filter = 1, .tuner = 0}};
 }
 
 void expect_commands(const char *commands, const TouchResult &result) {
@@ -141,10 +142,82 @@ void test_split_does_nothing_on_a_memory_channel() {
     expect_no_commands(Kind::Nothing, state, Touch::Split);
 }
 
-void test_tuner_and_choices_send_nothing() {
-    for (const Touch key : {Touch::Tuner, Touch::Xvtr, Touch::Mode, Touch::Band, Touch::Agc, Touch::Frequency}) {
+void test_choices_that_do_not_exist_yet_send_nothing() {
+    for (const Touch key : {Touch::Xvtr, Touch::Mode, Touch::Band, Touch::Agc, Touch::Frequency}) {
         expect_no_commands(Kind::Nothing, receiving(), key);
     }
+}
+
+void test_tuner_key_opens_its_choice() {
+    expect_no_commands(Kind::Open, receiving(), Touch::Tuner);
+    TouchState state = receiving();
+    state.values.tuner = -1;
+    expect_no_commands(Kind::Open, state, Touch::Tuner);
+    state.transmitting = true;
+    state.tuning = true;  // To stop it
+    expect_no_commands(Kind::Open, state, Touch::Tuner);
+}
+
+void expect_tuner(const TouchState &state, Touch key, const char *commands, int shown) {
+    const TouchResult result = touch(key, state);
+    expect_commands(commands, result);
+    RadioValues expected = state.values;
+    expected.tuner = shown;
+    TEST_ASSERT_TRUE(result.values == expected);
+}
+
+void test_tuner_goes_in_and_out() {
+    TouchState state = receiving();
+    expect_tuner(state, Touch::TunerIn, "AC010;AC;", 0b010);
+    expect_tuner(state, Touch::TunerOut, "AC000;AC;", 0);
+    state.values.tuner = -1;  // Both can be chosen before the state is known
+    expect_tuner(state, Touch::TunerIn, "AC010;AC;", 0b010);
+    expect_tuner(state, Touch::TunerOut, "AC000;AC;", 0);
+    state.values.tuner = 0b111;  // The receive path cannot be set
+    expect_tuner(state, Touch::TunerIn, "AC010;AC;", 0b011);
+    expect_tuner(state, Touch::TunerOut, "AC000;AC;", 0b001);
+}
+
+void test_tune_puts_the_tuner_in_and_shows_no_tuning_yet() {
+    TouchState state = receiving();
+    expect_tuner(state, Touch::Tune, "AC111;AC;", 0b010);
+    state.values.tuner = -1;
+    expect_tuner(state, Touch::Tune, "AC111;AC;", 0b010);
+    state.values.tuner = 0b011;
+    expect_tuner(state, Touch::Tune, "AC111;AC;", 0b011);
+}
+
+void test_tune_stops_while_tuning() {
+    TouchState state = receiving();
+    state.tuning = true;
+    for (const bool transmitting : {false, true}) {
+        state.transmitting = transmitting;
+        state.values.tuner = 0b111;
+        expect_tuner(state, Touch::Tune, "AC010;AC;", 0b011);
+    }
+}
+
+void test_tuner_is_in_when_it_is_in_the_transmit_path() {
+    for (const int in : {0b010, 0b011, 0b110, 0b111}) TEST_ASSERT_TRUE(tuner_in(in));
+    for (const int out : {-1, 0b000, 0b001, 0b100, 0b101}) TEST_ASSERT_FALSE(tuner_in(out));
+}
+
+void test_a_choice_closes_when_its_reason_is_gone() {
+    for (const Touch key : kAll) TEST_ASSERT_TRUE(choice_stays_open(key, receiving()));
+    TouchState state = receiving();
+    state.locked = true;  // The choice says why it does nothing
+    TEST_ASSERT_TRUE(choice_stays_open(Touch::Tuner, state));
+    state = receiving();
+    state.transmitting = true;
+    TEST_ASSERT_TRUE(choice_stays_open(Touch::Tuner, state));
+    TEST_ASSERT_FALSE(choice_stays_open(Touch::Mode, state));
+    state.transmitting = false;
+    state.tuning = true;
+    TEST_ASSERT_TRUE(choice_stays_open(Touch::Tuner, state));
+    TEST_ASSERT_FALSE(choice_stays_open(Touch::Band, state));
+    state = receiving();
+    state.link = false;
+    for (const Touch key : kAll) TEST_ASSERT_FALSE(choice_stays_open(key, state));
 }
 
 void test_a_value_that_is_not_known_is_only_asked_for() {
@@ -200,16 +273,32 @@ void test_refused_on_air() {
         TouchState transmitting = receiving(), tuning = receiving();
         transmitting.transmitting = true;
         tuning.tuning = true;
-        TEST_ASSERT_EQUAL(refused, touch(key, transmitting).kind == Kind::OnAir);
+        TEST_ASSERT_EQUAL(refused || key == Touch::Tune, touch(key, transmitting).kind == Kind::OnAir);
+        TEST_ASSERT_EQUAL(refused, touch(key, tuning).kind == Kind::OnAir);
+        tuning.transmitting = true;  // As it is while the tuner works
         TEST_ASSERT_EQUAL(refused, touch(key, tuning).kind == Kind::OnAir);
     }
 }
 
-void test_nothing_starts_the_tuner() {
+// AC with a last digit of 1 makes the radio transmit
+void test_only_tune_starts_the_tuner() {
     for (const Touch key : kAll) {
         for (int mode = 0; mode <= 9; mode++) {
-            const TouchResult result = touch(key, receiving(mode));
-            TEST_ASSERT_NULL(std::strstr(result.commands.data(), "AC"));
+            for (const int tuner : {-1, 0b000, 0b010, 0b011, 0b111}) {
+                for (const int on_air : {0b00, 0b01, 0b10, 0b11}) {
+                    TouchState state = receiving(mode);
+                    state.values.tuner = tuner;
+                    state.tuning = (on_air & 0b01) != 0;
+                    state.transmitting = (on_air & 0b10) != 0;
+                    const TouchResult result = touch(key, state);
+                    const char *start = std::strstr(result.commands.data(), "AC111;");
+                    TEST_ASSERT_EQUAL(key == Touch::Tune && on_air == 0, start != nullptr);
+                    TEST_ASSERT_NULL(start != nullptr ? std::strstr(start + 1, "AC111;") : nullptr);
+                    for (const char *other : {"AC001;", "AC011;", "AC101;"}) {
+                        TEST_ASSERT_NULL(std::strstr(result.commands.data(), other));
+                    }
+                }
+            }
         }
     }
 }
@@ -218,7 +307,7 @@ void test_refusals_have_a_text() {
     TEST_ASSERT_EQUAL_STRING("LOCKED", refusal_text(Kind::Locked));
     TEST_ASSERT_EQUAL_STRING("ON AIR", refusal_text(Kind::OnAir));
     TEST_ASSERT_EQUAL_STRING("LINK LOST", refusal_text(Kind::LinkLost));
-    for (const Kind kind : {Kind::Nothing, Kind::Send, Kind::CloseCarrier}) {
+    for (const Kind kind : {Kind::Nothing, Kind::Send, Kind::CloseCarrier, Kind::Open}) {
         TEST_ASSERT_EQUAL_STRING("", refusal_text(kind));
     }
 }
@@ -241,12 +330,18 @@ int main() {
     RUN_TEST(test_processor_key_opens_and_closes_the_carrier_in_cw);
     RUN_TEST(test_split_uses_the_other_vfo_to_transmit);
     RUN_TEST(test_split_does_nothing_on_a_memory_channel);
-    RUN_TEST(test_tuner_and_choices_send_nothing);
+    RUN_TEST(test_choices_that_do_not_exist_yet_send_nothing);
+    RUN_TEST(test_tuner_key_opens_its_choice);
+    RUN_TEST(test_tuner_goes_in_and_out);
+    RUN_TEST(test_tune_puts_the_tuner_in_and_shows_no_tuning_yet);
+    RUN_TEST(test_tune_stops_while_tuning);
+    RUN_TEST(test_tuner_is_in_when_it_is_in_the_transmit_path);
+    RUN_TEST(test_a_choice_closes_when_its_reason_is_gone);
     RUN_TEST(test_a_value_that_is_not_known_is_only_asked_for);
     RUN_TEST(test_keys_that_need_the_mode_wait_for_it);
     RUN_TEST(test_everything_is_refused_when_locked_or_without_link);
     RUN_TEST(test_refused_on_air);
-    RUN_TEST(test_nothing_starts_the_tuner);
+    RUN_TEST(test_only_tune_starts_the_tuner);
     RUN_TEST(test_refusals_have_a_text);
     return UNITY_END();
 }

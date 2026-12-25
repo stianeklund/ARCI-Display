@@ -10,7 +10,7 @@ namespace ui {
 class FilterGraph final : public Part {
 public:
     struct Values {
-        int low_hz = 0, high_hz = 0;  // The low edge may be below 0. Equal while not known: only the base line
+        int low_hz = 0, high_hz = -1;  // The low edge may be below 0. High below low: not known, only the base line
         int full_scale_hz = 3600;     // At the right end of the base line
         int notch_hz = 0;             // 0 is no notch
         bool notch_wide = false;

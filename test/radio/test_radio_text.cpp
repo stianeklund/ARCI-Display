@@ -133,8 +133,8 @@ void test_filter_width() {
     TEST_ASSERT_EQUAL_STRING("2.6k", filter_width_text(2600).data());
     TEST_ASSERT_EQUAL_STRING("2.4k", filter_width_text(2350).data());
     TEST_ASSERT_EQUAL_STRING("5.0k", filter_width_text(5000).data());
-    TEST_ASSERT_EQUAL_STRING("", filter_width_text(0).data());
-    TEST_ASSERT_EQUAL_STRING("", filter_width_text(-100).data());
+    TEST_ASSERT_EQUAL_STRING("0", filter_width_text(0).data());
+    TEST_ASSERT_EQUAL_STRING("", filter_width_text(-1).data());
 }
 
 }  // namespace

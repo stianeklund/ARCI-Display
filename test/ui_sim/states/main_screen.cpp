@@ -10,12 +10,14 @@ constexpr const char *kStates[] = {
     "FM_receive", "FSK_receive", "Everything_on", "Largest_offsets", "Lowest_frequency", "Memory_channel", "Hidden_second_VFO",
     "Turn_AF_gain", "Turn_CW_speed", "Turn_RF_power", "Turn_RIT", "Turn_NR_level", "Turn_notch", "Outline_filter_with_notch",
     "Locked", "Refused_when_locked", "Refused_on_air", "Refused_without_link", "Link_lost", "Radio_off",
+    "Choose_tuner", "Choose_tuner_out", "Choose_tuner_while_tuning", "Choose_tuner_refused_when_locked",
 };
 
 constexpr const char *kMessages[][2] = {
     {"Refused_when_locked", "LOCKED"},
     {"Refused_on_air", "ON AIR"},
     {"Refused_without_link", "LINK LOST"},
+    {"Choose_tuner_refused_when_locked", "LOCKED"},
 };
 
 }  // namespace
@@ -28,6 +30,7 @@ void show_main_screen(ui::MainScreen &screen, const char *state) {
     screen.show_functions(function_row_state(state));
     screen.show_bottom(bottom_row_state(state));
     screen.show_key_names(key_names_state(state));
+    screen.show_strip(strip_state(state));
     const char *text = "";
     for (const auto &message : kMessages) {
         if (std::strcmp(message[0], state) == 0) text = message[1];

@@ -31,6 +31,8 @@ const MainScreen::Actions kActions = {
     .open_filter = {[](void *) { pressed += "filter"; }, nullptr},
     .open_settings = {[](void *) { pressed += "settings"; }, nullptr},
     .open_bands = {[](void *) { pressed += "bands"; }, nullptr},
+    .choose = {[](void *, int option) { pressed += "option " + std::to_string(option); }, nullptr},
+    .close_strip = {[](void *) { pressed += "CLOSE"; }, nullptr},
 };
 
 // The picture of a state on a screen that never showed anything else
@@ -96,6 +98,7 @@ std::vector<Hit> hits_of_design(const char *state) {
     std::ifstream in(file);
     std::vector<Hit> hits;
     bool started = false;
+    int options = 0;
     for (std::string line; std::getline(in, line);) {
         started |= line.find("\"hits\"") != std::string::npos;
         char name[40];
@@ -109,6 +112,7 @@ std::vector<Hit> hits_of_design(const char *state) {
         hit.action = name;
         if (hit.y == main_layout::kWordsTouchY) hit.action = "word " + std::to_string(column);
         if (hit.y == main_layout::kBottomTouchY) hit.action = "field " + std::to_string(column < 5 ? column : column - 2);
+        if (hit.y == main_layout::kBottomRowY + 3) hit.action = "option " + std::to_string(options++);
         if (hit.action == "frequency: bands") hit.action = "bands";
         hits.push_back(hit);
     }
@@ -158,7 +162,7 @@ int main() {
         check_changes(shown, screen);
         check_message(shown);
         for (const char *state : {"SSB_receive", "SSB_transmit", "CW_with_RIT", "FT8_receive", "Everything_on", "Memory_channel",
-                                  "Refused_on_air", "Link_lost", "Radio_off"}) {
+                                  "Refused_on_air", "Choose_tuner", "Choose_tuner_refused_when_locked", "Link_lost", "Radio_off"}) {
             check_touch(shown, state);
         }
         lv_screen_load(create_screen());

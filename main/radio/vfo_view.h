@@ -14,6 +14,7 @@ struct VfoState {
     uint32_t a_hz = 0, b_hz = 0, memory_hz = 0;
     Vfo receive = Vfo::A, transmit = Vfo::A;
     bool split = false;
+    bool split_known = false;
     bool tf_set = false;
     int memory_channel = -1;  // From IF, 0 to 999. -1: not known yet
 
@@ -26,6 +27,7 @@ public:
         uint32_t main_hz = 0, second_hz = 0;  // 0 until the first frequency is known
         char main_vfo = 'A', second_vfo = 'B';  // A, B or M
         bool split = false;
+        bool split_known = false;
         bool second_shown = false;
         int memory_channel = -1;  // -1: the main frequency is not a memory channel
         bool memory_name_known = false;  // Stays false until the radio has answered. The name can be empty

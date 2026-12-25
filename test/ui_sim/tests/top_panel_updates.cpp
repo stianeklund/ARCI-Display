@@ -148,7 +148,7 @@ void check_nothing_old_stays() {
                 case 4: data.clock = kClocks[random(4)]; break;
                 case 5: data.filter.width_text = kWidths[random(4)]; data.filter.name = random(2) != 0 ? 'A' : 'B'; break;
                 case 6: data.filter.graph.low_hz = random(20) * 50 - 200; break;
-                case 7: data.filter.graph.high_hz = data.filter.graph.low_hz + 50 + random(50) * 50; break;
+                case 7: data.filter.graph.high_hz = data.filter.graph.low_hz - 50 + random(52) * 50; break;
                 case 8: data.filter.graph.notch_hz = random(3) * random(1500); data.filter.graph.notch_wide = random(2) != 0;
                         data.filter.graph.notch_marked = random(2) != 0; break;
                 case 9: data.filter.graph.solid = random(3) != 0; data.filter.graph.full_scale_hz = random(2) != 0 ? 3600 : 1800; break;

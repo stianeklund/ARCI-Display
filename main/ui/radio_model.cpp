@@ -3,6 +3,7 @@
 #include <tuple>
 
 #include "cat_parser.h"
+#include "cat_polling.h"
 #include "esp_log.h"
 #include "radio/radio_subjects.h"
 #include "uart.h"
@@ -33,8 +34,8 @@ bool equal(const radio::MeterBallistics::Fractions &a, const radio::MeterBallist
 
 bool equal(const radio::VfoView::Shown &a, const radio::VfoView::Shown &b) {
     const auto all = [](const radio::VfoView::Shown &s) {
-        return std::tie(s.main_hz, s.second_hz, s.main_vfo, s.second_vfo, s.split, s.second_shown, s.memory_channel,
-                        s.memory_name_known, s.memory_name);
+        return std::tie(s.main_hz, s.second_hz, s.main_vfo, s.second_vfo, s.split, s.split_known, s.second_shown,
+                        s.memory_channel, s.memory_name_known, s.memory_name);
     };
     return all(a) == all(b);
 }
@@ -236,22 +237,28 @@ void RadioModel::check_link() {
     const uint32_t now = lv_tick_get();
     const State before = link_.state();
     if (cat_check_and_reset_activity_flag()) link_.message(now);
-    if (const CatPowerReport report = cat_take_power_report(); report != CatPowerReport::None) {
-        link_.power(report == CatPowerReport::On, now);
-    }
+    const CatPowerReport report = cat_take_power_report();
+    if (report != CatPowerReport::None) link_.power(report == CatPowerReport::On, now);
     link_.tick(now);
     // ARCI answers this one itself: also with the radio off, in transmit, and with its updates switched off
     if (link_.take_question(now)) ask("UIDE;");
 
     const State after = link_.state();
-    if (after == before) return;
-    if (after == State::Lost || after == State::RadioOff) {
-        meters_.clear();
-        lv_timer_resume(meter_timer_);
+    if (after != before) {
+        if (after == State::Lost || after == State::RadioOff) {
+            cat_polling_stop_asking();
+            meters_.clear();
+            lv_timer_resume(meter_timer_);
+        }
+        notify(Part::Link);
     }
-    // The message that the radio is on again can have been lost with the link
-    if (before == State::Lost && after == State::RadioOff) ask("PS;");
-    notify(Part::Link);
+
+    using Ask = radio::StartQuestions::Ask;
+    switch (start_questions_.next(after, report == CatPowerReport::On, now)) {
+        case Ask::Nothing: break;
+        case Ask::Power: ask("PS;"); break;
+        case Ask::All: cat_polling_ask_everything(); break;
+    }
 }
 
 // ---- The value being turned

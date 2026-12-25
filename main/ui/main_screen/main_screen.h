@@ -1,10 +1,11 @@
-// The main screen: its five parts on one LVGL screen. Data goes in, touches come out. It knows nothing about the radio.
+// The main screen: its five parts and the strip on one LVGL screen. Data goes in, touches come out. It knows nothing about the radio.
 #pragma once
 
 #include "main_screen/bottom_row.h"
 #include "main_screen/field.h"
 #include "main_screen/function_row.h"
 #include "main_screen/key_names.h"
+#include "main_screen/strip.h"
 #include "main_screen/top_panel.h"
 
 namespace ui {
@@ -17,6 +18,8 @@ public:
         Action open_filter;
         Action open_settings;
         Action open_bands;
+        Callback<int> choose;  // An option of the strip
+        Action close_strip;
     };
 
     MainScreen() = default;
@@ -33,6 +36,8 @@ public:
     void show_functions(const FunctionRowValues &values) { functions_.show(values); }
     void show_bottom(const BottomRowValues &values) { bottom_.show(values); }
     void show_key_names(const KeyNamesValues &values) { key_names_.show(values); }
+    void show_strip(const StripData &data) { strip_.show(data); }  // The others need the same strip_open
+    void ignore_strip_touch() { strip_.ignore_touch(); }
 
     // A few words in the field for 1.4 s: LOCKED, ON AIR, LINK LOST
     void show_message(const char *text);
@@ -45,6 +50,7 @@ private:
     FunctionRow functions_;
     BottomRow bottom_;
     KeyNames key_names_;
+    Strip strip_;
 };
 
 }  // namespace ui

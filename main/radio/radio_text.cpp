@@ -129,7 +129,7 @@ std::array<char, 12> split_offset_text(uint32_t receive_hz, uint32_t transmit_hz
 
 std::array<char, 8> filter_width_text(int hz) {
     std::array<char, 8> text = {};
-    if (hz <= 0 || hz > 99'000) return text;
+    if (hz < 0 || hz > 99'000) return text;
     if (hz < 1000) {
         put_number(text.data(), static_cast<uint32_t>(hz), 1);
     } else {
