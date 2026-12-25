@@ -15,15 +15,11 @@ constexpr const char *kVox[] = {"VX0;", "VX1;"};
 constexpr const char *kProcessor[] = {"PR0;", "PR1;"};
 constexpr const char *kPreamp[] = {"PA0;", "PA1;"};
 constexpr const char *kAttenuator[] = {"RA00;", "RA01;"};
-constexpr const char *kNotch[] = {"NT00;", "NT10;", "NT20;", "NT21;"};
-constexpr const char *kNoiseReduction[] = {"NR0;", "NR1;", "NR2;"};
-constexpr const char *kNoiseBlanker[] = {"NB0;", "NB1;", "NB2;", "NB3;"};
 constexpr const char *kData[] = {"DA0;", "DA1;"};
 constexpr const char *kRit[] = {"RT0;", "RT1;"};
 constexpr const char *kXit[] = {"XT0;", "XT1;"};
 constexpr const char *kAntenna[] = {"AN099;", "AN199;"};  // 9: leave the receive antenna and the drive output
 
-constexpr int kAutoNotch = 1;
 constexpr int kReceivePath = 1, kTransmitPath = 2;  // Bits of RadioValues::tuner
 
 bool is_fsk(int cat_mode) { return cat_mode == 6 || cat_mode == 9; }
@@ -55,28 +51,15 @@ TouchResult send(const RadioValues &values, std::string_view commands) {
     return result;
 }
 
-int after(int value, size_t count) { return (value + 1) % static_cast<int>(count); }
-
-TouchResult set(const RadioValues &values, int RadioValues::*field, int next, std::span<const char *const> commands,
-                std::string_view question) {
-    const int now = values.*field;
-    if (now < 0 || now >= static_cast<int>(commands.size())) return send(values, question);
+TouchResult step(const RadioValues &values, int RadioValues::*field, std::span<const char *const> commands,
+                 std::string_view question) {
+    const int now = values.*field, count = static_cast<int>(commands.size());
+    if (now < 0 || now >= count) return send(values, question);
+    const int next = (now + 1) % count;
     TouchResult result = send(values, commands[next]);
     result.values.*field = next;
     add(result, question);
     return result;
-}
-
-TouchResult step(const RadioValues &values, int RadioValues::*field, std::span<const char *const> commands,
-                 std::string_view question) {
-    return set(values, field, after(values.*field, commands.size()), commands, question);
-}
-
-TouchResult touch_notch(const TouchState &state) {
-    if (!notch_available(state.cat_mode)) return {.values = state.values};
-    int next = after(state.values.notch, std::size(kNotch));
-    if (next == kAutoNotch && is_cw(state.cat_mode)) next++;
-    return set(state.values, &RadioValues::notch, next, kNotch, "NT;");
 }
 
 TouchResult touch_processor(const TouchState &state) {
@@ -108,16 +91,6 @@ TouchResult touch_split(const TouchState &state) {
     return result;
 }
 
-// Each filter has its own edges. ARCI can still answer with those of the other one, from its cache
-TouchResult touch_filter(const TouchState &state) {
-    const bool known = state.values.filter == 1 || state.values.filter == 2;
-    const int next = state.values.filter == 1 ? 2 : 1;
-    TouchResult result = send(state.values, !known ? "FL;" : next == 1 ? "FL1;FL;" : "FL2;FL;");
-    if (known) result.values.filter = next;
-    add(result, is_cw(state.cat_mode) || is_fsk(state.cat_mode) ? "FW;" : "SH;SL;");
-    return result;
-}
-
 // The radio ignores the first digit when it is set. Tuning is shown when the radio says so, not before
 TouchResult set_tuner(const RadioValues &values, bool in, std::string_view commands) {
     TouchResult result = send(values, commands);
@@ -136,12 +109,10 @@ bool processor_available(int cat_mode, bool data) {
     return is_cw(cat_mode) || (data_available(cat_mode) && !data);
 }
 
-bool notch_available(int cat_mode) { return cat_mode > 0 && cat_mode != 4 && cat_mode != 5; }
-
 bool tuner_in(int tuner) { return tuner > 0 && (tuner & kTransmitPath) != 0; }
 
 bool choice_stays_open(Touch key, const TouchState &state) {
-    return state.link && !refused_on_air(key, state);
+    return state.link && !state.locked && !refused_on_air(key, state);
 }
 
 const char *refusal_text(Kind kind) {
@@ -164,26 +135,25 @@ TouchResult touch(Touch touch, const TouchState &state) {
         case Touch::Processor: return touch_processor(state);
         case Touch::Preamp: return step(values, &RadioValues::preamp, kPreamp, "PA;");
         case Touch::Attenuator: return step(values, &RadioValues::attenuator, kAttenuator, "RA;");
-        case Touch::Notch: return touch_notch(state);
-        case Touch::NoiseReduction: return step(values, &RadioValues::noise_reduction, kNoiseReduction, "NR;");
-        case Touch::NoiseBlanker: return step(values, &RadioValues::noise_blanker, kNoiseBlanker, "NB;");
         case Touch::Data: return touch_data(state);
         case Touch::Split: return touch_split(state);
         case Touch::Rit: return step(values, &RadioValues::rit, kRit, "RT;");
         case Touch::Xit: return step(values, &RadioValues::xit, kXit, "XT;");
         case Touch::Antenna: return step(values, &RadioValues::antenna, kAntenna, "AN;");
-        case Touch::Filter: return touch_filter(state);
-        case Touch::Tuner: return {.kind = Kind::Open, .values = values};
+        case Touch::Tuner:
+        case Touch::Notch:
+        case Touch::NoiseReduction:
+        case Touch::NoiseBlanker:
+        case Touch::Mode:
+        case Touch::Band:
+        case Touch::Agc:
+        case Touch::Filter:
+        case Touch::Frequency: return {.kind = Kind::Open, .values = values};
         case Touch::TunerOut: return set_tuner(values, false, "AC000;AC;");
         case Touch::TunerIn: return set_tuner(values, true, "AC010;AC;");
         case Touch::Tune: return set_tuner(values, true, state.tuning ? "AC010;AC;" : "AC111;AC;");
         // The console's key also switches the drive output and the receive antenna. No command starts all that
-        case Touch::Xvtr:
-        // Their choices do not exist yet
-        case Touch::Mode:
-        case Touch::Band:
-        case Touch::Agc:
-        case Touch::Frequency: break;
+        case Touch::Xvtr: break;
     }
     return {.values = values};
 }

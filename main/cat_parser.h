@@ -7,14 +7,7 @@
 #include <stdbool.h>
 #include "cat_shared_types.h" // Include the shared types
 #include "radio/adjust_state.h"
-
-// Notch filter mode enumeration
-typedef enum {
-    NOTCH_OFF = 0,
-    NOTCH_AUTO = 1,
-    NOTCH_MANUAL_NORMAL = 2,
-    NOTCH_MANUAL_WIDE = 3
-} notch_mode_t;
+#include "radio/notch.h"
 
 // Structure to hold USB/LSB filter width data
 typedef struct {

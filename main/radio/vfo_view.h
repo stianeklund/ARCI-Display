@@ -18,6 +18,11 @@ struct VfoState {
     bool tf_set = false;
     int memory_channel = -1;  // From IF, 0 to 999. -1: not known yet
 
+    uint32_t hz(Vfo vfo) const { return vfo == Vfo::A ? a_hz : vfo == Vfo::B ? b_hz : memory_hz; }
+    // The one the operator works on while receiving. During TF-SET that is the transmit VFO
+    Vfo in_use() const { return split && tf_set ? transmit : receive; }
+    uint32_t hz_in_use() const { return hz(in_use()); }
+
     bool operator==(const VfoState &) const = default;
 };
 
@@ -42,7 +47,6 @@ public:
     const Shown &shown() const { return shown_; }
 
 private:
-    uint32_t frequency(Vfo vfo) const;
     void update();
 
     VfoState state_;

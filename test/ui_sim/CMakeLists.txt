@@ -63,14 +63,31 @@ foreach(name radio_model radio_settings settings_storage screensaver)
 endforeach()
 
 # The main screen on top of that state
+set(MAIN_VIEW ${UI}/main_view.cpp ${UI}/main_view_parts.cpp ${UI}/main_view_values.cpp ${UI}/main_view_strip.cpp
+  ${UI}/main_view_filter.cpp ${UI}/main_view_keys.cpp ${UI}/large_filter_data.cpp)
 foreach(size 800x480 1280x720)
-  add_executable(main_view_${size} model/main_view.cpp ${UI}/main_view.cpp ${UI}/main_view_parts.cpp ${UI}/main_view_values.cpp
-    ${UI}/radio_model.cpp ${UI}/components/passband_from_radio.cpp ${MAIN}/screensaver.cpp ${RADIO_UNITS})
-  target_include_directories(main_view_${size} PRIVATE model/esp tests ${MAIN})
-  target_link_libraries(main_view_${size} PRIVATE ui_${size})
-  target_compile_options(main_view_${size} PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Werror
-    -Wno-deprecated-declarations -Wno-missing-field-initializers -Wno-missing-braces)
-  add_test(NAME main_view_${size} COMMAND main_view_${size})
+  foreach(name main_view main_view_strips main_view_filter main_view_knobs)
+    set(test ${name}_${size})
+    add_executable(${test} model/${name}.cpp ${MAIN_VIEW} ${UI}/radio_model.cpp ${MAIN}/screensaver.cpp ${RADIO_UNITS})
+    target_include_directories(${test} PRIVATE . model/esp tests ${MAIN})
+    target_link_libraries(${test} PRIVATE ui_${size})
+    target_compile_options(${test} PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Werror
+      -Wno-deprecated-declarations -Wno-missing-field-initializers -Wno-missing-braces)
+    add_test(NAME ${test} COMMAND ${test})
+  endforeach()
+endforeach()
+
+# The large filter on top of its rules: what it draws, and fingers on it
+foreach(size 800x480 1280x720)
+  foreach(name large_filter large_filter_touch)
+    add_executable(${name}_${size} model/${name}.cpp ${UI}/large_filter_data.cpp
+      ${MAIN}/radio/filter_scale.cpp ${MAIN}/radio/filter_editor.cpp ${MAIN}/radio/filter_commands.cpp)
+    target_include_directories(${name}_${size} PRIVATE . tests ${MAIN})
+    target_link_libraries(${name}_${size} PRIVATE ui_${size})
+    target_compile_options(${name}_${size} PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Werror
+      -Wno-missing-field-initializers -Wno-unused-function)
+    add_test(NAME ${name}_${size} COMMAND ${name}_${size})
+  endforeach()
 endforeach()
 
 # The macros page on top of the macros as they are kept
@@ -85,8 +102,7 @@ endforeach()
 # The settings with all that they change, from the start of the UI on
 foreach(size 800x480 1280x720)
   add_executable(settings_view_${size} model/settings_view.cpp model/made_up_device.cpp ${UI}/ui.cpp ${UI}/settings_view.cpp
-    ${UI}/settings_view_values.cpp ${UI}/settings_view_changes.cpp ${UI}/radio_settings.cpp ${UI}/main_view.cpp
-    ${UI}/main_view_parts.cpp ${UI}/main_view_values.cpp ${UI}/radio_model.cpp ${UI}/components/passband_from_radio.cpp
+    ${UI}/settings_view_values.cpp ${UI}/settings_view_changes.cpp ${UI}/radio_settings.cpp ${MAIN_VIEW} ${UI}/radio_model.cpp
     ${MAIN}/settings_boot.cpp ${MAIN}/macro_library.cpp ${MAIN}/screensaver.cpp ${RADIO_UNITS})
   target_include_directories(settings_view_${size} PRIVATE model model/esp tests ${MAIN})
   target_link_libraries(settings_view_${size} PRIVATE ui_${size})

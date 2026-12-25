@@ -18,6 +18,9 @@ lv_obj_t *MainScreen::create(const Actions &actions) {
     bottom_.create(screen_, actions.bottom_key);
     key_names_.create(screen_);
     strip_.create(screen_, actions.choose, actions.close_strip);
+    LargeFilter::Actions filter_actions = actions.large_filter;
+    filter_actions.ignore_touch = {[](void *strip) { static_cast<Strip *>(strip)->ignore_touch(); }, &strip_};
+    large_filter_.create(screen_, filter_actions);
 
     show_top({});
     show_field({});

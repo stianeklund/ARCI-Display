@@ -16,6 +16,7 @@ struct BottomRowValues {
     const char *agc = "";
     const char *antenna = "";  // Its name or number, without "ANT"
     bool data_available = false;
+    bool agc_available = true;  // Without it a touch still says why
     // Empty until the radio has told it
     std::optional<bool> data = {};
     std::optional<bool> split = {};

@@ -38,6 +38,24 @@ void test_places_in_the_filter_have_no_track() {
     expect("IF SHIFT", "SHIFT", "1000 Hz", Track::None, Control::IfShift, 1000);
 }
 
+void test_values_of_the_filter() {
+    const auto expect_filter = [](const char *label, const char *short_label, const char *text, FilterControl control,
+                                  const FilterReadings &readings) {
+        const TurnedText turned = turned_text(readings, control);
+        TEST_ASSERT_EQUAL_STRING(label, turned.label);
+        TEST_ASSERT_EQUAL_STRING(short_label, turned.short_label);
+        TEST_ASSERT_EQUAL_STRING(text, turned.text.data());
+        TEST_ASSERT_EQUAL_INT(Track::None, turned.track);
+    };
+    FilterReadings r = {.cat_mode = 2, .sh = 9, .sl = 3, .notch = 2, .notch_position = 40};
+    expect_filter("LOW CUT", "LO CUT", "200 Hz", FilterControl::LowCut, r);
+    expect_filter("HIGH CUT", "HI CUT", "2800 Hz", FilterControl::HighCut, r);
+    expect_filter("NOTCH", "NOTCH", "1150 Hz", FilterControl::Notch, r);
+    r = {.cat_mode = 3, .fw_hz = 500, .pitch_hz = 700, .shift_hz = 650};
+    expect_filter("FILTER WIDTH", "WIDTH", "500 Hz", FilterControl::Width, r);
+    expect_filter("IF SHIFT", "SHIFT", "650 Hz", FilterControl::Shift, r);
+}
+
 void test_offset_has_its_sign() {
     expect("RIT/XIT OFFSET", "OFFSET", "+120 Hz", Track::Offset, Control::RitXitOffset, 120);
     expect("RIT/XIT OFFSET", "OFFSET", "0 Hz", Track::Offset, Control::RitXitOffset, 0);
@@ -94,6 +112,7 @@ int main() {
     RUN_TEST(test_levels);
     RUN_TEST(test_nr2_speed_is_in_ms);
     RUN_TEST(test_places_in_the_filter_have_no_track);
+    RUN_TEST(test_values_of_the_filter);
     RUN_TEST(test_offset_has_its_sign);
     RUN_TEST(test_data_is_on_or_off);
     RUN_TEST(test_gains_are_shown_up_to_100);

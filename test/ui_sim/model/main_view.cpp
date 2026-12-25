@@ -1,219 +1,16 @@
-// The main screen with the real subjects, RadioModel and touch rules. The messages of the radio are set as the parser
-// sets them, and the result is compared with the same screen filled by hand from states/.
-#include "main_view.h"
-
-#include <algorithm>
-#include <cstdio>
-#include <string>
-#include <string_view>
-#include <utility>
-
-#include "antenna_control.h"
-#include "cat_polling.h"
-#include "gfx/lcd_init.h"
-#include "macro_library.h"
-#include "main_screen/layout.h"
-#include "main_screen/top_layout.h"
-#include "main_view_parts.h"
-#include "radio/radio_subjects.h"
-#include "radio_model.h"
-#include "screen.h"
-#include "screensaver.h"
-#include "settings_boot.h"
-#include "states.h"
-#include "uart.h"
-#include "ui.h"
-#include "websocket_client.h"
+// The five parts of the main screen and the tuner strip on the real state of the radio, compared with the same screen
+// filled by hand from states/.
+#include "model/main_view_bench.h"
 
 namespace {
-using radio::RadioEvent;
-using Kind = RadioEvent::Kind;
-using ui::BottomKey;
-using ui::FunctionKey;
-using ui::px;
-
-// The other side of the screen
-std::string s_sent;
-bool s_message = false;
-bool s_arci_answers = true;
-bool s_can_send = true;
-CatPowerReport s_power = CatPowerReport::None;
-radio::ConsoleMessage s_console;
-int s_asks = 0;  // For all values of the radio
-user_settings_t s_settings = {};
-bool s_switch_connected = true;
-int s_bottom_fills = 0;  // The name of the antenna is read once each time the bottom row is filled
-int s_settings_opened = 0;
-uint8_t s_backlight = 200, s_last_backlight = 200;
-radio::MacroStore s_macros;
-lv_subject_t s_macros_changed;
-
-int s_tunes_sent = 0, s_tunes_wanted = 0;  // AC111; makes the radio transmit
-
-int s_failures = 0;
-lv_obj_t *s_screen = nullptr;
-int s_redrawn = 0;  // Areas marked to be drawn again, without the clock
-bool s_drawing = false;  // LVGL then sends the event of a marked area to ask how to round its strips
-
-void check(bool good, const std::string &what) {
-    if (good) return;
-    std::printf("FAILED: %s\n", what.c_str());
-    s_failures++;
-}
-
-std::string take_sent() { return std::exchange(s_sent, {}); }
-
-// ---- Messages of the radio
-
-template <typename T>
-void post(lv_subject_t &subject, const T &value) {
-    *static_cast<T *>(const_cast<void *>(lv_subject_get_pointer(&subject))) = value;
-    lv_subject_notify(&subject);
-}
-
-void event(Kind kind, int value = 0) { post(radio_event_subject, RadioEvent{kind, static_cast<uint8_t>(value)}); }
-void set(lv_subject_t &subject, int value) { lv_subject_set_int(&subject, value); }
-
-void run_with_messages(uint32_t ms) {
-    for (uint32_t done = 0; done < ms; done += 100) {
-        s_message = true;
-        sim_run(100);
-    }
-}
-
-void frequencies(uint32_t a, uint32_t b, bool split = false) {
-    post(radio_vfo_consolidated_subject,
-         radio::VfoState{.a_hz = a, .b_hz = b, .transmit = split ? radio::Vfo::B : radio::Vfo::A, .split = split,
-                         .split_known = true});
-}
-
-void antenna(int active) {
-    antenna_system_state_t state = {};
-    state.active_antenna = static_cast<uint8_t>(active);
-    state.reported = true;
-    post(radio_antenna_state_subject, state);
-}
-
-void ssb_receive() {
-    kenwood_if_data_t data = {};
-    data.mode = 2;
-    post(radio_if_data_subject, data);
-    set(radio_data_mode_subject, 0);
-    set(radio_sh_filter_subject, 9);  // 2800
-    set(radio_sl_filter_subject, 3);  // 200
-    set(radio_filter_subject, 1);
-    set(radio_agc_subject, 1);
-    set(radio_vox_subject, 0);
-    set(radio_proc_subject, 0);
-    set(radio_at_status_subject, 3);
-    set(radio_preamp_subject, 1);
-    set(radio_att_subject, 0);
-    set(radio_notch_subject, 0);
-    set(radio_nr_subject, 1);
-    set(radio_nb_subject, 1);
-    set(radio_af_gain_subject, 115);
-    set(radio_rf_gain_subject, 255);
-    set(radio_antenna_select_subject, 0);
-    set(radio_lock_subject, 0);
-    antenna(1);
-    frequencies(14'195'000, 14'200'000);
-}
-
-void ssb_again() {
-    ssb_receive();
-    run_with_messages(2500);
-    take_sent();
-}
-
-// ---- The screen
-
-constexpr ui::Rect clock_area(float x) {
-    constexpr float kHeight = 1.2f * static_cast<float>(ui::top_layout::kClockSize);
-    return {x - 2, ui::main_layout::kFirstLineY - kHeight / 2, ui::top_layout::kClockWidth + 4, kHeight};
-}
-constexpr ui::Rect kClock = clock_area(ui::top_layout::kClockX), kOffClock = clock_area(ui::main_layout::kMargin);
-constexpr ui::Rect kClockWithLargeMeter = clock_area(ui::top_layout::half::kClockX);
-
-bool large_meter() { return lv_subject_get_int(&radio_meters_at_top_subject) == static_cast<int>(ui::MetersAtTop::OneLarge); }
-
-bool in_clock(int x, int y) {
-    // On the left there are meters below it
-    const bool off = radio_model().link() == radio::LinkMonitor::State::RadioOff;
-    const ui::Rect &at = off ? kOffClock : large_meter() ? kClockWithLargeMeter : kClock;
-    return x >= px(at.x) && x <= px(at.x + at.w) && y >= px(at.y) && y <= px(at.y + at.h);
-}
-
-// The meters have a test of their own: they are the ones of the model here
-void check_picture(const char *state, const std::string &what, const char *message = "") {
-    run_with_messages(100);
-    lv_obj_invalidate(s_screen);
-    sim_refresh_us();
-    const auto shown = picture();
-    const std::string file = std::string("main_view_") + state + (ui::kWide ? "_1280x720.png" : "_800x480.png");
-    sim_save_png(file.c_str());
-
-    ui::MainScreen expected;
-    lv_screen_load(expected.create({}));
-    ui::TopPanelData top = top_panel_state(state);
-    const auto f = radio_model().meter_fractions();
-    top.meters = {f.signal, f.signal_peak, f.power, f.power_peak, f.alc, f.compression, f.swr, f.high_swr};
-    expected.show_top(top);
-    state = without_large_meter(state);
-    expected.show_field(field_state(state));
-    expected.show_functions(function_row_state(state));
-    expected.show_bottom(bottom_row_state(state));
-    expected.show_key_names(key_names_state(state));
-    expected.show_strip(strip_state(state));
-    expected.show_message(message);
-    sim_refresh_us();
-    const auto wanted = picture();
-    lv_screen_load(s_screen);
-    sim_refresh_us();
-
-    int wrong = 0, left = ui::kScreenWidthPx, right = 0, top_px = ui::kScreenHeightPx, bottom = 0;
-    for (int y = 0; y < ui::kScreenHeightPx; y++) {
-        for (int x = 0; x < ui::kScreenWidthPx; x++) {
-            const size_t at = static_cast<size_t>(y) * ui::kScreenWidthPx + x;
-            if (shown[at] == wanted[at] || in_clock(x, y)) continue;
-            wrong++;
-            left = std::min(left, x), right = std::max(right, x), top_px = std::min(top_px, y), bottom = std::max(bottom, y);
-        }
-    }
-    check(wrong == 0, what + ": " + std::to_string(wrong) + " pixels differ in " + std::to_string(left) + "," +
-                          std::to_string(top_px) + " to " + std::to_string(right) + "," + std::to_string(bottom));
-}
-
-void tap(float x, float y) {
-    sim_touch(true, px(x), px(y));
-    sim_run(35);
-    sim_touch(false, px(x), px(y));
-    sim_run(35);
-}
-
-float middle_of(int column) { return ui::main_layout::column_x(column) + ui::main_layout::kColumnPitch / 2; }
-void tap(FunctionKey key) { tap(middle_of(static_cast<int>(key)), 125); }
-void tap(BottomKey key) {
-    const int number = static_cast<int>(key);
-    // The antenna is in columns 4 and 5
-    tap(middle_of(key == BottomKey::Antenna ? 4 : number < 4 ? number : number + 2), 405);
-}
-void tap_filter() { tap(ui::top_layout::kFilterX + 40, 50); }
-void tap_gear() { tap(ui::kWidth - 20, 20); }
-void tap_frequency() { tap(ui::kWidth / 2, 220); }
 
 constexpr int kOut = 0, kIn = 1, kTune = 2;
 constexpr ui::Point kOptions[] = {{120, 425}, {ui::kWide ? 365 : 336, 425}, {ui::kWide ? 610 : 568, 425}};
-constexpr ui::Point kClose = {ui::kWidth - 50, 440};
-void finger(bool down, ui::Point at, uint32_t ms) {
-    sim_touch(down, px(at.x), px(at.y));
-    sim_run(ms);
-}
+
 void open_tuner() {
     tap(FunctionKey::Tuner);
     run_with_messages(500);
 }
-
-// ---- Tests
 
 void test_nothing_known() {
     sim_run(500);
@@ -238,8 +35,7 @@ void test_nothing_known() {
     tap(BottomKey::Split);
     check(take_sent() == "FR;FT;", "the frequencies do not tell the split");
     tap(BottomKey::Data);
-    tap(FunctionKey::Notch);
-    check(take_sent().empty(), "without a mode DATA and NOTCH do nothing");
+    check(take_sent().empty(), "without a mode DATA does nothing");
     check(s_asks == 0, "a radio that did not say that it is on is not asked for everything");
     s_power = CatPowerReport::On;
     run_with_messages(1200);
@@ -295,17 +91,6 @@ void test_cuts_that_meet() {
     set(radio_sl_filter_subject, 11);  // 1000
     check_picture("Equal_cuts", "a filter without width is known, too");
     ssb_again();
-}
-
-// The most pixels in one picture
-unsigned largest_picture(uint32_t ms) {
-    uint64_t largest = 0;
-    for (uint32_t i = 0; i < ms; i++) {
-        sim_reset_stats();
-        sim_run(1);
-        largest = std::max(largest, sim_stats.pixels);
-    }
-    return static_cast<unsigned>(largest);
 }
 
 // A transmission changes nearly all, but only once
@@ -513,14 +298,9 @@ void test_tuner_strip_stays_and_closes() {
     check_picture("Choose_tuner", "the strip stays when nothing could be sent");
 
     set(radio_lock_subject, 1);
-    run_with_messages(100);
+    check_picture("Locked", "LOCK closes the strip");
     tap(kOptions[kTune].x, 425);
     check(take_sent().empty(), "TUNE is sent while locked");
-    check_picture("Choose_tuner_refused_when_locked", "refused in the strip", "LOCKED");
-    run_with_messages(500);
-    tap(kClose.x, kClose.y);
-    run_with_messages(1500);
-    check_picture("Locked", "CLOSE works while locked");
     tap(FunctionKey::Tuner);
     check_picture("Refused_when_locked", "AT opens nothing while locked", "LOCKED");
     set(radio_lock_subject, 0);
@@ -675,8 +455,6 @@ void test_keys_show_at_once() {
         {FunctionKey::Proc, &radio_proc_subject, 1, "PR1;PR;"},
         {FunctionKey::Preamp, &radio_preamp_subject, 0, "PA0;PA;"},
         {FunctionKey::Attenuator, &radio_att_subject, 1, "RA01;RA;"},
-        {FunctionKey::NoiseReduction, &radio_nr_subject, 2, "NR2;NR;"},
-        {FunctionKey::NoiseBlanker, &radio_nb_subject, 2, "NB2;NB;"},
     };
     for (const Case &c : cases) {
         tap(c.key);
@@ -697,14 +475,8 @@ void test_keys_show_at_once() {
     check(data.starts_with("DA1;DA;PR;") && data.find("SH;") != std::string::npos, "DATA is sent before the questions about its filter");
     set(radio_data_mode_subject, 0);
     take_sent();
-    tap_filter();
-    check(take_sent() == "FL2;FL;SH;SL;" && lv_subject_get_int(&radio_filter_subject) == 2, "filter B");
     tap(FunctionKey::Xvtr);
-    tap(BottomKey::Mode);
-    tap(BottomKey::Band);
-    tap(BottomKey::Agc);
-    tap_frequency();
-    check(take_sent().empty(), "what opens a choice later does nothing yet");
+    check(take_sent().empty(), "the transverter has no choice yet");
 
     s_can_send = false;
     const int before = lv_subject_get_int(&radio_preamp_subject);
@@ -766,8 +538,14 @@ void test_memory_channel() {
     check_picture("Memory_channel", "a memory channel");
     take_sent();
     tap(BottomKey::Split);
+    check(take_sent().empty(), "split on a channel");
     tap(FunctionKey::Notch);
-    check(take_sent().empty(), "no split on a channel, no notch in FM");
+    check_picture("Memory_channel", "the notch says why not", "NOT IN FM");
+    check(take_sent().empty(), "the notch in FM sends something");
+    run_with_messages(2000);
+    tap(BottomKey::Agc);
+    check_picture("Memory_channel", "the AGC opens nothing in FM", "NOT IN FM");
+    check(take_sent().empty(), "the AGC in FM sends something");
     ssb_again();
     check_picture("SSB_receive", "back from the channel");
 }
@@ -864,7 +642,9 @@ void test_large_meter() {
     test_moving_meters();
     take_sent();
     tap(ui::top_layout::half::kRightX + 40, 50);
-    check(take_sent() == "FL2;FL;SH;SL;", "the filter answers in its other place");
+    check_picture("Large_Filter_by_touch", "the filter opens its strip from the other place");
+    run_with_messages(500);
+    tap(kClose.x, kClose.y);
     ssb_again();
     s_settings_opened = 0;
     tap(ui::top_layout::half::kGearX + 10, 20);
@@ -936,73 +716,11 @@ void test_large_meter() {
     ssb_again();
     check_picture("SSB_receive", "three meters again");
 }
+
 }  // namespace
 
-// ---- What the firmware has in place of these
-
-esp_err_t uart_write_message(const char *message) {
-    if (std::string_view(message) == "UIDE;") {
-        s_message = s_message || s_arci_answers;
-        return ESP_OK;
-    }
-    if (!s_can_send) return ESP_FAIL;
-    if (std::string_view(message).find("AC111;") != std::string_view::npos) s_tunes_sent++;
-    s_sent += message;
-    return ESP_OK;
-}
-void cat_request_transverter_display_refresh(void) {}
-void cat_polling_ask_everything(void) { s_asks++; }
-void cat_polling_stop_asking(void) {}
-bool cat_polling_is_asking(void) { return false; }
-bool cat_check_and_reset_activity_flag(void) { return std::exchange(s_message, false); }
-CatPowerReport cat_take_power_report() { return std::exchange(s_power, CatPowerReport::None); }
-radio::ConsoleMessage cat_take_console_message() { return std::exchange(s_console, {}); }
-const radio::MacroStore &macro_library_store(void) { return s_macros; }
-lv_subject_t *macro_library_changed_subject(void) { return &s_macros_changed; }
-user_settings_t &settings_in_use(void) { return s_settings; }
-bool websocket_client_is_connected(void) { return s_switch_connected; }
-const char *antenna_get_name(uint8_t id) {
-    s_bottom_fills++;
-    return id == 1 ? "Triband" : id == 2 ? "Inverted V" : "Fan Dipole";
-}
-void ui_show_settings(void) { s_settings_opened++; }
-void lcd_set_backlight_level(uint8_t level) {
-    s_backlight = level;
-    if (level > 0) s_last_backlight = level;
-}
-void lcd_set_backlight_enabled(bool enabled) { s_backlight = enabled ? s_last_backlight : 0; }
-uint8_t lcd_get_backlight_level(void) { return s_backlight; }
-esp_err_t uart_write_raw(const char *, size_t) { return ESP_OK; }
-
 int main() {
-    lv_display_t *display = start_display();
-    check(radio_subjects_init() == ESP_OK, "the subjects");
-    lv_subject_init_int(&s_macros_changed, 0);
-    set(radio_solid_filter_graph_subject, 1);
-    s_settings.antenna_switch_enabled = true;
-    constexpr const char *kNames[] = {"20M FT8", "10M FT8", "30M CW", "CQ CALL", "TNX 73"};
-    for (uint8_t i = 0; i < std::size(kNames); i++) {
-        radio::Macro macro = {.id = static_cast<uint8_t>(i + 1)};
-        std::snprintf(macro.name, sizeof macro.name, "%s", kNames[i]);
-        s_macros.set(macro);
-        s_macros.set_place(i + 1, macro.id);
-    }
-    check(radio_model().start() == ESP_OK, "the model");
-    s_screen = main_view_create();
-    lv_screen_load(s_screen);
-    screensaver_set_timeout(SCREENSAVER_DISABLED);
-    check(screensaver_init() == ESP_OK, "the screensaver");
-    lv_display_add_event_cb(
-        display,
-        [](lv_event_t *event) {
-            if (s_drawing) return;
-            const auto &area = *static_cast<const lv_area_t *>(lv_event_get_param(event));
-            if (!in_clock(area.x1, area.y1) || !in_clock(area.x2, area.y2)) s_redrawn++;
-        },
-        LV_EVENT_INVALIDATE_AREA, nullptr);
-    lv_display_add_event_cb(display, [](lv_event_t *) { s_drawing = true; }, LV_EVENT_RENDER_START, nullptr);
-    lv_display_add_event_cb(display, [](lv_event_t *) { s_drawing = false; }, LV_EVENT_RENDER_READY, nullptr);
-
+    start();
     test_nothing_known();
     test_receive();
     test_equal_data();
@@ -1027,8 +745,5 @@ int main() {
     test_radio_off();
     test_large_meter();
 
-    check(s_tunes_sent == s_tunes_wanted, "TUNE was sent " + std::to_string(s_tunes_sent) + " times, not " + std::to_string(s_tunes_wanted));
-
-    if (s_failures == 0) std::printf("ok\n");
-    return s_failures == 0 ? 0 : 1;
+    return result();
 }

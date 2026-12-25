@@ -62,31 +62,6 @@ void test_on_and_off_with_a_question_at_the_end() {
     expect_steps(receiving(), Touch::Antenna, &RadioValues::antenna, {"AN199;AN;", "AN099;AN;"});
 }
 
-void test_noise_reduction_and_blanker_step_through_their_kinds() {
-    expect_steps(receiving(), Touch::NoiseReduction, &RadioValues::noise_reduction,
-                 {"NR1;NR;", "NR2;NR;", "NR0;NR;"});
-    expect_steps(receiving(), Touch::NoiseBlanker, &RadioValues::noise_blanker,
-                 {"NB1;NB;", "NB2;NB;", "NB3;NB;", "NB0;NB;"});
-}
-
-void test_notch_has_no_auto_in_cw() {
-    expect_steps(receiving(), Touch::Notch, &RadioValues::notch, {"NT10;NT;", "NT20;NT;", "NT21;NT;", "NT00;NT;"});
-    for (const int mode : {kCw, kCwR}) {
-        expect_steps(receiving(mode), Touch::Notch, &RadioValues::notch, {"NT20;NT;", "NT21;NT;", "NT00;NT;"});
-    }
-}
-
-void test_notch_does_not_work_in_am_and_fm() {
-    expect_no_commands(Kind::Nothing, receiving(kAm), Touch::Notch);
-    expect_no_commands(Kind::Nothing, receiving(kFm), Touch::Notch);
-}
-
-void test_filter_asks_for_the_edges_of_its_kind_of_mode() {
-    expect_steps(receiving(), Touch::Filter, &RadioValues::filter, {"FL2;FL;SH;SL;", "FL1;FL;SH;SL;"});
-    expect_steps(receiving(kCw), Touch::Filter, &RadioValues::filter, {"FL2;FL;FW;", "FL1;FL;FW;"});
-    expect_steps(receiving(kFskR), Touch::Filter, &RadioValues::filter, {"FL2;FL;FW;", "FL1;FL;FW;"});
-}
-
 void test_data_ends_the_processor() {
     for (const int mode : {kLsb, kUsb, kFm, kAm}) {
         TouchState state = receiving(mode);
@@ -142,17 +117,18 @@ void test_split_does_nothing_on_a_memory_channel() {
     expect_no_commands(Kind::Nothing, state, Touch::Split);
 }
 
-void test_choices_that_do_not_exist_yet_send_nothing() {
-    for (const Touch key : {Touch::Xvtr, Touch::Mode, Touch::Band, Touch::Agc, Touch::Frequency}) {
-        expect_no_commands(Kind::Nothing, receiving(), key);
-    }
-}
+void test_a_choice_that_does_not_exist_yet_sends_nothing() { expect_no_commands(Kind::Nothing, receiving(), Touch::Xvtr); }
 
-void test_tuner_key_opens_its_choice() {
-    expect_no_commands(Kind::Open, receiving(), Touch::Tuner);
+void test_keys_that_open_a_choice() {
+    constexpr Touch kOpen[] = {Touch::Tuner, Touch::Notch, Touch::NoiseReduction, Touch::NoiseBlanker, Touch::Mode,
+                               Touch::Band,  Touch::Agc,   Touch::Filter,         Touch::Frequency};
+    for (const Touch key : kOpen) {
+        for (int mode = 0; mode <= 9; mode++) expect_no_commands(Kind::Open, receiving(mode), key);
+        TouchState state = receiving();
+        state.values = {};
+        expect_no_commands(Kind::Open, state, key);
+    }
     TouchState state = receiving();
-    state.values.tuner = -1;
-    expect_no_commands(Kind::Open, state, Touch::Tuner);
     state.transmitting = true;
     state.tuning = true;  // To stop it
     expect_no_commands(Kind::Open, state, Touch::Tuner);
@@ -205,8 +181,8 @@ void test_tuner_is_in_when_it_is_in_the_transmit_path() {
 void test_a_choice_closes_when_its_reason_is_gone() {
     for (const Touch key : kAll) TEST_ASSERT_TRUE(choice_stays_open(key, receiving()));
     TouchState state = receiving();
-    state.locked = true;  // The choice says why it does nothing
-    TEST_ASSERT_TRUE(choice_stays_open(Touch::Tuner, state));
+    state.locked = true;
+    for (const Touch key : kAll) TEST_ASSERT_FALSE(choice_stays_open(key, state));
     state = receiving();
     state.transmitting = true;
     TEST_ASSERT_TRUE(choice_stays_open(Touch::Tuner, state));
@@ -231,15 +207,11 @@ void test_a_value_that_is_not_known_is_only_asked_for() {
     expect_question(Touch::Vox, "VX;");
     expect_question(Touch::Preamp, "PA;");
     expect_question(Touch::Attenuator, "RA;");
-    expect_question(Touch::Notch, "NT;");
-    expect_question(Touch::NoiseReduction, "NR;");
-    expect_question(Touch::NoiseBlanker, "NB;");
     expect_question(Touch::Data, "DA;PR;");
     expect_question(Touch::Split, "FR;FT;");
     expect_question(Touch::Rit, "RT;");
     expect_question(Touch::Xit, "XT;");
     expect_question(Touch::Antenna, "AN;");
-    expect_question(Touch::Filter, "FL;SH;SL;");
     state.values.data = 0;
     expect_question(Touch::Processor, "PR;");
     state.values.attenuator = 7;
@@ -247,7 +219,7 @@ void test_a_value_that_is_not_known_is_only_asked_for() {
 }
 
 void test_keys_that_need_the_mode_wait_for_it() {
-    for (const Touch key : {Touch::Processor, Touch::Data, Touch::Notch}) {
+    for (const Touch key : {Touch::Processor, Touch::Data}) {
         expect_no_commands(Kind::Nothing, receiving(0), key);
     }
 }
@@ -320,18 +292,14 @@ void tearDown() {}
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_on_and_off_with_a_question_at_the_end);
-    RUN_TEST(test_noise_reduction_and_blanker_step_through_their_kinds);
-    RUN_TEST(test_notch_has_no_auto_in_cw);
-    RUN_TEST(test_notch_does_not_work_in_am_and_fm);
-    RUN_TEST(test_filter_asks_for_the_edges_of_its_kind_of_mode);
     RUN_TEST(test_data_ends_the_processor);
     RUN_TEST(test_data_does_not_work_in_cw_and_fsk);
     RUN_TEST(test_processor_does_not_work_in_fsk_and_data);
     RUN_TEST(test_processor_key_opens_and_closes_the_carrier_in_cw);
     RUN_TEST(test_split_uses_the_other_vfo_to_transmit);
     RUN_TEST(test_split_does_nothing_on_a_memory_channel);
-    RUN_TEST(test_choices_that_do_not_exist_yet_send_nothing);
-    RUN_TEST(test_tuner_key_opens_its_choice);
+    RUN_TEST(test_a_choice_that_does_not_exist_yet_sends_nothing);
+    RUN_TEST(test_keys_that_open_a_choice);
     RUN_TEST(test_tuner_goes_in_and_out);
     RUN_TEST(test_tune_puts_the_tuner_in_and_shows_no_tuning_yet);
     RUN_TEST(test_tune_stops_while_tuning);

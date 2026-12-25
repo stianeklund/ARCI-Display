@@ -40,7 +40,7 @@ Defaults: three meters, F-key names on press, antenna show only, large filter by
 
 ### Where the firmware must differ from the mockup
 - **Top panel:** 168 high instead of 140, and the frequencies are 14 lower. Each meter has 30 segments, one for each dot the radio reports, and its bars, names and figures are larger. So are the clock and the gear. The filter picture keeps its shape. You chose this from several versions. Section 3.4 has the measurements.
-- **One large meter at the top:** the same panel height, segments, text sizes and colours. The S and PWR bar is 38 high instead of 18 and fills the left half, with its name on the line of the scale figures. ALC, COMP and SWR are as high. While the notch or a filter edge is turned, the small filter stays as it is and the value replaces AF and RF. The mockup stretches the filter over the whole half.
+- **One large meter at the top:** the same panel height, segments, text sizes and colours. The S and PWR bar is 38 high instead of 18 and fills the left half, with its name on the line of the scale figures. ALC, COMP and SWR are as high. While the notch or a filter edge is turned, the small filter stays as it is and the value replaces AF and RF. The mockup stretches the filter over the whole half, and opens the large ruler for a knob here too. The firmware does not: on air there is no filter picture to go with it.
 - **Notch in a narrow filter:** the drawn notch takes at most a third of the filter. In the mockup it hides a CW filter of 100 Hz completely.
 - **SSB in width/shift mode** (radio menus 28 and 29): the filter strip needs handles for width and shift instead of low and high cut.
 - **Antennas:** the mockup invents which antenna covers which band, and picks one by itself. The firmware uses only the "available" flag from your antenna server.
@@ -154,7 +154,10 @@ Plain C++ without LVGL, tested on the PC. Most of this sits inside `ui_Screen1.c
 | `adjust_state` | The value being turned, who owns it, when it closes | 2 |
 | `touch_policy` | Touch to CAT command, or refused: LOCKED, ON AIR, no link | 3, 4 |
 | `frequency_entry` | Typed text to a frequency: MHz, kHz or Hz, 30 kHz to 60 MHz | 4 |
-| `filter_scale` | Ruler, step tables, drag to value, for cut, width, shift and notch | 5 |
+| `filter_scale` | Ruler, step tables, drag to value, for cut, width, shift and notch. The only reader of the filter: small and large picture and the texts all use it | 5 |
+| `choices`, `band_choice`, `pick` | What each strip offers, what an option sends, and when the strip closes | 4 |
+| `filter_editor` | The filter under a finger: ten messages a second at most, always the last value, then one question | 5 |
+| `turned_filter` | Which cut, width or shift a knob is turning, seen from the values alone | 5 |
 
 **Who owns the data:** these units belong to the LVGL task. The parser task only posts to the existing queue. Closing a value view and the end of a transmission must not be lost when that queue is full. Today PEP values, the macro list and the transmit flag are shared between the two tasks without a lock.
 
@@ -175,6 +178,9 @@ There is one main screen, and strips are hidden containers on it. Settings is a 
 ### 4.4 Touch
 - Keys act on press, as in the mockup. Anything that can transmit (TUNE, and macros that transmit) acts on release, and sliding off cancels it.
 - A new strip ignores touch for 400 ms.
+- NOTCH and AGC look dim when the mode does not have them, as in FM, and a tap says why.
+- A strip that closes also ends the level in ARCI, but only when it is the level of that strip. Another one, such as PWR, stays open on the console.
+- A touch that ends in another way than by lifting (dark display, LOCK, a transmission, link lost) ends the pull. What was not sent yet is not sent later.
 - Refused keys look dim but still answer, and the message line says why. They are never set to LVGL's disabled state, because that makes them silent.
 - Dragging or holding − or + sends at most about 10 values per second. The newest value wins and the last one is always sent. The drawing task never waits for the send queue; today that wait can be 100 ms.
 
@@ -187,8 +193,9 @@ Sunton cost, from logs of your board: 0.35-0.63 µs per pixel. A full screen tak
 | Three meters, all segments | 17,700 | 6-11 ms |
 | One frequency digit | 5,000 | 2-3 ms |
 | Whole main frequency | 47,000 | 16-30 ms |
-| Whole graph band of the large filter | about 54,000 | 19-34 ms, too slow for a drag |
-| A strip opening | 90,000 | 31-56 ms, once |
+| Whole graph band of the large filter | 45,000-54,000 | 16-34 ms, too slow for a drag. Only when the filter no longer fits on its ruler |
+| One step of the large filter | 4,400-14,000 | 2-9 ms |
+| A strip or the large filter opening or closing | 90,000-100,000 | 31-56 ms, once |
 
 1. Continuous updates stay under 20,000 pixels per 33 ms on the Sunton and under 55,000 on the 1280 board.
 2. Under 10 changed areas for each part that changes. LVGL redraws the whole screen when it runs out of places for them. A new band and mode gives 44, so `CMakeLists.txt` raises the limit from 32 to 64. That costs about 0.5 KB.
@@ -209,6 +216,20 @@ Sunton cost, from logs of your board: 0.35-0.63 µs per pixel. A full screen tak
 | All meters full swing at once | 17,688 / 41,283 | 38,532 / 91,827 |
 | Receive to transmit, first picture, once | 29,287 / 71,190 | 76,821 / 181,706 |
 | Value being turned, one step | 2,492 / 5,559 | 2,992 / 6,642 |
+
+**The filter on the real main screen, most in one picture (800 / 1280), while all meters swing from end to end, on receive and on transmit:**
+
+| Update | Three meters | One large meter |
+|---|---|---|
+| Finger on the low cut | 12,671 / 29,445 | 15,913 / 37,509 |
+| Finger on the high cut | 15,478 / 35,907 | 18,795 / 43,971 |
+| Finger on the notch | 10,157 / 23,168 | 13,188 / 31,599 |
+| Knob for the low cut, each step | 18,248 / 42,730 | 11,993 / 28,549 (text) |
+| First step of a knob, once | 95,629 / 232,467 | 27,076 / 58,103 |
+| End of it, once | 96,335 / 234,249 | 29,780 / 65,469 |
+| Any strip opens or closes, once | 99,740 / 239,430 | |
+
+The large filter leaves less room for the meters. While it is turned or pulled, all bars together move at most 12 dots in one tick instead of 40. Without that, the high cut with one large meter took 24,723 pixels on the Sunton. A bar that swings from end to end then takes three ticks, 0.1 s.
 
 With one large meter, all meters at full swing in the same picture is more than rule 1 allows. Speech after a pause, or into a poor match, would do that. So all bars together move at most 40 dots in one tick of 33 ms (`meter_ballistics`). A bar that would pass that waits, and goes first in the next tick. When all four swing fully, the last one waits three ticks. The red SWR name does not wait. With every meter at full scale, speech and Morse code then stay under 17,000 / 42,000. The start of a transmission changes the whole panel once.
 
@@ -277,7 +298,7 @@ Every command is checked against `spec/ts590sg_cat_commands_v3.json` when it is 
 | Mode, DATA, AGC, band, filter A/B, RIT, XIT, split, VOX, typed frequency | New set commands | 3, 4 |
 | NR and NB levels | Parse `RL` and `NL`. `RL` gives an error with NR off, and means level in NR1 but speed in NR2. | 4 |
 | Notch and filter edges | Ask `BP;` at start. Send `NT`, `BP`, `SH`, `SL`, `FW`, `IS`. | 5 |
-| Large filter by knob | In CW, SHIFT announces itself with `UIIS`. For the others the strip opens when a value changes while mode, DATA, filter and band have been unchanged for about 1 s. | 5 |
+| Large filter by knob | In CW, SHIFT announces itself with `UIIS`. For the others the ruler opens when one value changes while mode, DATA, filter, band, VFO and channel have been unchanged for 1 s, and closes 2 s after the last step. Two values at once are not a knob. With one large meter, or another strip open, it is a text at the top right. | 5 |
 | F-key strip | Send `MXE1;` to `MXE6;` | 7 |
 
 **After each set command:** ARCI does not echo the display's own commands. The screen updates at once and then reads the value back. ARCI can answer from its cache, so this only puts VX, PR, RT and XT right. A refused PRE, ATT or similar stays lit until ARCI tells otherwise.
@@ -386,7 +407,7 @@ Done with today's screens, results in section 5:
 - [x] Top panel, frequency field, bottom row, F-key names and message line, in every state: receive, transmit, split, memory, CW, FM, tuning, high SWR, link lost, radio off.
 - [x] The value being turned appears at the top right, replacing the popup.
 - [x] Lock, on-air and no-link refusals, then the strip frame, then the AT strip with OUT, IN and TUNE. Unlike the mockup, TUNE is refused on air, except to stop the tuner. An open strip closes when the display goes dark, so a touch to wake it cannot transmit.
-- [x] Every touch that exists today: PRE, ATT, PROC/CARR, NR, NB, DATA, split on and off. Until their strips exist, a tap on ANT switches ANT 1/2 and a tap on FILTER switches A/B.
+- [x] Every touch that exists today: PRE, ATT, PROC/CARR, NR, NB, DATA, split on and off. Until the antenna strip exists, a tap on ANT switches ANT 1/2.
 - [x] Give the old Settings screen, the clock, `ui.cpp` and the parser new links. They all use the old main screen today.
 - [x] Delete `ui_Screen1.cpp`, `ui_events.cpp` and `ui_power_popup.cpp`.
 - [ ] Delete the old passband widget, `ui_passband_scope`. Nothing uses it, but it has changes that are not committed.
@@ -398,17 +419,26 @@ Done with today's screens, results in section 5:
 **Order changed on 25 December:** Settings (stage 6) and the choice "Meters at the top: One large / Three" come next, before stages 4 and 5. Reason: you want to judge both before deciding on the smallest text, which looked a little too small on the Sunton at first sight.
 
 ### Stage 4: The other strips
-- [ ] Mode, AGC, NR, NB, band and typed frequency.
+- [x] Mode, AGC, NR, NB, band and typed frequency. The large frequency opens the bands, TYPE there opens the keys. Mode, band and typed frequency are refused on air, and close when a transmission starts.
+- [ ] Used on the real radio by you.
 - [ ] RIT, XIT, VOX, XVTR.
 
 **Done when:** every touch area sends the command in the spec, tested on the PC and then on the radio with you.
 
 ### Stage 5: Large filter and notch
-- [ ] Filter strip for cut, width and shift, by tap and by knob.
-- [ ] Notch strip as in section 2.
+- [x] Filter strip for cut, width and shift, by tap and by knob.
+- [x] Notch strip as in section 2.
 - [ ] Calibrate notch position to Hz on the radio. The present 300-3000 Hz scale is an estimate.
 
 **Done when:** dragging is within section 5 and the notch line matches what you hear.
+
+**Validation log, stages 4 and 5 (PC only, nothing flashed):**
+- Every option of every strip is tapped on the real `MainView`, and its text to the radio compared, in SSB, CW, FSK, on VFO B and from a memory channel (`model/main_view_strips.cpp`).
+- LOCK, dark, dimmer, transmission, radio off and link lost each close each strip, except that AGC, NR, NB, NOTCH, FILTER and TUNER stay open on air. The level that ARCI has open is given back. A choice that the new mode does not have closes too.
+- Fingers on both edges, width, shift and notch, and knobs, with three meters and with one large (`model/main_view_filter.cpp`). At 800 and 1280.
+- 50 rounds of all strips take no memory and leave no object or timer. Nothing is drawn and no timer runs while a strip is only open.
+- A review of the finished work found faults in what these tests did not do: a finger that is still down when the display goes dark or LOCK comes, MULTI after a finger on the notch, a level of the console behind a strip, a full send queue, and all meters moving during a pull. Each is now a test in `model/main_view_filter.cpp`, `model/main_view_knobs.cpp`, `model/main_view_strips.cpp` or `test/radio`. The rules of the strips and the filter were then broken one at a time in a copy: one of 40 goes unnoticed, the second check of LOCK behind − and +.
+- **Still for the radio:** ARCI's MULTI on the levels, the old edges after a change of filter (section 9), two edges that the radio reports one after the other, the feeling of a drag, and internal RAM on the Sunton.
 
 ### Stage 6: Settings
 - [x] Frame and menu; Meters, Display, Antennas, CW, Audio levels, CAT & transverter.
@@ -449,6 +479,13 @@ Nothing in ARCI is required for this plan. The first change below is done on its
 |---|---|---|
 | Bare `UINF;`, `UIRL;`, `UIRS;` and `UINL;` from the display start that adjustment, as `UICG;` already does for the CW carrier | Small | MULTI turns the notch, NR or NB level after you tap it on the screen. Without it, MULTI keeps stepping the radio's own channel control, and NR and NB levels can only be opened from the console. |
 | ARCI detects that the radio has stopped answering, and tells the display | Needs its own design | LINK LOST also covers the cable between ARCI and the radio |
+| After `FL`, ARCI forgets the stored `SH`, `SL`, `FW` and `IS` | Small | The edges of filter B after a tap on B. ARCI can answer with those of filter A for up to 30 s today, unless the radio reports the new ones itself. |
+| When the display sets `BP` while ARCI has the notch open, ARCI moves its own value too | Small | Nothing visible. ARCI keeps the old position today, and the next step of MULTI jumps back to it. The display goes around this: it closes and opens the notch in ARCI after the last value of a pull, `BPnnn;BP;UIMN0;UINF;`. With the change it can stop doing that. |
+| After `BU` and `FR`, ARCI forgets the stored `DA` | Small | The right DATA after a change of band or VFO. The mode has the same question. |
+
+The display cannot go around the rows about `FL`, `BU` and `FR`: it has no way to ask the radio itself. **Not known yet:** which of `MD`, `DA`, `SH`, `SL`, `FW` and `IS` the radio reports without a question after `FL`, `BU` and `FR`. Listen on the radio before ARCI is changed.
+
+**Visual Scan:** the radio does not change band while it scans, and the display does not know that it scans. A tap on a band then shows the new band until the radio tells the old one.
 
 ## 10. Risks
 | Risk | Handling |

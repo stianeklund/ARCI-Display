@@ -3,6 +3,7 @@
 
 #include <span>
 
+#include "main_screen/large_filter_layout.h"
 #include "main_screen/main_screen.h"
 
 // "Large_" before the name of a state shows it with one large meter at the top. Only the top panel differs
@@ -16,6 +17,7 @@ ui::BottomRowValues bottom_row_state(const char *state);
 ui::KeyNamesValues key_names_state(const char *state);
 ui::StripData strip_state(const char *state);
 bool strip_open(const char *state);
+ui::LargeFilterData large_filter_state(const char *state);
 
 // Every state of the main screen that has a picture in reference/
 extern const std::span<const char *const> kMainScreenStates;

@@ -37,8 +37,15 @@ constexpr ui::TurnedValue af_gain(const char *text, float value) {
     return {"AF GAIN", "AF", text, Track::Level, value, Judge::Swr, {{{"0", 0}, {"50", 128 / 255.0f}, {"100", 1}}}};
 }
 
+constexpr ui::TurnedValue one_to_ten(const char *label, const char *name, const char *text, int level) {
+    return {label, name, text, Track::Level, (level - 1) / 9.0f, Judge::Swr, {{{"1", 0}, {"5", 4 / 9.0f}, {"10", 1}}}};
+}
+
 constexpr Filter kNotch = {"2.6k", {.low_hz = 200, .high_hz = 2800, .notch_hz = 1150, .notch_marked = true}};
 
+constexpr Filter kUnmarkedNotch = {"2.6k", {.low_hz = 200, .high_hz = 2800, .notch_hz = 1150}};
+constexpr Filter kWideNotch = {"2.6k", {.low_hz = 200, .high_hz = 2800, .notch_hz = 2680, .notch_wide = true, .notch_marked = true}};
+constexpr Filter kCwNotch = {"500", {.low_hz = 450, .high_hz = 950, .full_scale_hz = 1800, .notch_hz = 810, .notch_marked = true}};
 constexpr Filter kEqualCuts = {"0", {.low_hz = 1000, .high_hz = 1000}};
 
 struct State {
@@ -69,6 +76,11 @@ constexpr State kStates[] = {
     {"FSK_receive", Radio::Receive, signal(0.7f), kFsk},
     {"Refused_on_air", Radio::Transmit, kVoice},
     {"Choose_tuner_refused_on_air", Radio::Transmit, kVoice},
+    {"Choose_AGC_on_transmit", Radio::Transmit, kVoice},
+    {"Choose_band_refused_on_air", Radio::Transmit, kVoice},
+    {"Choose_mode_in_CW", Radio::Receive, signal(0.5f), kCw},
+    {"Choose_NR_off", Radio::Receive, signal(0.5f), kCw},
+    {"Choose_mode_with_DATA_on", Radio::Receive, signal(0.45f), kData},
     {"Choose_tuner_turn_AF_gain", Radio::Receive, signal(0.7f), kSsb, false, false, af_gain("45", 115 / 255.0f)},
     {"Choose_tuner_split_pile_up", Radio::Receive, signal(0.82f)},
     {"Choose_tuner_split_transmit", Radio::Transmit, kVoice},
@@ -80,20 +92,31 @@ constexpr State kStates[] = {
     {"Memory_channel", Radio::Receive, signal(0.7f), kFm},
     {"Lowest_frequency", Radio::Receive, signal(0.3f)},
     {"Turn_notch", Radio::Receive, signal(0.7f), kNotch, false, true},
+    {"Set_notch_by_touch", Radio::Receive, signal(0.7f), kNotch, false, true},
+    {"Set_wide_notch_near_an_edge", Radio::Receive, signal(0.7f), kWideNotch, false, true},
+    {"Set_notch_in_CW", Radio::Receive, signal(0.5f), kCwNotch, false, true},
+    {"Filter_by_touch_with_notch", Radio::Receive, signal(0.7f), kUnmarkedNotch, false, true},
+    {"Filter_by_touch", Radio::Receive, signal(0.7f), kSsb, false, true},
+    {"Filter_by_touch_in_CW", Radio::Receive, signal(0.5f), kCw, false, true},
+    {"Choose_notch", Radio::Receive, signal(0.7f), kSsb, false, true},
+    {"Turn_low_cut", Radio::Receive, signal(0.7f), kSsb, false, true},
+    {"Turn_CW_width", Radio::Receive, signal(0.5f), kCw, false, true},
+    {"Turn_high_cut_on_transmit", Radio::Transmit, kVoice, kSsb, false, true},
     {"Outline_filter_with_notch", Radio::Receive, signal(0.7f), kOutline},
     {"Turn_AF_gain", Radio::Receive, signal(0.7f), kSsb, false, false, af_gain("45", 115 / 255.0f)},
     {"Turn_CW_speed", Radio::Receive, signal(0.5f), kCw, false, false, kCwSpeed},
     {"Turn_RF_power", Radio::Receive, signal(0.7f), kSsb, false, false, kPower},
     {"Turn_RF_power_at_high_SWR", Radio::Transmit, kBadSwr, kSsb, false, false, kPower},
     {"Turn_RIT", Radio::Receive, signal(0.5f), kCw, false, false, kOffset},
-    {"Turn_NR_level", Radio::Receive, signal(0.7f), kSsb, false, false, {"NR1 LEVEL", "NR1", "5", Track::Level, 4 / 9.0f, Judge::Swr,
-                                                                  {{{"1", 0}, {"5", 4 / 9.0f}, {"10", 1}}}}},
+    {"Turn_NR_level", Radio::Receive, signal(0.7f), kSsb, false, false, one_to_ten("NR1 LEVEL", "NR1", "5", 5)},
+    {"Choose_NR", Radio::Receive, signal(0.7f), kSsb, false, false, one_to_ten("NR1 LEVEL", "NR1", "5", 5)},
+    {"Choose_NB", Radio::Receive, signal(0.7f), kSsb, false, false, one_to_ten("NB LEVEL", "NB", "4", 4)},
     {"PROC_level_on_transmit", Radio::Transmit, kVoice, kSsb, true, false, kProcInput},
     // Only with one large meter
     {"Split_CW", Radio::Receive, signal(0.82f), kCw},
     {"Muted", Radio::Receive, signal(0.7f), kSsb, false, false, {}, true},
     {"Set_notch", Radio::Receive, signal(0.7f), kNotch, false, false, {"NOTCH", "NOTCH", "1150 Hz", Track::None}},
-    {"Turn_low_cut", Radio::Receive, signal(0.7f), kSsb, false, false, {"LOW CUT", "LO CUT", "200 Hz", Track::None}},
+    {"Large_Turn_low_cut", Radio::Receive, signal(0.7f), kSsb, false, false, {"LOW CUT", "LO CUT", "200 Hz", Track::None}},
     {"Turn_NR2_speed", Radio::Receive, signal(0.7f), kSsb, false, false,
      {"NR2", "NR2", "10 ms", Track::Level, 4 / 9.0f, Judge::Swr, {{{"2", 0}, {"20", 1}}}}},
     {"AF_gain_muted", Radio::Receive, signal(0.7f), kSsb, false, false, af_gain("MUTED", 0)},
@@ -105,15 +128,21 @@ constexpr State kStates[] = {
     {"Turn_RIT_on_transmit", Radio::Transmit, kCarrier, kCw, false, false, kOffset},
     {"Turn_CW_speed_on_transmit", Radio::Transmit, kCarrier, kCw, false, false, kCwSpeed},
 };
+
+const State *find_state(const char *name) {
+    for (const State &state : kStates) {
+        if (std::strcmp(state.name, name) == 0) return &state;
+    }
+    return nullptr;
+}
 }  // namespace
 
 ui::TopPanelData top_panel_state(const char *name) {
     const bool large = with_large_meter(name);
+    const State *state = find_state(name);  // A few look different beside one large meter
     name = without_large_meter(name);
-    const State *state = kStates;
-    for (const State &s : kStates) {
-        if (std::strcmp(s.name, name) == 0) state = &s;
-    }
+    if (state == nullptr) state = find_state(name);
+    if (state == nullptr) state = kStates;
     const bool known = std::strcmp(name, "Nothing_known") != 0;
     return {.radio = state->radio,
             .meters_at_top = large ? ui::MetersAtTop::OneLarge : ui::MetersAtTop::Three,

@@ -6,6 +6,7 @@
 #include <span>
 
 #include "adjust_state.h"
+#include "filter_scale.h"
 
 namespace radio {
 
@@ -31,6 +32,7 @@ struct TurnedText {
 };
 
 TurnedText turned_text(const Adjustment &adjustment);
+TurnedText turned_text(const FilterReadings &readings, FilterControl control);  // Only for one that the filter has now
 
 // The scale of the radio's gains, 0 to 255, as 0 to 100
 int gain_percent(int gain);

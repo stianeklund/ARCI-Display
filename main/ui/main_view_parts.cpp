@@ -5,9 +5,8 @@
 #include <optional>
 
 #include "antenna_control.h"
-#include "components/passband_from_radio.h"
 #include "macro_library.h"
-#include "radio/filter_picture.h"
+#include "radio/choices.h"
 #include "radio/radio_subjects.h"
 #include "radio/radio_text.h"
 #include "radio/turned_text.h"
@@ -39,57 +38,18 @@ const T &data_of(lv_subject_t &subject) {
 
 // ---- Top panel
 
-PassbandNotch manual_notch() {
-    switch (value_of(radio_notch_subject)) {
-        case NOTCH_MANUAL_NORMAL: return PassbandNotch::Normal;
-        case NOTCH_MANUAL_WIDE: return PassbandNotch::Wide;
-        default: return PassbandNotch::Off;
-    }
-}
+int width_of(const radio::FilterView &view) { return view.known() ? view.width_hz : -1; }
 
-std::optional<PassbandState> passband() {
-    return passband_from_radio({
-        .cat_mode = cat_mode(),
-        .data_mode = is_on(radio_data_mode_subject),
-        .ssb_width_shift = value_of(radio_ssb_filter_mode_subject) == 1,
-        .ssb_data_width_shift = value_of(radio_ssb_data_filter_mode_subject) == 1,
-        .sh_index = value_of(radio_sh_filter_subject),
-        .sl_index = value_of(radio_sl_filter_subject),
-        .fw_hz = value_of(radio_cw_bandwidth_subject),
-        .cw_pitch_hz = value_of(radio_cw_pitch_hz_subject),
-        .cw_shift_hz = value_of(radio_cw_shift_hz_subject),
-        .notch = manual_notch(),
-        .notch_position = value_of(radio_notch_freq_subject),
-    });
-}
-
-struct Filter {
-    int width_hz = -1;  // -1: not known
-    ui::FilterGraph::Values graph;
-};
-
-Filter filter() {
-    Filter result;
-    const auto &turned = radio_model().turned_value();
-    result.graph.notch_marked = turned && turned->control == radio::Control::Notch;
-    result.graph.solid = is_on(radio_solid_filter_graph_subject);
-
-    const std::optional<PassbandState> state = passband();
-    if (!state) return result;
-    int low = state->low_cut_hz, high = state->high_cut_hz;
-    result.width_hz = high - low;
-    if (state->mode == PassbandMode::Cw) {
-        result.width_hz = state->cw_width_hz;
-        low = state->cw_center_hz - state->cw_width_hz / 2;
-        high = low + state->cw_width_hz;
-    }
-    const radio::FilterPicture picture = radio::filter_picture(cat_mode(), low, high);
-    result.graph.low_hz = picture.low_hz;
-    result.graph.high_hz = picture.high_hz;
-    result.graph.full_scale_hz = picture.full_scale_hz;
-    if (state->notch != PassbandNotch::Off) result.graph.notch_hz = state->notch_hz;
-    result.graph.notch_wide = state->notch == PassbandNotch::Wide;
-    return result;
+ui::FilterGraph::Values small_filter(const MainViewFilter &filter, const radio::FilterView &view) {
+    ui::FilterGraph::Values graph = {.solid = is_on(radio_solid_filter_graph_subject)};
+    graph.notch_marked = filter.active() == radio::FilterControl::Notch;
+    if (!view.known()) return graph;
+    graph.low_hz = view.low_hz;
+    graph.high_hz = view.high_hz;
+    graph.full_scale_hz = radio::small_picture_end_hz(view.kind);
+    graph.notch_hz = manual_notch_hz(filter.readings());
+    graph.notch_wide = filter.readings().notch == NOTCH_MANUAL_WIDE;
+    return graph;
 }
 
 ui::MeterBlock::Values meters() {
@@ -134,17 +94,32 @@ ui::TurnedValue::Judge judge_of(radio::TurnedText::Judge judge) {
     return ui::TurnedValue::Judge::Swr;
 }
 
-ui::TurnedValue turned_value(const radio::TurnedText &text, const radio::Adjustment &adjustment) {
-    ui::TurnedValue turned = {.label = text.label,
-                              .short_label = text.short_label,
-                              .text = text.text.data(),
-                              .track = track_of(text.track),
-                              .fraction = adjustment.fraction(),
-                              .judge = judge_of(text.judge)};
-    for (size_t i = 0; i < text.ticks.size() && i < turned.ticks.size(); i++) {
-        turned.ticks[i] = {text.ticks[i].text, adjustment.fraction_of(text.ticks[i].value)};
+// The value for the hand, with its text. Without a value where another place on the screen shows it
+struct Turned {
+    std::optional<radio::TurnedText> text;
+    ui::TurnedValue value;
+
+    explicit Turned(const MainViewFilter &filter);
+};
+
+Turned::Turned(const MainViewFilter &filter) {
+    const auto &adjustment = radio_model().turned_value();
+    if (const auto control = filter.active()) {  // Newer than the one of the console, or the same
+        if (!filter.large()) text = radio::turned_text(filter.readings(), *control);
+    } else if (adjustment) {
+        text = radio::turned_text(*adjustment);
     }
-    return turned;
+    if (!text) return;
+    value = {.label = text->label,
+             .short_label = text->short_label,
+             .text = text->text.data(),
+             .track = track_of(text->track),
+             .judge = judge_of(text->judge)};
+    if (text->track == radio::TurnedText::Track::None) return;
+    value.fraction = adjustment->fraction();
+    for (size_t i = 0; i < text->ticks.size() && i < value.ticks.size(); i++) {
+        value.ticks[i] = {text->ticks[i].text, adjustment->fraction_of(text->ticks[i].value)};
+    }
 }
 
 // ---- Frequencies
@@ -242,33 +217,27 @@ ui::RadioState radio_state() {
     return radio_model().transmit().transmitting() ? RadioState::Transmit : RadioState::Receive;
 }
 
-void show_top(ui::MainScreen &screen, bool strip_open) {
+void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_open) {
     const auto clock = radio::clock_text(std::time(nullptr));
-    const Filter now = filter();
-    const auto width = radio::filter_width_text(now.width_hz);
-
-    radio::TurnedText turned_text;
-    ui::TurnedValue turned;
-    const auto &adjustment = radio_model().turned_value();
-    if (adjustment) {
-        turned_text = radio::turned_text(*adjustment);
-        turned = turned_value(turned_text, *adjustment);
-    }
+    const radio::FilterView view = filter_view(filter.readings());
+    const auto width = radio::filter_width_text(width_of(view));
+    const Turned turned(filter);
 
     screen.show_top({
         .radio = radio_state(),
-        .meters_at_top = static_cast<ui::MetersAtTop>(lv_subject_get_int(&radio_meters_at_top_subject)),
+        .meters_at_top = static_cast<ui::MetersAtTop>(value_of(radio_meters_at_top_subject)),
         .processor = processor_works() && is_on(radio_proc_subject),
         .meters = meters(),
         .clock = clock.data(),
-        .filter = {.name = filter_name(), .width_text = width.data(), .graph = now.graph},
+        .filter = {.name = filter_name(), .width_text = width.data(), .graph = small_filter(filter, view)},
         .gains = gains(),
-        .turned = adjustment ? &turned : nullptr,
+        .turned = turned.text ? &turned.value : nullptr,
+        .large_filter_open = filter.large(),
         .strip_open = strip_open,
     });
 }
 
-void show_field(ui::MainScreen &screen, std::optional<bool> split, bool strip_open) {
+void show_field(ui::MainScreen &screen, std::optional<bool> split, const char *typed, bool strip_open) {
     const radio::VfoView::Shown &shown = radio_model().vfo();
     screen.show_field({
         .radio = radio_state(),
@@ -283,6 +252,7 @@ void show_field(ui::MainScreen &screen, std::optional<bool> split, bool strip_op
         .step_digit = is_on(radio_fine_step_subject) ? 0 : 1,
         .memory_channel = shown.memory_channel,
         .memory_name = shown.memory_name_known ? shown.memory_name.data() : "",
+        .typed = typed,
     });
 }
 
@@ -300,7 +270,7 @@ void show_functions(ui::MainScreen &screen, bool strip_open) {
     }
     values[FunctionKey::Preamp] = {receive_lamp(radio_preamp_subject)};
     values[FunctionKey::Attenuator] = {receive_lamp(radio_att_subject)};
-    if (mode_known && !radio::notch_available(mode)) {
+    if (radio::why_not_offered(radio::Touch::Notch, mode)) {
         values[FunctionKey::Notch] = {LampState::Blocked};
     } else {
         values[FunctionKey::Notch] = {receive_lamp(radio_notch_subject),
@@ -325,6 +295,7 @@ void show_bottom(ui::MainScreen &screen, std::optional<bool> split) {
         .agc = agc < 0 ? kUnknown : radio::agc_name(agc),
         .antenna = antenna.data(),
         .data_available = data_available,
+        .agc_available = !radio::why_not_offered(radio::Touch::Agc, mode),
         .data = mode > 0 && !data_available ? false : on_if_known(radio_data_mode_subject),
         .split = split,
         .rit = on_if_known(radio_rit_status_subject),
@@ -341,24 +312,6 @@ void show_key_names(ui::MainScreen &screen) {
         values.names[i] = macro != nullptr ? macro->name : nullptr;
     }
     screen.show_key_names(values);
-}
-
-void show_strip(ui::MainScreen &screen, std::optional<radio::Touch> choice) {
-    if (!choice) {
-        screen.show_strip({});
-        return;
-    }
-    const int tuner = value_of(radio_at_status_subject);
-    const bool in = radio::tuner_in(tuner);
-    screen.show_strip({.name = "TUNER",
-                       .options = {{{.label = "OUT", .chosen = tuner >= 0 && !in},
-                                    {.label = "IN", .chosen = in},
-                                    {.label = "TUNE", .note = "transmits", .transmits = true}}}});
-}
-
-radio::Touch touch_of_option(int option) {
-    constexpr radio::Touch kTuner[] = {radio::Touch::TunerOut, radio::Touch::TunerIn, radio::Touch::Tune};
-    return kTuner[option];
 }
 
 AntennaSwitch antenna_switch() {

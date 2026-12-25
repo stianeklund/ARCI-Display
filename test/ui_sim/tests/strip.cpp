@@ -2,14 +2,12 @@
 // answers only to a finger that is put down on it and lifted from it.
 #include "main_screen/strip.h"
 
-#include <algorithm>
 #include <cstdio>
 #include <string>
 #include <vector>
 
 #include "main_screen/layout.h"
-#include "screen.h"
-#include "states.h"
+#include "strip_test.h"
 
 namespace {
 using namespace ui;
@@ -19,51 +17,9 @@ constexpr int kOut = 0, kIn = 1, kTune = 2;
 constexpr float kOptionY = kBottomRowY + 57;
 constexpr Point kClose = {kWidth - 50, kBottomRowY + 76};
 
-int s_failures = 0;
-std::vector<lv_area_t> s_invalidated;
-std::string s_pressed;
-MetersAtTop s_meters = MetersAtTop::Three;
-
-void check(bool good, const std::string &what) {
-    if (good) return;
-    std::printf("FAILED: %s\n", what.c_str());
-    s_failures++;
-}
-
-const MainScreen::Actions kActions = {
-    .function_key = {[](void *, FunctionKey) { s_pressed += "word "; }, nullptr},
-    .bottom_key = {[](void *, BottomKey) { s_pressed += "field "; }, nullptr},
-    .open_filter = {[](void *) { s_pressed += "filter "; }, nullptr},
-    .open_settings = {[](void *) { s_pressed += "settings "; }, nullptr},
-    .open_bands = {[](void *) { s_pressed += "bands "; }, nullptr},
-    .choose = {[](void *, int option) { s_pressed += std::to_string(option) + " "; }, nullptr},
-    .close_strip = {[](void *) { s_pressed += "CLOSE "; }, nullptr},
-};
-
 float option_width() { return (kWidth - 112 - 14 - 16 - 18 - 12) / 3; }
 Point option(int number) {
     return {16 + (option_width() + 6) * number + (number == kTune ? 18 : 0) + option_width() / 2, kOptionY};
-}
-
-void finger(bool down, Point at, uint32_t ms = 70) {
-    sim_touch(down, px(at.x), px(at.y));
-    sim_run(ms);
-}
-
-std::string tap(Point at) {
-    s_pressed.clear();
-    finger(true, at);
-    finger(false, at);
-    return s_pressed;
-}
-
-void show_values(MainScreen &screen, const char *state) {
-    show_main_screen(screen, (s_meters == MetersAtTop::OneLarge ? std::string("Large_") + state : state).c_str());
-}
-
-void show(MainScreen &screen, const char *state) {
-    show_values(screen, state);
-    sim_refresh_us();
 }
 
 void open(MainScreen &screen) {
@@ -74,11 +30,6 @@ void open(MainScreen &screen) {
 }
 
 // ---- Drawing
-
-bool inside(const lv_area_t &area, const Rect &limit) {
-    const lv_area_t all = to_px(limit);
-    return area.x1 >= all.x1 && area.y1 >= all.y1 && area.x2 <= all.x2 && area.y2 <= all.y2;
-}
 
 void check_drawing(MainScreen &screen) {
     constexpr Rect kStrip = {0, kBottomRowY, kWidth, kHeight - kBottomRowY};
@@ -231,10 +182,7 @@ void check_tune(MainScreen &screen) {
 }  // namespace
 
 int main() {
-    lv_display_t *display = start_display();
-    lv_display_add_event_cb(
-        display, [](lv_event_t *event) { s_invalidated.push_back(*static_cast<lv_area_t *>(lv_event_get_param(event))); },
-        LV_EVENT_INVALIDATE_AREA, nullptr);
+    start_counted_display();
     {
         MainScreen screen;
         lv_screen_load(screen.create(kActions));

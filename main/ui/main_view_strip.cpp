@@ -1,0 +1,114 @@
+#include "main_view_strip.h"
+
+#include "main_screen/strip_choices.h"
+#include "radio/band_choice.h"
+#include "radio/bands.h"
+#include "radio/choices.h"
+
+using radio::ChoiceState;
+using radio::Pick;
+using radio::Touch;
+
+namespace {
+
+static_assert(radio::kExtraOption == ui::StripData::kExtra);
+
+ui::StripData tuner_strip(int tuner) {
+    const bool in = radio::tuner_in(tuner);
+    return {.name = "TUNER",
+            .options = {{{.label = "OUT", .chosen = tuner >= 0 && !in},
+                         {.label = "IN", .chosen = in},
+                         {.label = "TUNE", .note = "transmits", .transmits = true}}}};
+}
+
+ui::StripData strip_of(Touch key, const radio::Choice &choice, const ChoiceState &state) {
+    switch (key) {
+        case Touch::Tuner: return tuner_strip(state.touch.values.tuner);
+        case Touch::Mode: return ui::mode_strip(choice.chosen, choice.extra_on);
+        case Touch::Agc: return ui::agc_strip(choice.chosen);
+        case Touch::NoiseReduction: return ui::noise_reduction_strip(choice.chosen);
+        case Touch::NoiseBlanker: return ui::noise_blanker_strip(choice.chosen);
+        case Touch::Band: return ui::band_strip(choice.chosen);
+        case Touch::Frequency: return ui::frequency_strip();
+        case Touch::Filter: return {.name = "FILTER"};  // The large filter lies in these two, with keys of its own
+        case Touch::Notch: return {.name = "NOTCH"};
+        default: return {};
+    }
+}
+
+}  // namespace
+
+void MainViewStrip::open(Touch key, const ChoiceState &state) {
+    key_ = key;
+    while_tuning_ = state.touch.tuning;
+    entry_.clear();
+}
+
+bool MainViewStrip::has_level(radio::Control control) const {
+    using radio::Control;
+    switch (control) {
+        case Control::Nr1Level:
+        case Control::Nr2Speed: return key_ == Touch::NoiseReduction;
+        case Control::NbLevel: return key_ == Touch::NoiseBlanker;
+        case Control::Notch: return key_ == Touch::Notch || key_ == Touch::Filter;
+        case Control::IfShift: return key_ == Touch::Filter;
+        default: return false;
+    }
+}
+
+bool MainViewStrip::still_offered(const ChoiceState &state) const {
+    return !key_ || (choice_stays_open(*key_, state.touch) && !why_not_offered(*key_, state.touch.cat_mode));
+}
+
+void MainViewStrip::note_frequency(const radio::VfoState &vfo) {
+    constexpr radio::Band k60m = radio::kBands[2];
+    static_assert(k60m.cat_number < 0);
+    const uint32_t hz = vfo.hz_in_use();
+    if (hz >= k60m.low_hz && hz <= k60m.high_hz) last_60m_hz_ = hz;
+}
+
+bool MainViewStrip::take_new_meaning(const ChoiceState &state) {
+    if (key_ != Touch::Tuner || state.touch.tuning == while_tuning_) return false;
+    while_tuning_ = state.touch.tuning;
+    return true;
+}
+
+Pick MainViewStrip::pick(int option, ChoiceState state) {
+    if (!key_) return no_change(state);
+    state.last_60m_hz = last_60m_hz_;
+    if (key_ == Touch::Tuner) return pick_tuner(option, state);
+    if (key_ == Touch::Frequency) return press_key(option, state);
+    return radio::pick(*key_, option, state);
+}
+
+Pick MainViewStrip::pick_tuner(int option, const ChoiceState &state) const {
+    constexpr Touch kOptions[] = {Touch::TunerOut, Touch::TunerIn, Touch::Tune};
+    Pick result = no_change(state);
+    // The tuner has started or stopped since the strip was drawn. A touch that means stop must not start it
+    if (state.touch.tuning != while_tuning_) return result;
+    const radio::TouchResult touched = touch(kOptions[option], state.touch);
+    result.kind = touched.kind;
+    result.commands = touched.commands;
+    result.values = touched.values;
+    result.message = refusal_text(touched.kind);
+    result.closes = touched.kind == radio::TouchResult::Kind::Send;
+    return result;
+}
+
+Pick MainViewStrip::press_key(int option, const ChoiceState &state) {
+    if (option == ui::kSetKey) return set_frequency(entry_, state);
+    if (option == ui::kDeleteKey) {
+        entry_.erase();
+    } else {
+        entry_.type(ui::typed_character(option));
+    }
+    return no_change(state);
+}
+
+ui::StripData MainViewStrip::data(const ChoiceState &state) const {
+    if (!key_) return {};
+    const radio::Choice choice = radio::choice(*key_, state);
+    ui::StripData data = strip_of(*key_, choice, state);
+    for (size_t i = 0; i < data.options.size(); i++) data.options[i].available = choice.available(static_cast<int>(i));
+    return data;
+}

@@ -16,6 +16,7 @@ public:
     static constexpr int kFullScale = 30;  // Dots
     // All bars together. With one large meter more is too much to draw in one frame
     static constexpr int kMostDotsInTick = 40;
+    static constexpr int kMostDotsWhenBusy = 12;
 
     struct Options {
         bool smoothing = true;  // Of the S meter
@@ -42,6 +43,8 @@ public:
     // ARCI sends a meter only when it changes
     void sample(Reading reading, int dots);
     void clear();
+    // Something else on the screen moves too. A long way of a bar then takes some ticks
+    void set_busy(bool busy) { most_dots_ = busy ? kMostDotsWhenBusy : kMostDotsInTick; }
 
     void tick(uint32_t now_ms);
     // Nothing moves: no tick is needed until the next call of one of the functions above
@@ -73,6 +76,7 @@ private:
     Options options_;
     Bar main_, alc_, compression_, swr_;  // main_ is S or power
     size_t first_bar_ = 0;  // The one that waited
+    int most_dots_ = kMostDotsInTick;
     int peak_ = 0;
     uint32_t peak_since_ = 0;
     uint32_t high_swr_at_ = 0;

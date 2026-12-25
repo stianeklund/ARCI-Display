@@ -85,7 +85,7 @@ struct TouchResult {
 
 TouchResult touch(Touch touch, const TouchState &state);
 
-// Whether the choice behind this key still makes sense. Locked it does: a touch there says why nothing happens
+// Whether the choice behind this key can be open now
 bool choice_stays_open(Touch key, const TouchState &state);
 
 const char *refusal_text(TouchResult::Kind kind);  // LOCKED, ON AIR or LINK LOST. Empty when nothing was refused
@@ -93,7 +93,6 @@ const char *refusal_text(TouchResult::Kind kind);  // LOCKED, ON AIR or LINK LOS
 // The same rules for the lamps. All false while the mode is not known
 bool data_available(int cat_mode);
 bool processor_available(int cat_mode, bool data);  // Its key is the carrier level in CW, and works there
-bool notch_available(int cat_mode);
 bool is_cw(int cat_mode);
 
 // Only the transmit path counts: OUT and IN cannot set the receive path

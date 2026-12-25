@@ -82,7 +82,11 @@ void Frequency::redraw_changed(const char *text) {
         int same = 0;
         while (same < length && text[same] == text_[same]) same++;
         if (same == length && length == old_length) return;
-        redraw_columns(left_px_ + width(text, same), px(std::max(caret_x(text_), caret_x(text)) + kCaretWidth));
+        if (typed_left(text) != typed_left(text_)) {
+            redraw();
+            return;
+        }
+        redraw_columns(typed_left(text) + width(text, same), px(std::max(caret_x(text_), caret_x(text)) + kCaretWidth));
         return;
     }
     // From the last digit to the first. Neighbours that change together are one area
@@ -115,10 +119,15 @@ int Frequency::width(const char *text, size_t length) const {
     return total;
 }
 
+int Frequency::typed_left(const char *text) const {
+    return left_px_ - std::max(0, width(text, strnlen(text, kMaxLength)) - full_width(font_));
+}
+
 float Frequency::caret_x(const char *text) const {
+    const float shift = (left_px_ - typed_left(text)) / kScale;
     float ems = 0;
     for (; *text != 0; text++) ems += *text == '.' ? kPointEm : kDigitEm;
-    return left_ + digit_em(font_) * ems + kCaretGap;
+    return left_ + digit_em(font_) * ems + kCaretGap - shift;
 }
 
 Rect Frequency::step_line(int digit) const {
@@ -131,8 +140,7 @@ Rect Frequency::step_line(int digit) const {
 void Frequency::draw(Painter &painter) const {
     const lv_font_t *face = digit_font(font_);
     const float height = digit_height(font_);
-    int x = left_px_;
-    if (!typed_) x += full_width(font_) - width(text_, strlen(text_));
+    int x = typed_ ? typed_left(text_) : left_px_ + full_width(font_) - width(text_, strlen(text_));
     for (const char *at = text_; *at != 0; at++) {
         // The letter's own width as the cell puts it exactly at x
         painter.digit(*at, x / kScale, lv_font_get_glyph_width(face, *at, 0) / kScale, top_ + height, font_, color_);

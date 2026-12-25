@@ -14,9 +14,26 @@ using namespace main_layout;
 constexpr uint32_t kIgnoreMs = 400;
 constexpr float kCloseWidth = 112, kCloseX = kWidth - kCloseWidth;
 constexpr float kCloseTextX = kCloseX + kCloseWidth / 2 - 4;
-constexpr float kOptionY = kBottomRowY + 23, kOptionHeight = 68;
-constexpr float kOptionsWidth = kCloseX - 14 - kMargin;
+constexpr float kOptionsRight = kCloseX - 14;
 constexpr float kGap = 6, kTransmitGap = 18;
+constexpr float kExtraWidth = 104, kExtraGap = 3 * kGap, kExtraX = kOptionsRight - kExtraWidth;
+constexpr float kTouchY = kBottomRowY + 3, kTouchHeight = kHeight - kTouchY;
+constexpr TextSize kExtraSize = TextSize::k24;
+
+struct Rows {
+    int count;
+    float y, height;  // Of the keys
+};
+constexpr Rows kOneRow = {1, kBottomRowY + 23, 68}, kTwoRows = {2, kBottomRowY + 10, 46};
+
+constexpr Rect divider(float x) { return {x, kBottomRowY + 14, 1, 88}; }
+constexpr Rect kExtraDivider = divider(kExtraX - kExtraGap / 2);
+
+constexpr int columns_for(int options) { return options > 12 ? 7 : options > 8 ? 6 : options > 4 ? 4 : options; }
+
+StripCell::Place place_of(const Rect &key, float touch_y, float touch_height, TextSize size) {
+    return {key, {key.x - kGap / 2, touch_y, key.w + kGap, touch_height}, size};
+}
 constexpr float kLabelMargin = 10;  // Both sides together
 constexpr TextSize kLabelSizes[] = {TextSize::k26, TextSize::k24, TextSize::k22, TextSize::k20, TextSize::k18};
 
@@ -56,8 +73,11 @@ void Strip::create(lv_obj_t *screen, Callback<int> choose, Action close) {
 
 void Strip::show(const StripData &data) {
     const bool open = data.name[0] != 0;
-    if (open) lay_out(data);
-    if (std::strcmp(data.name, name_) == 0) return;
+    const bool moved = open && lay_out(data);
+    if (std::strcmp(data.name, name_) == 0) {
+        if (moved) ignore_touch();
+        return;
+    }
     std::snprintf(name_, sizeof name_, "%s", data.name);
     lv_obj_set_hidden(obj(), !open);
     redraw();
@@ -74,30 +94,50 @@ void Strip::on_touch(int option) {
     if (!ignores_touch()) choose_(option);  // A finger can be lifted before LVGL sees that the guard has come
 }
 
-void Strip::lay_out(const StripData &data) {
+bool Strip::lay_out(const StripData &data) {
     const auto exists = [](const StripOption &option) { return option.label != nullptr; };
-    const auto count = std::count_if(data.options.begin(), data.options.end(), exists);
+    const int count = static_cast<int>(std::count_if(data.options.begin(), data.options.end(), exists));
+    const int columns = columns_for(count);
+    const Rows rows = count > columns ? kTwoRows : kOneRow;
+    const bool extra = exists(data.extra);
     const bool transmits = std::any_of(data.options.begin(), data.options.end(), [](const StripOption &o) { return o.transmits; });
-    const float width = (kOptionsWidth - (transmits ? kTransmitGap : 0) - kGap * (count - 1)) / count;
+    const float right = extra ? kExtraX - kExtraGap : kOptionsRight;
+    const float width = (right - kMargin - (transmits ? kTransmitGap : 0) - kGap * (columns - 1)) / columns;
 
     TextSize size = kLabelSizes[0];
     for (const StripOption &option : data.options) {
         if (exists(option)) size = std::min(size, fitting_size(option.label, width - kLabelMargin, kLabelSizes, std::size(kLabelSizes)));
     }
-    float x = kMargin;
-    for (size_t i = 0; i < cells_.size(); i++) {
+    int place = 0;
+    for (size_t i = 0; i < data.options.size(); i++) {
         const StripOption &option = data.options[i];
         lv_obj_set_hidden(cells_[i].obj(), !exists(option));
         if (!exists(option)) continue;
-        if (option.transmits) x += kTransmitGap;
-        cells_[i].show(option, {x, kOptionY, width, kOptionHeight}, size);
-        x += width + kGap;
+        const int column = place % columns, row = place / columns;
+        const Rect key = {kMargin + column * (width + kGap) + (option.transmits ? kTransmitGap : 0),
+                          rows.y + row * (rows.height + kGap), option.wide ? 2 * width + kGap : width, rows.height};
+        const float touch_height = kTouchHeight / rows.count;
+        cells_[i].show(option, place_of(key, kTouchY + row * touch_height, touch_height, size));
+        place++;
     }
+    StripCell &extra_cell = cells_[StripData::kExtra];
+    lv_obj_set_hidden(extra_cell.obj(), !extra);
+    if (extra) {
+        const float height = rows.count * (rows.height + kGap) - kGap;
+        extra_cell.show(data.extra, place_of({kExtraX, rows.y, kExtraWidth, height}, kTouchY, kTouchHeight, kExtraSize));
+    }
+
+    if (extra != extra_) redraw(kExtraDivider);
+    const bool moved = count != count_ || extra != extra_;
+    count_ = count;
+    extra_ = extra;
+    return moved;
 }
 
 void Strip::draw(Painter &painter) const {
     painter.rect({0, kBottomRowY, kWidth, 3}, color::kOn);
-    painter.rect({kCloseX - 1, kBottomRowY + 14, 1, 88}, color::kLine);
+    painter.rect(divider(kCloseX - 1), color::kLine);
+    if (extra_) painter.rect(kExtraDivider, color::kLine);
     painter.text(name_, kCloseTextX, kBottomRowY + 36, {.color = color::kOn, .align = Align::Center});
     painter.text("CLOSE", kCloseTextX, kBottomRowY + 76, {.size = TextSize::k20, .align = Align::Center});
 }

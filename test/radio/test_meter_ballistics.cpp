@@ -288,6 +288,31 @@ void test_no_bar_waits_for_ever() {
     TEST_ASSERT_EQUAL_INT(30, rig.swr());
 }
 
+// While something else on the screen moves as well
+void test_a_busy_screen_gets_smaller_steps() {
+    constexpr int kMost = MeterBallistics::kMostDotsWhenBusy;
+    Rig rig = transmitting();
+    rig.meters.set_busy(true);
+    rig.meters.sample(Reading::Power, 30);
+    for (const int expected : {kMost, 2 * kMost, 30}) {
+        rig.tick();
+        TEST_ASSERT_EQUAL_INT(expected, rig.bar());
+    }
+    for (const Reading reading : {Reading::Alc, Reading::Compression, Reading::Swr}) rig.meters.sample(reading, 30);
+    for (int before = 30, i = 0; i < 9; i++) {  // Three for each
+        rig.tick();
+        const auto dots = rig.meters.dots();
+        const int now = dots.signal_or_power + dots.alc + dots.compression + dots.swr;
+        TEST_ASSERT_LESS_OR_EQUAL_INT(kMost, now - before);
+        before = now;
+    }
+    for (const int bar : {rig.alc(), rig.swr(), rig.meters.dots().compression}) TEST_ASSERT_EQUAL_INT(30, bar);
+
+    rig.meters.set_busy(false);
+    rig.show(Reading::Power, 30);
+    TEST_ASSERT_EQUAL_INT(30, rig.bar());
+}
+
 // High SWR is shown in the same tick, also when its bar waits
 void test_high_swr_does_not_wait() {
     Rig rig = transmitting();
@@ -493,6 +518,7 @@ int main() {
     RUN_TEST(test_swr_follows_at_once_and_keeps_one_dot);
     RUN_TEST(test_large_jumps_are_spread_over_ticks);
     RUN_TEST(test_no_bar_waits_for_ever);
+    RUN_TEST(test_a_busy_screen_gets_smaller_steps);
     RUN_TEST(test_high_swr_does_not_wait);
     RUN_TEST(test_swr_of_3_is_not_high_yet);
     RUN_TEST(test_high_swr_stays_between_words);

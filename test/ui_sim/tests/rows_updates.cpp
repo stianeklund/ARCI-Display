@@ -181,6 +181,13 @@ void check_updates(Rows &rows) {
     data.bottom.data_available = false;
     data.functions[FunctionKey::Proc].state = LampState::Blocked;
     step(rows, "Mode to FSK-R", data, {field_column(0), field_column(1), word_column(FunctionKey::Proc)});
+    data.bottom.mode = "FM";
+    data.bottom.agc_available = false;
+    data.functions[FunctionKey::Notch].state = LampState::Blocked;
+    step(rows, "Mode to FM", data, {field_column(0), field_column(3), word_column(FunctionKey::Notch)});
+    data.bottom.agc_available = true;
+    data.functions[FunctionKey::Notch].state = LampState::Off;
+    step(rows, "FM and back", data, {field_column(3), word_column(FunctionKey::Notch)});
     data.bottom.mode = "CW";
     data.functions[FunctionKey::Vox].text = "BK-IN";
     data.functions[FunctionKey::Proc] = {LampState::Off, "CARR"};
