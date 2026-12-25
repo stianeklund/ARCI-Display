@@ -215,7 +215,24 @@ Sunton cost, from logs of your board: 0.35-0.63 µs per pixel. A full screen tak
 
 The new main screen takes 19 KB of internal RAM and a settings page 18 KB. The old screens are deleted when the new ones replace them.
 
-**Memory on the Sunton:** 36.5 KB of internal RAM is free today, and the largest block is 14.8 KB. Stage 2 may use up to 2 KB more, because both old screens still exist. Every later stage must end with at least today's numbers.
+**Sunton, the new parts (ms):**
+
+| Update | Average | Worst |
+|---|---|---|
+| One frequency digit | 2.3 | 3.2 |
+| Whole main frequency | 17 | 17 |
+| S meter, one step / full swing | 1.3 / 2.3 | 1.7 / 2.5 |
+| Three meters, full swing | 7.5 | 22 |
+| Small filter, one step of a drag | 6.0 | 19 |
+| Value being turned | 3.2 | 12 |
+| Receive to transmit | 20 | 21 |
+| New band and mode, nearly everything changes | 87 | 88 |
+| Whole main screen | 198 | 199 |
+| Opening settings, and back | 185 | 200 |
+
+Everything that moves all the time fits in the 33 ms between two pictures. The new main screen takes 15 KB of internal RAM and a settings page 11 KB. The old settings screen alone gives back 63 KB. **The old and new screens do not fit at the same time:** with both old screens loaded, opening the new settings stopped the display. Each new screen must therefore replace its old one in the same step.
+
+**Memory on the Sunton:** when the plan was written, 36.5 KB of internal RAM was free and the largest block was 14.8 KB. After stage 1 it is 31.5 KB and 9.2 KB, although the new parts are not used yet. The cause is not known; it must be found in stage 2. Stage 2 may use up to 2 KB more, because both old screens still exist. Every later stage must end with at least the numbers from when the plan was written.
 
 ## 6. Radio data that is missing today
 
@@ -264,7 +281,7 @@ Each stage ends with firmware that works on the Sunton, and with your review.
 ### Stage 0: Baseline
 - [ ] Fresh build for both boards with LVGL 9.6.1. This folder still holds 9.5.0 from March.
 - [x] Remove `main/lv_conf.h` (it has no effect), its CMake block and the `patch_lvgl` scripts.
-- [ ] Read where the Sunton draw buffers are. The start log prints it now. By the source and an old log they are in PSRAM.
+- [x] Read where the Sunton draw buffers are: in PSRAM, 32,000 bytes, by the start log.
 - [x] Log free memory just before and after each screen is built.
 
 **Done when:** both boards build and the Sunton numbers are recorded.
@@ -309,7 +326,7 @@ Done with today's screens, results in section 5:
 - [x] Simulator in `test/ui_sim` with the reference images, and a comparison that fails on any geometry difference or wrong touch area, and allows a limit for text.
 - [x] Layout of the receive screen and of Settings > Display. 26 states of the main screen and 9 of Settings are drawn already and equal the design at both sizes. The states with an open strip or the large filter come with their stages.
 - [x] The same test on the 1280 board, with photos of both screens. Results in section 5.
-- [ ] Small test on the Sunton: filter drag and a full meter swing, timed.
+- [x] Small test on the Sunton: filter drag and a full meter swing, timed. Results in section 5. No photos yet: the camera picture was black.
 
 **Done when:** those two screens match at both sizes on the PC, and the drag is within section 5 on the Sunton.
 

@@ -1,8 +1,3 @@
-// Runs on the host, as cat_if_frame has no ESP-IDF or LVGL dependency:
-//   clang -c -I $IDF_PATH/components/unity/unity/src $IDF_PATH/components/unity/unity/src/unity.c -o unity.o
-//   clang++ -std=c++20 -I $IDF_PATH/components/unity/unity/src -I main/radio \
-//       test/test_cat_if_frame.cpp main/radio/cat_if_frame.cpp unity.o -o if_frame_test
-
 #include <cstring>
 #include <string>
 
