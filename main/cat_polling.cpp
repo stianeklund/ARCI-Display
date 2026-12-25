@@ -549,7 +549,7 @@ static void polling_timer_sm_cb(lv_timer_t *timer) {
     (void)timer;
     
     if (g_polling_state.polling_enabled && g_polling_state.cat_connection_active) {
-        esp_err_t ret = uart_write_message("SM;");
+        esp_err_t ret = uart_write_message("SM0;");
         if (ret != ESP_OK) {
             ESP_LOGW(TAG, "Failed to send SM command: %s", esp_err_to_name(ret));
         }
