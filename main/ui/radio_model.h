@@ -1,0 +1,100 @@
+// The present state of the radio for every screen: meters, transmit, frequencies, the link, and the value being
+// turned at the console. Lives from the start to the end, so a screen can be created and deleted at any time.
+// LVGL task only.
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+
+#include "esp_err.h"
+#include "lvgl.h"
+#include "radio/adjust_state.h"
+#include "radio/link_monitor.h"
+#include "radio/meter_ballistics.h"
+#include "radio/mode_queries.h"
+#include "radio/radio_event.h"
+#include "radio/tx_tracker.h"
+#include "radio/vfo_view.h"
+
+class RadioModel {
+public:
+    enum class Part : uint8_t { Meters, Transmit, Vfo, Link, TurnedValue, Count };
+
+    RadioModel() = default;
+    RadioModel(const RadioModel &) = delete;
+    RadioModel &operator=(const RadioModel &) = delete;
+
+    // After radio_subjects_init(). Does nothing when the model already runs
+    esp_err_t start();
+
+    // The callback runs at once, and then each time this part changed. It ends with its owner
+    void observe(Part part, lv_observer_cb_t callback, lv_obj_t *owner);
+
+    radio::MeterBallistics::Dots meter_dots() const { return meters_.dots(); }
+    radio::MeterBallistics::Fractions meter_fractions() const { return meters_.fractions(); }
+    const radio::TxTracker &transmit() const { return tx_; }
+    const radio::VfoView::Shown &vfo() const { return vfo_.shown(); }
+    radio::LinkMonitor::State link() const { return link_.state(); }
+    const std::optional<radio::Adjustment> &turned_value() const { return turned_value_; }
+
+    // The operator closes the value on the display. False when none was open
+    bool close_turned_value();
+
+private:
+    // A quiet radio on an unused band sends nothing for minutes
+    static constexpr uint32_t kLinkLostMs = 190'000;
+
+    bool create_timers();
+    bool observe_radio();
+    template <auto Method>
+    lv_timer_t *every(uint32_t period_ms);
+    template <auto Method>
+    bool follow(lv_subject_t &subject);
+
+    void on_event();
+    void on_vfo_state();
+    void on_memory_answer();
+    void on_mode();
+    void on_if_mode();
+    void on_data_mode();
+    void on_options();
+
+    void on_meter_tick();
+    void on_console_tick();
+    void on_second();
+
+    void sample(radio::Reading reading, int dots);
+    void transmit_changed(bool changed);
+    void check_link();
+    void ask_while_transmitting();
+    void ask_for_mode();
+    void show_vfo();
+    void show_turned_value();
+    void notify(Part part);
+
+    radio::MeterBallistics meters_;
+    radio::TxTracker tx_;
+    radio::LinkMonitor link_{kLinkLostMs, 0};
+    radio::AdjustState adjust_;
+    radio::VfoView vfo_;
+    radio::ModeQueries mode_queries_;
+
+    std::array<lv_subject_t, static_cast<size_t>(Part::Count)> parts_ = {};
+    lv_timer_t *meter_timer_ = nullptr;  // Stands still while no meter moves
+
+    // What the screens were told last
+    radio::MeterBallistics::Fractions shown_meters_;
+    radio::VfoView::Shown shown_vfo_;
+    std::optional<radio::Adjustment> turned_value_;
+
+    int cat_mode_ = 0;
+    bool transmitting_ = false;
+    bool meters_asked_ = false;  // In this transmission
+    uint32_t transmitting_since_ = 0;
+    uint32_t state_asked_at_ = 0;
+};
+
+// The one of this program
+RadioModel &radio_model();

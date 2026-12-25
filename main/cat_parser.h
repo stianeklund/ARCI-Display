@@ -6,13 +6,7 @@
 #include "esp_log.h"
 #include <stdbool.h>
 #include "cat_shared_types.h" // Include the shared types
-
-// Consolidated VFO update payload
-typedef struct {
-    uint32_t active_freq;     // Frequency for main display
-    uint32_t inactive_freq;   // Frequency for small label
-    int8_t active_vfo;        // Which VFO is active (0=A, 1=B, 2=MEM)
-} vfo_update_t;
+#include "radio/adjust_state.h"
 
 // Notch filter mode enumeration
 typedef enum {
@@ -28,40 +22,9 @@ typedef struct {
     int high_cut;
 } filter_usb_width_t;
 
-// TS-590 Power Calibration Table
-typedef struct {
-    int raw_value;
-    float watts;
-} power_cal_point_t;
-
-typedef struct {
-    int num_points;
-    power_cal_point_t points[6];
-} power_cal_table_t;
-
-#define TS590_PWR_CAL { 6, { \
-    {  0,  0.0f }, \
-    {  3,  5.0f }, \
-    {  6, 10.0f }, \
-    { 12, 25.0f }, \
-    { 18, 50.0f }, \
-    { 30,100.0f }  \
-    } }
-
-// Structure to hold PEP (Peak Envelope Power) data
-typedef struct {
-    int current_power_raw;      // Current instantaneous power (0-30 raw)
-    int pep_power_raw;          // Peak envelope power (0-30 raw)
-    float current_power_watts;  // Current power in watts
-    float pep_power_watts;      // Peak power in watts
-    uint32_t pep_timestamp;     // Timestamp when peak was recorded
-    bool enabled;               // PEP tracking enabled flag
-} pep_data_t;
-
 // kenwood_if_data_t is now defined in cat_shared_types.h
 // kenwood_xi_data_t is now defined in cat_shared_types.h
 
-bool cat_get_transmit_status(void); // Getter for transmit status
 bool cat_get_split_status(void); // Getter for split status
 int cat_get_rx_vfo_function(void); // Getter for RX VFO function
 esp_err_t parse_command(void);
@@ -99,8 +62,6 @@ void parse_cat_command(const char* response);
 void parse_xo_command(const char* response);
 void parse_ex_command(const char* response);
 void parse_mr_command(const char* response);
-// Memory channel accessor
-memory_channel_data_t* get_memory_channel_data(void);
 // Transverter helper functions
 bool transverter_is_enabled(void);
 uint64_t apply_transverter_offset_for_display(uint64_t radio_frequency);
@@ -114,21 +75,17 @@ void cat_request_transverter_config_update(void);
 void cat_request_filter_mode_update(void);
 // Request CW menu settings (EX006, EX040)
 void cat_request_cw_menu_update(void);
-// cat_parser_init_activity_monitor is removed
-bool cat_check_and_reset_activity_flag(void); // Check and reset CAT activity flag
+
+// What came in since the last call, for RadioModel
+enum class CatPowerReport : uint8_t { None, Off, On };  // The last PS answer
+bool cat_check_and_reset_activity_flag(void);           // Any message
+CatPowerReport cat_take_power_report(void);
+radio::ConsoleMessage cat_take_console_message(void);   // The newest value turned at the console
 
 // Initialize CAT parser subsystem (call early in app_main)
 esp_err_t cat_parser_init(void);
 
-// PEP (Peak Envelope Power) functions
-void pep_init(void);
-void pep_enable(bool enabled);
-
 // Initialize UI message bridge (called from LVGL context, e.g., ui_init)
 void cat_ui_bridge_start(void);
-void pep_update_power(int power_value);
-pep_data_t* pep_get_data(void);
-void pep_reset(void);
-float convert_raw_power_to_watts(int raw_power);
 
 #endif // CAT_PARSER_H 

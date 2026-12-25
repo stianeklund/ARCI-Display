@@ -126,12 +126,6 @@ cat_vfo_t cat_polling_get_tx_vfo(void);
 void cat_polling_mark_activity(void);
 
 /**
- * Check if CAT connection is active
- * @return true if CAT connection is active, false otherwise
- */
-bool cat_polling_is_cat_active(void);
-
-/**
  * Get timestamp of last CAT activity (for screensaver/inactivity detection)
  * @return Milliseconds since boot, from esp_timer_get_time()
  */
@@ -152,13 +146,8 @@ void cat_polling_handle_agc_response(void);
 /**
  * Request memory channel data via MR command
  * @param channel Memory channel number (0-999)
+ * @return ESP_OK when the request was queued for sending
  */
-void cat_polling_request_memory_channel(uint16_t channel);
-
-/**
- * Get the last requested memory channel
- * @return Last requested memory channel number
- */
-uint16_t cat_polling_get_last_memory_channel(void);
+esp_err_t cat_polling_request_memory_channel(uint16_t channel);
 
 #endif // CAT_POLLING_H

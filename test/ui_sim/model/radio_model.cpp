@@ -1,0 +1,368 @@
+// RadioModel with the real subjects, units and LVGL timers. Only the parser and the sending of commands are replaced.
+#include "radio_model.h"
+
+#include <cstdio>
+#include <string>
+#include <utility>
+
+#include "cat_parser.h"
+#include "radio/radio_subjects.h"
+#include "sim.h"
+#include "uart.h"
+
+namespace {
+using radio::RadioEvent;
+using Kind = RadioEvent::Kind;
+using Part = RadioModel::Part;
+using Link = radio::LinkMonitor::State;
+
+// The other side of the model
+std::string s_sent;
+bool s_message = false;
+CatPowerReport s_power = CatPowerReport::None;
+radio::ConsoleMessage s_console;
+
+int s_failures = 0;
+int s_notified[static_cast<size_t>(Part::Count)] = {};
+
+void check(bool good, const char *what) {
+    if (good) return;
+    std::printf("FAILED: %s\n", what);
+    s_failures++;
+}
+
+std::string take_sent() { return std::exchange(s_sent, {}); }
+
+int count(const std::string &text, const char *command) {
+    int found = 0;
+    for (size_t at = text.find(command); at != std::string::npos; at = text.find(command, at + 1)) found++;
+    return found;
+}
+
+int take_notified(Part part) { return std::exchange(s_notified[static_cast<size_t>(part)], 0); }
+
+// As the queue does: fill the buffer of the subject, then tell its observers
+template <typename T>
+void post(lv_subject_t &subject, const T &value) {
+    *static_cast<T *>(const_cast<void *>(lv_subject_get_pointer(&subject))) = value;
+    lv_subject_notify(&subject);
+}
+
+void event(Kind kind, int value = 0) { post(radio_event_subject, RadioEvent{kind, static_cast<uint8_t>(value)}); }
+
+void console(const char *text) { s_console = radio::parse_console_message(text); }
+
+// Any message of the radio, each second
+void run_with_messages(uint32_t seconds) {
+    for (uint32_t i = 0; i < seconds; i++) {
+        s_message = true;
+        sim_run(1000);
+    }
+}
+
+RadioModel &model() { return radio_model(); }
+
+void stop_transmitting() {
+    event(Kind::Rx);
+    run_with_messages(3);
+    take_sent();
+}
+
+void test_first_state_reaches_a_screen() {
+    for (size_t part = 0; part < static_cast<size_t>(Part::Count); part++) {
+        check(s_notified[part] == 1, "an observer is called once when it is added");
+        s_notified[part] = 0;
+    }
+    check(model().link() == Link::Unknown, "the link is not known at the start");
+    check(!model().transmit().transmitting(), "the start is receive");
+    check(model().start() == ESP_OK, "a second start is no error");
+}
+
+void test_meter_on_receive() {
+    event(Kind::MainMeter, 12);
+    sim_run(3000);
+    check(model().meter_dots().signal_or_power == 12, "the S meter reaches its value");
+    take_notified(Part::Meters);
+    sim_run(3000);
+    check(take_notified(Part::Meters) == 0, "a meter that stands still tells nothing");
+}
+
+void test_equal_values_in_two_transmissions() {
+    for (int i = 0; i < 2; i++) {
+        event(Kind::Tx);
+        check(model().transmit().transmitting(), "TX starts a transmission");
+        check(lv_subject_get_int(&radio_tx_status_subject) == 1, "the screensaver sees the transmission");
+        check(model().meter_dots().signal_or_power == 0, "a transmission starts from zero");
+        event(Kind::MainMeter, 20);
+        event(Kind::Swr, 9);
+        event(Kind::Alc, 14);
+        event(Kind::Compression, 6);
+        sim_run(2000);
+        const auto dots = model().meter_dots();
+        check(dots.signal_or_power == 20 && dots.swr == 9 && dots.alc == 14 && dots.compression == 6,
+              "the same values are shown in each transmission");
+        event(Kind::Rx);
+        event(Kind::MainMeter, 5);
+        sim_run(3000);
+        const auto after = model().meter_dots();
+        check(after.signal_or_power == 5, "the S meter is back after the transmission");
+        check(after.swr == 0 && after.alc == 0 && after.compression == 0, "the transmit meters are empty on receive");
+        check(lv_subject_get_int(&radio_tx_status_subject) == 0, "the screensaver sees the end");
+    }
+    take_sent();
+}
+
+void test_late_samples_after_the_end() {
+    event(Kind::Tx);
+    event(Kind::Swr, 9);
+    sim_run(1000);
+    event(Kind::Rx);
+    event(Kind::Swr, 9);
+    sim_run(1000);
+    check(model().meter_dots().swr == 0, "SWR after the end is not shown");
+    stop_transmitting();
+}
+
+void test_long_transmission() {
+    event(Kind::Tx);
+    take_notified(Part::Transmit);
+    std::string sent;
+    for (int i = 0; i < 60; i++) {
+        run_with_messages(1);
+        const std::string now_sent = take_sent();
+        if (count(now_sent, "IF;")) event(Kind::If, 1);
+        sent += now_sent;
+        check(model().transmit().transmitting(), "a transmission of 60 s stays on the screen");
+    }
+    check(count(sent, "IF;") == 5 || count(sent, "IF;") == 6, "IF; is asked every 10 s");
+    check(count(sent, "RM;") == 1 && count(sent, "SM0;") == 1, "the meters are asked once");
+    check(take_notified(Part::Transmit) == 0, "a confirmation is not a change");
+    event(Kind::If, 0);
+    check(!model().transmit().transmitting(), "IF with receive ends the transmission");
+    run_with_messages(30);
+    check(take_sent().empty(), "nothing is asked on receive");
+}
+
+void test_lost_end() {
+    event(Kind::Tx);
+    run_with_messages(40);
+    check(!model().transmit().transmitting(), "a transmission nobody confirms ends");
+    stop_transmitting();
+}
+
+void test_short_transmission() {
+    event(Kind::Tx);
+    sim_run(400);
+    event(Kind::Rx);
+    sim_run(5000);
+    check(take_sent().empty(), "a short transmission asks nothing");
+}
+
+void test_tuner() {
+    take_notified(Part::Transmit);
+    event(Kind::Tuner, 1);
+    event(Kind::TxTune);
+    check(model().transmit().tuner_active() && model().transmit().tune_carrier(), "the tuner works");
+    check(take_notified(Part::Transmit) == 2, "both changes are told");
+    event(Kind::Tuner, 0);
+    stop_transmitting();
+}
+
+void test_link() {
+    run_with_messages(2);
+    check(model().link() == Link::Connected, "a message connects");
+    event(Kind::MainMeter, 15);
+    event(Kind::MainMeter, 15);
+    sim_run(3000);
+    take_notified(Part::Link);
+    sim_run(180'000);
+    check(model().link() == Link::Connected && take_notified(Part::Link) == 0, "a quiet radio stays connected");
+    sim_run(10'000);
+    check(model().link() == Link::Lost && take_notified(Part::Link) == 1, "the link is lost after 190 s");
+    sim_run(200);
+    check(model().meter_dots().signal_or_power == 0, "no old value stays on the meter");
+    run_with_messages(1);
+    check(model().link() == Link::Connected && take_notified(Part::Link) == 1, "the first message connects again");
+    check(take_sent().empty(), "with the radio on nothing is asked");
+}
+
+void test_link_lost_while_transmitting() {
+    event(Kind::Tx);
+    for (int i = 0; i < 25; i++) {  // Only IF in the queue: no message for the link
+        sim_run(9000);
+        event(Kind::If, 1);
+    }
+    check(model().link() == Link::Lost, "the link is lost in a transmission");
+    take_sent();
+    sim_run(30'000);
+    check(take_sent().empty(), "nothing is asked without a link");
+    stop_transmitting();
+    check(model().link() == Link::Connected, "connected again");
+}
+
+void test_radio_switched_off() {
+    s_power = CatPowerReport::Off;
+    run_with_messages(5);
+    check(model().link() == Link::RadioOff, "PS0 shows the radio as off");
+    check(take_sent().empty(), "no question while the link stands");
+    sim_run(195'000);
+    check(model().link() == Link::Lost, "the link is lost with the radio off");
+    run_with_messages(2);
+    check(model().link() == Link::RadioOff, "the radio is still off when ARCI is back");
+    check(take_sent() == "PS;", "the power is asked when ARCI is back");
+    s_power = CatPowerReport::On;
+    run_with_messages(2);
+    check(model().link() == Link::Connected, "PS1 shows the radio as on");
+}
+
+radio::VfoState on_vfo() { return {.a_hz = 14'195'000, .b_hz = 14'210'000, .memory_hz = 0}; }
+
+radio::VfoState on_channel(int channel) {
+    radio::VfoState state = on_vfo();
+    state.receive = state.transmit = radio::Vfo::Memory;
+    state.memory_hz = 7'090'000;
+    state.memory_channel = channel;
+    return state;
+}
+
+void answer(int channel, const char *name) {
+    memory_channel_data_t data = {};
+    data.valid = true;
+    data.channel = static_cast<uint16_t>(channel);
+    std::snprintf(data.name, sizeof(data.name), "%s", name);
+    post(radio_memory_channel_subject, data);
+}
+
+void test_memory_channel() {
+    post(radio_vfo_consolidated_subject, on_vfo());
+    check(model().vfo().main_hz == 14'195'000 && model().vfo().main_vfo == 'A', "VFO A is shown");
+    take_notified(Part::Vfo);
+    post(radio_vfo_consolidated_subject, on_vfo());
+    check(take_notified(Part::Vfo) == 0, "an equal state tells nothing");
+
+    for (int i = 0; i < 2; i++) {
+        post(radio_vfo_consolidated_subject, on_channel(7));
+        check(model().vfo().main_vfo == 'M' && model().vfo().memory_channel == 7, "the channel is shown");
+        check(!model().vfo().memory_name_known, "at each entry the name waits for the answer");
+        answer(8, "OTHER");
+        check(!model().vfo().memory_name_known, "the name of another channel is not taken");
+        answer(7, "NET 40");
+        check(model().vfo().memory_name_known && std::string(model().vfo().memory_name.data()) == "NET 40",
+              "the name is shown");
+        post(radio_vfo_consolidated_subject, on_vfo());
+        check(model().vfo().main_vfo == 'A' && model().vfo().memory_channel == -1, "back on the VFO");
+    }
+}
+
+void test_split() {
+    radio::VfoState split = on_vfo();
+    split.transmit = radio::Vfo::B;
+    split.split = true;
+    post(radio_vfo_consolidated_subject, split);
+    check(model().vfo().main_vfo == 'A' && model().vfo().second_shown, "split shows both on receive");
+    event(Kind::Tx);
+    check(model().vfo().main_vfo == 'B' && model().vfo().main_hz == 14'210'000, "the transmit VFO comes up");
+    event(Kind::Rx);
+    check(model().vfo().main_vfo == 'A', "the receive VFO comes back");
+    post(radio_vfo_consolidated_subject, on_vfo());
+    stop_transmitting();
+}
+
+void test_turned_value() {
+    take_notified(Part::TurnedValue);
+    console("UIPC050;");
+    sim_run(50);
+    check(model().turned_value() && model().turned_value()->control == radio::Control::Power &&
+              model().turned_value()->value == 50,
+          "the value is shown");
+    console("UIPC055;");
+    sim_run(500);
+    check(model().turned_value() && model().turned_value()->value == 55, "the next step is shown");
+    check(take_notified(Part::TurnedValue) == 2, "each step is told once");
+    console("UIMN0;");
+    sim_run(50);
+    check(!model().turned_value() && take_notified(Part::TurnedValue) == 1, "ARCI closes it");
+    check(!model().close_turned_value() && take_sent().empty(), "there is nothing to close");
+
+    console("UIPC060;");
+    sim_run(50);
+    check(model().close_turned_value(), "the operator closes it");
+    check(!model().turned_value() && take_sent() == "UIMN0;", "ARCI is told");
+    console("UIMN0;");
+    sim_run(5000);
+    check(!model().turned_value() && take_sent().empty(), "it stays closed");
+}
+
+void test_mode_questions() {
+    take_sent();
+    lv_subject_set_int(&radio_mode_subject, 3);
+    const std::string cw = take_sent();
+    check(count(cw, "FW;") == 1 && count(cw, "IS;") == 1 && count(cw, "SH;") == 0, "CW asks its filter");
+    kenwood_if_data_t data = {};
+    data.mode = 3;
+    post(radio_if_data_subject, data);
+    check(take_sent().empty(), "the same mode is not asked again");
+    lv_subject_set_int(&radio_mode_subject, 2);
+    check(count(take_sent(), "SH;") == 1, "SSB asks its filter");
+    lv_subject_set_int(&radio_data_mode_subject, 1);
+    check(count(take_sent(), "SH;") == 1, "DATA asks its filter");
+}
+
+void test_deleted_screen(lv_obj_t *screen) {
+    lv_obj_delete(screen);
+    for (int &notified : s_notified) notified = 0;
+    event(Kind::Tx);
+    sim_run(1000);
+    event(Kind::Rx);
+    sim_run(1000);
+    for (const int notified : s_notified) check(notified == 0, "a deleted screen hears nothing");
+}
+
+template <Part part>
+void observe(lv_obj_t *screen) {
+    model().observe(part, [](lv_observer_t *, lv_subject_t *) { s_notified[static_cast<size_t>(part)]++; }, screen);
+}
+}  // namespace
+
+esp_err_t uart_write_message(const char *message) {
+    s_sent += message;
+    return ESP_OK;
+}
+bool cat_check_and_reset_activity_flag(void) { return std::exchange(s_message, false); }
+CatPowerReport cat_take_power_report() { return std::exchange(s_power, CatPowerReport::None); }
+radio::ConsoleMessage cat_take_console_message() { return std::exchange(s_console, {}); }
+
+int main() {
+    sim_init(80, 48, 80 * 20, false);
+    check(radio_subjects_init() == ESP_OK, "the subjects");
+    check(model().start() == ESP_OK, "the start");
+    take_sent();
+
+    lv_obj_t *screen = lv_obj_create(nullptr);
+    observe<Part::Meters>(screen);
+    observe<Part::Transmit>(screen);
+    observe<Part::Vfo>(screen);
+    observe<Part::Link>(screen);
+    observe<Part::TurnedValue>(screen);
+
+    test_first_state_reaches_a_screen();
+    run_with_messages(1);
+    test_meter_on_receive();
+    test_equal_values_in_two_transmissions();
+    test_late_samples_after_the_end();
+    test_long_transmission();
+    test_lost_end();
+    test_short_transmission();
+    test_tuner();
+    test_link();
+    test_link_lost_while_transmitting();
+    test_radio_switched_off();
+    test_memory_channel();
+    test_split();
+    test_turned_value();
+    test_mode_questions();
+    test_deleted_screen(screen);
+
+    if (s_failures == 0) std::printf("ok\n");
+    return s_failures == 0 ? 0 : 1;
+}
