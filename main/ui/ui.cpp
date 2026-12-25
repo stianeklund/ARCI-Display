@@ -7,6 +7,7 @@
 #include "ui_helpers.h"
 #include "esp_lvgl_port.h"   // For lvgl_port_lock/unlock
 #include "esp_log.h"         // For ESP_LOGE
+#include "memory_monitor.h"
 
 static const char *TAG_UI = "UI_INIT"; // Tag for logging
 
@@ -45,10 +46,13 @@ void ui_init(void)
         lv_theme_t * theme = lv_theme_default_init(dispp, lv_palette_main(LV_PALETTE_BLUE), lv_palette_main(LV_PALETTE_RED),
                                                    true, LV_FONT_DEFAULT);
         lv_display_set_theme(dispp, theme);
+        log_heap_status("Before main screen");
         ui_Screen1_screen_init();
+        log_heap_status("After main screen");
         // Pre-create Settings screen to avoid heavy creation during event handling
         // This prevents long-running UI builds inside lv_timer_handler that can starve IDLE tasks.
         ui_Screen2_screen_init();
+        log_heap_status("After settings screen");
         // Initial actions container (kept for compatibility)
         ui____initial_actions0 = lv_obj_create(NULL);
         lv_screen_load(ui_Screen1);
