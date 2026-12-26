@@ -20,7 +20,14 @@ void Question::create(lv_obj_t *screen, const Texts &texts, Action yes, Action c
     yes_.create(obj(), {kLeft + 320, kKeyY, kKeyWidth, kKeyHeight});
     yes_.set_text(texts.yes, TextSize::k22);
     yes_.set_look(KeyLook::Alarm);
-    yes_.set_action(Trigger::Press, yes);
+    yes_action_ = yes;
+    pause_.start();
+    yes_.set_action(Trigger::Press, {[](void *context) {
+                                         const Question &question = *static_cast<Question *>(context);
+                                         const Action yes = question.yes_action_;  // It can delete the question
+                                         if (!question.pause_.active()) yes();
+                                     },
+                                     this});
 }
 
 void Question::Words::create(lv_obj_t *parent, const Texts &texts) {

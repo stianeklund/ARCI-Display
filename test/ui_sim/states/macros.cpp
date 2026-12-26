@@ -50,6 +50,7 @@ MacrosData fifty_macros() {
 constexpr MacrosActions kNoActions = {};
 
 void tap(float x, float y) {
+    sim_run(420);  // A new page ignores touch for 400 ms
     sim_touch(true, px(x), px(y));
     sim_run(40);
     sim_touch(false, px(x), px(y));

@@ -17,7 +17,6 @@ constexpr int kColumns = 2;
 constexpr float kGap = 8;
 constexpr float kKeyWidth = (kContentWidth - kGap) / kColumns;
 constexpr float kSwitchKeyHeight = 74, kConnectorHeight = 96;
-constexpr uint32_t kIgnoreMs = 400;  // As a strip of the main screen
 constexpr float kLineY = 392, kRowY = 396, kRowHeight = 80;
 
 KeyLook look(bool chosen, bool available, Reason reason) {
@@ -59,8 +58,7 @@ void AntennasPage::create(lv_obj_t *screen, RowAction action) {
 }
 
 void AntennasPage::create_keys(bool of_switch) {
-    changed_ = keys_ != nullptr;
-    changed_at_ = lv_tick_get();
+    if (keys_ != nullptr) pause_.start();
     keys_.reset();  // First, so that both kinds never need memory at the same time
     of_switch_ = of_switch;
     const int count = of_switch ? kSwitchAntennas : static_cast<int>(std::size(kConnectors));
@@ -99,12 +97,10 @@ void AntennasPage::show(const AntennasValues &values) {
 
 void AntennasPage::AntennaKey::on_press(void *context) {
     const AntennaKey &pressed = *static_cast<AntennaKey *>(context);
-    if (pressed.chosen || pressed.page->ignores_touch()) return;
+    if (pressed.chosen || pressed.page->pause_.active()) return;
     const AntennasRow row = pressed.page->of_switch_ ? AntennasRow::SwitchAntenna : AntennasRow::RadioAntenna;
     pressed.page->action_(static_cast<int>(row), pressed.number);
 }
-
-bool AntennasPage::ignores_touch() const { return changed_ && lv_tick_elaps(changed_at_) < kIgnoreMs; }
 
 void AntennasPage::draw(Painter &painter) const {
     painter.rect({kContentX, kLineY, kContentWidth, kLineHeight}, color::kLine);

@@ -28,6 +28,7 @@ void MacrosPage::change_view(MacrosView view, int place) {
     view_ = view;
     place_ = place;
     page_ = 0;
+    pause_.start();
     refresh();
 }
 
@@ -94,12 +95,14 @@ void MacrosPage::edit(const MacroDraft &draft) {
     editor_ = std::make_unique<MacroEditor>();
     editor_->create(screen_, draft, {on_editor, this});
     show_head(editor_.get());
+    pause_.start();
     refresh();
 }
 
 void MacrosPage::close_editor() {
     question_.reset();
     editor_.reset();
+    pause_.start();
     refresh();
 }
 
@@ -127,6 +130,7 @@ void MacrosPage::save() {
 
 void MacrosPage::on_bar(void *context, MacrosBar::Press press) {
     MacrosPage &page = *static_cast<MacrosPage *>(context);
+    if (page.pause_.active()) return;
     switch (press) {
         case MacrosBar::Press::New: {
             MacroDraft draft;
@@ -142,11 +146,13 @@ void MacrosPage::on_bar(void *context, MacrosBar::Press press) {
 }
 
 void MacrosPage::on_place(void *context, int place) {
-    static_cast<MacrosPage *>(context)->change_view(MacrosView::Choose, place);
+    MacrosPage &page = *static_cast<MacrosPage *>(context);
+    if (!page.pause_.active()) page.change_view(MacrosView::Choose, place);
 }
 
 void MacrosPage::on_list(void *context, MacroList::Press press, int number) {
     MacrosPage &page = *static_cast<MacrosPage *>(context);
+    if (page.pause_.active()) return;
     const auto id = static_cast<uint8_t>(number);
     switch (press) {
         case MacroList::Press::Page:
@@ -184,6 +190,7 @@ void MacrosPage::on_list(void *context, MacroList::Press press, int number) {
 
 void MacrosPage::on_editor(void *context, MacroEditor::Press press) {
     MacrosPage &page = *static_cast<MacrosPage *>(context);
+    if (page.pause_.active()) return;
     switch (press) {
         case MacroEditor::Press::Save: page.save(); break;
         case MacroEditor::Press::Cancel: page.close_editor(); break;
@@ -204,7 +211,9 @@ void MacrosPage::on_yes(void *context) {
 }
 
 void MacrosPage::on_no(void *context) {
-    static_cast<MacrosPage *>(context)->question_.reset();
+    MacrosPage &page = *static_cast<MacrosPage *>(context);
+    page.question_.reset();
+    page.pause_.start();
 }
 
 }  // namespace ui

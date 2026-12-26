@@ -10,6 +10,7 @@
 #include "settings/macros_bar.h"
 #include "settings/macros_data.h"
 #include "settings/question.h"
+#include "widgets/touch_pause.h"
 
 namespace ui {
 
@@ -68,6 +69,7 @@ private:
     int page_ = 0;   // Of the list. 0: the one with the macro in use
     StateMark mark_ = StateMark::None;
     char message_[32] = {};
+    TouchPause pause_;  // From when something else came under the finger. A new page of the list is wanted at once
     // Only what is seen exists, and the editor under the question
     std::unique_ptr<MacrosBar> bar_;
     std::unique_ptr<MacroKeys> keys_;

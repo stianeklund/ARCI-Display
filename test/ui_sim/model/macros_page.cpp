@@ -132,15 +132,21 @@ static void finger(bool down, Point at) {
     sim_run(40);
 }
 
-static void tap(Point at) {
+static void quick_tap(Point at) {
     finger(true, at);
     finger(false, at);
+}
+
+// Longer than the time in which a new page ignores touch
+static void tap(Point at) {
+    sim_run(420);
+    quick_tap(at);
 }
 
 static void type(const char *text) {
     for (; *text != 0; text++) {
         const Rect key = MacroKeyboard::letter_area(static_cast<int>(std::strchr(kLetters, *text) - kLetters));
-        tap({key.x + key.w / 2, key.y + key.h / 2});
+        quick_tap({key.x + key.w / 2, key.y + key.h / 2});
     }
 }
 
@@ -575,6 +581,7 @@ static void check_held_finger() {
     tap(kSave);
     CHECK_SENT("");
     open_editor(3);
+    sim_run(420);
     finger(true, kDelete);
     sim_run(3000);
     finger(true, kYes);
@@ -582,6 +589,32 @@ static void check_held_finger() {
     CHECK_SENT("");
     tap(kYes);
     CHECK_SENT("MXD03; ");
+}
+
+// The second touch of a double tap, on what the first one brought
+static void check_double_taps() {
+    for (const int pause : {0, 120, 250}) {
+        for (int place = 1; place <= kMacroPlaces; place++) {
+            start();
+            tap(key_place(place));
+            sim_run(pause);
+            quick_tap(key_place(place));
+            CHECK_SENT("");
+            tap(kCancelChoose);  // The list is still open
+            sim_run(pause);
+            quick_tap(kCancelChoose);
+            tap(key_place(place));
+            quick_tap(kNoMacro);
+            CHECK_SENT("");
+        }
+        open_editor(3);
+        tap(kDelete);
+        sim_run(pause);
+        quick_tap(kYes);
+        CHECK_SENT("");
+        tap(kYes);
+        CHECK_SENT("MXD03; ");
+    }
 }
 
 static void check_random_touches() {
@@ -720,6 +753,7 @@ int main() {
     check_held_finger();
     check_cost();
     check_memory();
+    check_double_taps();
     check_random_touches();
     std::printf("%s\n", failures == 0 ? "all macro checks passed" : "macro checks FAILED");
     return failures == 0 ? 0 : 1;
