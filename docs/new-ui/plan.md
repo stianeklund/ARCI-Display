@@ -83,7 +83,7 @@ Pixel edges are `round(v * scale)`, and a width is the difference between two ro
 LVGL cuts the low bits for 16-bit colour, which turns the blue-grey panel plain grey. The palette is rounded to the nearest 16-bit colour at compile time.
 
 ### 3.3 Fonts
-The font is Vernier 1.900, based on the public domain font Milford by Roger White (`assets/fonts/ORIGIN.md`): Vernier Wide for the words on keys and lamps, Vernier Text for the places with less room, and Vernier for the frequency, the clock and the notes. Version 1.900 is a prototype of version 2.000. For the released files, put them in their place and run the script again. `tools/make_ui_fonts.py` names the font files. 4 bits per pixel.
+The font is Vernier 2.000, based on the public domain font Milford by Roger White (`assets/fonts/ORIGIN.md`): Vernier Wide for the words on keys and lamps, Vernier Text for the places with less room, and Vernier for the frequency, the clock and the notes. `tools/make_ui_fonts.py` names the font files. 4 bits per pixel.
 
 | Role | 800 px | 1280 px |
 |---|---|---|
