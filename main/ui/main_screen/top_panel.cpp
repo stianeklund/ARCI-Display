@@ -17,7 +17,8 @@ void TopPanel::create(lv_obj_t *parent, const Actions &actions) {
     open_filter_ = actions.open_filter;
     open_macros_ = actions.open_macros;
     lv_obj_t *panel = create_panel(parent, {0, 0, kWidth, kTopPanelHeight}, color::kPanel);
-    clock_when_off_.create(panel, kMargin, kFirstLineY, kClockWidth, {.size = kClockSize, .color = color::kIdle});
+    clock_when_off_.create(panel, kMargin, kFirstLineY, kClockWidth,
+                           {.size = kClockSize, .color = color::kIdle, .weight = kClockWeight});
 
     powered_ = create_panel(panel, {0, 0, kWidth, kRuleY + 2}, color::kPanel);
     create_panel(powered_, {kMargin, kRuleY, kRightEdge - kMargin, 1}, color::kLine);

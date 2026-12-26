@@ -36,7 +36,10 @@ size_t whole_characters(const char *text, size_t length) {
 }  // namespace
 
 const lv_font_t *font(TextSize size, Weight weight) {
-    if (weight == Weight::Medium) return size == TextSize::k18 ? &UI_FONT_MEDIUM_18 : &UI_FONT_MEDIUM_16;
+    if (weight == Weight::Medium) {
+        if (size == TextSize::k40) return &UI_FONT_CLOCK;
+        return size == TextSize::k18 ? &UI_FONT_MEDIUM_18 : &UI_FONT_MEDIUM_16;
+    }
     switch (size) {
         case TextSize::k16: return &UI_FONT_BOLD_16;
         case TextSize::k18: return &UI_FONT_BOLD_18;

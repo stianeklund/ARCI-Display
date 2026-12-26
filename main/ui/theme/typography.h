@@ -9,7 +9,8 @@
 namespace ui {
 
 enum class TextSize : uint8_t { k16 = 16, k18 = 18, k20 = 20, k22 = 22, k24 = 24, k26 = 26, k28 = 28, k40 = 40 };
-enum class Weight : uint8_t { Bold, Medium };  // Medium exists only in 16 and 18, for notes in the settings
+// Medium exists only in 16 and 18, for notes in the settings, and in 40 with the characters of the clock
+enum class Weight : uint8_t { Bold, Medium };
 enum class DigitFont : uint8_t { Main, Second };
 
 inline constexpr float kCapitalHeight = 0.74f;  // Share of the text size
