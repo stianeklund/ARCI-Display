@@ -23,7 +23,7 @@ ChoiceState receiving(int cat_mode = kUsb) {
                                  .filter = 1}},
             .vfo = {.a_hz = 14'195'000, .b_hz = 7'100'000, .split_known = true},
             .agc = 1,
-            .f_keys_with_macro = 0b111111};
+            .f_keys = {.with_macro = 0b111111}};
 }
 
 struct Expected {
@@ -224,7 +224,7 @@ void test_macros() {
                    {{"MXE1;", true}, {"MXE2;", true}, {"MXE3;", true}, {"MXE4;", true}, {"MXE5;", true}, {"MXE6;", true}});
     TEST_ASSERT_EQUAL_INT(-1, choice(Touch::Macros, state).chosen);
 
-    state.f_keys_with_macro = 0b100101;
+    state.f_keys.with_macro = 0b100101;
     for (int key = 0; key < 6; key++) {
         const bool empty = key == 1 || key == 3 || key == 4;
         const Pick result = pick(Touch::Macros, key, state);

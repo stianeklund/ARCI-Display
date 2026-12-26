@@ -30,7 +30,7 @@ void StripCell::create(lv_obj_t *strip, int number, Callback<int> on_touch) {
     create_part(strip, {});
 }
 
-bool StripCell::show(const StripOption &option, const Place &place) {
+void StripCell::show(const StripOption &option, const Place &place) {
     if (!equal(place.touch, place_.touch)) ui::place(obj(), place.touch);
     bool changed = !equal(place.key, place_.key) || place.size != place_.size || option.chosen != chosen_ ||
                    option.transmits != transmits_ || option.available != available_;
@@ -49,7 +49,6 @@ bool StripCell::show(const StripOption &option, const Place &place) {
                                                                 },
                                                                 this});
     if (changed) redraw(place_.key);
-    return changed && f_key;
 }
 
 void StripCell::draw(Painter &painter) const {

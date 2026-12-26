@@ -19,7 +19,8 @@ public:
     // In every update. The strip has to close when it is no longer offered
     bool still_offered(const radio::ChoiceState &state) const;
     void note_frequency(const radio::VfoState &vfo);
-    // True once after the tuner started or stopped: TUNE then means the other thing
+    // In every update. True once after its keys began to do something else: the tuner started or stopped, so TUNE means
+    // the other thing, or an F-key got another macro
     bool take_new_meaning(const radio::ChoiceState &state);
 
     radio::Pick pick(int option, radio::ChoiceState state);
@@ -28,11 +29,19 @@ public:
     const char *typed() const { return key_ == radio::Touch::Frequency ? entry_.text() : nullptr; }
 
 private:
+    // What decides what its keys do, apart from what they show
+    struct Meaning {
+        bool tuning = false;
+        radio::FKeys f_keys = {};
+
+        bool operator==(const Meaning &) const = default;
+    };
+    Meaning meaning_in(const radio::ChoiceState &state) const;
     radio::Pick pick_tuner(int option, const radio::ChoiceState &state) const;
     radio::Pick press_key(int option, const radio::ChoiceState &state);
 
     std::optional<radio::Touch> key_;
-    bool while_tuning_ = false;
+    Meaning drawn_;
     radio::FrequencyEntry entry_;
     uint32_t last_60m_hz_ = 0;  // The radio has no command to go back there
 };

@@ -234,6 +234,54 @@ void test_a_macro_that_changes_under_the_finger() {
     check_picture("SSB_receive", "all macros are back");
 }
 
+// What the strip shows of a macro is not all of it
+void test_a_change_that_cannot_be_seen() {
+    struct Change {
+        const char *what;
+        const char *name, *command, *new_name, *new_command;
+    };
+    constexpr Change kChanges[] = {
+        {"another command", "CALL", "TX0|KYold", "CALL", "TX0|PC100|KYnew"},
+        {"another end of a long name", "CQ CONTEST LONG NAME ONE", "KY CQ", "CQ CONTEST LONG NAME TWO", "KY CQ"},
+    };
+    for (const Change &change : kChanges) {
+        put_macro(1, change.name, change.command);
+        open_macros();
+        take_sent();
+        finger(true, key_at(1), 70);
+        put_macro(1, change.new_name, change.new_command);
+        run_with_messages(700);
+        finger(false, key_at(1), 70);
+        const std::string sent = take_sent();
+        check(sent.empty() && strip_open(), std::string("a macro with ") + change.what + " than at the touch: sends " + sent);
+        run_with_messages(500);
+        touch(key_at(1));
+        check(take_sent() == run_of(1), std::string("the next touch does not run the macro with ") + change.what);
+        run_with_messages(500);
+    }
+}
+
+// The strip is drawn a little later than the store changes
+void test_a_change_just_before_the_finger_is_lifted() {
+    int runs = 0;
+    for (uint32_t ms = 0; ms < 40; ms++) {
+        put_macro(1, "10M FT8", "FA00028074000|MD2|DA1");
+        open_macros();
+        finger(true, key_at(1), 100);
+        take_sent();
+        set(radio_af_gain_subject, 100 + static_cast<int>(ms));  // Draws, so the next change has to wait for the next picture
+        sim_run(2);
+        put_macro(1, "CQ DX", "TX0|KY CQ DX");
+        if (ms > 0) sim_run(ms);
+        finger(false, key_at(1), 70);
+        runs += !take_sent().empty();
+        close_strip();
+    }
+    check(runs == 0, "a macro that came just before the finger was lifted ran " + std::to_string(runs) + " of 40 times");
+    put_macro(1, "10M FT8", "FA00014074000|MD2|DA1");
+    ssb_again();
+}
+
 void test_cost() {
     constexpr unsigned kMost = ui::kWide ? 240'000 : 110'000;
     ssb_again();
@@ -268,6 +316,8 @@ int main() {
     test_a_finger_that_slides();
     test_refused();
     test_a_macro_that_changes_under_the_finger();
+    test_a_change_that_cannot_be_seen();
+    test_a_change_just_before_the_finger_is_lifted();
     test_cost();
     return result();
 }

@@ -94,14 +94,30 @@ EditText command_to_edit(const Macro &macro) {
     return result;
 }
 
-void MacroStore::set(const Macro &macro) {
-    if (!is_macro_id(macro.id)) return;
-    macros_[macro.id - 1] = macro;
+void MacroStore::keep(const Macro &macro) {
+    Macro &kept = macros_[macro.id - 1];
+    const bool same = strcmp(kept.name, macro.name) == 0 && strcmp(kept.command, macro.command) == 0;
+    if (!same && place_of(macro.id) != 0) ++key_changes_;
+    kept = macro;
     answered_.set(macro.id - 1);
 }
 
+void MacroStore::put_on_place(int place, uint8_t id) {
+    if (places_[place - 1] == id) return;
+    places_[place - 1] = id;
+    ++key_changes_;
+}
+
+void MacroStore::set(const Macro &macro) {
+    if (is_macro_id(macro.id)) keep(macro);
+}
+
+void MacroStore::set_places(const KeyPlaces &places) {
+    for (int place = 1; place <= kKeyPlaceCount; ++place) put_on_place(place, places[place - 1]);
+}
+
 void MacroStore::set_place(int place, uint8_t id) {
-    if (is_place(place)) places_[place - 1] = id;
+    if (is_place(place)) put_on_place(place, id);
 }
 
 MacroError MacroStore::save(uint8_t id, std::string_view name, std::string_view typed_command, MacroFrame &frame) {
@@ -119,8 +135,7 @@ MacroError MacroStore::save(uint8_t id, std::string_view name, std::string_view 
     write_command(typed_command, command);
     if (name.size() + strlen(macro.command) > kMacroTextsMax) return MacroError::TextsTooLong;
 
-    macros_[id - 1] = macro;
-    answered_.set(id - 1);
+    keep(macro);
     Writer out(frame.text, sizeof(frame.text));
     out.add("MXW");
     out.add_two_digits(id);
@@ -139,11 +154,11 @@ KeyFrames MacroStore::move(uint8_t id, int place) {
     // The old keys first: if a frame gets lost, a key without a macro is better than one that still runs it
     for (int old = 1; old <= kKeyPlaceCount; ++old) {
         if (old == place || places_[old - 1] != id) continue;
-        places_[old - 1] = 0;
+        put_on_place(old, 0);
         add_key_frame(frames, old, 0);
     }
     if (place != 0 && places_[place - 1] != id) {
-        places_[place - 1] = id;
+        put_on_place(place, id);
         add_key_frame(frames, place, id);
     }
     return frames;
@@ -154,8 +169,8 @@ MacroFrame MacroStore::erase(uint8_t id) {
     if (find(id) == nullptr) return frame;
 
     macros_[id - 1] = {};
-    for (uint8_t &on_place : places_) {
-        if (on_place == id) on_place = 0;  // ARCI does the same without being told
+    for (int place = 1; place <= kKeyPlaceCount; ++place) {
+        if (places_[place - 1] == id) put_on_place(place, 0);  // ARCI does the same without being told
     }
     Writer out(frame.text, sizeof(frame.text));
     out.add("MXD");
