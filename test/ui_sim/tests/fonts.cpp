@@ -125,6 +125,24 @@ static void check_fit(const char *name, TextSize size) {
     }
 }
 
+// A name gets the wide letters first, then the narrow ones, and the size only falls when these do not fit either
+static void check_letter_choice(const char *name) {
+    static constexpr TextSize kSizes[] = {TextSize::k20, TextSize::k18, TextSize::k16};
+    const float wide = text_width(name, TextSize::k20, Weight::Wide);
+    check(fitting_letters(name, wide, kSizes) == Letters{TextSize::k20, Weight::Wide}, "\"%s\" is not wide", name);
+    float room = wide;
+    for (const TextSize size : kSizes) {
+        const float narrow = text_width(name, size);
+        check(narrow < room, "\"%s\" is not narrower in size %d", name, static_cast<int>(size));
+        for (const float width : {narrow, (narrow + room) / 2}) {
+            check(fitting_letters(name, width, kSizes) == Letters{size, Weight::Bold}, "\"%s\" in %.1f is not narrow %d", name,
+                  width, static_cast<int>(size));
+        }
+        room = narrow;
+    }
+    check(fitting_letters(name, 1, kSizes) == Letters{TextSize::k16, Weight::Bold}, "\"%s\" has no last size", name);
+}
+
 // The clock changes every second, so no digit may move the ones beside it
 static void check_clock() {
     using namespace top_layout;
@@ -192,6 +210,8 @@ int main() {
             if (text_font.names) check_fit(name, text_font.size);
         }
     }
+
+    for (const char *name : {"CQ CONTEST", "40M FT8", "Kortbølge Østfold"}) check_letter_choice(name);
 
     // A name that was already cut inside its last letter
     const char *rest = "\xC3";

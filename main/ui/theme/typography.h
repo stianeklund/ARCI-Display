@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 
 #include "lvgl.h"
 
@@ -14,6 +15,13 @@ enum class TextSize : uint8_t { k16 = 16, k18 = 18, k20 = 20, k22 = 22, k24 = 24
 // 32 is a little narrower than the others, for the large keys of a strip
 enum class Weight : uint8_t { Bold, Medium, Wide };
 enum class DigitFont : uint8_t { Main, Second };
+
+struct Letters {
+    TextSize size;
+    Weight weight;
+
+    bool operator==(const Letters &) const = default;
+};
 
 // The values are the codes in the font. The gear exists only in 28 and 32, all others only in 24
 enum class Symbol : uint16_t {
@@ -52,6 +60,10 @@ float text_width(const char *text, TextSize size, Weight weight = Weight::Bold);
 
 // The largest of the given sizes that fits, or the last one
 TextSize fitting_size(const char *text, float width, const TextSize *sizes, size_t count, Weight weight = Weight::Bold);
+
+// The wide letters in the first size when they fit. Else the narrow ones, which take less room in this size than the wide
+// ones in the next: in the largest size that fits, or the last one
+Letters fitting_letters(const char *text, float width, std::span<const TextSize> sizes);
 
 // Copies text to out, cut and ended with "…" if it is wider than width
 void fit_text(const char *text, float width, TextSize size, char *out, size_t out_size, Weight weight = Weight::Bold);

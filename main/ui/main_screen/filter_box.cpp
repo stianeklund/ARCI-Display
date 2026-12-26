@@ -12,9 +12,7 @@ using main_layout::kFirstLineY;
 constexpr float kTouchMargin = 8, kTouchHeight = top_layout::kRuleY - 2;
 constexpr TextSize kSize = TextSize::k20;
 constexpr float kLineHeight = 24;
-
-// Exact widths of FILTER A and FILTER B. Fonts round each letter, which would move the triangle visibly
-constexpr float title_width(char name) { return name == 'B' ? 70.029f : 70.752f; }
+constexpr float kTriangleGap = 7;
 }  // namespace
 
 void FilterBox::create(lv_obj_t *parent, const Place &place) {
@@ -28,7 +26,7 @@ void FilterBox::create(lv_obj_t *parent, const Place &place) {
 
 void FilterBox::set_name(char name) {
     std::snprintf(title_.data(), title_.size(), "FILTER %c", name);
-    make_down_triangle(triangle_, x_ + title_width(name) + 7, kFirstLineY);
+    make_down_triangle(triangle_, x_ + text_width(title_.data(), kSize, Weight::Wide) + kTriangleGap, kFirstLineY);
     redraw({x_, kFirstLineY - kLineHeight / 2, width_, kLineHeight});
 }
 
@@ -39,7 +37,7 @@ void FilterBox::set(const Values &values) {
 }
 
 void FilterBox::draw(Painter &painter) const {
-    painter.text(title_.data(), x_, kFirstLineY, {.size = kSize, .color = color::kOn});
+    painter.text(title_.data(), x_, kFirstLineY, {.size = kSize, .color = color::kOn, .weight = Weight::Wide});
     painter.mask(triangle_, color::kOn);
 }
 
