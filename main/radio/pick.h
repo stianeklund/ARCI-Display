@@ -6,6 +6,7 @@
 #include <optional>
 #include <string_view>
 
+#include "f_key_check.h"
 #include "touch_policy.h"
 #include "transverter_offset.h"
 #include "vfo_view.h"
@@ -25,6 +26,7 @@ struct AntennaServer {
 struct FKeys {
     uint8_t with_macro = 0;  // Bit 0 is F1
     uint32_t changes = 0;    // MacroStore::key_changes()
+    FKeyCheck::Answers answers = FKeyCheck::Answers::Waiting;
 
     bool operator==(const FKeys &) const = default;
 };

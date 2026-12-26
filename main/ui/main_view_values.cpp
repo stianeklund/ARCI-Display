@@ -64,7 +64,7 @@ radio::AntennaServer antenna_server() {
 
 radio::FKeys f_keys() {
     const radio::MacroStore &macros = macro_library_store();
-    radio::FKeys keys = {.changes = macros.key_changes()};
+    radio::FKeys keys = {.changes = macros.key_changes(), .answers = macro_library_f_key_answers()};
     for (int key = 0; key < ui::kFKeys; key++) keys.with_macro |= (macros.on_place(key + 1) != nullptr) << key;
     return keys;
 }

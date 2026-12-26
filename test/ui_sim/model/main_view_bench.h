@@ -6,10 +6,12 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <functional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "antenna_control.h"
 #include "antenna_link.h"
@@ -19,6 +21,9 @@
 #include "main_screen/layout.h"
 #include "main_screen/top_layout.h"
 #include "main_view_parts.h"
+#include "model/arci_macros.h"
+#include "radio/cat_replies.h"
+#include "radio/radio_subject_updater.h"
 #include "radio/radio_subjects.h"
 #include "radio_model.h"
 #include "screen.h"
@@ -52,8 +57,17 @@ int s_switch_asked = 0;  // For this antenna
 int s_bottom_fills = 0;  // The name of the antenna is read once each time the bottom row is filled
 int s_settings_opened = 0;
 uint8_t s_backlight = 200, s_last_backlight = 200;
+
+// The macros of ARCI. The display has a store of its own, in macro_library.cpp
 radio::MacroStore s_macros;
-lv_subject_t s_macros_changed;
+struct MacroQuestion {
+    std::string text;
+    uint32_t asked_at;
+};
+std::vector<MacroQuestion> s_macro_questions;  // Not answered yet
+std::string s_macros_asked;                    // All of them
+uint32_t s_macro_answer_ms = 20;
+std::function<bool(const std::string &)> s_macro_answer_lost = [](const std::string &) { return false; };
 
 int s_tunes_sent = 0, s_tunes_wanted = 0;  // AC111; makes the radio transmit
 
@@ -70,6 +84,32 @@ void check(bool good, const std::string &what) {
 }
 
 std::string take_sent() { return std::exchange(s_sent, {}); }
+
+// ---- Macros of ARCI
+
+void tell_macro(const std::string &answer) { macro_library_post_reply(radio::parse_macro_reply(answer, 103)); }
+
+void take_macro_questions(std::string_view message) {
+    s_macros_asked += message;
+    for (size_t end; (end = message.find(';')) != message.npos; message.remove_prefix(end + 1)) {
+        s_macro_questions.push_back({std::string(message.substr(0, end + 1)), lv_tick_get()});
+    }
+}
+
+void answer_macro_questions() {
+    while (!s_macro_questions.empty() && lv_tick_elaps(s_macro_questions.front().asked_at) >= s_macro_answer_ms) {
+        const std::string question = s_macro_questions.front().text;
+        s_macro_questions.erase(s_macro_questions.begin());
+        if (!s_macro_answer_lost(question)) tell_macro(arci_macro_answer(s_macros, question));
+    }
+}
+
+void tell_all_macros() {
+    tell_macro(arci_macro_answer(s_macros, "MXA;"));
+    for (const char *question : {"MXR01;", "MXR02;", "MXR03;", "MXR04;", "MXR05;", "MXR06;", "MXR07;", "MXR08;", "MXR09;", "MXR10;"}) {
+        tell_macro(arci_macro_answer(s_macros, question));
+    }
+}
 
 // ---- Messages of the radio
 
@@ -256,7 +296,6 @@ inline unsigned largest_picture(uint32_t ms) {
 void start() {
     lv_display_t *display = start_display();
     check(radio_subjects_init() == ESP_OK, "the subjects");
-    lv_subject_init_int(&s_macros_changed, 0);
     set(radio_solid_filter_graph_subject, 1);
     s_settings.antenna_switch_enabled = true;
     // Places 7 to 12 are F1 to F6 held
@@ -270,6 +309,9 @@ void start() {
         s_macros.set(macro);
         s_macros.set_place(i + 1, macro.id);
     }
+    check(macro_library_init() == ESP_OK, "the macros");
+    tell_all_macros();
+    lv_timer_create([](lv_timer_t *) { answer_macro_questions(); }, 5, nullptr);
     check(radio_model().start() == ESP_OK, "the model");
     s_screen = main_view_create();
     lv_screen_load(s_screen);
@@ -315,6 +357,10 @@ esp_err_t uart_write_message(const char *message) {
         return ESP_OK;
     }
     if (!s_can_send) return ESP_FAIL;
+    if (std::string_view(message).starts_with("MXA;") || std::string_view(message).starts_with("MXR")) {
+        take_macro_questions(message);
+        return ESP_OK;
+    }
     if (std::string_view(message) == "PS;" && s_hears_power) return ESP_OK;  // Asked again and again
     if (std::string_view(message).find("AC111;") != std::string_view::npos) s_tunes_sent++;
     s_sent += message;
@@ -327,8 +373,11 @@ bool cat_polling_is_asking(void) { return s_asking; }
 bool cat_check_and_reset_activity_flag(void) { return std::exchange(s_message, false); }
 CatPowerReport cat_take_power_report() { return std::exchange(s_power, CatPowerReport::None); }
 radio::ConsoleMessage cat_take_console_message() { return std::exchange(s_console, {}); }
-const radio::MacroStore &macro_library_store(void) { return s_macros; }
-lv_subject_t *macro_library_changed_subject(void) { return &s_macros_changed; }
+bool radio_subject_set_pointer_async(lv_subject_t *subject, const void *data, size_t size) {
+    std::memcpy(const_cast<void *>(lv_subject_get_pointer(subject)), data, size);
+    lv_subject_notify(subject);
+    return true;
+}
 user_settings_t &settings_in_use(void) { return s_settings; }
 bool websocket_client_is_connected(void) { return s_switch_connected; }
 const char *antenna_get_name(uint8_t id) {

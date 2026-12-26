@@ -2,6 +2,7 @@
 
 #include <cstring>
 #include <initializer_list>
+#include <utility>
 
 #include "unity.h"
 
@@ -23,7 +24,7 @@ ChoiceState receiving(int cat_mode = kUsb) {
                                  .filter = 1}},
             .vfo = {.a_hz = 14'195'000, .b_hz = 7'100'000, .split_known = true},
             .agc = 1,
-            .f_keys = {.with_macro = 0b111111}};
+            .f_keys = {.with_macro = 0b111111, .answers = FKeyCheck::Answers::All}};
 }
 
 struct Expected {
@@ -233,6 +234,21 @@ void test_macros() {
         TEST_ASSERT_EQUAL(empty, !result.closes);
         TEST_ASSERT_EQUAL_STRING("", result.message);
     }
+
+    // Not before ARCI has told what the keys run now
+    TEST_ASSERT_EQUAL_UINT32(0, choice(Touch::Macros, state).unavailable);
+    for (const auto [answers, message] : {std::pair(FKeyCheck::Answers::Waiting, ""), std::pair(FKeyCheck::Answers::Missing, "NO ANSWER")}) {
+        state.f_keys.answers = answers;
+        TEST_ASSERT_EQUAL_UINT32(0b111111, choice(Touch::Macros, state).unavailable);
+        for (int key = 0; key < 6; key++) {
+            const Pick result = pick(Touch::Macros, key, state);
+            TEST_ASSERT_EQUAL_INT(static_cast<int>(Kind::Nothing), static_cast<int>(result.kind));
+            TEST_ASSERT_EQUAL_STRING("", result.commands.data());
+            TEST_ASSERT_EQUAL_STRING(message, result.message);
+            TEST_ASSERT_FALSE(result.closes);
+        }
+    }
+    state.f_keys.answers = FKeyCheck::Answers::All;
 
     state.touch.transmitting = true;
     expect_refused(Kind::OnAir, "ON AIR", pick(Touch::Macros, 0, state));

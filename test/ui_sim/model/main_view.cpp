@@ -56,7 +56,7 @@ void test_equal_data() {
     s_redrawn = 0;
     ssb_receive();
     for (lv_subject_t *subject : {&radio_vox_subject, &radio_mode_subject, &radio_sh_filter_subject, &radio_af_gain_subject,
-                                  &radio_antenna_names_subject, &s_macros_changed}) {
+                                  &radio_antenna_names_subject, macro_library_changed_subject()}) {
         lv_subject_notify(subject);
     }
     sim_run(100);

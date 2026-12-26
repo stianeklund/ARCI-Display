@@ -25,7 +25,7 @@ struct FKeyMacro {
     bool transmits = false;
 };
 inline constexpr int kFKeys = 6;
-StripData f_keys_strip(std::span<const FKeyMacro, kFKeys> macros);
+StripData f_keys_strip(std::span<const FKeyMacro, kFKeys> macros, bool answers);  // answers: ARCI tells what they are
 
 // The keys to type a frequency. What is typed stands in FieldData::typed
 StripData frequency_strip();

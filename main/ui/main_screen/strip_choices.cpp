@@ -42,8 +42,8 @@ StripData antenna_strip(std::span<const char *const> names, int chosen, bool ans
     return strip(answers ? "ANTENNA" : "NO LINK", names, chosen);
 }
 
-StripData f_keys_strip(std::span<const FKeyMacro, kFKeys> macros) {
-    StripData data = {.name = "F-KEYS"};
+StripData f_keys_strip(std::span<const FKeyMacro, kFKeys> macros, bool answers) {
+    StripData data = {.name = answers ? "F-KEYS" : "NO ANSWER"};
     for (int i = 0; i < kFKeys; i++) {
         const auto &[name, transmits] = macros[i];
         data.options[i] = {.label = name != nullptr ? name : "\u2014", .transmits = transmits, .f_key = kFKeyNames[i]};

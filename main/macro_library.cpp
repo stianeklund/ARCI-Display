@@ -15,6 +15,7 @@ static const char *TAG = "MACRO_LIBRARY";
 static constexpr uint32_t FIRST_ASK_MS = 1000;      // Leaves the line to the questions about the radio
 static constexpr uint32_t MESSAGE_PERIOD_MS = 300;  // Ten long answers take 180 ms at 57600 baud
 static constexpr uint32_t NO_ANSWER_MS = 10000;
+static constexpr uint32_t CHECK_PERIOD_MS = 50;
 
 enum class Asking : uint8_t {
     Nothing,
@@ -29,6 +30,9 @@ static lv_subject_t s_reply_subject;
 static lv_subject_t s_changed_subject;
 static lv_timer_t *s_ask_timer = nullptr;
 static Asking s_asking = Asking::Nothing;
+static radio::FKeyCheck s_f_key_check;
+static lv_timer_t *s_check_timer = nullptr;  // Runs during the check
+static radio::FKeyCheck::Answers s_answers_told = radio::FKeyCheck::Answers::Waiting;
 
 static_assert(std::is_trivially_copyable_v<radio::MacroReply>, "It goes through the queue as bytes");
 
@@ -57,6 +61,25 @@ static void ask_timer_cb(lv_timer_t *timer)
     (void) uart_write_message(message.text);  // What is not sent gets no answer, and is asked again
 }
 
+static void ask_about_f_keys(void)
+{
+    const radio::MacroFrame message = s_f_key_check.next(lv_tick_get());
+    if (message.text[0] != '\0') {
+        (void) uart_write_message(message.text);  // What is not sent gets no answer, and is asked again
+    }
+}
+
+static void check_timer_cb(lv_timer_t *timer)
+{
+    LV_UNUSED(timer);
+    ask_about_f_keys();
+    const radio::FKeyCheck::Answers answers = macro_library_f_key_answers();
+    if (answers != s_answers_told) {
+        s_answers_told = answers;
+        lv_subject_notify(&s_changed_subject);
+    }
+}
+
 static void reply_observer_cb(lv_observer_t *observer, lv_subject_t *subject)
 {
     LV_UNUSED(observer);
@@ -68,6 +91,7 @@ static void reply_observer_cb(lv_observer_t *observer, lv_subject_t *subject)
         case radio::MacroReplyKind::Macro:
             s_store->set(reply.macro);
             s_questions.answered(reply.macro.id);
+            s_f_key_check.macro(reply.macro.id);
             break;
         case radio::MacroReplyKind::Deleted:
             // For an own delete there is nothing left to do. Otherwise it was the PC, or a new macro has
@@ -78,6 +102,8 @@ static void reply_observer_cb(lv_observer_t *observer, lv_subject_t *subject)
             return;
         case radio::MacroReplyKind::AllPlaces:
             s_store->set_places(reply.places);
+            s_f_key_check.places(reply.places, lv_tick_get());
+            ask_about_f_keys();
             if (s_asking == Asking::Keys) {
                 s_questions.ask_all();
                 start_asking(Asking::Macros, MESSAGE_PERIOD_MS);
@@ -112,7 +138,10 @@ esp_err_t macro_library_init(void)
     lv_subject_add_observer(&s_reply_subject, reply_observer_cb, nullptr);
 
     s_ask_timer = lv_timer_create(ask_timer_cb, FIRST_ASK_MS, nullptr);
-    start_asking(Asking::Keys, FIRST_ASK_MS);
+    macro_library_ask_later();
+
+    s_check_timer = lv_timer_create(check_timer_cb, CHECK_PERIOD_MS, nullptr);
+    lv_timer_pause(s_check_timer);
     return ESP_OK;
 }
 
@@ -129,6 +158,30 @@ lv_subject_t *macro_library_changed_subject(void)
 void macro_library_ask(void)
 {
     start_asking(Asking::Keys, MESSAGE_PERIOD_MS);
+}
+
+void macro_library_ask_later(void)
+{
+    start_asking(Asking::Keys, FIRST_ASK_MS);
+}
+
+void macro_library_check_f_keys(void)
+{
+    s_f_key_check.start(lv_tick_get());
+    s_answers_told = radio::FKeyCheck::Answers::Waiting;
+    lv_timer_resume(s_check_timer);
+    ask_about_f_keys();
+}
+
+void macro_library_stop_f_key_check(void)
+{
+    s_f_key_check.stop();
+    lv_timer_pause(s_check_timer);
+}
+
+radio::FKeyCheck::Answers macro_library_f_key_answers(void)
+{
+    return s_f_key_check.answers(lv_tick_get());
 }
 
 radio::MacroError macro_library_save(uint8_t id, std::string_view name, std::string_view typed_command)

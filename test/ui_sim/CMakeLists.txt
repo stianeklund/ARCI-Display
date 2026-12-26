@@ -64,7 +64,7 @@ endforeach()
 
 # The main screen on top of that state
 set(MAIN_VIEW ${UI}/main_view.cpp ${UI}/main_view_parts.cpp ${UI}/main_view_values.cpp ${UI}/main_view_strip.cpp
-  ${UI}/main_view_filter.cpp ${UI}/main_view_keys.cpp ${UI}/large_filter_data.cpp)
+  ${UI}/main_view_filter.cpp ${UI}/main_view_keys.cpp ${UI}/large_filter_data.cpp ${MAIN}/macro_library.cpp)
 foreach(size 800x480 1280x720)
   foreach(name main_view main_view_strips main_view_choices main_view_filter main_view_knobs main_view_macros)
     set(test ${name}_${size})
@@ -103,7 +103,7 @@ endforeach()
 foreach(size 800x480 1280x720)
   add_executable(settings_view_${size} model/settings_view.cpp model/made_up_device.cpp ${UI}/ui.cpp ${UI}/settings_view.cpp
     ${UI}/settings_view_values.cpp ${UI}/settings_view_changes.cpp ${UI}/radio_settings.cpp ${MAIN_VIEW} ${UI}/radio_model.cpp
-    ${MAIN}/settings_boot.cpp ${MAIN}/macro_library.cpp ${MAIN}/screensaver.cpp ${RADIO_UNITS})
+    ${MAIN}/settings_boot.cpp ${MAIN}/screensaver.cpp ${RADIO_UNITS})
   target_include_directories(settings_view_${size} PRIVATE model model/esp tests ${MAIN})
   target_link_libraries(settings_view_${size} PRIVATE ui_${size})
   target_compile_options(settings_view_${size} PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Werror
