@@ -33,7 +33,6 @@ public:
         char main_vfo = 'A', second_vfo = 'B';  // A, B or M
         bool split = false;
         bool split_known = false;
-        bool second_shown = false;
         int memory_channel = -1;  // -1: the main frequency is not a memory channel
         bool memory_name_known = false;  // Stays false until the radio has answered. The name can be empty
         std::array<char, 9> memory_name = {};

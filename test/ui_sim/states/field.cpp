@@ -49,7 +49,6 @@ constexpr State kStates[] = {
     {"Largest_offsets", {.radio = Receive, .shifts = {.split = true}, .main_hz = 14140010, .second_hz = 14347500}},
     {"Lowest_frequency", {.radio = Receive, .main_hz = 475500, .second_hz = 1840000}},
     {"Memory_channel", {.radio = Receive, .main_hz = 51810000, .second_hz = 14200000, .memory_channel = 12, .memory_name = "RV48"}},
-    {"Hidden_second_VFO", {.radio = Receive, .main_hz = 14195000, .second_hz = 14200000, .second_shown = false}},
     {"Locked", {.radio = Receive, .locked = true, .main_hz = 14195000, .second_hz = 14200000}},
     {"Refused_when_locked", {.radio = Receive, .locked = true, .main_hz = 14195000, .second_hz = 14200000}},
     {"Choose_tuner_refused_when_locked", {.radio = Receive, .locked = true, .main_hz = 14195000, .second_hz = 14200000}},

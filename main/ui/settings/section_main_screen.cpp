@@ -4,12 +4,14 @@ namespace ui {
 namespace {
 
 // The options stand in the order of the choices
+constexpr const char *kSecondVfo[] = {"SPLIT ONLY", "ALWAYS"};
 constexpr const char *kFilter[] = {"OUTLINE", "FILLED"};
 constexpr const char *kAntenna[] = {"SHOW ONLY", "TOUCH KEY"};
 constexpr const char *kMeters[] = {"ONE LARGE", "THREE"};
 constexpr const char *kKeyNames[] = {"OFF", "PRESS", "PRESS + HOLD"};
 constexpr const char *kFunctions[] = {"SHOW ONLY", "TOUCH KEYS"};
 
+constexpr const char *kSecondVfoNotes[] = {"Only while SPLIT is on", "Also with SPLIT off"};
 constexpr const char *kMetersNotes[] = {"ALC and SWR only on transmit", "ALC and SWR always in view"};
 constexpr const char *kKeyNamesNotes[] = {"Macro names above F1 to F6", "Macro names above F1 to F6",
                                           "SPLIT, RIT and XIT move up"};
@@ -17,6 +19,7 @@ constexpr const char *kFunctionsNotes[] = {"Only AT can still be tapped", "VOX, 
 
 // In the order of MainScreenRow
 constexpr RowSpec kRows[] = {
+    {.label = "VFO B", .options = kSecondVfo},
     {.label = "Filter", .options = kFilter},
     {.label = "Antenna", .options = kAntenna, .first_is_off = true},
     {.label = "Meters at the top", .options = kMeters},
@@ -34,8 +37,9 @@ RowValue with_note(Choice choice, const char *const (&notes)[kCount]) {
 
 std::span<const RowSpec> main_screen_specs() { return kRows; }
 
-std::array<RowValue, 5> main_screen_rows(const MainScreenValues &values) {
+std::array<RowValue, 6> main_screen_rows(const MainScreenValues &values) {
     return {{
+        with_note(values.second_vfo_shown, kSecondVfoNotes),
         {.value = values.filled_filter},
         {.value = static_cast<int>(values.antenna_touch)},
         with_note(values.meters_at_top, kMetersNotes),

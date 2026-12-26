@@ -81,7 +81,7 @@ void check_message(MainScreen &shown) {
     std::printf("A message draws %u pixels\n", static_cast<unsigned>(sim_stats.pixels));
     const auto with_message = picture();
     check(before != with_message, "Message", "is not shown");
-    shown.show_field(field_state("Locked"));
+    shown.show_field(main_screen_state("Locked").field);
     shown.show_message("ON AIR");  // Stays for the full time after the last one
     sim_run(1300);
     check(picture() == with_message, "Message", "goes too early");

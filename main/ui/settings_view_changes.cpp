@@ -45,6 +45,10 @@ Reason change(RadioSetting setting, int value) {
 void change_main_screen(ui::MainScreenRow row, int value) {
     user_settings_t &settings = settings_in_use();
     switch (row) {
+        case ui::MainScreenRow::SecondVfo:
+            settings.second_vfo_shown = static_cast<ui::SecondVfoShown>(value);
+            lv_subject_set_int(&radio_second_vfo_shown_subject, value);
+            break;
         case ui::MainScreenRow::Filter:
             settings.solid_filter_graph_enabled = value != 0;
             lv_subject_set_int(&radio_solid_filter_graph_subject, value);

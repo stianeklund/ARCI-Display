@@ -202,7 +202,7 @@ When a knob on the console turns a value, that value takes the place of AF and R
 | Second digits, top y | 300 / 303 | 306 / 302 |
 
 - The main digits begin at x 97 / 99 and end at x 629.6 / 680. The last digit of both frequencies stands at the same x and never moves.
-- **Main:** the VFO in use, white. **Second:** the other VFO, always shown, in Idle. RIT is added to the frequency on receive and XIT on transmit.
+- **Main:** the VFO in use, white. **Second:** the other VFO, in Idle, only while split is on or always, as the operator chose. Without it its place stays empty and nothing moves. The lamp SPLIT and the second frequency change together, also on a tap that the radio has not confirmed yet. RIT is added to the frequency on receive and XIT on transmit.
 - **The square,** 56 x 56 at x 648 / 698, holds A or B, or M and the channel number in memory mode. It is blue on receive and red on transmit.
 - The letter of the second VFO stands under the square. **In split** it has a red frame of 44 x 44 on receive, because that VFO will transmit.
 - In memory mode the name of the channel takes the place of the second frequency.
@@ -342,7 +342,7 @@ Meter segments mean "this is a reading" and are never a control.
 
 | Section | Settings |
 |---|---|
-| Main screen | Filter, Antenna, Meters at the top, F-key names, Functions |
+| Main screen | VFO B, Filter, Antenna, Meters at the top, F-key names, Functions |
 | Meters | S-meter smoothing, Peak hold, PEP on transmit, Peak fall time (0.3 to 30 s for the whole bar) |
 | Display | Brightness (5 to 100 %), Screen off after (5, 10, 15, 30 min, Never), Wake on transmit, Restart |
 | Antennas | The antennas, Use antenna switch |
@@ -355,6 +355,7 @@ Meter segments mean "this is a reading" and are never a control.
 
 | Setting | Choices, the default in bold |
 |---|---|
+| VFO B | **Split only**, always |
 | Filter | **Outline**, filled |
 | Antenna | **Show only**, touch key |
 | Meters at the top | One large, **three** |

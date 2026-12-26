@@ -22,6 +22,7 @@ extern "C" {
 #define KEY_WAKE_ON_TX "wake_on_tx"
 #define KEY_AUTO_FILTER_B_SPLIT_CW "auto_filt_b_cw"
 #define KEY_SOLID_FILTER_GRAPH "solid_filter"
+#define KEY_SECOND_VFO_SHOWN "second_vfo"
 #define KEY_METERS_AT_TOP "meters_at_top"
 #define KEY_ANTENNA_TOUCH "antenna_touch"
 #define KEY_KEY_NAMES_SHOWN "key_names"
@@ -42,6 +43,7 @@ typedef struct {
     bool wake_on_tx_enabled;
     bool auto_filter_b_split_cw_enabled;
     bool solid_filter_graph_enabled;
+    ui::SecondVfoShown second_vfo_shown;
     ui::MetersAtTop meters_at_top;
     ui::AntennaTouch antenna_touch;
     ui::KeyNamesShown key_names_shown;
@@ -62,6 +64,7 @@ typedef struct {
 #define DEFAULT_WAKE_ON_TX true
 #define DEFAULT_AUTO_FILTER_B_SPLIT_CW false
 #define DEFAULT_SOLID_FILTER_GRAPH false
+#define DEFAULT_SECOND_VFO_SHOWN ui::SecondVfoShown::InSplit
 #define DEFAULT_METERS_AT_TOP ui::MetersAtTop::Three
 #define DEFAULT_ANTENNA_TOUCH ui::AntennaTouch::ShowOnly
 #define DEFAULT_KEY_NAMES_SHOWN ui::KeyNamesShown::Press

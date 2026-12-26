@@ -56,7 +56,7 @@ void check_older_settings(const user_settings_t &s) {
 }
 
 void check_default_choices(const user_settings_t &s, const char *what) {
-    check(s.meters_at_top == ui::MetersAtTop::Three && s.antenna_touch == ui::AntennaTouch::ShowOnly &&
+    check(s.second_vfo_shown == ui::SecondVfoShown::InSplit && s.meters_at_top == ui::MetersAtTop::Three && s.antenna_touch == ui::AntennaTouch::ShowOnly &&
               s.key_names_shown == ui::KeyNamesShown::Press &&
               s.function_touch == ui::FunctionTouch::TouchKeys, what);
 }
@@ -89,6 +89,7 @@ void test_only_the_meters_were_saved() {
 void test_choices_are_kept() {
     store_older_settings();
     user_settings_t settings = load();
+    settings.second_vfo_shown = ui::SecondVfoShown::Always;
     settings.meters_at_top = ui::MetersAtTop::OneLarge;
     settings.antenna_touch = ui::AntennaTouch::TouchKey;
     settings.function_touch = ui::FunctionTouch::ShowOnly;
@@ -96,7 +97,7 @@ void test_choices_are_kept() {
         settings.key_names_shown = names;
         check(settings_save(&settings) == ESP_OK, "saving");
         const user_settings_t again = load();
-        check(again.meters_at_top == ui::MetersAtTop::OneLarge && again.antenna_touch == ui::AntennaTouch::TouchKey &&
+        check(again.second_vfo_shown == ui::SecondVfoShown::Always && again.meters_at_top == ui::MetersAtTop::OneLarge && again.antenna_touch == ui::AntennaTouch::TouchKey &&
                   again.key_names_shown == names && again.function_touch == ui::FunctionTouch::ShowOnly, "the choices are kept");
         check_older_settings(again);
     }
@@ -117,12 +118,13 @@ void test_a_key_without_a_use() {
 }
 
 void test_damaged_choices() {
-    const char *const keys[] = {KEY_METERS_AT_TOP, KEY_ANTENNA_TOUCH, KEY_KEY_NAMES_SHOWN, KEY_FUNCTION_TOUCH};
+    const char *const keys[] = {KEY_SECOND_VFO_SHOWN, KEY_METERS_AT_TOP, KEY_ANTENNA_TOUCH, KEY_KEY_NAMES_SHOWN, KEY_FUNCTION_TOUCH};
     for (const uint8_t number : {3, 9, 255}) {
         store_older_settings();
         for (const char *key : keys) store<uint8_t>(key, number);
         check_default_choices(load(), "a number that is no choice gives the default");
     }
+    store<uint8_t>(KEY_SECOND_VFO_SHOWN, 2);
     store<uint8_t>(KEY_METERS_AT_TOP, 2);
     store<uint8_t>(KEY_ANTENNA_TOUCH, 2);
     store<uint8_t>(KEY_FUNCTION_TOUCH, 2);

@@ -7,7 +7,7 @@ namespace {
 constexpr const char *kStates[] = {
     "SSB_receive", "SSB_transmit", "Transmit_with_PROC", "PROC_level_on_transmit", "High_SWR", "Turn_RF_power_at_high_SWR",
     "Tuning", "Split_pile_up", "Split_transmit", "VFO_B_active", "CW_with_RIT", "CW_transmit", "FT8_receive", "FT8_transmit",
-    "FM_receive", "FSK_receive", "Everything_on", "Largest_offsets", "Lowest_frequency", "Memory_channel", "Hidden_second_VFO",
+    "FM_receive", "FSK_receive", "Everything_on", "Largest_offsets", "Lowest_frequency", "Memory_channel",
     "Turn_AF_gain", "Turn_CW_speed", "Turn_RF_power", "Turn_RIT", "Turn_NR_level", "Turn_notch", "Outline_filter_with_notch",
     "Locked", "Refused_when_locked", "Refused_on_air", "Refused_without_link", "Link_lost", "Radio_off",
     "Choose_mode", "Choose_mode_in_CW", "Choose_mode_with_DATA_on", "Choose_mode_refused_when_locked",
@@ -32,6 +32,11 @@ constexpr const char *kStates[] = {
     "Antenna_key_SSB_receive", "Antenna_key_SSB_transmit", "Antenna_key_CW_with_RIT", "Antenna_key_Largest_offsets",
     "Antenna_key_Link_lost", "Antenna_key_Choose_antenna",
     "Antenna_key_Choose_ANT_1_or_2", "Large_Antenna_key_Choose_antenna",
+
+    "Second_always_SSB_receive", "Second_always_SSB_transmit", "Second_always_VFO_B_active", "Second_always_Split_pile_up",
+    "Second_always_Memory_channel", "Second_always_Lowest_frequency", "Second_always_Locked", "Second_always_Link_lost",
+    "Large_Second_always_SSB_receive", "Second_always_Names_off_SSB_receive", "Second_always_Names_held_SSB_receive",
+    "Second_always_Names_held_CW_with_RIT",
 
     "Names_held_SSB_receive", "Names_held_SSB_transmit", "Names_held_CW_with_RIT", "Names_held_Everything_on",
     "Antenna_key_Names_held_Largest_offsets", "Names_held_Memory_channel", "Names_held_Locked", "Names_held_Refused_on_air",
@@ -70,6 +75,7 @@ struct ChoiceName {
 constexpr ChoiceName kChoices[] = {
     {"Large_", [](MainScreenChoices &c) { c.meters_at_top = ui::MetersAtTop::OneLarge; }},
     {"Antenna_key_", [](MainScreenChoices &c) { c.antenna_touch = ui::AntennaTouch::TouchKey; }},
+    {"Second_always_", [](MainScreenChoices &c) { c.second_vfo_shown = ui::SecondVfoShown::Always; }},
     {"Names_off_", [](MainScreenChoices &c) { c.key_names_shown = ui::KeyNamesShown::Off; }},
     {"Names_held_", [](MainScreenChoices &c) { c.key_names_shown = ui::KeyNamesShown::PressAndHold; }},
     {"Functions_shown_", [](MainScreenChoices &c) { c.function_touch = ui::FunctionTouch::ShowOnly; }},
@@ -116,6 +122,7 @@ MainScreenState main_screen_state(const char *state) {
     result.bottom.antenna_touch = choices.antenna_touch;
     result.functions.touch = result.bottom.shifts.touch = choices.function_touch;
     result.field.shifts = result.bottom.shifts;
+    result.field.second_shown &= choices.second_vfo_shown == ui::SecondVfoShown::Always || result.field.shifts.split.value_or(false);
     if (choices.antenna_touch == ui::AntennaTouch::TouchKey && choices.key_names_shown != ui::KeyNamesShown::PressAndHold &&
         std::strcmp(result.bottom.antenna, "2") == 0) {
         result.bottom.antenna = "ANT 2";
