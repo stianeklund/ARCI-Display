@@ -206,7 +206,7 @@ esp_err_t radio_subjects_init(void)
     lv_subject_init_int(&radio_peak_hold_duration_subject, 100);  // 100ms default (matches DEFAULT_PEAK_HOLD_DURATION)
     lv_subject_init_int(&radio_smeter_averaging_subject, 0);
     lv_subject_init_int(&radio_backlight_subject, 255);  // Full brightness
-    lv_subject_init_int(&radio_solid_filter_graph_subject, 0);
+    lv_subject_init_int(&radio_solid_filter_graph_subject, 1);
     lv_subject_init_int(&radio_second_vfo_shown_subject, static_cast<int32_t>(ui::SecondVfoShown::InSplit));
     lv_subject_init_int(&radio_meters_at_top_subject, static_cast<int32_t>(ui::MetersAtTop::Three));
     lv_subject_init_int(&radio_antenna_touch_subject, static_cast<int32_t>(ui::AntennaTouch::ShowOnly));
