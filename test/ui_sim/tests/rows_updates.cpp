@@ -249,8 +249,7 @@ std::vector<Touch> touches_of_design() {
         float x, y, w, h;
         if (hits && std::sscanf(line.c_str(), "{\"name\": \"%39[^\"]\", \"x\": %f, \"y\": %f, \"w\": %f, \"h\": %f", name, &x, &y, &w,
                                 &h) == 5 &&
-            (y == 97 || y == 366)) {
-            if (y == 97) y = kWordsTouchY;  // It moves with the height of the panel
+            (y == kWordsTouchY || y == kBottomTouchY)) {
             touches.push_back({name, x + w / 2, y + h / 2});
         }
     }

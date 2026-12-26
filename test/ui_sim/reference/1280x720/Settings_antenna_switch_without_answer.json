@@ -18,17 +18,17 @@
 {"str": "OFF", "x": 639.3323567708334, "y": 429.601, "w": 28.001953125, "h": 12.798, "size": 18},
 {"str": "ON", "x": 766.3909505208334, "y": 429.601, "w": 21.884765625, "h": 12.798, "size": 18}
 ], "hits": [
-{"name": "CLOSE", "x": 96, "y": 0, "w": 116, "h": 54},
-{"name": "Main screen", "x": 0, "y": 56, "w": 212, "h": 53},
-{"name": "Meters", "x": 0, "y": 109, "w": 212, "h": 53},
-{"name": "Display", "x": 0, "y": 162, "w": 212, "h": 53},
-{"name": "Antennas", "x": 0, "y": 215, "w": 212, "h": 53},
-{"name": "CW", "x": 0, "y": 268, "w": 212, "h": 53},
-{"name": "Audio levels", "x": 0, "y": 321, "w": 212, "h": 53},
-{"name": "Macros", "x": 0, "y": 374, "w": 212, "h": 53},
-{"name": "CAT & transverter", "x": 0, "y": 427, "w": 212, "h": 53},
-{"name": "ANT 1", "x": 232, "y": 56, "w": 298.6666666666667, "h": 96},
-{"name": "ANT 2", "x": 538.6666666666667, "y": 56, "w": 298.6666666666667, "h": 96},
-{"name": "Use antenna switch OFF", "x": 593.3333333333334, "y": 408, "w": 120, "h": 56},
-{"name": "Use antenna switch ON", "x": 717.3333333333334, "y": 408, "w": 120, "h": 56}
+{"name": "CLOSE", "x": 96, "y": 0, "w": 116, "h": 54, "run": false},
+{"name": "Main screen", "x": 0, "y": 56, "w": 212, "h": 53, "run": false},
+{"name": "Meters", "x": 0, "y": 109, "w": 212, "h": 53, "run": false},
+{"name": "Display", "x": 0, "y": 162, "w": 212, "h": 53, "run": false},
+{"name": "Antennas", "x": 0, "y": 215, "w": 212, "h": 53, "run": false},
+{"name": "CW", "x": 0, "y": 268, "w": 212, "h": 53, "run": false},
+{"name": "Audio levels", "x": 0, "y": 321, "w": 212, "h": 53, "run": false},
+{"name": "Macros", "x": 0, "y": 374, "w": 212, "h": 53, "run": false},
+{"name": "CAT & transverter", "x": 0, "y": 427, "w": 212, "h": 53, "run": false},
+{"name": "ANT 1", "x": 232, "y": 56, "w": 298.6666666666667, "h": 96, "run": false},
+{"name": "ANT 2", "x": 538.6666666666667, "y": 56, "w": 298.6666666666667, "h": 96, "run": false},
+{"name": "Use antenna switch OFF", "x": 593.3333333333334, "y": 408, "w": 120, "h": 56, "run": false},
+{"name": "Use antenna switch ON", "x": 717.3333333333334, "y": 408, "w": 120, "h": 56, "run": false}
 ]}

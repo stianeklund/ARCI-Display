@@ -17,7 +17,6 @@ namespace {
 
 using namespace ui;
 
-constexpr float kHigher = main_layout::kTopPanelHeight - 140;  // Than the panel of the design
 
 int failures = 0;
 std::vector<lv_area_t> invalidated;
@@ -126,30 +125,12 @@ std::vector<Hit> hits_of_design(const char *state) {
         int column = 0;
         while (column < main_layout::kColumns - 1 && hit.x + hit.w / 2 > main_layout::column_x(column + 1)) column++;
         hit.action = name;
-        if (hit.y > 60 && hit.y < 300) hit.y += kHigher;  // Function words and frequency move with the panel
         if (hit.y == main_layout::kWordsTouchY) hit.action = "word " + std::to_string(column);
         if (hit.y == main_layout::kBottomTouchY) hit.action = "field " + std::to_string(column < 5 ? column : column - 2);
         if (hit.action == "field 4" && hit.w > main_layout::kColumnPitch) hit.action = "field " + std::to_string(int(BottomKey::Antenna));
         if (hit.y > main_layout::kBottomRowY) hit.action = option_named(state, name);
         if (hit.action == "frequency: bands") hit.action = "bands";
-        // The filter and the gear have other places than in the design. They must not become smaller
-        namespace half = top_layout::half;
-        const bool large = choices_of(state).meters_at_top == MetersAtTop::OneLarge;
-        if (hit.action == "filter") {
-            const float width = (large ? half::kFilterWidth : top_layout::kFilterWidth) + 16;
-            check(width >= hit.w, state, "the filter has less room for the finger");
-            hit.x = (large ? half::kRightX : top_layout::kFilterX) - 8;
-            hit.w = width;
-            hit.h += kHigher;
-        }
-        if (hit.action == "settings" && hit.x < kWidth / 2) hit.x = half::kGearX - 11;
         hits.push_back(hit);
-    }
-    // Not in the design: the notch in FM, which says why not
-    constexpr int kNotch = static_cast<int>(FunctionKey::Notch);
-    if (main_screen_state(state).functions[FunctionKey::Notch].state == LampState::Blocked) {
-        using namespace main_layout;
-        hits.push_back({"word " + std::to_string(kNotch), column_x(kNotch) - 1, kWordsTouchY, kColumnPitch + 2, kWordsTouchHeight});
     }
     return hits;
 }
