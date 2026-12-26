@@ -40,8 +40,8 @@ INK_COLOR_LIMIT = 20    # of 255: the strongest ink of a word. The greys of an i
 SHARE_LIMIT = 0.45      # part of the ink that may differ, which catches a wrong weight or place
 OLD_UNLIT, UNLIT = (0x272B31, 0x363B43)     # The design, and the lighter one we use
 OWN_LAYOUT_HEIGHT = 368  # Above this the main screen has its own layout
-# Beside one large meter the filter keeps its title and width while a place in it is turned behind a strip
-FILTER_STAYS = {"Large_Choose_AGC_turn_low_cut"}
+# Beside one large meter the filter keeps its title and width while the place that is turned in it is a text
+FILTER_STAYS = {"Large_Choose_AGC_turn_low_cut", "Large_Turn_low_cut_as_text", "Large_Turn_notch_as_text"}
 FILTER_TEXTS = ["FILTER A", "2.6k"]
 # AUTO is not available in CW, but a touch on it says why
 STILL_ANSWERS = {("800x480", "Set_notch_in_CW"): [(87.0, 371.0, 74.0, 55.0)], ("1280x720", "Set_notch_in_CW"): [(87.3, 371.3, 74.0, 54.0)]}
@@ -261,6 +261,9 @@ def check(render, size, state, only, out, approving):
         counts[:, round(agc["x"] * scale):round((agc["x"] + agc["w"]) * scale)] = False
         usual = json.loads((reference / "SSB_receive.json").read_text(encoding="utf8"))
         own_hits += [h for h in usual["hits"] if h["name"] == "NOTCH"]
+    if state in FILTER_STAYS and "_as_text" in state:
+        usual = json.loads((reference / "Large_SSB_receive.json").read_text(encoding="utf8"))
+        own_hits += [h for h in usual["hits"] if h["name"] == "filter"]
     letters = [tuple(map(float, line.split()[1:])) for line in run.stdout.splitlines() if line.startswith("letter ")]
     problems, words = [], np.zeros(ours.shape[:2], bool)
     for text in texts:

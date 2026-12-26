@@ -31,6 +31,10 @@ StripData agc_strip(int chosen) { return strip("AGC", kAgc, chosen); }
 StripData noise_reduction_strip(int chosen) { return strip("NR", kNoiseReduction, chosen); }
 StripData noise_blanker_strip(int chosen) { return strip("NB", kNoiseBlanker, chosen); }
 
+StripData filter_strip(int chosen) {
+    return {.name = "FILTER", .options = {{{.label = "A", .note = "wide", .chosen = chosen == 0}, {.label = "B", .note = "narrow", .chosen = chosen == 1}}}};
+}
+
 StripData connector_strip(int chosen) { return strip("ANTENNA", kConnectors, chosen); }
 
 StripData antenna_strip(std::span<const char *const> names, int chosen, bool answers) {

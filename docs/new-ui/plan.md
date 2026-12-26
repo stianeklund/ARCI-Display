@@ -40,7 +40,7 @@ Defaults: three meters, F-key names on press, antenna show only, large filter by
 
 ### Where the firmware must differ from the mockup
 - **Top panel:** 168 high instead of 140, and the frequencies are 14 lower. Each meter has 30 segments, one for each dot the radio reports, and its bars, names and figures are larger. So are the clock and the gear. The filter picture keeps its shape. You chose this from several versions. Section 3.4 has the measurements.
-- **One large meter at the top:** the same panel height, segments, text sizes and colours. The S and PWR bar is 38 high instead of 18 and fills the left half, with its name on the line of the scale figures. ALC, COMP and SWR are as high. A filter knob opens the large filter, as with three meters and as in the mockup (you decided this on 26 December). Only while another strip is open is the turned place a text at the top right: the small filter stays as it is and the value replaces AF and RF. The mockup stretches the filter over the whole half then.
+- **One large meter at the top:** the same panel height, segments, text sizes and colours. The S and PWR bar is 38 high instead of 18 and fills the left half, with its name on the line of the scale figures. ALC, COMP and SWR are as high. A filter knob opens the large filter, as with three meters and as in the mockup (you decided this on 26 December). Only while another strip is open, or when a knob must not open the large filter, is the turned place a text at the top right: the small filter stays as it is and the value replaces AF and RF. The mockup stretches the filter over the whole half then.
 - **Notch in a narrow filter:** the drawn notch takes at most a third of the filter. In the mockup it hides a CW filter of 100 Hz completely.
 - **SSB in width/shift mode** (radio menus 28 and 29): the filter strip needs handles for width and shift instead of low and high cut.
 - **Antennas:** the mockup invents which antenna covers which band, and picks one by itself. The firmware uses only the "available" flag from your antenna server.
@@ -458,7 +458,7 @@ Done with today's screens, results in section 5:
 - [x] Four more saved values and the full Main screen page.
 - [x] Antenna touch key with its strip: the eight antennas of the server, or ANT 1 and ANT 2 with the switch off. Those that the server does not call available are dim and say why.
 - [x] F-key names off and press + hold. With press + hold the message and LOCK stand above SPLIT, RIT and XIT.
-- [ ] Large filter off and tap only.
+- [x] Large filter off and tap only. A knob then shows a text at the top right, and without the large filter FILTER opens a strip with A and B.
 - [ ] Functions show only.
 - [ ] F-KEYS strip that runs macros by touch. It exists only with one large meter and F-key names off.
 

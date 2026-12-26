@@ -59,6 +59,7 @@ constexpr Source kSources[] = {
     {&radio_cw_shift_hz_subject, kFilter},
     {&radio_cw_pitch_hz_subject, kFilter},
     {&radio_solid_filter_graph_subject, kFilter},
+    {&radio_large_filter_opens_subject, kFilter},
     {&radio_meters_at_top_subject, kTop},
     {&radio_af_gain_subject, kTop},
     {&radio_rf_gain_subject, kTop},

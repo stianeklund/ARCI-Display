@@ -101,6 +101,10 @@ radio::FilterReadings filter_readings() {
             .notch_position = value_of(radio_notch_freq_subject)};
 }
 
+ui::LargeFilterOpens large_filter_opens() {
+    return static_cast<ui::LargeFilterOpens>(value_of(radio_large_filter_opens_subject));
+}
+
 void show_at_once(const radio::RadioValues &values) {
     for (const Place &place : kPlaces) lv_subject_set_int(place.subject, values.*place.value);
 }

@@ -20,11 +20,6 @@ ui::StripData some_not_available() {
     return data;
 }
 
-// Only offered when there is no large filter
-ui::StripData filter() {
-    return {.name = "FILTER", .options = {{{.label = "A", .note = "wide", .chosen = true}, {.label = "B", .note = "narrow"}}}};
-}
-
 ui::StripData longest_names() {
     return {.name = "ANTENNA",
             .options = {{{.label = "Triband"},
@@ -73,7 +68,7 @@ ui::StripData strip_state(const char *state) {
         {"Choose_NR", ui::noise_reduction_strip(1)},
         {"Choose_NR_off", ui::noise_reduction_strip(0)},
         {"Choose_NB", ui::noise_blanker_strip(1)},
-        {"Choose_filter", filter()},
+        {"Choose_filter", ui::filter_strip(0)},
         {"Choose_longest_names", longest_names()},
         {"Choose_antenna", antennas(true)},
         {"Choose_antenna_without_an_answer", antennas(false)},
