@@ -7,7 +7,6 @@
 #include "main_screen/main_screen_choices.h"
 #include "main_screen/radio_state.h"
 #include "main_screen/shift_words.h"
-#include "theme/shape_mask.h"
 #include "widgets/frequency.h"
 #include "widgets/part.h"
 
@@ -63,7 +62,6 @@ private:
     Frequency main_;
     Frequency second_;
     TouchArea touch_;
-    ShapeMask lock_;
 
     // What is on the screen now
     bool radio_on_ = true;

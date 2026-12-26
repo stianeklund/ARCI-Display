@@ -32,6 +32,9 @@ public:
     // One frequency digit, centred in its cell. bottom is the baseline
     void digit(char digit, float cell_x, float cell_width, float bottom, DigitFont font, lv_color_t color);
 
+    // Centred on x and y
+    void symbol(Symbol symbol, float x, float y, SymbolSize size, lv_color_t color);
+
     void mask(const ShapeMask &mask, lv_color_t color);
 
     bool visible(const lv_area_t &area) const;

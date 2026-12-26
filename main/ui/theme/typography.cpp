@@ -57,6 +57,15 @@ const lv_font_t *digit_font(DigitFont which) {
     return which == DigitFont::Main ? &UI_FONT_FREQUENCY_MAIN : &UI_FONT_FREQUENCY_SECOND;
 }
 
+const lv_font_t *symbol_font(SymbolSize size) {
+    switch (size) {
+        case SymbolSize::k24: return &UI_FONT_SYMBOLS_24;
+        case SymbolSize::k28: return &UI_FONT_SYMBOLS_28;
+        case SymbolSize::k32: return &UI_FONT_SYMBOLS_32;
+    }
+    return &UI_FONT_SYMBOLS_24;
+}
+
 uint32_t next_character(const char *&text) {
     const auto first = static_cast<uint8_t>(*text);
     if (first == 0) return 0;

@@ -139,6 +139,29 @@ static void check_clock() {
     }
 }
 
+// Every symbol is in the font of its size, inside its square and in the middle of it within a pixel
+static void check_symbols() {
+    static constexpr struct { Symbol symbol; SymbolSize size; } kUsed[] = {
+        {Symbol::Lock, SymbolSize::k24},     {Symbol::MainScreen, SymbolSize::k24}, {Symbol::Meters, SymbolSize::k24},
+        {Symbol::Display, SymbolSize::k24},  {Symbol::Antennas, SymbolSize::k24},   {Symbol::Cw, SymbolSize::k24},
+        {Symbol::Audio, SymbolSize::k24},    {Symbol::Macros, SymbolSize::k24},     {Symbol::Cat, SymbolSize::k24},
+        {Symbol::Gear, SymbolSize::k28},     {Symbol::Gear, SymbolSize::k32},
+    };
+    for (const auto &used : kUsed) {
+        const auto code = static_cast<unsigned>(used.symbol);
+        const int size = static_cast<int>(used.size), side = px(static_cast<float>(size));
+        lv_font_glyph_dsc_t glyph;
+        const bool found = lv_font_get_glyph_dsc(symbol_font(used.size), &glyph, code, 0) && !glyph.is_placeholder;
+        check(found && glyph.box_w > 0, "symbols %d: U+%04X is missing", size, code);
+        if (!found) continue;
+        check(glyph.box_w <= side && glyph.box_h <= side, "symbols %d: U+%04X is larger than its square", size, code);
+        const float beside = glyph.ofs_x + glyph.box_w / 2.0f - advance_px(symbol_font(used.size), code, 0) / 2;
+        const float above = glyph.ofs_y + glyph.box_h / 2.0f - px(static_cast<float>(size) * kSymbolCentre);
+        check(std::fabs(beside) <= 1 && std::fabs(above) <= 1, "symbols %d: U+%04X is %.2f, %.2f beside its middle", size,
+              code, beside, above);
+    }
+}
+
 int main() {
     start_display();
 
@@ -159,6 +182,7 @@ int main() {
         check(width > 0, "frequency font: 0 has no width");
     }
     check_clock();
+    check_symbols();
 
     for (const char *name : {"Blåbærøya loop ÆØÅ", "ÅÆØåæø", "Dipol 80 m", "Übergroße Antenne à côté"}) {
         for (const TextFont &text_font : kTextFonts) {

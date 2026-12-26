@@ -63,6 +63,13 @@ void Painter::digit(char digit, float cell_x, float cell_width, float bottom, Di
     letter(digit, face, floor_px((cell_x + cell_width / 2) * kScale - width / 2 + 0.5f), px(bottom), color);
 }
 
+void Painter::symbol(Symbol symbol, float x, float y, SymbolSize size, lv_color_t color) {
+    const lv_font_t *face = symbol_font(size);
+    const auto character = static_cast<uint32_t>(symbol);
+    const int baseline = px(y) + px(static_cast<float>(size) * kSymbolCentre);
+    letter(character, face, floor_px(x * kScale - advance_px(face, character, 0) / 2 + 0.5f), baseline, color);
+}
+
 void Painter::mask(const ShapeMask &mask, lv_color_t color) {
     if (mask.empty() || !visible(mask.area())) return;
     lv_draw_image_dsc_t image;

@@ -5,7 +5,6 @@
 #include <span>
 
 #include "settings/setting_row.h"
-#include "theme/icons.h"
 #include "widgets/key.h"
 
 namespace ui {
@@ -61,7 +60,6 @@ private:
         Section section_ = Section::MainScreen;
         bool open_ = false;
         const Callback<Section> *action_ = nullptr;
-        ShapeMask icon_;
     };
 
     class Header final : public Part {

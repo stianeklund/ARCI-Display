@@ -5,7 +5,6 @@
 #include <cstring>
 
 #include "main_screen/layout.h"
-#include "theme/icons.h"
 
 namespace ui {
 namespace {
@@ -30,8 +29,8 @@ constexpr float kMarkCentre = kMarkX + kMarkSize / 2;
 constexpr float kLineX = kLeft + 8;
 constexpr float kAboveWords = 28;  // The line, when SPLIT, RIT and XIT have its place
 constexpr float kNameWidth = kDigitsRight - kMargin - 150;
-constexpr float kLockSize = 24;
-constexpr float kLockTextX = 31;  // After the lock
+constexpr float kLockCentre = 12;  // From the start of the line
+constexpr float kLockTextX = 31;
 constexpr char kLockText[] = "LOCK";
 
 constexpr float kTouchY = kWordsTouchY + kWordsTouchHeight;
@@ -68,7 +67,6 @@ void Field::create(lv_obj_t *parent, KeyNamesShown names, const Actions &actions
     touch_.create(parent, {kLeft, kTouchY, kWidth - 2 * kLeft, touch_height});
     touch_.set_action(Trigger::Press, actions.open_bands);
     if (has_words_) words_.create(parent, second_centre(), kSecondLeft, actions.shift_key);
-    make_icon(lock_, Icon::Lock, line_x_, line_y_ - kLockSize / 2, kLockSize);
 }
 
 float Field::second_centre() const { return main_y_ + kMainHeight + kLineGap + kSecondHeight / 2; }
@@ -169,7 +167,7 @@ void Field::draw(Painter &painter) const {
     painter.text(second_letter_, kMarkCentre, second_centre(), {TextSize::k28, second_letter_color_, Align::Center});
     painter.text(name_, kDigitsRight, second_centre(), kNameStyle);
     if (locked_ && message_[0] == 0) {
-        painter.mask(lock_, color::kOn);
+        painter.symbol(Symbol::Lock, line_x_ + kLockCentre, line_y_, SymbolSize::k24, color::kOn);
         painter.text(kLockText, line_x_ + kLockTextX, line_y_, kMessageStyle);
     }
     painter.text(message_, line_x_, line_y_, kMessageStyle);

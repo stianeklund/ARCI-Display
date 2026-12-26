@@ -93,39 +93,17 @@ void ShapeMask::add_polygon(const Point *corners, size_t count) {
     }, 1);
 }
 
-void ShapeMask::add_line(Point from, Point to, float width) {
-    const float dx = to.x - from.x, dy = to.y - from.y;
-    const float length = std::sqrt(dx * dx + dy * dy);
-    if (length == 0) return;
-    const float nx = -dy / length * width / 2, ny = dx / length * width / 2;
-    const Point corners[] = {{from.x + nx, from.y + ny}, {to.x + nx, to.y + ny}, {to.x - nx, to.y - ny}, {from.x - nx, from.y - ny}};
-    add_polygon(corners, 4);
-}
-
-void ShapeMask::add_circle(Point centre, float radius, float bottom, int sign) {
+void ShapeMask::add_circle(Point centre, float radius, int sign) {
     const float cx = centre.x * kScale, cy = centre.y * kScale, r = radius * kScale;
-    add_rows(cy - r, bottom * kScale, [&](float y) {
+    add_rows(cy - r, cy + r, [&](float y) {
         const float half = std::sqrt(std::max(0.0f, r * r - (y - cy) * (y - cy)));
         return Span{cx - half, cx + half};
     }, sign);
 }
 
 void ShapeMask::add_ring(Point centre, float radius, float width) {
-    const float outer = radius + width / 2, inner = radius - width / 2;
-    add_circle(centre, outer, centre.y + outer, 1);
-    add_circle(centre, inner, centre.y + inner, -1);
-}
-
-void ShapeMask::add_arch(Point centre, float radius, float width) {
-    add_circle(centre, radius + width / 2, centre.y, 1);
-    add_circle(centre, radius - width / 2, centre.y, -1);
-}
-
-void ShapeMask::add_rect(const Rect &rect) {
-    const lv_area_t area = to_px(rect);
-    add_rows(area.y1, area.y2 + 1, [&](float) {
-        return Span{static_cast<float>(area.x1), static_cast<float>(area.x2 + 1)};
-    }, 1);
+    add_circle(centre, radius + width / 2, 1);
+    add_circle(centre, radius - width / 2, -1);
 }
 
 }  // namespace ui

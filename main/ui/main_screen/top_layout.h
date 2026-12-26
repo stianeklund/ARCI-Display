@@ -38,8 +38,8 @@ inline constexpr float kFilterX = kMargin + kMetersWidth + kGap;
 inline constexpr float kRightX = kFilterX + kFilterWidth + kGap;
 inline constexpr float kRightWidth = kRightEdge - kRightX;
 inline constexpr float kClockX = kRightX + 55;
-inline constexpr float kGearSize = 28;
-inline constexpr float kGearX = kRightEdge - kGearSize;
+inline constexpr SymbolSize kGearSize = SymbolSize::k28;
+inline constexpr float kGearX = kRightEdge - static_cast<float>(kGearSize);
 inline constexpr float kLevelsY = main_layout::kFirstLineY + 19;  // AF and RF gain, or the turned value
 
 // With one large meter the panel has two halves. The large meter has the wider one
@@ -56,8 +56,8 @@ inline constexpr float kMeterY = kFootY - kMeterBarHeight;
 inline constexpr float kUpperMeterY = main_layout::kFirstLineY - kMeterBarHeight / 2;  // ALC, on the line of the clock
 inline constexpr float kScaleY = kMeterY - 13;  // Centre of the figures above the meters
 inline constexpr float kClockX = kMargin + 55;
-inline constexpr float kGearSize = 32;
-inline constexpr float kGearX = kMargin + kLeftWidth - kGearSize;
+inline constexpr SymbolSize kGearSize = SymbolSize::k32;
+inline constexpr float kGearX = kMargin + kLeftWidth - static_cast<float>(kGearSize);
 inline constexpr float kMacrosRight = kGearX - 26;  // The end of F-KEYS
 inline constexpr float kFilterWidth = kWide ? 200 : 180;
 inline constexpr float kFilterHeight = 38;
