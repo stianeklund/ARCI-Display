@@ -55,14 +55,17 @@ One layout in logical units, always **480 high**.
 
 | Role | Typeface | Sizes |
 |---|---|---|
-| Text | Vernier Text, bold | 16 18 20 22 24 26 28 40 |
+| Words on keys and lamps, their values, titles, names of settings | Vernier Wide, bold | 16 18 20 22 24 26 28 |
+| Meters and the rest of the top panel, names of macros, questions | Vernier Text, bold. It is narrower than Vernier Wide | 16 18 20 22 24 28 40 |
 | Notes and the messages in settings | Vernier, bold. It is a little lighter than Vernier Text | 16 18 |
 | Main frequency | Vernier, bold | 88 / 96 high |
 | Second frequency | The same | 48 / 52 high |
 | Clock | The same. Only the size 40 | 40 |
 | Symbols: gear, lock, settings menu | The one of the two that is sharpest at that size | 24 28 32 |
 
-- The font is Vernier, version 1.900, under the SIL Open Font License. The font files and the licence are in `assets/fonts`.
+- The font is Vernier, version 1.900, under the SIL Open Font License. The font files and the licence are in `assets/fonts`. Vernier Wide there is a trial build from before its release.
+- No place depends on the exact width of a letter: there is room for wide letters that are 3% wider.
+- **Wide letters are the normal ones** for the words a finger can press and for their values. Narrow letters are for the places without room (the meters and values of the top panel) and for the names of macros, which can be long. The keys of one row never mix them.
 - Digits of the frequency have equal width: 0.5 of the em. A point takes 0.33. The em is the height in the table divided by 0.77.
 - Capitals and digits are 0.74 of the em high. So a frequency is a little lower than its height in the table, and stands on the lower edge of it.
 - Text is centred on its **capital letters**, not on its line box.
@@ -186,7 +189,7 @@ When a knob on the console turns a value, that value takes the place of AF and R
 
 ### 5.6 Function words
 
-`VOX XVTR AT PROC PRE ATT NOTCH NR NB`, one in each column, text centre y 147, with a lamp bar at y 163, 5 high.
+`VOX XVTR AT PROC PRE ATT NOTCH NR NB`, one in each column, text centre y 147, with a lamp bar at y 163, 5 high. The bars are 78.2 / 84.1 wide with a gap of 6 between them, and 16 more after the sixth.
 
 | State | Word | Lamp |
 |---|---|---|
@@ -198,6 +201,8 @@ When a knob on the console turns a value, that value takes the place of AF and R
 
 - In CW, VOX reads `BK-IN` and PROC reads `CARR`. NR and NB show which kind is on, and an automatic notch reads `A.NOTCH`.
 - AT, NOTCH, NR and NB open a choice, and have a small triangle when they can be touched.
+- **A word stays within its bar, with its triangle.** The gap before the triangle is 4. The size is 20; NOTCH is 18 on the small screen, and A.NOTCH has narrow letters of 16 / 18.
+- The room for the triangle also counts while it is hidden, so the letters keep their size when transmission starts.
 - There is no TUNING label. The red lamp says it.
 
 ### 5.7 Frequencies
@@ -218,7 +223,9 @@ When a knob on the console turns a value, that value takes the place of AF and R
 
 ### 5.8 Bottom row
 
-Name in size 20 above its value in size 28.
+Name in size 20 above its value in size 28. A value wider than its column less 6 takes 26, 24 or 22, such as the offset `+36.1M`. So two values are never closer than 8.
+
+The texts stand in the middle of their columns, except for small shifts that keep long values apart: MODE 2 to the right, BAND 4 to the left, AGC and ANT 4 to the right. The lamp bars and the touch areas stay in the columns.
 
 | Field | Value | A tap |
 |---|---|---|
@@ -328,12 +335,14 @@ The whole screen. The settings are a list, not an overview with pages behind it.
 
 | Part | Place |
 |---|---|
-| Menu | width 212, eight items of 53 each, symbol of 24, name in size 20 |
+| Menu | width 212, eight items of 53 each, symbol of 24 with its middle at x 28, name in size 18 from x 48. The longest name leaves 18 free at the right |
 | Open item | Key background with an amber bar of 5 at the left |
 | Header | 56 high, title in size 26, messages at the right |
 | Rows | from y 52; 96 high for up to four rows, 84 for five, 70 for six |
 | Row | name in size 20, a grey note in size 16 below it, the control at the right |
-| Keys | up to 56 high, in a control of 236 / 244, or 356 / 368 for long texts and sliders; gap 4 |
+| Keys | up to 56 high, in a control of 258, or 389 for long texts and sliders; gap 4; text in size 18 |
+
+The keys of a control have the same width. Only when a text would come closer than 8 to the edges of its key does that key take the room it needs from the others. Notes beside a wide control are short.
 
 A red `TX` or `LOST` stands in place of the word "Settings" only while it applies. There is no RX mark.
 

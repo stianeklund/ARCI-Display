@@ -33,10 +33,11 @@ void MacroList::create(lv_obj_t *screen, bool choosing, Action action) {
     action_ = action;
     create_part(screen, kBodyArea);
     if (!choosing) return;
-    no_macro_.create(obj(), {kContentX, kKeysY, 136, kKeyHeight});
+    constexpr float kKeyWidth = 144;
+    no_macro_.create(obj(), {kContentX, kKeysY, kKeyWidth, kKeyHeight});
     no_macro_.set_text("NO MACRO");
     no_macro_.set_action(Trigger::Press, {on_no_macro, this});
-    edit_.create(obj(), {kContentX + 144, kKeysY, 136, kKeyHeight});
+    edit_.create(obj(), {kContentX + kKeyWidth + kGap, kKeysY, kKeyWidth, kKeyHeight});
     edit_.set_text("EDIT MACRO");
     edit_.set_action(Trigger::Press, {on_edit, this});
 }

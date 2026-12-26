@@ -13,8 +13,8 @@ constexpr const char *kKeyNames[] = {"OFF", "PRESS", "PRESS + HOLD"};
 constexpr const char *kSecondVfoNotes[] = {"Only while SPLIT is on", "Also with SPLIT off"};
 constexpr const char *kAntennaKeyNotes[] = {"ANT only shows the antenna", "Tap ANT to choose"};
 constexpr const char *kMetersNotes[] = {"ALC and SWR only on transmit", "ALC and SWR always in view"};
-constexpr const char *kKeyNamesNotes[] = {"No names above F1-F6", "Macro names above F1-F6",
-                                          "SPLIT, RIT and XIT move up"};
+constexpr const char *kKeyNamesNotes[] = {"No names above F1-F6", "Macros above F1-F6",
+                                          "SPLIT, RIT, XIT move up"};
 
 // In the order of MainScreenRow
 constexpr RowSpec kRows[] = {

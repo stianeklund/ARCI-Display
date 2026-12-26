@@ -1,5 +1,6 @@
 // Every name, note and option of the settings, also those that no picture shows: the space beside the control, the space
 // in the key, and the characters in the fonts. With an argument it prints all of them.
+#include <cmath>
 #include <cstdio>
 #include <set>
 #include <string>
@@ -22,10 +23,18 @@ namespace {
 
 constexpr float kSpaceBeforeControl = 8;
 constexpr float kArrowWidth = 72;  // The widest one
+constexpr float kSpaceInOptionKey = 15.9f;  // Both sides together. Rounded down
+constexpr float kNarrowestKey = 74;
 
 int failures = 0;
 bool print_all = false;
 std::set<std::pair<std::string, std::string>> checked;  // Name of the row and text
+
+void check(bool good, const RowSpec &spec, const char *what) {
+    if (good) return;
+    failures++;
+    std::printf("%s: %s\n", spec.label, what);
+}
 
 void check_text(const RowSpec &spec, const char *text, TextSize size, Weight weight, float room) {
     if (*text == 0 || !checked.insert({spec.label, text}).second) return;
@@ -44,14 +53,19 @@ void check_text(const RowSpec &spec, const char *text, TextSize size, Weight wei
 }
 
 void check_options(const RowSpec &spec) {
-    const float width = control_width(spec), count = static_cast<float>(spec.options.size());
-    for (const char *option : spec.options) {
-        if (spec.type == RowType::List) {
-            check_text(spec, option, TextSize::k24, Weight::Bold, width - 2 * kArrowWidth);
-        } else {
-            const float key = (width - settings_layout::kKeyGap * (count - 1)) / count;
-            check_text(spec, option, TextSize::k16, Weight::Bold, key - Key::kTextMargin);
+    if (spec.type == RowType::List) {
+        for (const char *option : spec.options) check_text(spec, option, TextSize::k24, Weight::Wide, control_width(spec) - 2 * kArrowWidth);
+    } else if (spec.type == RowType::Button) {
+        check_text(spec, spec.options[0], TextSize::k20, Weight::Wide, control_width(spec) - Key::kTextMargin);
+    } else if (spec.type == RowType::Keys) {
+        const OptionWidths widths = option_widths(spec);
+        float right = -settings_layout::kKeyGap;
+        for (size_t i = 0; i < spec.options.size(); i++) {
+            check_text(spec, spec.options[i], TextSize::k18, Weight::Wide, widths[i] - kSpaceInOptionKey);
+            right += settings_layout::kKeyGap + widths[i];
+            check(widths[i] >= kNarrowestKey, spec, "a key is too narrow for a finger");
         }
+        check(std::abs(right - control_width(spec)) < 0.01f, spec, "the keys do not fill the control");
     }
 }
 
@@ -65,10 +79,10 @@ void check_rows(std::span<const RowSpec> specs, const Values &values) {
     for (size_t i = 0; i < specs.size(); i++) {
         const RowSpec &spec = specs[i];
         const float room = settings_layout::kContentWidth - control_width(spec) - kSpaceBeforeControl;
-        check_text(spec, spec.label, TextSize::k20, Weight::Bold, room);
+        check_text(spec, spec.label, TextSize::k20, Weight::Wide, room);
         check_text(spec, spec.note, TextSize::k16, Weight::Medium, room);
         if (values[i].note != nullptr) check_text(spec, values[i].note, TextSize::k16, Weight::Medium, room);
-        check_text(spec, values[i].text, TextSize::k22, Weight::Bold, control_width(spec));
+        check_text(spec, values[i].text, TextSize::k22, Weight::Wide, control_width(spec));
         check_options(spec);
     }
 }

@@ -83,18 +83,19 @@ Pixel edges are `round(v * scale)`, and a width is the difference between two ro
 LVGL cuts the low bits for 16-bit colour, which turns the blue-grey panel plain grey. The palette is rounded to the nearest 16-bit colour at compile time.
 
 ### 3.3 Fonts
-The font is Vernier 1.900: Vernier Text for the labels, and Vernier for the frequency, the clock and the notes. `tools/make_ui_fonts.py` names the font files. 4 bits per pixel.
+The font is Vernier 1.900: Vernier Wide for the words on keys and lamps, Vernier Text for the places with less room, and Vernier for the frequency, the clock and the notes. `VernierWide-Bold.otf` is a trial build from before its release. For the released file, put it in its place and run the script again. `tools/make_ui_fonts.py` names the font files. 4 bits per pixel.
 
 | Role | 800 px | 1280 px |
 |---|---|---|
-| Bold | 16 18 20 22 24 26 28 40 | 24 27 30 33 36 39 42 60 |
-| Vernier for notes (grey notes 16, settings menu 18) | 16 18 | 24 27 |
+| Wide | 16 18 20 22 24 26 28 | 24 27 30 33 36 39 42 |
+| Bold (narrow) | 16 18 20 22 24 28 40 | 24 27 30 33 36 42 60 |
+| Vernier for notes (grey notes 16, messages 18) | 16 18 | 24 27 |
 | Frequency, main / second | 114 / 62 | 187 / 101 |
 | Clock, in the digits of the frequency | 40 | 60 |
 | Symbols: menu and lock, gear | 24, 28 and 32 | 36, 42 and 48 |
-| Flash | 187 KB | 375 KB |
+| Flash | 295 KB | 585 KB |
 
-- The present fonts use about 523 KB on the 800 board, so flash use falls.
+- The fonts of the old screen used about 523 KB on the 800 board, so flash use falls.
 - `python tools/make_ui_fonts.py` makes every font file again, byte for byte.
 - The generated `.c` files are committed, so a build never needs npm.
 - One helper centres text on its capital letters. `LV_ALIGN_CENTER` centres the line box and sits wrong.
@@ -110,7 +111,7 @@ The drawing code in the mockup is the full source, except for the top panel and 
 |---|---|
 | Top panel / field / bottom row / F-key names | y 0-168 / 168-368 / 368-442 / 442-480 |
 | Side margin | 16 |
-| Column pitch, 9 columns | 84.22 / 90.15, with a 26 gap after column 6 |
+| Column pitch, 9 columns | 84.22 / 90.15 with bars of 78.22 / 84.15, and 16 more after column 6 |
 | Meters | x 16, bars x 64-334 / 64-344, tops y 25, 52, 79 / 25.33, 52.67, 80, height 22, 30 segments, pitch 9 / 9.33 (14 px) |
 | Names and figures of the meters | size 22, figures centre y 12.5 above and 113 / 114 below |
 | With PROC on transmit | ALC and COMP share a row, two equal bars of 15 segments, COMP in size 20 |
@@ -127,10 +128,10 @@ The drawing code in the mockup is the full source, except for the top panel and 
 | Main frequency digits | 88 / 96 high, centre y 232 / 229 |
 | Second frequency digits | 48 / 52 high, centre y 324 / 329 |
 | A/B square | 56 x 56 at 648,204 / 698,201 |
-| Bottom row | label y 390, value y 420, touch 82 / 88 x 76 |
+| Bottom row | label y 390, value y 420, touch 82 / 88 x 76. Texts beside the middle of their column: MODE +2, BAND −4, AGC and ANT +4 |
 | Strip | y 368-480, 3 px amber line, CLOSE 112 wide at the right |
 | Strip keys | one row 68 high (touch 109) or two rows 46 high (touch 54.5) |
-| Settings | menu 212 wide, header 56, rows 70, 84 or 96 high, keys 56 high and 116 / 120 wide |
+| Settings | menu 212 wide, header 56, rows 70, 84 or 96 high, keys 56 high and 127 wide |
 
 ## 4. Structure
 
@@ -504,7 +505,7 @@ The display cannot go around the rows about `FL`, `BU` and `FR`: it has no way t
 | The code's CAT transmit pin is not on the header of the 1280 board | Settled in stage 0b, before any radio test on that board |
 | Strips and settings open as a visible wipe on the 800 board (about 50 ms and up to 240 ms) | Accepted, as today. Removing it needs a second frame buffer, which risks the picture-shift fault. |
 | The display runs out of internal RAM | Recorded at each stage |
-| The first frequency font may not be free to publish | Solved for new versions: the frequency and all text use Vernier, under the SIL Open Font License. Digits made from the first font are still in the git history, from February to December 2026. That font file stays out of git. |
+| The first frequency font may not be free to publish | The frequency and all text now use the font Vernier instead. Digits made from the first font are still in the git history, from February to December 2026. That font file stays out of git. |
 | Asking for transverter data at start once crashed with heap corruption | On again since stage 2. The crash did not come back in a heavy test on the 1280 board, but the cause is unknown. If it returns on the 800 board, the question is switched off again and the "DISPLAY" choice is left out. |
 
 ## 11. Answers, 25 December

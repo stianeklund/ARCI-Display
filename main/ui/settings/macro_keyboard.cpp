@@ -90,12 +90,14 @@ void MacroKeyboard::draw(Painter &painter) const {
             painter.rect({x - 9, y - 1.5f, 18, 3}, ink);
             if (place.letter == '+') painter.rect({x - 1.5f, y - 9, 3, 18}, ink);
         } else if (place.letter == ' ') {
-            painter.text("SPACE", x, y, {.size = TextSize::k20, .color = ink, .align = Align::Center});
+            painter.text("SPACE", x, y, {.size = TextSize::k20, .color = ink, .align = Align::Center, .weight = Weight::Wide});
         } else {
             const char text[] = {place.letter, 0};
-            const bool dot = place.letter == '.';  // Hard to see in the size of the letters
-            painter.text(text, x, dot ? y - 0.7f : y,
-                         {.size = dot ? TextSize::k40 : TextSize::k26, .color = ink, .align = Align::Center});
+            if (place.letter == '.') {  // Hard to see in the size of the letters
+                painter.text(text, x, y - 0.7f, {.size = TextSize::k40, .color = ink, .align = Align::Center});
+            } else {
+                painter.text(text, x, y, {.size = TextSize::k26, .color = ink, .align = Align::Center, .weight = Weight::Wide});
+            }
         }
     }
 }

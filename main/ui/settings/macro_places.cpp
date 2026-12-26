@@ -89,7 +89,10 @@ void MacroPlaces::show(const MacrosData &data, const MacroDraft &draft, const Ma
         CellContent content;
         content.face = chosen ? color::kOn : name[0] != 0 ? color::kKey : color::kPanel;
         content.add(place_name(column + 1), x, cell.y + 17,
-                    {.size = TextSize::k20, .color = chosen ? color::kOnInk : color::kOn, .align = Align::Center});
+                    {.size = TextSize::k20,
+                     .color = chosen ? color::kOnInk : color::kOn,
+                     .align = Align::Center,
+                     .weight = Weight::Wide});
         if (name[0] != 0) {
             const TextSize size = text_width(name, TextSize::k18) <= cell.w - 10 ? TextSize::k18 : TextSize::k16;
             const TextLines lines = split_lines(name, cell.w - 6, size);

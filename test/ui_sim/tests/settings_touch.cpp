@@ -36,7 +36,7 @@ static int failures = 0;
 
 static constexpr uint32_t kReadMs = 40;  // Longer than the time between two readings of the touch panel
 static constexpr float kPixel = 1 / kScale;
-static constexpr float kRight = kWidth - 16, kUnit = kWide ? 120 : 116;
+static constexpr float kRight = kWidth - 16, kUnit = 127;
 static constexpr float kArrowWidth = (2 * kUnit + 4) * 0.26f;
 
 struct Report {
@@ -267,7 +267,7 @@ static void check_audio_keys() {
 
 // Every option of the other rows with keys, each pressed while another one is chosen
 static void check_option_keys() {
-    const float two = kRight - 2 * kUnit - 4, three = kRight - 3 * kUnit - 8, of_three = (2 * kUnit + 4 - 8) / 3;
+    const float two = kRight - 2 * kUnit - 4;
     const auto main_screen_y = [](int row) { return 66.0f + 84 * static_cast<float>(row); };
     const auto check = [](Section section, const Target &target, auto choose) {
         owner.open(section);
@@ -295,11 +295,18 @@ static void check_option_keys() {
         check(Section::Cat, key(66 + 3 * 84, 3), [&] { owner.cat.arci_updates = !on; });
         check(Section::Antennas, key(408, 0), [&] { owner.antennas = {.use_switch = !on, .switch_answers = true}; });
     }
+    // Three keys are not all equally wide: a long text takes more
+    const auto third = [](const char *name, std::span<const RowSpec> specs, float y, int row, int option) {
+        const OptionWidths widths = option_widths(specs[row]);
+        float x = kRight - control_width(specs[row]);
+        for (int i = 0; i < option; i++) x += widths[i] + 4;
+        return Target{name, {x, y, widths[option], 56}, row, option};
+    };
     for (int option = 0; option < 3; option++) {
-        const Target auto_information = {"AI", {two + option * (of_three + 4), 66 + 84, of_three, 56}, 1, option};
+        const Target auto_information = third("AI", cat_specs(), 66 + 84, 1, option);
         check(Section::Cat, auto_information, [&] { owner.cat.auto_information = static_cast<AutoInformation>((option + 1) % 3); });
-        const Target transverter = {"transverter", {two + option * (of_three + 4), 66 + 4 * 84, of_three, 56}, 4, option};
-        const Target names = {"names", {three + option * (kUnit + 4), main_screen_y(4), kUnit, 56}, 4, option};
+        const Target transverter = third("transverter", cat_specs(), 66 + 4 * 84, 4, option);
+        const Target names = third("names", main_screen_specs(), main_screen_y(4), 4, option);
         check(Section::MainScreen, names, [&] { owner.main_screen.key_names_shown = static_cast<KeyNamesShown>((option + 1) % 3); });
         check(Section::Cat, transverter, [&] { owner.cat.transverter = static_cast<TransverterOffset>((option + 1) % 3); });
     }
@@ -355,7 +362,7 @@ static void check_limits() {
     owner.open(Section::Meters);
     owner.meters = {.peak_hold = true};
     owner.show();
-    const float track = 3 * kUnit + 8 - text_width("30.0 s", TextSize::k24) - 18;
+    const float track = 3 * kUnit + 8 - text_width("30.0 s", TextSize::k24, Weight::Wide) - 18;
     tap(kRight - 3 * kUnit - 6, 388);
     CHECK(owner.meters.peak_fall_ms == 10, "the shortest fall time is %d", owner.meters.peak_fall_ms);
     tap(kRight - 3 * kUnit - 8 + track - 2, 388);
@@ -487,7 +494,7 @@ static void check_repeat() {
 }
 
 static void check_slider() {
-    const float x = kRight - 3 * kUnit - 8, y = 100, value_width = text_width("100 %", TextSize::k24) + 18;
+    const float x = kRight - 3 * kUnit - 8, y = 100, value_width = text_width("100 %", TextSize::k24, Weight::Wide) + 18;
     const float width = 3 * kUnit + 8 - value_width;
     const auto finger_at = [&](int percent) { return x + 20 + (width - 40) * (percent - 5) / 95; };
     owner.open(Section::Display);
@@ -567,7 +574,7 @@ static void check_redraw() {
         owner.show();
         check_partial_redraw("brightness");
     }
-    check_cost("wake ON to OFF", pixels(13500), [] { owner.display.wake_on_transmit = false; owner.show(); });
+    check_cost("wake ON to OFF", pixels(2 * kUnit * 56), [] { owner.display.wake_on_transmit = false; owner.show(); });
     check_cost("screen off 15 to 30 min", pixels(4000), [] { owner.display.screen_off = ScreenOff::After30; owner.show(); });
     check_cost("screen off to Never", pixels(85000), [] { owner.display.screen_off = ScreenOff::Never; owner.show(); });
     check_cost("on the air", pixels(35000), [] {
@@ -665,6 +672,20 @@ static void check_release_key() {
     CHECK(runs == 1, "a key without touch ran");
 }
 
+// The names in the menu stay clear of the right edge
+static void check_menu_margin() {
+    owner.open(Section::MainScreen);
+    sim_refresh_us();
+    const auto pixels = picture();
+    bool clear = true;
+    for (int y = to_px({0, 56, 1, 1}).y1; y < kScreenHeightPx; y++) {
+        const uint16_t *line = &pixels[static_cast<size_t>(y) * kScreenWidthPx];
+        const lv_area_t space = to_px({200, 0, 12, 1});
+        for (int x = space.x1; x <= space.x2; x++) clear &= line[x] == line[space.x2];
+    }
+    CHECK(clear, "a name in the menu comes too near to the edge");
+}
+
 static void check_sections() {
     int objects[kSectionCount];
     for (int round = 0; round < 2; round++) {
@@ -722,6 +743,7 @@ int main() {
     check_slider();
     check_refused_and_dead();
     check_release_key();
+    check_menu_margin();
     check_sections();
     owner.cw = kCw;
     check_redraw();

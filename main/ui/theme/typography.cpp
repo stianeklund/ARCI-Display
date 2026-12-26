@@ -61,7 +61,7 @@ const lv_font_t *font(TextSize size, Weight weight) {
         case TextSize::k20: return &UI_FONT_BOLD_20;
         case TextSize::k22: return &UI_FONT_BOLD_22;
         case TextSize::k24: return &UI_FONT_BOLD_24;
-        case TextSize::k26: return &UI_FONT_BOLD_26;
+        case TextSize::k26:
         case TextSize::k28: return &UI_FONT_BOLD_28;
         case TextSize::k40: return &UI_FONT_BOLD_40;
     }

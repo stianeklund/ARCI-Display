@@ -1,6 +1,7 @@
 // One line of a settings section: name and note at the left, the control at the right.
 #pragma once
 
+#include <array>
 #include <memory>
 #include <span>
 
@@ -48,6 +49,11 @@ struct RowValue {
 
 // Of the space that the control takes at the right. The name and the note have the rest
 float control_width(const RowSpec &spec);
+
+// Of the keys of a row with options
+inline constexpr size_t kMostOptionKeys = 3;
+using OptionWidths = std::array<float, kMostOptionKeys>;
+OptionWidths option_widths(const RowSpec &spec);
 
 using RowAction = Callback<int, int>;  // Number of the row and the wanted value, which is 0 for a button
 
