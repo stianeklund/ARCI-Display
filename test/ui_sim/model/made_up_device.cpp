@@ -16,6 +16,7 @@
 #include "radio/cat_replies.h"
 #include "radio/radio_subject_updater.h"
 #include "radio/radio_subjects.h"
+#include "radio_model.h"
 #include "uart.h"
 #include "websocket_client.h"
 
@@ -143,7 +144,9 @@ void MadeUpDevice::switch_state(int active) {
 
 esp_err_t uart_write_message(const char *message) {
     if (device.queue_full) return ESP_FAIL;
-    if (std::strcmp(message, "UIDE;") != 0) {
+    if (std::strcmp(message, "IF;") == 0 && !radio_model().transmit().transmitting()) {
+        if (device.link && device.updates) device.event(radio::RadioEvent::Kind::If);
+    } else if (std::strcmp(message, "UIDE;") != 0) {
         send(message);
     } else if (device.link) {  // The link check
         s_message = true;

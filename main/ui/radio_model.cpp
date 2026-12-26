@@ -11,6 +11,12 @@
 namespace {
 bool updates_off() { return lv_subject_get_int(&radio_updates_from_arci_subject) == 0; }  // Below 0: not known
 
+// ARCI tells the start of a transmission by itself
+bool automatic_updates() {
+    const cat_ai_mode_t mode = cat_polling_get_ai_mode();
+    return mode == AI_MODE_ON || mode == AI_MODE_ON_BACKUP;
+}
+
 constexpr char kTag[] = "RADIO_MODEL";
 constexpr uint32_t kConsoleTickMs = 40;
 constexpr uint32_t kSecondMs = 1000;
@@ -109,6 +115,9 @@ void RadioModel::on_event() {
     using Kind = radio::RadioEvent::Kind;
     const auto &event = *static_cast<const radio::RadioEvent *>(lv_subject_get_pointer(&radio_event_subject));
     const uint32_t now = lv_tick_get();
+    if (event.kind == Kind::Tx || event.kind == Kind::TxTune || event.kind == Kind::Rx || event.kind == Kind::If) {
+        transmit_watch_.heard(now);
+    }
     switch (event.kind) {
         case Kind::None: break;
         case Kind::Tx: transmit_changed(tx_.on_tx(radio::Keying::Normal, now)); break;
@@ -123,6 +132,7 @@ void RadioModel::on_event() {
         case Kind::Compression: sample(radio::Reading::Compression, event.value); break;
         case Kind::Alc: sample(radio::Reading::Alc, event.value); break;
     }
+    show_transmit_known();
 }
 
 void RadioModel::on_vfo_state() {
@@ -165,9 +175,12 @@ void RadioModel::on_options() {
 }
 
 void RadioModel::on_updates() {
-    if (!updates_off()) return;
-    cat_polling_stop_asking();
-    start_questions_.missed();
+    if (updates_off()) {
+        cat_polling_stop_asking();
+        start_questions_.missed();
+        transmit_watch_.forget();
+    }
+    show_transmit_known();
 }
 
 // ---- Meters
@@ -201,6 +214,30 @@ void RadioModel::transmit_changed(bool changed) {
         lv_subject_set_int(&radio_tx_status_subject, transmitting_);
     }
     notify(Part::Transmit);
+}
+
+bool RadioModel::transmit_known() const {
+    if (updates_off()) return false;  // Not even that the radio was switched on
+    return link_.state() == radio::LinkMonitor::State::RadioOff || transmit_watch_.known();
+}
+
+void RadioModel::show_transmit_known() {
+    if (transmit_known() == shown_transmit_known_) return;
+    shown_transmit_known_ = transmit_known();
+    notify(Part::Transmit);
+}
+
+void RadioModel::watch_transmit() {
+    const uint32_t now = lv_tick_get();
+    if (tx_.tick(now)) {
+        transmit_watch_.forget();  // Nobody told the end
+        transmit_changed(true);
+    }
+    const bool automatic = automatic_updates();
+    transmit_watch_.tick(now, automatic);
+    show_transmit_known();
+    const bool answers = link_.state() == radio::LinkMonitor::State::Connected && !updates_off();
+    if (answers && transmit_watch_.must_ask(now, automatic)) ask("IF;");
 }
 
 // ARCI only passes on what changed. A meter with the value of the last transmission, and a transmission
@@ -237,7 +274,7 @@ void RadioModel::ask_for_mode() {
 
 void RadioModel::on_second() {
     check_link();
-    transmit_changed(tx_.tick(lv_tick_get()));
+    watch_transmit();
 }
 
 void RadioModel::check_link() {
@@ -256,6 +293,7 @@ void RadioModel::check_link() {
     if (after != before) {
         if (after == State::Lost || after == State::RadioOff) {
             cat_polling_stop_asking();
+            transmit_watch_.forget();
             meters_.clear();
             lv_timer_resume(meter_timer_);
         }

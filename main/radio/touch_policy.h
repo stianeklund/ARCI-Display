@@ -61,6 +61,7 @@ struct RadioValues {
 struct TouchState {
     bool link = false;
     bool transmitting = false;
+    bool transmit_known = true;  // False: it could be transmitting now
     bool tuning = false;
     bool locked = false;
     int cat_mode = 0;  // P1 of MD, 0: not known yet
@@ -77,6 +78,7 @@ struct TouchResult {
         CloseCarrier,  // RadioModel::close_turned_value() does it, and sends UIMN0; itself
         Locked,
         OnAir,
+        TransmitUnknown,  // As on air
         LinkLost,
     };
     Kind kind = Kind::Nothing;
@@ -86,10 +88,13 @@ struct TouchResult {
 
 TouchResult touch(Touch touch, const TouchState &state);
 
+// OnAir or TransmitUnknown when this key must wait for the end of a transmission. Else Nothing
+TouchResult::Kind refused_on_air(Touch key, const TouchState &state);
+
 // Whether the choice behind this key can be open now
 bool choice_stays_open(Touch key, const TouchState &state);
 
-const char *refusal_text(TouchResult::Kind kind);  // LOCKED, ON AIR or LINK LOST. Empty when nothing was refused
+const char *refusal_text(TouchResult::Kind kind);  // LOCKED, ON AIR, TX UNKNOWN or LINK LOST. Empty when nothing was refused
 
 // The same rules for the lamps. All false while the mode is not known
 bool data_available(int cat_mode);

@@ -149,7 +149,8 @@ ui::RadioAccess radio_access() {
     return {.locked = lv_subject_get_int(&radio_lock_subject) > 0,
             .link = link == Link::Connected || link == Link::RadioOff,
             .power = link != Link::RadioOff,
-            .transmitting = transmit.transmitting() || transmit.tuner_active()};
+            .transmitting = transmit.transmitting() || transmit.tuner_active(),
+            .transmit_known = radio_model().transmit_known()};
 }
 
 ui::StateMark state_mark() {

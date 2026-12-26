@@ -69,6 +69,7 @@ std::string s_macros_asked;                    // All of them
 uint32_t s_macro_answer_ms = 20;
 std::function<bool(const std::string &)> s_macro_answer_lost = [](const std::string &) { return false; };
 
+bool s_tells_state = true;  // Answers IF;
 int s_tunes_sent = 0, s_tunes_wanted = 0;  // AC111; makes the radio transmit
 
 int s_failures = 0;
@@ -361,6 +362,10 @@ esp_err_t uart_write_message(const char *message) {
         s_message = s_message || s_arci_answers;
         return ESP_OK;
     }
+    if (std::string_view(message) == "IF;" && !radio_model().transmit().transmitting()) {
+        if (s_arci_answers && s_tells_state) event(Kind::If, 0);
+        return ESP_OK;
+    }
     if (!s_can_send) return ESP_FAIL;
     if (std::string_view(message).starts_with("MXA;") || std::string_view(message).starts_with("MXR")) {
         take_macro_questions(message);
@@ -372,6 +377,7 @@ esp_err_t uart_write_message(const char *message) {
     return ESP_OK;
 }
 void cat_request_transverter_display_refresh(void) {}
+cat_ai_mode_t cat_polling_get_ai_mode(void) { return AI_MODE_ON; }
 void cat_polling_ask_everything(void) { s_asks++; }
 void cat_polling_stop_asking(void) {}
 bool cat_polling_is_asking(void) { return s_asking; }

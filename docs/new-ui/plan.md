@@ -53,6 +53,7 @@ Defaults: three meters, F-key names on press, antenna show only, large filter by
 
 ### What changes from today
 - The second frequency is always shown, not only in split.
+- What is refused on air (antenna, band, mode, DATA, SPLIT, XIT, frequency, macros, TUNE, transverter by ARCI) is also refused while it is not known whether the radio transmits: TX UNKNOWN. That is before the first answer after the start or a lost link, and as long as "Updates from ARCI" is OFF. Before, not known counted as receive. The display then asks IF; each second, and also with AI OFF, where nothing else tells the start of a transmission.
 - While the antenna switch is on and answers, it chooses the antenna. When it is off or does not answer, the main screen and Settings > Antennas show and choose ANT 1 and ANT 2 of the radio (you asked for this on 26 December; before, a switch that did not answer left only dim names and NO LINK). When this changes while the strip or the page is open, touches are ignored for 400 ms. The strip of the mockup also has ANT 1 and ANT 2 beside the antennas of the switch; ours has not.
 - An antenna that is only shown (the default) does nothing when it is touched.
 - An antenna of the server is sent within one second of the touch and only in receive. If that fails the message line says NOT SWITCHED.

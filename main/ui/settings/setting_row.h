@@ -33,7 +33,7 @@ struct RowSpec {
 inline constexpr int kNotKnown = -1;
 
 // Why something cannot be changed now
-enum class Reason : uint8_t { None, Locked, OnAir, LinkLost, RadioOff };
+enum class Reason : uint8_t { None, Locked, OnAir, TransmitUnknown, LinkLost, RadioOff };
 
 // What a row shows now. Texts are constants: only their addresses are kept and compared
 struct RowValue {

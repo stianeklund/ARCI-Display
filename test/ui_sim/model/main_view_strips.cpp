@@ -247,6 +247,24 @@ void test_an_antenna_that_is_not_switched() {
     s_arci_answers = true;
     run_with_messages(20'000);
     check(s_switching_allowed, "the antenna may not be switched when the link is back");
+
+    open(key("ANTENNA"));
+    set(radio_updates_from_arci_subject, 0);  // ARCI does not tell a transmission now
+    run_with_messages(300);
+    check(!s_switching_allowed && !is_open(), "the antenna may be switched while ARCI does not tell a transmission");
+    s_switch_asked = 0;
+    take_sent();
+    touch(key("ANTENNA").at);
+    check(!is_open() && s_switch_asked == 0 && take_sent().empty(), "ANT opens while a transmission would not be told");
+    s_tells_state = false;
+    set(radio_updates_from_arci_subject, 1);
+    run_with_messages(2500);
+    check(!s_switching_allowed, "the antenna may be switched before IF; is answered");
+    s_tells_state = true;
+    run_with_messages(1500);
+    check(s_switching_allowed, "the antenna may not be switched after the answer to IF;");
+    s_power = CatPowerReport::On;
+    ssb_again();
     ssb_again();
     set(radio_antenna_not_switched_subject, 1);
     check_picture("SSB_receive", "an antenna that is not switched is told, and the old one is shown", "NOT SWITCHED");

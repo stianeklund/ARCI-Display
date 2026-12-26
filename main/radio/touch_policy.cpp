@@ -23,10 +23,9 @@ constexpr int kReceivePath = 1, kTransmitPath = 2;  // Bits of RadioValues::tune
 
 bool is_fsk(int cat_mode) { return cat_mode == 6 || cat_mode == 9; }
 
-bool refused_on_air(Touch touch, const TouchState &state) {
-    if (!state.transmitting && !state.tuning) return false;
+bool only_on_receive(Touch touch, bool tuning) {
     switch (touch) {
-        case Touch::Tune: return !state.tuning;  // While the tuner works it means stop
+        case Touch::Tune: return !tuning;  // While the tuner works it means stop
         case Touch::Band:
         case Touch::Mode:
         case Touch::Data:
@@ -111,14 +110,21 @@ bool processor_available(int cat_mode, bool data) {
 
 bool tuner_in(int tuner) { return tuner > 0 && (tuner & kTransmitPath) != 0; }
 
+Kind refused_on_air(Touch key, const TouchState &state) {
+    const bool on_air = state.transmitting || state.tuning;
+    if ((!on_air && state.transmit_known) || !only_on_receive(key, state.tuning)) return Kind::Nothing;
+    return on_air ? Kind::OnAir : Kind::TransmitUnknown;
+}
+
 bool choice_stays_open(Touch key, const TouchState &state) {
-    return state.link && !state.locked && !refused_on_air(key, state);
+    return state.link && !state.locked && refused_on_air(key, state) == Kind::Nothing;
 }
 
 const char *refusal_text(Kind kind) {
     switch (kind) {
         case Kind::Locked: return "LOCKED";
         case Kind::OnAir: return "ON AIR";
+        case Kind::TransmitUnknown: return "TX UNKNOWN";
         case Kind::LinkLost: return "LINK LOST";
         default: return "";
     }
@@ -128,7 +134,7 @@ TouchResult touch(Touch touch, const TouchState &state) {
     const RadioValues &values = state.values;
     if (!state.link) return {.kind = Kind::LinkLost, .values = values};
     if (state.locked) return {.kind = Kind::Locked, .values = values};
-    if (refused_on_air(touch, state)) return {.kind = Kind::OnAir, .values = values};
+    if (const Kind refused = refused_on_air(touch, state); refused != Kind::Nothing) return {.kind = refused, .values = values};
 
     switch (touch) {
         case Touch::Vox: return step(values, &RadioValues::vox, kVox, "VX;");

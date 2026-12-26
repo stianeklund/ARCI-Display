@@ -31,8 +31,8 @@ std::optional<Pick> refused(Touch key, const ChoiceState &state) {
         kind = Kind::LinkLost;
     } else if (state.touch.locked) {
         kind = Kind::Locked;
-    } else if (!choice_stays_open(key, state.touch)) {
-        kind = Kind::OnAir;
+    } else {
+        kind = refused_on_air(key, state.touch);
     }
     if (kind == Kind::Nothing) return {};
     Pick result = refuse(state, refusal_text(kind));

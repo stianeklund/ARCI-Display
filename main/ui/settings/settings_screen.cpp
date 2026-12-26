@@ -31,6 +31,7 @@ const char *text_of(Reason reason) {
         case Reason::None: break;
         case Reason::Locked: return "LOCKED";
         case Reason::OnAir: return "ON AIR";
+        case Reason::TransmitUnknown: return "TX UNKNOWN";
         case Reason::LinkLost: return "LINK LOST";
         case Reason::RadioOff: return "RADIO OFF";
     }
