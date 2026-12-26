@@ -20,9 +20,9 @@ constexpr double kColumnLimit = (kRuleY + 8 - kLevelsY) * kRightWidth;    // Gai
 constexpr double kClockLarger = static_cast<double>(kClockSize) / 24;
 constexpr double kClockArea = kClockLarger * kClockLarger;  // The limits of the clock are for text of 24
 // With one large meter all bars at full swing are more than a frame. main_view.cpp measures how the radio moves them
-constexpr double kLargeBar = half::kLeftWidth * half::kMeterHeight, kLongBar = (half::kWidth - kMeterNameWidth) * half::kMeterHeight;
-constexpr double kShortBar = half::kShortPitch * kSegments / 2 * half::kMeterHeight;
-constexpr double kUpperLine = (ui::kWidth - half::kRightX + 20) * 50, kLowerLine = (half::kWidth + 8) * (half::kMeterHeight + 24);
+constexpr double kLargeBar = half::kLeftWidth * kMeterBarHeight, kLongBar = (half::kWidth - kMeterNameWidth) * kMeterBarHeight;
+constexpr double kShortBar = half::kShortPitch * kSegments / 2 * kMeterBarHeight;
+constexpr double kUpperLine = (ui::kWidth - half::kRightX + 20) * 50, kLowerLine = (half::kWidth + 8) * (kMeterBarHeight + 24);
 constexpr uint32_t kMostAreas = 9;
 
 ui::TopPanel s_panel;
@@ -144,7 +144,7 @@ void measure_large_meter() {
     s_panel.set(data);
     sim_refresh_us();
     data.meters.signal += 1.0f / 30;
-    measure("large S meter, one dot", data, half::kLargePitch * half::kMeterHeight);
+    measure("large S meter, one dot", data, half::kLargePitch * kMeterBarHeight);
     data.clock = "11:26:35";
     measure("clock, next second", data, 600 * kClockArea);
     data.filter.graph.low_hz = 300;
@@ -168,7 +168,7 @@ void measure_large_meter() {
     data.meters.power = data.meters.alc = data.meters.swr = 0;
     measure("large meters, back to zero", data, kLargeBar + 2 * kLongBar);
     data.meters.high_swr = true;
-    measure("high SWR", data, kMeterNameWidth * half::kMeterHeight + 50);
+    measure("high SWR", data, kMeterNameWidth * kMeterBarHeight + 50);
     data.processor = true;
     measure("PROC on", data, kFrameLimit);
     data.meters.power = data.meters.alc = data.meters.compression = data.meters.swr = 1;

@@ -40,7 +40,7 @@ Defaults: three meters, F-key names on press, antenna show only, large filter by
 
 ### Where the firmware must differ from the mockup
 - **Top panel:** 168 high instead of 140, and the frequencies are 14 lower. Each meter has 30 segments, one for each dot the radio reports, and its bars, names and figures are larger. So are the clock and the gear. The filter picture keeps its shape. You chose this from several versions. Section 3.4 has the measurements.
-- **One large meter at the top:** the same panel height, segments, text sizes and colours. The S and PWR bar is 24 high instead of 18 and fills the left half, with its name on the line of the scale figures. ALC, COMP and SWR are as high. It was 38 until 26 December, which looked far too heavy to you. A filter knob opens the large filter, as with three meters and as in the mockup (you decided this on 26 December). Only while another strip is open, or when a knob must not open the large filter, is the turned place a text at the top right: the small filter stays as it is and the value replaces AF and RF. The mockup stretches the filter over the whole half then.
+- **One large meter at the top:** the same panel height, segments, text sizes and colours. The S and PWR bar is 22 high, as the three meters are (18 in the mockup), and fills the left half, with its name on the line of the scale figures. ALC, COMP and SWR are as high. On 26 December you found 38 far too heavy, and then 24 still a little too high. A filter knob opens the large filter, as with three meters and as in the mockup (you decided this on 26 December). Only while another strip is open, or when a knob must not open the large filter, is the turned place a text at the top right: the small filter stays as it is and the value replaces AF and RF. The mockup stretches the filter over the whole half then.
 - **Notch in a narrow filter:** the drawn notch takes at most a third of the filter. In the mockup it hides a CW filter of 100 Hz completely.
 - **SSB in width/shift mode** (radio menus 28 and 29): the filter strip needs handles for width and shift instead of low and high cut.
 - **Antennas:** the mockup invents which antenna covers which band, and picks one by itself. The firmware uses only the "available" flag from your antenna server.
@@ -114,8 +114,8 @@ The drawing code in the mockup is the full source, except for the top panel and 
 | State, clock, AF, RF | from x 546 / 596, centre y 20, 20, 68, 109, clock size 40, gear 28 |
 | Value being turned | label size 20 and value size 28, centre y 68, track y 106. Without a track centre y 88.5 |
 | One large meter: halves | left x 16-376 / 16-416, line x 391 / 432.67, right from x 406 / 449.33, all between y 6 and 114 |
-| One large meter: S, PWR | tops y 90, height 24, 30 segments, pitch 12 / 13.33 (20 px), name and figures size 22 centre y 77 |
-| One large meter: ALC, SWR | tops y 8 (on the line of the clock) and 90, height 24, bar 330 / 340 after a name of 48, pitch 11 / 11.33 (17 px). ALC and COMP beside each other: 15 segments, pitch 8 / 8.67 (13 px) |
+| One large meter: S, PWR | top y 92, height 22, 30 segments, pitch 12 / 13.33 (20 px), name and figures size 22 centre y 79 |
+| One large meter: ALC, SWR | tops y 9 (on the line of the clock) and 92, height 22, bar 330 / 340 after a name of 48, pitch 11 / 11.33 (17 px). ALC and COMP beside each other: 15 segments, pitch 8 / 8.67 (13 px) |
 | One large meter: state, clock, gear | state x 16, clock x 71 size 40, gear 32 at x 344 / 384 with a touch area of 55 x 54 |
 | One large meter: filter, AF, RF | shape w 180 / 200, h 38, foot y 94, figures size 20; AF and RF centre y 42 and 87 |
 | One large meter: value being turned | label size 22 and value size 28, track 10 thick with a marker of 34, scale figures size 20 |
