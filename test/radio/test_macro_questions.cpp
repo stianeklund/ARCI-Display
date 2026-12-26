@@ -33,7 +33,9 @@ void test_asks_all_numbers_ten_in_a_message() {
     for (int i = 2; i < kMessagesForAll; ++i) answer(questions, questions.next());
     const MacroFrame last = questions.next();
     TEST_ASSERT_EQUAL_STRING("MXR41;MXR42;MXR43;MXR44;MXR45;MXR46;MXR47;MXR48;MXR49;MXR50;", last.text);
+    TEST_ASSERT_FALSE(questions.complete());
     answer(questions, last);
+    TEST_ASSERT_TRUE(questions.complete());
     TEST_ASSERT_EQUAL_STRING("", questions.next().text);
 }
 
@@ -54,6 +56,7 @@ void test_stops_when_arci_does_not_answer() {
     int messages = 0;
     while (questions.next().text[0] != '\0' && messages < 100) ++messages;
     TEST_ASSERT_EQUAL_INT(3 * kMessagesForAll, messages);
+    TEST_ASSERT_FALSE(questions.complete());
     TEST_ASSERT_EQUAL_STRING("", questions.next().text);
 
     questions.ask_all();

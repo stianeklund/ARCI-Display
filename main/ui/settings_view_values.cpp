@@ -138,6 +138,7 @@ ui::MacrosData macros_data() {
     }
     data.free_id = store.free_id();
     data.link = radio_access().link;
+    data.asking = macro_library_answers() == MacroAnswers::Waiting;
     return data;
 }
 }  // namespace

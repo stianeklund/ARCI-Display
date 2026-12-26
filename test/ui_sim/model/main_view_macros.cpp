@@ -287,7 +287,58 @@ void test_a_change_just_before_the_finger_is_lifted() {
     ssb_again();
 }
 
-// ---- ARCI does not tell what was changed at a PC, so it is asked when the strip opens
+// ---- ARCI announces what was changed at a PC
+
+void test_announced_changes() {
+    put_and_tell_macro(1, "10M FT8", "FA00014074000|MD2|DA1");
+    choose(radio_key_names_shown_subject, KeyNamesShown::Press);
+    ssb_again();
+    check_picture("SSB_receive", "the names above the keys");
+    const auto names_of = [](MainScreenState &state) -> auto & { return state.key_names.pressed; };
+    tell_macro("MXR02,CQ DX,TX0|KY CQ DX;");
+    run_with_messages(100);
+    check_picture("SSB_receive", "an announced name", "", [&](MainScreenState &state) { names_of(state)[1] = "CQ DX"; });
+    tell_macro("MXA3,00;");
+    run_with_messages(100);
+    check_picture("SSB_receive", "an announced key without a macro", "", [&](MainScreenState &state) {
+        names_of(state)[1] = "CQ DX";
+        names_of(state)[2] = "";
+    });
+    const radio::MacroStore before = s_macros;
+    s_macros.erase(5);
+    s_macros_asked.clear();
+    tell_macro("MXD05;");
+    run_with_messages(100);
+    check(s_macros_asked == "MXR05;MXA;", "an announced deletion asks " + s_macros_asked);
+    s_macros = before;
+    check(macro_library_store().find(5) == nullptr, "a macro that was deleted at a PC stays");
+    tell_all_macros();
+    choose(radio_key_names_shown_subject, KeyNamesShown::Off);
+    ssb_again();
+
+    // The strip is open, with a finger on a key that gets another macro
+    for (const char *change : {"MXR02,CQ DX,TX0|KY CQ DX;", "MXA2,04;"}) {
+        open_macros();
+        take_sent();
+        finger(true, key_at(1), 70);
+        tell_macro(change);
+        run_with_messages(700);
+        finger(false, key_at(1), 70);
+        check(take_sent().empty() && strip_open(), std::string("a macro runs that came under the finger with ") + change);
+        run_with_messages(100);
+        const bool renamed = change[2] == 'R';
+        check_picture("Choose_F_key", std::string("in the strip: ") + change, "", [&](MainScreenState &state) {
+            state.strip.options[1].label = renamed ? "CQ DX" : "CQ CALL";
+            state.strip.options[1].transmits = true;
+        });
+        tell_all_macros();
+        close_strip();
+    }
+    check_picture("SSB_receive", "all announced changes are back");
+    s_macros_asked.clear();
+}
+
+// ---- ARCI may also not tell it, so it is asked when the strip opens
 
 constexpr char kAllQuestions[] = "MXA;MXR01;MXR02;MXR03;MXR04;MXR05;";
 std::string take_asked() { return std::exchange(s_macros_asked, {}); }
@@ -447,6 +498,7 @@ int main() {
     test_a_macro_that_changes_under_the_finger();
     test_a_change_that_cannot_be_seen();
     test_a_change_just_before_the_finger_is_lifted();
+    test_announced_changes();
     test_a_macro_changed_at_a_pc();
     test_late_answers();
     test_no_answers();

@@ -28,6 +28,7 @@ struct MacrosData {
     std::array<uint8_t, kMacroPlaces> places = {};  // The macro on each place, 0 when it is empty
     uint8_t free_id = 0;                            // The number for a new macro, 0 when none is known to be free
     bool link = false;                              // Without it the macros can only be read
+    bool asking = false;                            // ARCI is telling all of them
 
     const MacroItem *find(uint8_t id) const;
     const MacroItem *on_place(int place) const;

@@ -32,7 +32,7 @@ static int failures = 0;
     } while (0)
 
 static constexpr float kRight = kWidth - 16;
-static constexpr Point kFKeys = {260, 78}, kAllMacros = {420, 78}, kNew = {kRight - 40, 78}, kCancelChoose = {250, 78};
+static constexpr Point kFKeys = {260, 78}, kAllMacros = {420, 78}, kNew = {kRight - 40, 78}, kRefresh = {kRight - 144, 78}, kCancelChoose = {250, 78};
 static constexpr Point kNoMacro = {290, 446}, kEditMacro = {430, 446};
 static constexpr Point kBack = {kRight - 164, 446}, kForward = {kRight - 32, 446};
 static constexpr Point kDelete = {kRight - 332, 28}, kCancel = {kRight - 190, 28}, kSave = {kRight - 60, 28};
@@ -53,8 +53,8 @@ struct Owner {
     SettingsFrame frame;
     MacrosPage page;
     radio::MacroStore store;
-    bool link = true;
-    int refused = 0;
+    bool link = true, asking = false;
+    int refused = 0, refreshed = 0;
     std::vector<std::string> sent;
     radio::MacroError error = radio::MacroError::None;
 
@@ -71,6 +71,7 @@ struct Owner {
         }
         data.free_id = store.free_id();
         data.link = link;
+        data.asking = asking;
         page.show(data);
     }
 
@@ -91,8 +92,9 @@ struct Owner {
         self(owner).show();
     }
     static void on_refused(void *owner) { self(owner).refused++; }
+    static void on_refresh(void *owner) { self(owner).refreshed++; }
 
-    void open() { page.open(screen, {{on_save, this}, {on_move, this}, {on_erase, this}, {on_refused, this}}); }
+    void open() { page.open(screen, {{on_save, this}, {on_move, this}, {on_erase, this}, {on_refresh, this}, {on_refused, this}}); }
 };
 
 static Owner owner;
@@ -220,6 +222,45 @@ static void check_moves() {
     tap(kNoKey);
     tap(kSave);
     CHECK_SENT("MXA4,00; ");
+}
+
+static void check_refresh() {
+    start();
+    for (const Point view : {kFKeys, kAllMacros}) {
+        tap(view);
+        owner.refreshed = owner.refused = 0;
+        owner.asking = false;
+        owner.show();
+        const auto usual = picture();
+        tap(kRefresh);
+        CHECK(owner.refreshed == 1 && owner.refused == 0, "REFRESH reports %d times", owner.refreshed);
+        owner.asking = true;
+        owner.show();
+        check_picture(1);
+        CHECK(usual != picture(), "REFRESH does not look busy");
+        tap(kRefresh);
+        CHECK(owner.refreshed == 1 && owner.refused == 0, "REFRESH answers while the macros are being asked");
+        owner.link = false;
+        owner.asking = false;
+        owner.show();
+        tap(kRefresh);
+        CHECK(owner.refreshed == 1 && owner.refused == 1, "REFRESH is not refused without the link");
+        owner.link = true;
+        owner.show();
+        check_picture(2);
+        CHECK(usual == picture(), "REFRESH does not come back as it was");
+    }
+    // Not where a macro is chosen, and not in the editor
+    tap(kFKeys);
+    owner.refreshed = 0;
+    tap(key_place(3));
+    tap(kRefresh);
+    tap(kCancelChoose);
+    tap(kAllMacros);
+    tap(kNew);
+    tap(kRefresh);
+    CHECK(owner.refreshed == 0, "REFRESH is there on another page");
+    CHECK_SENT("");
 }
 
 static void check_all_places() {
@@ -740,6 +781,7 @@ int main() {
     owner.frame.show_section(Section::Macros);
     check_same_rules();
     check_moves();
+    check_refresh();
     check_all_places();
     check_typing();
     check_cursor();

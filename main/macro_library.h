@@ -19,13 +19,16 @@ const radio::MacroStore &macro_library_store(void);
 // Notified after each change in the store, also after those made here, and when the answers about the F-keys change
 lv_subject_t *macro_library_changed_subject(void);
 
-// Asks ARCI for all keys and macros again
+// Asks ARCI for all keys and macros again. What is known stays until the answers come
 void macro_library_ask(void);
 // The same, but the questions about the radio go first
 void macro_library_ask_later(void);
+// How far that is. Without any answer it is asked again now and then, so Missing can become Waiting by itself
+enum class MacroAnswers : uint8_t { Waiting, All, Missing };
+MacroAnswers macro_library_answers(void);
 
-// Asks only what F1 to F6 run now, and again until all is answered. What was known before may be wrong: ARCI does not
-// tell what is changed at a PC. Ends with macro_library_stop_f_key_check()
+// Asks only what F1 to F6 run now, and again until all is answered. What was known before may be wrong: not every ARCI
+// tells what is changed at a PC. Ends with macro_library_stop_f_key_check()
 void macro_library_check_f_keys(void);
 void macro_library_stop_f_key_check(void);
 radio::FKeyCheck::Answers macro_library_f_key_answers(void);

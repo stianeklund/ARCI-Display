@@ -1,5 +1,5 @@
-// What ARCI answers when it is asked for its macros, see MXCommandHandler.cpp there. It tells a change only to the port
-// that made it, so the display hears nothing of a macro that is changed at a PC until it asks.
+// What ARCI answers when it is asked for its macros, see MXCommandHandler.cpp there. An ARCI that does not announce what
+// is changed at a PC says nothing until it is asked.
 #pragma once
 
 #include <cstdio>

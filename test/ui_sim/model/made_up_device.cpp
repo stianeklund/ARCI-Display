@@ -68,8 +68,22 @@ void answer_menu(const std::string &frame) {
     }
 }
 
+struct MacroAnswer {
+    std::string text;
+    uint32_t due;
+};
+std::vector<MacroAnswer> s_macro_answers;  // On their way
+
 void post_macro(const std::string &text) {
-    macro_library_post_reply(radio::parse_macro_reply(text, COMMAND_BUFFER_SIZE - 1));
+    if (!device.macro_answers_lost.empty() && text.starts_with(device.macro_answers_lost)) return;
+    s_macro_answers.push_back({text, lv_tick_get() + device.macro_answer_ms});
+}
+
+void deliver_macros() {
+    while (!s_macro_answers.empty() && static_cast<int32_t>(lv_tick_get() - s_macro_answers.front().due) >= 0) {
+        macro_library_post_reply(radio::parse_macro_reply(s_macro_answers.front().text, COMMAND_BUFFER_SIZE - 1));
+        s_macro_answers.erase(s_macro_answers.begin());
+    }
 }
 
 void answer_macros(const std::string &frame) {
@@ -113,6 +127,7 @@ void MadeUpDevice::answer() {
             lv_subject_set_int(&radio_antenna_select_subject, connector);
         }
     }
+    deliver_macros();
     s_message = s_message || (link && power && updates);
 }
 

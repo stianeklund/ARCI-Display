@@ -84,7 +84,8 @@ void open_macro(int cell, int rows, float pitch) {
 bool show_macros(lv_obj_t *screen, const char *state) {
     const auto is = [state](const char *name) { return std::strcmp(state, name) == 0; };
     const auto starts = [state](const char *text) { return std::strncmp(state, text, std::strlen(text)) == 0; };
-    const bool settings = is("Settings_macros") || is("Settings_all_macros") || is("Settings_choose_macro") ||
+    const bool refreshing = is("Settings_macros_refreshing"), updated = is("Settings_all_macros_updated");
+    const bool settings = is("Settings_macros") || refreshing || updated || is("Settings_all_macros") || is("Settings_choose_macro") ||
                           is("Settings_macros_page_3") || is("Settings_long_macro_names") || is("Settings_choose_from_50_macros") ||
                           is("Settings_no_macros") || is("Settings_choose_without_link") || is("Settings_all_macros_without_link");
     if (!settings && !starts("Edit_macro") && !starts("New_macro") && !starts("Confirm_delete")) return false;
@@ -95,6 +96,7 @@ bool show_macros(lv_obj_t *screen, const char *state) {
                       is("Settings_long_macro_names");
     MacrosData data = many ? fifty_macros() : nine_macros();
     data.link = !no_link;
+    data.asking = refreshing;
     if (is("Settings_no_macros")) data = {.free_id = 1, .link = true};
     if (is("Edit_macro_long_name") || is("Edit_macro_no_F_key") || is("Confirm_delete_long_name")) {
         data.macros[5].name = "WWWWWWWWWW WWWWWWWWWW WWWWWWWWW";
@@ -106,7 +108,8 @@ bool show_macros(lv_obj_t *screen, const char *state) {
     }
 
     const StateMark mark = no_link ? StateMark::LinkLost : on_air ? StateMark::Transmit : StateMark::None;
-    const char *message = is("Settings_all_macros_without_link") || is("Edit_macro_without_link") ? "LINK LOST" : "";
+    const char *message = is("Settings_all_macros_without_link") || is("Edit_macro_without_link") ? "LINK LOST"
+                          : updated ? "UPDATED" : "";
     frame.create(screen, {}, {[](void *) {}});
     frame.show_section(Section::Macros);
     frame.show_mark(mark);

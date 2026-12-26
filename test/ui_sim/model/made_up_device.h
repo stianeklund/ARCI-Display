@@ -22,6 +22,8 @@ struct MadeUpDevice {
     std::map<int, int> menus = {{6, 5}, {40, 8}, {53, 1}, {71, 5}, {72, 4}, {73, 3}, {74, 2}};  // As positions
     int filter_follows = 0, offset_by_arci = 0, connector = 0;
     radio::MacroStore macros;
+    uint32_t macro_answer_ms = 0;       // What is asked now is answered later, as it was then
+    std::string macro_answers_lost;     // The beginning of these, or empty: none
     std::string sent;                   // All commands and questions, except those of the link check
     std::vector<std::string> waiting;   // Not answered yet
 

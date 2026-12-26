@@ -60,7 +60,7 @@ Defaults: second frequency only in split, three meters, F-key names on press, an
 - An antenna that is only shown (the default) does nothing when it is touched.
 - An antenna of the server is sent within one second of the touch and only in receive. If that fails the message line says NOT SWITCHED.
 - In CW, PROC becomes CARR and a tap opens the carrier level. Today it is a hold.
-- The two refresh buttons in Settings go. The values are read when CW, Audio levels or Macros opens.
+- The two refresh buttons in Settings go. The values are read when CW, Audio levels or Macros opens. Macros got one back on 26 December, as you missed it: REFRESH beside NEW asks for all keys and macros again and says UPDATED or NO ANSWER.
 
 ## 3. Rules for looks
 
@@ -463,7 +463,7 @@ Done with today's screens, results in section 5:
 - [x] F-key names off and press + hold. With press + hold the message and LOCK stand above SPLIT, RIT and XIT.
 - [x] The large filter always opens by the filter knobs and by a tap on FILTER. The setting for it (off, tap, knob or tap) was there for a day and went on 26 December.
 - [x] Functions show only: no triangle and no touch, also on SPLIT, RIT and XIT. AT keeps both, as in the mockup.
-- [x] F-KEYS strip that runs macros by touch. It exists only with one large meter and F-key names off. Every key answers when the finger is lifted from it, sends `MXE1;` to `MXE6;` and closes the strip. A key without a macro sends nothing, and a macro that changes under the finger is not run. ARCI does not announce what is changed at a PC, so each opening asks it with `MXA;` and `MXRnn;` for F1 to F6. Until all is answered the keys are dim and run nothing. After one second the strip says NO ANSWER. When the link returns all macros are asked again.
+- [x] F-KEYS strip that runs macros by touch. It exists only with one large meter and F-key names off. Every key answers when the finger is lifted from it, sends `MXE1;` to `MXE6;` and closes the strip. A key without a macro sends nothing, and a macro that changes under the finger is not run. What ARCI announces of a change at a PC is taken at once, but not every ARCI does that, so each opening asks it with `MXA;` and `MXRnn;` for F1 to F6. Until all is answered the keys are dim and run nothing. After one second the strip says NO ANSWER. When the link returns all macros are asked again.
 
 **Done when:** each choice matches its images, alone and in the two tightest combinations.
 

@@ -1,4 +1,4 @@
-// Whether ARCI has told now what F1 to F6 run. It does not announce a macro that is changed at a PC, so what was
+// Whether ARCI has told now what F1 to F6 run. Not every ARCI announces a macro that is changed at a PC, so what was
 // known before can be wrong, and the new macro could transmit.
 #pragma once
 
