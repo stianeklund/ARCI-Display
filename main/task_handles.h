@@ -13,7 +13,4 @@ TaskHandle_t get_cat_parser_task_handle(void);
 TaskHandle_t get_read_uart_task_handle(void);
 TaskHandle_t get_uart_tx_task_handle(void);
 
-// From gps_client.c
-TaskHandle_t get_gps_task_handle(void);
-
 #endif // TASK_HANDLES_H

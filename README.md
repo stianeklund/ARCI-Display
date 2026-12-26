@@ -17,7 +17,7 @@ Both boards use 16+ MB flash and PSRAM. The ESP32-P4 board includes an ESP32-C6 
 - **Touchscreen UI**: LVGL-based interface with resolution-independent scaling across both targets.
 - **Remote Operation**: WiFi connectivity for antenna control and time synchronization.
 - **Antenna Control**: WebSocket-based antenna switch integration with local state caching.
-- **GPS/NTP**: Time synchronization via NTP or GPS serial input.
+- **NTP**: The clock is set over the network.
 - **System Health**: Heap/stack monitoring, task watchdogs, and CAT activity tracking.
 
 ## Screenshots

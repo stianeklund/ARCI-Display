@@ -10,7 +10,6 @@
 #include "gfx/touch_init.h"
 #include "memory_monitor.h"
 #include "ntp_client.h"
-#include "gps_client.h"
 #include "nvs_flash.h"
 #include "screensaver.h"
 #include "settings_storage.h"
@@ -28,8 +27,6 @@
 #include "freertos/semphr.h" // For SemaphoreHandle_t and mutex functions
 #include "sdkconfig.h"
 #include "gfx/lcd_config.h"
-
-#define USE_GPS 0  // Set to 0 to use NTP instead
 
 static const char *TAG = "MAIN";
 
@@ -287,8 +284,7 @@ extern "C" void app_main(void) {
         ESP_LOGW(TAG, "Render instrumentation skipped (no display or LVGL lock timeout)");
     }
 
-    // Time client (NTP/GPS) initialization will now be handled by time_sync_task
-    // to allow concurrent startup with UART.
+    // The time client is started when WiFi has an address, see wifi_init.cpp
 
     // Initialize screensaver (must be after LVGL and CAT polling init)
     ret = screensaver_init();
@@ -388,44 +384,16 @@ void time_sync_task(void *pvParameters) {
     struct tm timeinfo;
     char strftime_buf[64];
 
-    // Initialize the time client (NTP or GPS) once at the beginning of this task.
-    // This allows app_main to continue with other initializations (like UART) concurrently.
-#if USE_GPS
-    ESP_LOGI(TAG, "time_sync_task: Initializing GPS client");
-    esp_err_t gps_result = init_gps_client(); // This might block this task, but not app_main
-    ESP_LOGI(TAG, "GPS client init result: %s", esp_err_to_name(gps_result));
-#else
-    // NTP client is now started on IP acquisition in wifi_init.c (IP_EVENT_STA_GOT_IP)
-    ESP_LOGI(TAG, "time_sync_task: NTP client handled by WiFi IP event");
-#endif
-
     while (1) {
         // No watchdog reset needed - task not monitored due to long sleep period
         
-#if USE_GPS
-        // GPS time is obtained and system time is set directly by gps_get_time if successful
-        if (gps_get_time(&timeinfo) == ESP_OK) {
-            // Convert parsed GPS time to timeval and set system time
-            struct timeval tv = {};
-            tv.tv_sec = mktime(&timeinfo);
-            tv.tv_usec = 0;
-            settimeofday(&tv, nullptr);
-
-            // Log the time
-            strftime(strftime_buf, sizeof(strftime_buf), "%c", &timeinfo);
-            ESP_LOGI(TAG, "GPS Time synchronized. Time is: %s", strftime_buf);
-        } else {
-            ESP_LOGW(TAG, "Failed to get GPS time");
-        }
-#else // NTP
         if (ntp_get_time(&timeinfo) == ESP_OK) {
             // Time is already set by NTP (or system time is available)
             strftime(strftime_buf, sizeof(strftime_buf), "%c", &timeinfo);
-            ESP_LOGI(TAG, "NTP Mode. System time is: %s", strftime_buf);
+            ESP_LOGI(TAG, "System time is: %s", strftime_buf);
         } else {
-            ESP_LOGW(TAG, "NTP Mode. Failed to get system time (it may not be set yet).");
+            ESP_LOGW(TAG, "Failed to get system time (it may not be set yet).");
         }
-#endif
 
         vTaskDelay(pdMS_TO_TICKS(60000)); // This task runs every minute to check/log time
     }
@@ -565,11 +533,6 @@ void stack_monitoring_task(void *pvParameters) {
         } else {
             ESP_LOGE(TAG, "CRITICAL: UART TX task handle is NULL!");
         }
-
-#if USE_GPS
-        gps_handle = get_gps_task_handle();
-        log_task_stack_usage("GPS", gps_handle);
-#endif
 
         // Also log for the current task (stack_monitoring_task itself)
         log_task_stack_usage("Stack Monitor", xTaskGetCurrentTaskHandle());
