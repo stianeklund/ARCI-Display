@@ -63,7 +63,7 @@ One layout in logical units, always **480 high**.
 | Clock | The same. Only the size 40 | 40 |
 | Symbols: gear, lock, settings menu | The one of the two that is sharpest at that size | 24 28 32 |
 
-- The font is Vernier, version 1.900, under the SIL Open Font License. The font files and the licence are in `assets/fonts`. Vernier Wide there is a trial build from before its release.
+- The font is Vernier, version 1.900, a prototype of version 2.000, under the SIL Open Font License. Its letters and digits are based on the font Milford by Roger White, 1994, which is in the public domain. The font files, the licence and `ORIGIN.md` are in `assets/fonts`.
 - No place depends on the exact width of a letter: there is room for wide letters that are 3% wider.
 - **Wide letters are the normal ones** for the words a finger can press and for their values. Narrow letters are for the places without room (the meters and values of the top panel) and for the names of macros, which can be long. The keys of one row never mix them.
 - Digits of the frequency have equal width: 0.5 of the em. A point takes 0.33. The em is the height in the table divided by 0.77.

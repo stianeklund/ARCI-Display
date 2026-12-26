@@ -6,9 +6,9 @@
 Needs Node.js: the converter lv_font_conv is fetched with npx. A firmware build does not need this script,
 because the generated files are in the project.
 
-The fonts are Vernier 1.900, under the SIL Open Font License (assets/fonts/OFL.txt): Vernier Text for the labels, and
-Vernier for the frequency, the clock and as the lighter weight of the notes. The symbols are in both. Vernier Wide, for
-the words on keys and lamps, is a trial build from before its release. Its project makes the .otf files.
+The fonts are Vernier 1.900, a prototype of version 2.000 (assets/fonts/ORIGIN.md): Vernier Wide for the words on keys and
+lamps, Vernier Text for the places with less room, and Vernier for the frequency, the clock and as the lighter weight of
+the notes. The symbols are in all of them.
 """
 
 import re
