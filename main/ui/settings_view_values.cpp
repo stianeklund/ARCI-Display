@@ -39,8 +39,7 @@ ui::MainScreenValues main_screen_values() {
             .filled_filter = settings.solid_filter_graph_enabled,
             .antenna_touch = settings.antenna_touch,
             .meters_at_top = settings.meters_at_top,
-            .key_names_shown = settings.key_names_shown,
-            .function_touch = settings.function_touch};
+            .key_names_shown = settings.key_names_shown};
 }
 
 ui::MetersValues meters_values() {

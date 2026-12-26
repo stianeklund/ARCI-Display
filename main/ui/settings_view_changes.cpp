@@ -65,10 +65,6 @@ void change_main_screen(ui::MainScreenRow row, int value) {
             settings.key_names_shown = static_cast<ui::KeyNamesShown>(value);
             lv_subject_set_int(&radio_key_names_shown_subject, value);
             break;
-        case ui::MainScreenRow::Functions:
-            settings.function_touch = static_cast<ui::FunctionTouch>(value);
-            lv_subject_set_int(&radio_function_touch_subject, value);
-            break;
     }
     settings_in_use_save();
 }

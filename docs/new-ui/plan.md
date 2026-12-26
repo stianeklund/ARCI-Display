@@ -31,7 +31,7 @@ Not proven yet: speed and look of the new UI on the real panels, strips, icons a
 | Settings drawing | Removed. Main screen is six plain rows. |
 | Settings grounded in LVGL | Built from standard LVGL objects with one shared style set, see 4.3. |
 
-Defaults: second frequency only in split, three meters, F-key names on press, antenna show only, functions as touch keys, filled filter shape. If a board already has saved settings, its own filter shape is kept.
+Defaults: second frequency only in split, three meters, F-key names on press, antenna show only, filled filter shape. If a board already has saved settings, its own filter shape is kept.
 
 ### Corrected because the mockup was wrong
 - **S meter:** S9 sits at 48 %, as on your present scale, not 60 %. The radio sends 30 steps and S9 is about step 15.
@@ -462,7 +462,7 @@ Done with today's screens, results in section 5:
 - [x] Antenna touch key with its strip: the eight antennas of the server, or ANT 1 and ANT 2 with the switch off or without its answer. Those that the server does not call available are dim and say why.
 - [x] F-key names off and press + hold. With press + hold the message and LOCK stand above SPLIT, RIT and XIT.
 - [x] The large filter always opens by the filter knobs and by a tap on FILTER. The setting for it (off, tap, knob or tap) was there for a day and went on 26 December.
-- [x] Functions show only: no triangle and no touch, also on SPLIT, RIT and XIT. AT keeps both, as in the mockup.
+- [x] The function words, SPLIT, RIT and XIT always answer touch. The setting that turned it off went on 26 December.
 - [x] F-KEYS strip that runs macros by touch. It exists only with one large meter and F-key names off. Every key answers when the finger is lifted from it, sends `MXE1;` to `MXE6;` and closes the strip. A key without a macro sends nothing, and a macro that changes under the finger is not run. What ARCI announces of a change at a PC is taken at once, but not every ARCI does that, so each opening asks it with `MXA;` and `MXRnn;` for F1 to F6. Until all is answered the keys are dim and run nothing. After one second the strip says NO ANSWER. When the link returns all macros are asked again.
 
 **Done when:** each choice matches its images, alone and in the two tightest combinations.

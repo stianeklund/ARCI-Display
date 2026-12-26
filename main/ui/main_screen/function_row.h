@@ -19,7 +19,6 @@ struct FunctionWordValues {
 struct FunctionRowValues {
     std::array<FunctionWordValues, main_layout::kColumns> words;  // In the order of FunctionKey
     RadioState radio = RadioState::Off;  // Off: nothing is shown
-    FunctionTouch touch = FunctionTouch::TouchKeys;
     bool strip_open = false;  // The words are only lamps while something is being chosen
 
     FunctionWordValues &operator[](FunctionKey key) { return words[static_cast<size_t>(key)]; }

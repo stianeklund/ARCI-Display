@@ -29,7 +29,6 @@ BottomLooks looks_of(const BottomValues &values) {
         .rit = lamp(values.shifts.rit, link),
         .xit = lamp(values.shifts.xit, link),
     };
-    if (values.shifts.touch == FunctionTouch::ShowOnly) looks.split.touch = looks.rit.touch = looks.xit.touch = false;
     looks.agc = looks.opens;
     looks.agc.triangle = link;
     if (transmit) looks.agc.value_color = color::kIdle;

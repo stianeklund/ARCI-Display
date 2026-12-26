@@ -84,7 +84,7 @@ Point option(int row, int rows, int number, int count = 2) {
 }
 template <typename Choice>
 Point main_screen_option(ui::MainScreenRow row, Choice choice, int count = 2) {
-    return option(static_cast<int>(row), 6, static_cast<int>(choice), count);
+    return option(static_cast<int>(row), 5, static_cast<int>(choice), count);
 }
 Point plus(int row, int rows) { return {kRight - 20, row_y(row, rows)}; }
 Point minus(int row, int rows) { return {kRight - 2 * kUnit + 16, row_y(row, rows)}; }
@@ -175,11 +175,6 @@ void test_main_screen_and_meters() {
         tap(main_screen_option(ui::MainScreenRow::KeyNames, names, 3));
         CHECK(saved.key_names_shown == names && lv_subject_get_int(&radio_key_names_shown_subject) == static_cast<int>(names),
               "key names %d", static_cast<int>(names));
-    }
-    for (const auto functions : {ui::FunctionTouch::ShowOnly, ui::FunctionTouch::TouchKeys}) {
-        tap(main_screen_option(ui::MainScreenRow::Functions, functions));
-        CHECK(saved.function_touch == functions && lv_subject_get_int(&radio_function_touch_subject) == static_cast<int>(functions),
-              "functions %d", static_cast<int>(functions));
     }
     tap_menu(Section::Meters);
     for (const bool on : {false, true}) {
@@ -984,7 +979,6 @@ int main() {
     CHECK(radio_subjects_init() == ESP_OK, "the subjects");
     device.saved = {.ai_mode = AI_MODE_ON, .smeter_averaging_enabled = true, .wake_on_tx_enabled = true,
                     .meters_at_top = ui::MetersAtTop::Three, .key_names_shown = ui::KeyNamesShown::Press,
-                    .function_touch = ui::FunctionTouch::TouchKeys,
                     .brightness = 200, .screensaver_timeout = SCREENSAVER_5_MIN};
     device.set_macro(1, 1, "20M FT8", "FA00014074000|MD2|DA1");
     device.set_macro(2, 2, "CQ CALL", "KY CQ CQ");

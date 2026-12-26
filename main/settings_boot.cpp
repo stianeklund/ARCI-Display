@@ -30,7 +30,6 @@ static user_settings_t s_settings = {
     .meters_at_top = DEFAULT_METERS_AT_TOP,
     .antenna_touch = DEFAULT_ANTENNA_TOUCH,
     .key_names_shown = DEFAULT_KEY_NAMES_SHOWN,
-    .function_touch = DEFAULT_FUNCTION_TOUCH,
     .brightness = DEFAULT_BRIGHTNESS,
     .screensaver_timeout = DEFAULT_SCREENSAVER_TIMEOUT,
 };
@@ -74,7 +73,6 @@ void settings_boot(void)
     lv_subject_set_int(&radio_meters_at_top_subject, static_cast<int32_t>(s_settings.meters_at_top));
     lv_subject_set_int(&radio_antenna_touch_subject, static_cast<int32_t>(s_settings.antenna_touch));
     lv_subject_set_int(&radio_key_names_shown_subject, static_cast<int32_t>(s_settings.key_names_shown));
-    lv_subject_set_int(&radio_function_touch_subject, static_cast<int32_t>(s_settings.function_touch));
     radio_set_xvtr_offset_mix_enabled(s_settings.xvtr_offset_mix_enabled);
     lv_subject_set_int(&radio_auto_filter_b_split_cw_subject, s_settings.auto_filter_b_split_cw_enabled ? 1 : 0);
 

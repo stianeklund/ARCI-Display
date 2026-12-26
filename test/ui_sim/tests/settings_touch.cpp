@@ -125,7 +125,6 @@ struct Owner {
             if (row == 2) owner.main_screen.antenna_touch = static_cast<AntennaTouch>(value);
             if (row == 3) owner.main_screen.meters_at_top = static_cast<MetersAtTop>(value);
             if (row == 4) owner.main_screen.key_names_shown = static_cast<KeyNamesShown>(value);
-            if (row == 5) owner.main_screen.function_touch = static_cast<FunctionTouch>(value);
         }
         if (owner.section == Section::Meters) {
             if (row == 0) owner.meters.smoothing = value != 0;
@@ -269,7 +268,7 @@ static void check_audio_keys() {
 // Every option of the other rows with keys, each pressed while another one is chosen
 static void check_option_keys() {
     const float two = kRight - 2 * kUnit - 4, three = kRight - 3 * kUnit - 8, ai = (2 * kUnit + 4 - 8) / 3;
-    const auto main_screen_y = [](int row) { return 59.0f + 70 * static_cast<float>(row); };
+    const auto main_screen_y = [](int row) { return 66.0f + 84 * static_cast<float>(row); };
     const auto check = [](Section section, const Target &target, auto choose) {
         owner.open(section);
         check_targets({&target, 1}, [&] { choose(); owner.show(); });
@@ -288,7 +287,6 @@ static void check_option_keys() {
         check(Section::MainScreen, key(main_screen_y(1), 1), [&] { owner.main_screen.filled_filter = !on; });
         check(Section::MainScreen, key(main_screen_y(2), 2), [&] { owner.main_screen.antenna_touch = static_cast<AntennaTouch>(!on); });
         check(Section::MainScreen, key(main_screen_y(3), 3), [&] { owner.main_screen.meters_at_top = static_cast<MetersAtTop>(!on); });
-        check(Section::MainScreen, key(main_screen_y(5), 5), [&] { owner.main_screen.function_touch = static_cast<FunctionTouch>(!on); });
         check(Section::Meters, key(72, 0), [&] { owner.meters.smoothing = !on; });
         check(Section::Meters, key(168, 1), [&] { owner.meters.peak_hold = !on; });
         check(Section::Meters, key(264, 2), [&] { owner.meters = {.peak_hold = true, .pep = !on}; });

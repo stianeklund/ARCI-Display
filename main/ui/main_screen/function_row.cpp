@@ -24,9 +24,7 @@ void FunctionRow::show(const FunctionRowValues &values) {
     const bool answers = !link_lost && !values.strip_open;
     for (size_t i = 0; i < words_.size(); i++) {
         const auto &[state, text] = values.words[i];
-        // AT keeps its touch: only there can the display start the tuner
-        const bool touch = answers && (values.touch == FunctionTouch::TouchKeys || static_cast<FunctionKey>(i) == FunctionKey::Tuner);
-        words_[i].show(text != nullptr ? text : kUsualWords[i], link_lost ? without_link(state) : state, touch);
+        words_[i].show(text != nullptr ? text : kUsualWords[i], link_lost ? without_link(state) : state, answers);
     }
 }
 

@@ -46,10 +46,6 @@ constexpr const char *kStates[] = {
     "Names_off_Link_lost", "Names_off_Radio_off", "Names_off_Refused_on_air", "Antenna_key_Names_off_SSB_receive",
     "Names_off_Choose_mode",
 
-    "Functions_shown_SSB_receive", "Functions_shown_SSB_transmit", "Functions_shown_CW_with_RIT", "Functions_shown_Everything_on",
-    "Functions_shown_Memory_channel", "Functions_shown_Link_lost", "Functions_shown_Choose_tuner", "Large_Functions_shown_SSB_receive",
-    "Antenna_key_Names_off_Functions_shown_Largest_offsets", "Names_held_Functions_shown_Largest_offsets",
-
     "Large_Names_off_SSB_receive", "Large_Names_off_SSB_transmit", "Large_Names_off_Turn_AF_gain", "Large_Names_off_Link_lost",
     "Large_Names_off_Radio_off", "Large_Names_off_Choose_F_key", "Large_Names_off_Choose_F_key_refused_when_locked",
     "Large_Names_off_Choose_F_key_while_asked", "Large_Names_off_Choose_F_key_without_an_answer",
@@ -78,7 +74,6 @@ constexpr ChoiceName kChoices[] = {
     {"Second_always_", [](MainScreenChoices &c) { c.second_vfo_shown = ui::SecondVfoShown::Always; }},
     {"Names_off_", [](MainScreenChoices &c) { c.key_names_shown = ui::KeyNamesShown::Off; }},
     {"Names_held_", [](MainScreenChoices &c) { c.key_names_shown = ui::KeyNamesShown::PressAndHold; }},
-    {"Functions_shown_", [](MainScreenChoices &c) { c.function_touch = ui::FunctionTouch::ShowOnly; }},
 };
 
 const char *read_choices(const char *state, MainScreenChoices &choices) {
@@ -120,7 +115,6 @@ MainScreenState main_screen_state(const char *state) {
     result.top.meters_at_top = choices.meters_at_top;
     result.top.macros_key = choices.key_names_shown == ui::KeyNamesShown::Off;
     result.bottom.antenna_touch = choices.antenna_touch;
-    result.functions.touch = result.bottom.shifts.touch = choices.function_touch;
     result.field.shifts = result.bottom.shifts;
     result.field.second_shown &= choices.second_vfo_shown == ui::SecondVfoShown::Always || result.field.shifts.split.value_or(false);
     if (choices.antenna_touch == ui::AntennaTouch::TouchKey && choices.key_names_shown != ui::KeyNamesShown::PressAndHold &&

@@ -12,7 +12,6 @@ struct MainScreenChoices {
     ui::AntennaTouch antenna_touch = ui::AntennaTouch::ShowOnly;  // Antenna_key_
     ui::SecondVfoShown second_vfo_shown = ui::SecondVfoShown::InSplit;  // Second_always_
     ui::KeyNamesShown key_names_shown = ui::KeyNamesShown::Press;  // Names_off_, Names_held_
-    ui::FunctionTouch function_touch = ui::FunctionTouch::TouchKeys;  // Functions_shown_
 };
 MainScreenChoices choices_of(const char *state);
 const char *without_choices(const char *state);

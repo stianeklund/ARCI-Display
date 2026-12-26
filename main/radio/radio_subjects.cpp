@@ -124,7 +124,6 @@ lv_subject_t radio_second_vfo_shown_subject;
 lv_subject_t radio_meters_at_top_subject;
 lv_subject_t radio_antenna_touch_subject;
 lv_subject_t radio_key_names_shown_subject;
-lv_subject_t radio_function_touch_subject;
 lv_subject_t radio_transverter_enabled_subject;
 lv_subject_t radio_auto_filter_b_split_cw_subject;
 lv_subject_t radio_updates_from_arci_subject;
@@ -212,7 +211,6 @@ esp_err_t radio_subjects_init(void)
     lv_subject_init_int(&radio_meters_at_top_subject, static_cast<int32_t>(ui::MetersAtTop::Three));
     lv_subject_init_int(&radio_antenna_touch_subject, static_cast<int32_t>(ui::AntennaTouch::ShowOnly));
     lv_subject_init_int(&radio_key_names_shown_subject, static_cast<int32_t>(ui::KeyNamesShown::Press));
-    lv_subject_init_int(&radio_function_touch_subject, static_cast<int32_t>(ui::FunctionTouch::TouchKeys));
     lv_subject_init_int(&radio_transverter_enabled_subject, -1);
     lv_subject_init_int(&radio_auto_filter_b_split_cw_subject, 0);  // OFF by default
     lv_subject_init_int(&radio_updates_from_arci_subject, -1);
