@@ -72,16 +72,16 @@ void show_settings(lv_obj_t *screen, const char *state) {
     frame.create(screen, {}, {[](void *) {}});
     if (is("Settings_display")) show_section(screen, Section::Display, display_specs(), display_rows({.brightness = 78}));
 
-    if (is("Settings_main_screen")) main_screen({.solid_filter = true});
+    if (is("Settings_main_screen")) main_screen({});
     if (is("Settings_main_screen_other_choices")) {
         main_screen({.second_vfo_shown = SecondVfoShown::Always,
-                     .solid_filter = true,
                      .antenna_touch = AntennaTouch::TouchKey,
                      .meters_at_top = MetersAtTop::OneLarge,
                      .key_names_shown = KeyNamesShown::PressAndHold});
     }
     if (is("Settings_main_screen_no_key_names")) {
-        main_screen({.antenna_touch = AntennaTouch::ShowOnly,
+        main_screen({.solid_filter = false,
+                     .antenna_touch = AntennaTouch::ShowOnly,
                      .meters_at_top = MetersAtTop::OneLarge,
                      .key_names_shown = KeyNamesShown::Off});
     }

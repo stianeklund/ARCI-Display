@@ -61,7 +61,7 @@ typedef struct {
 #define DEFAULT_ANTENNA_SWITCH false
 #define DEFAULT_WAKE_ON_TX true
 #define DEFAULT_AUTO_FILTER_B_SPLIT_CW false
-#define DEFAULT_SOLID_FILTER_GRAPH false
+#define DEFAULT_SOLID_FILTER_GRAPH true
 #define DEFAULT_SECOND_VFO_SHOWN ui::SecondVfoShown::InSplit
 #define DEFAULT_METERS_AT_TOP ui::MetersAtTop::Three
 #define DEFAULT_ANTENNA_TOUCH ui::AntennaTouch::ShowOnly

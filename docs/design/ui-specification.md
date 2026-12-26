@@ -161,7 +161,7 @@ The bar is as high as each of the three meters. Higher bars were tried (38 and 2
 
 - The title is `FILTER A` or `FILTER B` with a triangle at the left, and the bandwidth at the right: `500`, or `2.6k` from 1000 Hz.
 - The shape has the real edges on a scale from 0 to 3600 Hz (CW 1800, AM and FM 5000), with both edges in figures below it.
-- It is filled or an outline, as the operator chose.
+- It is solid or an outline, as the operator chose.
 - A manual notch is cut out of the shape. It takes at most a third of the filter, so that a narrow filter stays visible.
 - On transmit it is dimmed, because it has no effect.
 
@@ -373,7 +373,7 @@ Meter segments mean "this is a reading" and are never a control.
 | Setting | Choices, the default in bold |
 |---|---|
 | VFO B | **Split only**, always |
-| Filter style | **Outline**, solid |
+| Filter style | Outline, **solid** |
 | ANT button | **Off** (the antenna is only shown), on |
 | Meter layout | 1 large, **3 small** |
 | F-key labels | Off, **press**, press + hold |

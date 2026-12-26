@@ -66,6 +66,13 @@ void test_empty_flash() {
     const user_settings_t settings = load();
     check_default_choices(settings, "an empty flash");
     check(settings.brightness == DEFAULT_BRIGHTNESS, "the default brightness");
+    check(settings.solid_filter_graph_enabled, "the filter is solid by default");
+}
+
+void test_saved_outline_stays() {
+    s_flash.clear();
+    store<uint8_t>("solid_filter", 0);
+    check(!load().solid_filter_graph_enabled, "a saved outline filter stays an outline");
 }
 
 void test_older_settings() {
@@ -164,6 +171,7 @@ esp_err_t nvs_commit(nvs_handle_t) { return ESP_OK; }
 int main() {
     check(settings_storage_init() == ESP_OK, "the start");
     test_empty_flash();
+    test_saved_outline_stays();
     test_older_settings();
     test_only_the_meters_were_saved();
     test_choices_are_kept();
