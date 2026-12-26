@@ -33,6 +33,7 @@ constexpr ui::TurnedValue kCwSpeed = {"CW SPEED", "WPM", "24 WPM", Track::Level,
 constexpr ui::TurnedValue kOffset = {"RIT/XIT OFFSET", "OFFSET", "+120 Hz", Track::Offset, 10119 / 19998.0f, Judge::Swr,
                                      {{{"\u221210k", 0}, {"+10k", 1}}}};
 constexpr ui::TurnedValue kProcInput = {"PROC INPUT", "IN", "50", Track::Level, 0.5f, Judge::Compression};
+constexpr ui::TurnedValue kLowCut = {"LOW CUT", "LO CUT", "200 Hz", Track::None};
 constexpr ui::TurnedValue af_gain(const char *text, float value) {
     return {"AF GAIN", "AF", text, Track::Level, value, Judge::Swr, {{{"0", 0}, {"50", 128 / 255.0f}, {"100", 1}}}};
 }
@@ -111,16 +112,15 @@ constexpr State kStates[] = {
     {"Turn_NR_level", Radio::Receive, signal(0.7f), kSsb, false, false, one_to_ten("NR1 LEVEL", "NR1", "5", 5)},
     {"Choose_NR", Radio::Receive, signal(0.7f), kSsb, false, false, one_to_ten("NR1 LEVEL", "NR1", "5", 5)},
     {"Choose_NB", Radio::Receive, signal(0.7f), kSsb, false, false, one_to_ten("NB LEVEL", "NB", "4", 4)},
+    {"Choose_AGC_turn_low_cut", Radio::Receive, signal(0.7f), kSsb, false, false, kLowCut},
+    {"Choose_AGC_on_transmit_turn_low_cut", Radio::Transmit, kVoice, kSsb, false, false, kLowCut},
     {"PROC_level_on_transmit", Radio::Transmit, kVoice, kSsb, true, false, kProcInput},
     // Only with one large meter
     {"Split_CW", Radio::Receive, signal(0.82f), kCw},
     {"Muted", Radio::Receive, signal(0.7f), kSsb, false, false, {}, true},
-    {"Set_notch", Radio::Receive, signal(0.7f), kNotch, false, false, {"NOTCH", "NOTCH", "1150 Hz", Track::None}},
-    {"Large_Turn_low_cut", Radio::Receive, signal(0.7f), kSsb, false, false, {"LOW CUT", "LO CUT", "200 Hz", Track::None}},
     {"Turn_NR2_speed", Radio::Receive, signal(0.7f), kSsb, false, false,
      {"NR2", "NR2", "10 ms", Track::Level, 4 / 9.0f, Judge::Swr, {{{"2", 0}, {"20", 1}}}}},
     {"AF_gain_muted", Radio::Receive, signal(0.7f), kSsb, false, false, af_gain("MUTED", 0)},
-    {"Turn_low_cut_on_transmit", Radio::Transmit, kVoice, kSsb, false, false, {"LOW CUT", "LO CUT", "200 Hz", Track::None}},
     {"Turn_PROC_output_on_transmit", Radio::Transmit, kVoice, kSsb, true, false,
      {"PROC OUTPUT", "OUT", "50", Track::Level, 0.5f, Judge::Alc}},
     {"Turn_CW_carrier_on_transmit", Radio::Transmit, kCarrier, kCw, false, false,
@@ -139,9 +139,8 @@ const State *find_state(const char *name) {
 
 ui::TopPanelData top_panel_state(const char *name) {
     const bool large = with_large_meter(name);
-    const State *state = find_state(name);  // A few look different beside one large meter
     name = without_large_meter(name);
-    if (state == nullptr) state = find_state(name);
+    const State *state = find_state(name);
     if (state == nullptr) state = kStates;
     const bool known = std::strcmp(name, "Nothing_known") != 0;
     return {.radio = state->radio,

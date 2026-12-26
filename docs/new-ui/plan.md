@@ -40,7 +40,7 @@ Defaults: three meters, F-key names on press, antenna show only, large filter by
 
 ### Where the firmware must differ from the mockup
 - **Top panel:** 168 high instead of 140, and the frequencies are 14 lower. Each meter has 30 segments, one for each dot the radio reports, and its bars, names and figures are larger. So are the clock and the gear. The filter picture keeps its shape. You chose this from several versions. Section 3.4 has the measurements.
-- **One large meter at the top:** the same panel height, segments, text sizes and colours. The S and PWR bar is 38 high instead of 18 and fills the left half, with its name on the line of the scale figures. ALC, COMP and SWR are as high. While the notch or a filter edge is turned, the small filter stays as it is and the value replaces AF and RF. The mockup stretches the filter over the whole half, and opens the large ruler for a knob here too. The firmware does not: on air there is no filter picture to go with it.
+- **One large meter at the top:** the same panel height, segments, text sizes and colours. The S and PWR bar is 38 high instead of 18 and fills the left half, with its name on the line of the scale figures. ALC, COMP and SWR are as high. A filter knob opens the large filter, as with three meters and as in the mockup (you decided this on 26 December). Only while another strip is open is the turned place a text at the top right: the small filter stays as it is and the value replaces AF and RF. The mockup stretches the filter over the whole half then.
 - **Notch in a narrow filter:** the drawn notch takes at most a third of the filter. In the mockup it hides a CW filter of 100 Hz completely.
 - **SSB in width/shift mode** (radio menus 28 and 29): the filter strip needs handles for width and shift instead of low and high cut.
 - **Antennas:** the mockup invents which antenna covers which band, and picks one by itself. The firmware uses only the "available" flag from your antenna server.
@@ -221,15 +221,16 @@ Sunton cost, from logs of your board: 0.35-0.63 µs per pixel. A full screen tak
 
 | Update | Three meters | One large meter |
 |---|---|---|
-| Finger on the low cut | 12,671 / 29,445 | 15,913 / 37,509 |
-| Finger on the high cut | 15,478 / 35,907 | 18,795 / 43,971 |
-| Finger on the notch | 10,157 / 23,168 | 13,188 / 31,599 |
-| Knob for the low cut, each step | 18,248 / 42,730 | 11,993 / 28,549 (text) |
-| First step of a knob, once | 95,629 / 232,467 | 27,076 / 58,103 |
-| End of it, once | 96,335 / 234,249 | 29,780 / 65,469 |
+| Finger on the low cut | 11,879 / 27,597 | 14,089 / 32,949 |
+| Finger on the high cut | 14,686 / 34,059 | 16,971 / 39,411 |
+| Finger on the notch | 9,210 / 21,687 | 11,608 / 27,039 |
+| Knob for the low or the high cut, each step | 17,549 / 41,407 | 19,947 / 46,759 |
+| From one knob to the other, once | 20,242 / 46,692 | 22,527 / 52,044 |
+| First step of a knob, once | 95,629 / 232,467 | 92,292 / 221,183 |
+| End of it, once | 91,395 / 220,329 | 93,172 / 223,989 |
 | Any strip opens or closes, once | 99,740 / 239,430 | |
 
-The large filter leaves less room for the meters. While it is turned or pulled, all bars together move at most 12 dots in one tick instead of 40. Without that, the high cut with one large meter took 24,723 pixels on the Sunton. A bar that swings from end to end then takes three ticks, 0.1 s.
+The large filter leaves less room for the meters. While it is turned or pulled, all bars together move at most 8 dots in one tick instead of 40. Without that, the high cut with one large meter took 24,723 pixels on the Sunton. It was 12 dots until a knob opened the large filter beside one large meter too: a jump of the low cut over its whole range then took 21,701. A bar that swings from end to end takes four ticks, 0.13 s.
 
 With one large meter, all meters at full swing in the same picture is more than rule 1 allows. Speech after a pause, or into a poor match, would do that. So all bars together move at most 40 dots in one tick of 33 ms (`meter_ballistics`). A bar that would pass that waits, and goes first in the next tick. When all four swing fully, the last one waits three ticks. The red SWR name does not wait. With every meter at full scale, speech and Morse code then stay under 17,000 / 42,000. The start of a transmission changes the whole panel once.
 
@@ -298,7 +299,7 @@ Every command is checked against `spec/ts590sg_cat_commands_v3.json` when it is 
 | Mode, DATA, AGC, band, filter A/B, RIT, XIT, split, VOX, typed frequency | New set commands | 3, 4 |
 | NR and NB levels | Parse `RL` and `NL`. `RL` gives an error with NR off, and means level in NR1 but speed in NR2. | 4 |
 | Notch and filter edges | Ask `BP;` at start. Send `NT`, `BP`, `SH`, `SL`, `FW`, `IS`. | 5 |
-| Large filter by knob | In CW, SHIFT announces itself with `UIIS`. For the others the ruler opens when one value changes while mode, DATA, filter, band, VFO and channel have been unchanged for 1 s, and closes 2 s after the last step. Two values at once are not a knob. With one large meter, or another strip open, it is a text at the top right. | 5 |
+| Large filter by knob | In CW, SHIFT announces itself with `UIIS`. For the others the ruler opens when one value changes while mode, DATA, filter, band, VFO and channel have been unchanged for 1 s, and closes 2 s after the last step. Two values at once are not a knob. With another strip open it is a text at the top right. | 5 |
 | F-key strip | Send `MXE1;` to `MXE6;` | 7 |
 
 **After each set command:** ARCI does not echo the display's own commands. The screen updates at once and then reads the value back. ARCI can answer from its cache, so this only puts VX, PR, RT and XT right. A refused PRE, ATT or similar stays lit until ARCI tells otherwise.

@@ -40,9 +40,9 @@ INK_COLOR_LIMIT = 20    # of 255: the strongest ink of a word. The greys of an i
 SHARE_LIMIT = 0.45      # part of the ink that may differ, which catches a wrong weight or place
 OLD_UNLIT, UNLIT = (0x272B31, 0x363B43)     # The design, and the lighter one we use
 OWN_LAYOUT_HEIGHT = 368  # Above this the main screen has its own layout
-# Beside one large meter the filter keeps its title, width and touch area while a place in it is turned
-FILTER_STAYS = {"Large_Set_notch", "Large_Turn_low_cut"}
-FILTER_TEXTS, FILTER_TOUCH = ["FILTER A", "2.6k"], {"name": "filter", "x": 408, "y": 0, "w": 193, "h": 96}
+# Beside one large meter the filter keeps its title and width while a place in it is turned behind a strip
+FILTER_STAYS = {"Large_Choose_AGC_turn_low_cut"}
+FILTER_TEXTS = ["FILTER A", "2.6k"]
 # Until the antenna strip exists a touch on ANT changes ANT 1 and 2. The design only shows the antenna
 OWN_TOUCH = {"800x480": (346.0, 366.0, 166.0, 76.0), "1280x720": (369.3, 366.0, 178.7, 76.0)}
 # AUTO is not available in CW, but a touch on it says why
@@ -241,7 +241,7 @@ def check(render, size, state, only, out, approving):
         for x, y, w, h in only:
             counts[round(y * scale):round((y + h) * scale), round(x * scale):round((x + w) * scale)] = True
     main_screen = is_main_screen(state)
-    own_hits = [FILTER_TOUCH] if state in FILTER_STAYS else []
+    own_hits = []
     if main_screen:
         design = with_our_unlit(design)
         counts[:round(OWN_LAYOUT_HEIGHT * scale)] = False

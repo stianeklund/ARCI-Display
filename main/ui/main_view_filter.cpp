@@ -3,7 +3,6 @@
 #include <string_view>
 
 #include "large_filter_data.h"
-#include "main_screen/meters_at_top.h"
 #include "main_view_values.h"
 #include "radio/bands.h"
 #include "radio/radio_subjects.h"
@@ -77,8 +76,7 @@ void MainViewFilter::tick() {
 Form MainViewFilter::form_for(std::optional<radio::Touch> strip) const {
     if (strip == radio::Touch::Filter) return Form::Filter;
     if (strip == radio::Touch::Notch) return Form::Notch;
-    const bool three = lv_subject_get_int(&radio_meters_at_top_subject) == static_cast<int>(ui::MetersAtTop::Three);
-    const bool shown = !strip && three && connected() && active() && filter_view(readings()).known();
+    const bool shown = !strip && connected() && active() && filter_view(readings()).known();
     return shown ? Form::Knob : Form::Closed;
 }
 

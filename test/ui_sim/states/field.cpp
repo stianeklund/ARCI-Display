@@ -32,7 +32,7 @@ constexpr State kStates[] = {
     {"Turn_CW_carrier_on_transmit", {.radio = Transmit, .main_hz = 7025300, .second_hz = 7030000}},
     {"Turn_RIT_on_transmit", {.radio = Transmit, .main_hz = 7025300, .second_hz = 7030000}},
     {"Turn_CW_speed_on_transmit", {.radio = Transmit, .main_hz = 7025300, .second_hz = 7030000}},
-    {"Turn_low_cut_on_transmit", {.radio = Transmit, .main_hz = 14195000, .second_hz = 14200000}},
+    {"Choose_AGC_on_transmit_turn_low_cut", {.radio = Transmit, .main_hz = 14195000, .second_hz = 14200000}},
     {"Turn_PROC_output_on_transmit", {.radio = Transmit, .main_hz = 14195000, .second_hz = 14200000}},
     {"CW_transmit", {.radio = Transmit, .main_hz = 7025300, .second_hz = 7030000}},
     {"FT8_receive", {.radio = Receive, .main_hz = 14074000, .second_hz = 14080000}},

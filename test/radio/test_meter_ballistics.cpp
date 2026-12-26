@@ -294,12 +294,12 @@ void test_a_busy_screen_gets_smaller_steps() {
     Rig rig = transmitting();
     rig.meters.set_busy(true);
     rig.meters.sample(Reading::Power, 30);
-    for (const int expected : {kMost, 2 * kMost, 30}) {
+    for (const int expected : {kMost, 2 * kMost, 3 * kMost, 30}) {
         rig.tick();
         TEST_ASSERT_EQUAL_INT(expected, rig.bar());
     }
     for (const Reading reading : {Reading::Alc, Reading::Compression, Reading::Swr}) rig.meters.sample(reading, 30);
-    for (int before = 30, i = 0; i < 9; i++) {  // Three for each
+    for (int before = 30, i = 0; i < 12; i++) {  // Four for each
         rig.tick();
         const auto dots = rig.meters.dots();
         const int now = dots.signal_or_power + dots.alc + dots.compression + dots.swr;

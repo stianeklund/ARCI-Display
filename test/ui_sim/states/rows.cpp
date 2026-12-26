@@ -30,7 +30,6 @@ const Scene kScenes[] = {
      .band = "40 m", .antenna = "Inverted V", .data_available = false, .rit = true, .offset = "+0.12"},
     {.name = "Split_CW", .vox = On, .nr = Off, .vox_text = "BK-IN", .proc_text = "CARR", .nr_text = nullptr, .mode = "CW",
      .band = "40 m", .antenna = "Inverted V", .data_available = false, .rit = true, .split = "+4.7", .offset = "\u22120.12"},
-    {.name = "Set_notch", .notch = On},
     {.name = "Turn_NR2_speed", .nr_text = "NR2"},
     {.name = "CW_transmit", .radio = RadioState::Transmit, .vox = On, .preamp = Idle, .nr = Off, .nb = Idle, .vox_text = "BK-IN",
      .proc_text = "CARR", .nr_text = nullptr, .mode = "CW", .band = "40 m", .antenna = "Inverted V", .data_available = false,
@@ -63,8 +62,7 @@ const Scene kScenes[] = {
 
 // States that look like another one here
 constexpr const char *kSame[][2] = {
-    {"Turn_notch", "Set_notch"},
-    {"Outline_filter_with_notch", "Set_notch"},
+    {"Outline_filter_with_notch", "Turn_notch"},
     {"Turn_CW_speed", "CW_with_RIT"},
     {"Turn_RIT", "CW_with_RIT"},
     {"PROC_level_on_transmit", "Transmit_with_PROC"},
@@ -72,7 +70,6 @@ constexpr const char *kSame[][2] = {
     {"Turn_CW_carrier_on_transmit", "CW_transmit"},
     {"Turn_RIT_on_transmit", "CW_transmit"},
     {"Turn_CW_speed_on_transmit", "CW_transmit"},
-    {"Turn_low_cut_on_transmit", "SSB_transmit"},
     {"Turn_PROC_output_on_transmit", "Transmit_with_PROC"},
     {"Refused_on_air", "SSB_transmit"},
     {"Choose_tuner_refused_on_air", "SSB_transmit"},
@@ -88,6 +85,7 @@ constexpr const char *kSame[][2] = {
     {"Choose_NR_off", "CW_with_RIT"},
     {"Choose_mode_with_DATA_on", "FT8_receive"},
     {"Choose_AGC_on_transmit", "SSB_transmit"},
+    {"Choose_AGC_on_transmit_turn_low_cut", "SSB_transmit"},
     {"Choose_band_refused_on_air", "SSB_transmit"},
     {"Choose_tuner_split_pile_up", "Split_pile_up"},
     {"Choose_tuner_split_transmit", "Split_transmit"},

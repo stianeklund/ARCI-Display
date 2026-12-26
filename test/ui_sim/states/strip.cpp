@@ -59,6 +59,8 @@ ui::StripData strip_state(const char *state) {
         {"Choose_mode_with_some_not_available", some_not_available()},
         {"Choose_AGC", ui::agc_strip(0)},
         {"Choose_AGC_on_transmit", ui::agc_strip(0)},
+        {"Choose_AGC_turn_low_cut", ui::agc_strip(0)},
+        {"Choose_AGC_on_transmit_turn_low_cut", ui::agc_strip(0)},
         {"Choose_NR", ui::noise_reduction_strip(1)},
         {"Choose_NR_off", ui::noise_reduction_strip(0)},
         {"Choose_NB", ui::noise_blanker_strip(1)},
