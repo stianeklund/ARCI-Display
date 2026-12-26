@@ -104,7 +104,7 @@ endforeach()
 
 # The settings with all that they change, from the start of the UI on
 foreach(size 800x480 1280x720)
-  add_executable(settings_view_${size} model/settings_view.cpp model/made_up_device.cpp ${UI}/ui.cpp ${UI}/settings_view.cpp
+  add_executable(settings_view_${size} model/settings_view.cpp model/made_up_device.cpp ${UI}/ui.cpp ${UI}/filter_choice.cpp ${UI}/settings_view.cpp
     ${UI}/settings_view_values.cpp ${UI}/settings_view_changes.cpp ${UI}/radio_settings.cpp ${MAIN_VIEW} ${UI}/radio_model.cpp
     ${MAIN}/settings_boot.cpp ${MAIN}/screensaver.cpp ${RADIO_UNITS})
   target_include_directories(settings_view_${size} PRIVATE model model/esp tests ${MAIN})

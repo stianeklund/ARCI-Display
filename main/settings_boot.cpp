@@ -7,11 +7,10 @@
 #include "lvgl.h"
 #include "radio/radio_subjects.h"
 #include "screensaver.h"
-#include "uart.h"
 
 static const char *TAG = "SETTINGS_BOOT";
 
-static constexpr uint32_t RADIO_SETTINGS_DELAY_MS = 100;
+static constexpr uint32_t AI_MODE_DELAY_MS = 100;
 
 // The defaults stay when loading fails
 static user_settings_t s_settings = {
@@ -34,22 +33,14 @@ static user_settings_t s_settings = {
     .screensaver_timeout = DEFAULT_SCREENSAVER_TIMEOUT,
 };
 
-// The settings that the radio and ARCI must know. ARCI does not keep UIFF itself
-static void send_radio_settings_cb(lv_timer_t *timer)
+static void send_ai_mode_cb(lv_timer_t *timer)
 {
     LV_UNUSED(timer);
 
-    if (s_settings.ai_mode != AI_MODE_UNKNOWN) {
-        cat_polling_set_expected_ai_mode(s_settings.ai_mode);
-        const esp_err_t ret = cat_polling_set_ai_mode(s_settings.ai_mode);
-        if (ret != ESP_OK) {
-            ESP_LOGW(TAG, "AI mode not restored: %s", esp_err_to_name(ret));
-        }
-    }
-
-    const esp_err_t ret = uart_write_message(s_settings.auto_filter_b_split_cw_enabled ? "UIFF1;" : "UIFF0;");
+    cat_polling_set_expected_ai_mode(s_settings.ai_mode);
+    const esp_err_t ret = cat_polling_set_ai_mode(s_settings.ai_mode);
     if (ret != ESP_OK) {
-        ESP_LOGW(TAG, "Auto IF filter B not restored: %s", esp_err_to_name(ret));
+        ESP_LOGW(TAG, "AI mode not restored: %s", esp_err_to_name(ret));
     }
 }
 
@@ -79,8 +70,10 @@ void settings_boot(void)
     antenna_link_set_enabled(s_settings.antenna_switch_enabled);
     cat_polling_set_user_override(s_settings.cat_polling_enabled);
 
-    lv_timer_t *timer = lv_timer_create(send_radio_settings_cb, RADIO_SETTINGS_DELAY_MS, NULL);
-    lv_timer_set_repeat_count(timer, 1);
+    if (s_settings.ai_mode != AI_MODE_UNKNOWN) {
+        lv_timer_t *timer = lv_timer_create(send_ai_mode_cb, AI_MODE_DELAY_MS, NULL);
+        lv_timer_set_repeat_count(timer, 1);
+    }
 }
 
 user_settings_t &settings_in_use(void)

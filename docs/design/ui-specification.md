@@ -363,7 +363,7 @@ Meter segments mean "this is a reading" and are never a control.
 | Meters | S-meter smoothing, Peak hold, PEP peak, Peak decay (0.3 to 30 s for the whole bar) |
 | Display | Brightness (5 to 100 %), Screen off after (5, 10, 15, 30 min, Never), Wake on transmit, Restart |
 | Antennas | The antennas, Use antenna switch |
-| CW | Sidetone volume (0 to 20), CW pitch (300 to 1000 Hz, steps of 50), Auto filter A/B (in CW split: filter A on VFO A, B on VFO B) |
+| CW | Sidetone volume (0 to 20), CW pitch (300 to 1000 Hz, steps of 50), Auto filter A/B (in CW split: filter A on VFO A, B on VFO B). The display keeps this choice, and gives it to the console again when the console has started again |
 | Audio levels | TX audio (into the radio) and RX audio (out of it) of both audio connections (0 to 9), FM microphone gain (1 to 3) |
 | Macros | See section 9 |
 | Radio link | Link state, AI mode, polling, console updates, transverter offset (off, added by the display, added by the console so that the PC gets it too) |

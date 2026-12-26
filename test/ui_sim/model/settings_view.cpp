@@ -375,6 +375,68 @@ void test_arci_starts_again() {
     close_settings();
 }
 
+// ARCI starts again with the choice off and does not say so. That can be too short for a lost link
+void test_arci_forgets_the_filter_choice() {
+    run(12'000);  // Everything is asked once more after the test before this one
+    take_sent();
+    run(12'000);
+    const std::string while_off = take_sent();
+    CHECK(while_off.find("UIFF") == std::string::npos, "nothing is asked while the choice is off: %s", while_off.c_str());
+
+    open_settings(Section::Cw);
+    tap(option(2, 3, 1));
+    run(1000);
+    close_settings();
+    device.filter_follows = 0;
+    run(12'000);
+    CHECK(device.filter_follows == 1 && lv_subject_get_int(&radio_auto_filter_b_split_cw_subject) == 1,
+          "ARCI has the choice again");
+    take_sent();
+    run(30'000);
+    const std::string sent = take_sent();
+    CHECK(sent.find("UIFF1;") == std::string::npos, "it is given once: %s", sent.c_str());
+
+    lv_subject_set_int(&radio_lock_subject, 1);
+    device.filter_follows = 0;
+    run(12'000);
+    CHECK(device.filter_follows == 1, "also while the console is locked");
+    lv_subject_set_int(&radio_lock_subject, 0);
+
+    device.queue_full = true;
+    device.filter_follows = 0;
+    run(12'000);
+    device.queue_full = false;
+    run(12'000);
+    CHECK(device.filter_follows == 1, "also when nothing could be sent for a while");
+
+    device.filter_follows = 0;
+    device.event(Kind::Tx);
+    run(100);
+    take_sent();
+    run(8000);
+    CHECK(!was_sent("UIFF"), "nothing is sent on air, because ARCI may then switch the filter");
+    device.event(Kind::Rx);
+    run(12'000);
+    CHECK(device.filter_follows == 1, "but after it");
+
+    device.link = false;
+    sim_run(40'000);
+    device.filter_follows = 0;
+    device.link = true;
+    run(15'000);
+    CHECK(device.filter_follows == 1, "after a lost link");
+
+    open_settings(Section::Cw);
+    tap(option(2, 3, 0));
+    run(12'000);
+    CHECK(device.filter_follows == 0 && !device.saved.auto_filter_b_split_cw_enabled, "switched off it stays off");
+    close_settings();
+    device.filter_follows = 1;
+    lv_subject_set_int(&radio_auto_filter_b_split_cw_subject, 1);
+    run(2000);
+    CHECK(device.filter_follows == 0, "a choice of ARCI that is not ours is switched off");
+}
+
 void test_antennas() {
     open_settings(Section::Antennas);
     tap(antenna_key(1, kConnectorHeight));
@@ -998,6 +1060,7 @@ int main() {
     test_radio_values();
     test_cat();
     test_arci_starts_again();
+    test_arci_forgets_the_filter_choice();
     test_antennas();
     test_locked();
     test_transmit_and_link_lost();
