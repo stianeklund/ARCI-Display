@@ -48,7 +48,7 @@ STILL_ANSWERS = {("800x480", "Set_notch_in_CW"): [(87.0, 371.0, 74.0, 55.0)], ("
 # What FM does not have is dim but says why, as plan.md has it. The design has an AGC in FM, and a NOTCH without touch
 REFUSED_IN_FM = {"FM_receive", "Memory_channel"}
 # The choices of the user before the name of a state, see states/main_screen.cpp
-CHOICES = ("Large_", "Antenna_key_", "Names_off_", "Names_held_")
+CHOICES = ("Large_", "Antenna_key_", "Names_off_", "Names_held_", "Functions_shown_")
 # With names of the held F-keys the design has a lock without its word, in a place that our clock needs
 ALSO_SHOWN = {"Names_held_Locked": ["LOCK"], "Names_held_Everything_on": ["LOCK"]}
 # After the longest name the triangle stands a third of a pixel to the right: the parts of a pixel add up. Its x and width
@@ -260,7 +260,8 @@ def check(render, size, state, only, out, approving):
         agc = next(h for h in log["hits"] if h["name"] == "AGC")
         counts[:, round(agc["x"] * scale):round((agc["x"] + agc["w"]) * scale)] = False
         usual = json.loads((reference / "SSB_receive.json").read_text(encoding="utf8"))
-        own_hits += [h for h in usual["hits"] if h["name"] == "NOTCH"]
+        if "Functions_shown_" not in state:
+            own_hits += [h for h in usual["hits"] if h["name"] == "NOTCH"]
     if state in FILTER_STAYS and "_as_text" in state:
         usual = json.loads((reference / "Large_SSB_receive.json").read_text(encoding="utf8"))
         own_hits += [h for h in usual["hits"] if h["name"] == "filter"]

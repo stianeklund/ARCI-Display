@@ -4,6 +4,7 @@
 
 namespace {
 
+using ui::FunctionTouch;
 using ui::KeyNamesShown;
 using ui::LargeFilterOpens;
 using ui::MetersAtTop;
@@ -185,6 +186,53 @@ void test_large_filter() {
     check_picture("SSB_receive", "all choices are back");
 }
 
+// ---- Functions
+
+void test_functions_are_only_shown(const std::string &what) {
+    check_picture("SSB_receive", what + ": functions without touch");
+    for (const FunctionKey key : {FunctionKey::Vox, FunctionKey::Xvtr, FunctionKey::Proc, FunctionKey::Preamp, FunctionKey::Attenuator,
+                                  FunctionKey::Notch, FunctionKey::NoiseReduction, FunctionKey::NoiseBlanker}) {
+        check_sends(key, "", what + ": function " + std::to_string(static_cast<int>(key)));
+        check(!strip_open(), what + ": a function that is only shown opens a strip");
+    }
+    for (const BottomKey key : {BottomKey::Split, BottomKey::Rit, BottomKey::Xit}) {
+        check_sends(key, "", what + ": key " + std::to_string(static_cast<int>(key)));
+    }
+    check_picture("SSB_receive", what + ": after touches that do nothing");
+
+    check_sends(FunctionKey::Tuner, "", what + ": AT");
+    check(strip_open(), what + ": AT still opens its strip");
+    check_picture("Choose_tuner", what + ": the strip of the tuner");
+    close_strip();
+    check_sends(BottomKey::Data, "DA1;DA;PR;SH;SL;", what + ": DATA is no function");
+    ssb_again();
+    for (const BottomKey key : {BottomKey::Mode, BottomKey::Band, BottomKey::Agc}) {
+        tap(key);
+        run_with_messages(500);
+        check(strip_open(), what + ": MODE, BAND and AGC still open");
+        close_strip();
+    }
+    open_filter();
+    close_strip();
+    ssb_again();
+}
+
+void test_functions() {
+    choose(radio_function_touch_subject, FunctionTouch::ShowOnly);
+    test_functions_are_only_shown("three meters");
+    choose(radio_key_names_shown_subject, KeyNamesShown::PressAndHold);
+    test_functions_are_only_shown("press + hold");
+    choose(radio_key_names_shown_subject, KeyNamesShown::Off);
+    choose(radio_meters_at_top_subject, MetersAtTop::OneLarge);
+    test_functions_are_only_shown("one large meter, names off");
+    choose(radio_key_names_shown_subject, KeyNamesShown::Press);
+    choose(radio_meters_at_top_subject, MetersAtTop::Three);
+    choose(radio_function_touch_subject, FunctionTouch::TouchKeys);
+    check_picture("SSB_receive", "functions are touch keys again");
+    check_sends(FunctionKey::Vox, "VX1;VX;", "VOX as a touch key");
+    ssb_again();
+}
+
 void test_nothing_grows() {
     const auto round = [] {
         for (const KeyNamesShown names : {KeyNamesShown::Off, KeyNamesShown::PressAndHold, KeyNamesShown::Press}) {
@@ -209,6 +257,7 @@ int main() {
     test_key_names_behind_a_strip();
     choose(radio_key_names_shown_subject, KeyNamesShown::Press);
     test_large_filter();
+    test_functions();
     test_nothing_grows();
     return result();
 }

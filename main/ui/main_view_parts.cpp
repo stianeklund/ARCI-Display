@@ -144,6 +144,8 @@ std::array<char, 12> split_offset() {
     return receive_on_a ? radio::split_offset_text(state.a_hz, state.b_hz) : radio::split_offset_text(state.b_hz, state.a_hz);
 }
 
+ui::FunctionTouch function_touch() { return static_cast<ui::FunctionTouch>(value_of(radio_function_touch_subject)); }
+
 // The texts are kept here
 struct Shifts {
     explicit Shifts(std::optional<bool> split)
@@ -154,7 +156,8 @@ struct Shifts {
                 .rit = on_if_known(radio_rit_status_subject),
                 .xit = on_if_known(radio_xit_status_subject),
                 .split_offset = split_text.data(),
-                .offset = text.data()};
+                .offset = text.data(),
+                .touch = function_touch()};
     }
 
     std::array<char, 12> split_text;
@@ -281,7 +284,7 @@ void show_field(ui::MainScreen &screen, std::optional<bool> split, const char *t
 void show_functions(ui::MainScreen &screen, bool strip_open) {
     const int mode = cat_mode();
     const bool cw = radio::is_cw(mode), mode_known = mode > 0;
-    ui::FunctionRowValues values = {.radio = radio_state(), .strip_open = strip_open};
+    ui::FunctionRowValues values = {.radio = radio_state(), .touch = function_touch(), .strip_open = strip_open};
     values[FunctionKey::Vox] = {lamp(is_on(radio_vox_subject)), cw ? "BK-IN" : nullptr};
     values[FunctionKey::Xvtr] = {lamp(transverter_on())};
     values[FunctionKey::Tuner] = {tuner_lamp()};

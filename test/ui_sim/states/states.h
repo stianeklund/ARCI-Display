@@ -11,6 +11,7 @@ struct MainScreenChoices {
     ui::MetersAtTop meters_at_top = ui::MetersAtTop::Three;      // Large_
     ui::AntennaTouch antenna_touch = ui::AntennaTouch::ShowOnly;  // Antenna_key_
     ui::KeyNamesShown key_names_shown = ui::KeyNamesShown::Press;  // Names_off_, Names_held_
+    ui::FunctionTouch function_touch = ui::FunctionTouch::TouchKeys;  // Functions_shown_
 };
 MainScreenChoices choices_of(const char *state);
 const char *without_choices(const char *state);

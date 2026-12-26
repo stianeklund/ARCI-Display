@@ -3,6 +3,8 @@
 
 #include <optional>
 
+#include "main_screen/main_screen_choices.h"
+
 namespace ui {
 
 // Texts are copied by the parts that get them
@@ -13,6 +15,7 @@ struct ShiftValues {
     std::optional<bool> xit = {};
     const char *split_offset = "";  // Shown when split is on
     const char *offset = "";        // Shown when RIT or XIT is on
+    FunctionTouch touch = FunctionTouch::TouchKeys;
 };
 
 }  // namespace ui
