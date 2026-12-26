@@ -9,6 +9,9 @@ using namespace main_layout;
 constexpr BottomField::Lines kAboveKeyNames = {.top = kBottomRowY, .name = 22, .value = 52, .end = kKeyNamesY};
 constexpr BottomField::Lines kAlone = {.top = kLowBottomRowY, .name = 26, .value = 60, .end = kHeight};
 
+// "160 m" and "SLOW" would nearly touch in the middle of their columns, and "FSK-R" would start before the margin
+constexpr float kModeShift = 2, kBandShift = -4, kAgcShift = 4, kAntennaShift = 4;
+
 const char *lamp_text(std::optional<bool> on, const char *on_text) { return !on ? "---" : *on ? on_text : "OFF"; }
 }  // namespace
 
@@ -16,12 +19,12 @@ void BottomRow::create(lv_obj_t *parent, bool above_key_names, Callback<BottomKe
     const BottomField::Lines &lines = above_key_names ? kAboveKeyNames : kAlone;
     create_part(parent, {0, lines.top - kBottomTouchAbove, kWidth, lines.end - lines.top + kBottomTouchAbove});
     create_panel(obj(), {0, lines.top, kWidth, lines.end - lines.top}, color::kPanel);
-    mode_.create_key(obj(), lines, "MODE", 0, BottomKey::Mode, on_press);
+    mode_.create_key(obj(), lines, "MODE", 0, BottomKey::Mode, on_press, kModeShift);
     data_.create_key(obj(), lines, "DATA", 1, BottomKey::Data, on_press);
-    band_.create_key(obj(), lines, "BAND", 2, BottomKey::Band, on_press);
-    agc_.create_key(obj(), lines, "AGC", 3, BottomKey::Agc, on_press);
-    antenna_.create_text(obj(), lines, "ANT", 4);
-    antenna_key_.create_key(obj(), lines, "ANTENNA", 4, BottomKey::Antenna, on_press);
+    band_.create_key(obj(), lines, "BAND", 2, BottomKey::Band, on_press, kBandShift);
+    agc_.create_key(obj(), lines, "AGC", 3, BottomKey::Agc, on_press, kAgcShift);
+    antenna_.create_text(obj(), lines, "ANT", 4, kAntennaShift);
+    antenna_key_.create_key(obj(), lines, "ANTENNA", 4, BottomKey::Antenna, on_press, kAntennaShift);
     split_.create_key(obj(), lines, "SPLIT", 6, BottomKey::Split, on_press);
     rit_.create_key(obj(), lines, "RIT", 7, BottomKey::Rit, on_press);
     xit_.create_key(obj(), lines, "XIT", 8, BottomKey::Xit, on_press);

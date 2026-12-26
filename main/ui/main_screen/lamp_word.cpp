@@ -4,9 +4,11 @@ namespace ui {
 
 constexpr float kBarHeight = 5;
 
-void LampWord::create(lv_obj_t *parent, const char *word, const Place &place, BottomKey key, Callback<BottomKey> on_press) {
+void LampWord::create(lv_obj_t *parent, const char *word, const Place &place, BottomKey key, Weight weight,
+                      Callback<BottomKey> on_press) {
     word_ = word;
-    width_ = text_width(word, kSize) - 0.05f;  // An exact half pixel is rounded down, as in the mockup
+    weight_ = weight;
+    width_ = text_width(word, kSize, weight) - 0.05f;  // An exact half pixel is rounded down, as in the mockup
     place_ = place;
     key_ = key;
     on_press_ = on_press;
@@ -36,7 +38,7 @@ void LampWord::move_to(float x) {
 }
 
 void LampWord::draw(Painter &painter) const {
-    painter.text(word_, place_.x, place_.y, {.size = kSize, .color = look_.name_color});
+    painter.text(word_, place_.x, place_.y, {.size = kSize, .color = look_.name_color, .weight = weight_});
     if (look_.bar == BottomLook::Bar::None) return;
     painter.rect({place_.x, place_.bar_y, width_, kBarHeight}, look_.bar == BottomLook::Bar::Lit ? color::kOn : color::kUnlit);
 }

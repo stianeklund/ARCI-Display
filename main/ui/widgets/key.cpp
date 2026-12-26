@@ -38,7 +38,7 @@ const char *line_break(const char *text, float room, char *line, size_t line_siz
         if (length >= line_size) break;
         std::memcpy(line, text, length);
         line[length] = 0;
-        if (space != at && text_width(line, TextSize::k16) > room) break;
+        if (space != at && text_width(line, TextSize::k16, Weight::Wide) > room) break;
         at = space;
     }
     return at;
@@ -57,9 +57,9 @@ void Key::set_text(const char *text, TextSize largest) {
     const float room = key_.w - kTextMargin;
     const TextSize sizes[] = {largest, std::min(largest, TextSize::k18), TextSize::k16};
     Label label;
-    label.size = fitting_size(text, room, sizes, std::size(sizes));
+    label.size = fitting_size(text, room, sizes, std::size(sizes), Weight::Wide);
     const char *split = nullptr;
-    if (key_.h >= kTwoLineHeight && text_width(text, label.size) > room) {
+    if (key_.h >= kTwoLineHeight && text_width(text, label.size, Weight::Wide) > room) {
         split = line_break(text, room, label.text, sizeof label.text);
     }
     if (split != nullptr) {
@@ -68,11 +68,11 @@ void Key::set_text(const char *text, TextSize largest) {
         std::memcpy(first, text, length);
         first[length] = 0;
         label.text[0] = 0;
-        fit_text(first, room, label.size, label.text, sizeof first);
+        fit_text(first, room, label.size, label.text, sizeof first, Weight::Wide);
         label.second = std::strlen(label.text) + 1;
-        fit_text(split + 1, room, label.size, label.text + label.second, sizeof label.text - label.second);
+        fit_text(split + 1, room, label.size, label.text + label.second, sizeof label.text - label.second, Weight::Wide);
     } else {
-        fit_text(text, room, label.size, label.text, sizeof label.text);
+        fit_text(text, room, label.size, label.text, sizeof label.text, Weight::Wide);
     }
     // What is left behind the text of the attempts above must not count as a difference
     const size_t used = label.second + std::strlen(label.text + label.second);
@@ -152,7 +152,7 @@ void Key::draw(Painter &painter) const {
         painter.rect({x - 9, y - 1.5f, 18, 3}, now.ink);
         if (content_ == Content::Plus) painter.rect({x - 1.5f, y - 9, 3, 18}, now.ink);
     } else {
-        const TextStyle style = {.size = label_.size, .color = now.ink, .align = Align::Center};
+        const TextStyle style = {.size = label_.size, .color = now.ink, .align = Align::Center, .weight = Weight::Wide};
         const float shift = label_.second != 0 ? kLinePitch / 2 : 0;
         painter.text(label_.text, x, y - shift, style);
         if (label_.second != 0) painter.text(label_.text + label_.second, x, y + shift, style);

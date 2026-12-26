@@ -83,7 +83,8 @@ Data receiving() {
 }
 
 Rect word_column(FunctionKey key) { return {column_x(int(key)), kTopPanelHeight - 41, kColumnPitch, 41}; }
-Rect field_column(int column, int columns = 1) { return {column_x(column), kBottomRowY, columns * kColumnPitch, 74}; }
+// A wide value may reach a little into the next column
+Rect field_column(int column, int columns = 1) { return {column_x(column) - 5, kBottomRowY, columns * kColumnPitch + 10, 74}; }
 Rect name_cell(int key) {
     const float width = ui::kWidth * 148 / 905;
     return {ui::kWidth * (88 + 148 * key) / 905 - width / 2, kKeyNamesY + 1, width, 37};
@@ -172,8 +173,7 @@ void check_updates(Rows &rows) {
     }
     data.bottom.shifts.split = true;
     data.bottom.shifts.split_offset = "\u221235.9M";
-    // The widest value reaches half a unit into the space beside its column
-    step(rows, "Split, widest value", data, {{field_column(6).x - 2, kBottomRowY, kColumnPitch + 4, 74}});
+    step(rows, "Split, widest value", data, {field_column(6)});
     data.bottom.data = true;
     step(rows, "DATA on", data, {field_column(1)});
     data.bottom.data = false;

@@ -15,16 +15,18 @@ public:
         float end;
     };
 
-    // lines and name must stay valid. The antenna has two columns, and there a long value is cut
+    // lines and name must stay valid. The antenna has two columns, and there a long value is cut.
+    // shift moves the texts sideways in their column, but not the touch area
     void create_key(lv_obj_t *parent, const Lines &lines, const char *name, int column, BottomKey key,
-                    Callback<BottomKey> on_press);
+                    Callback<BottomKey> on_press, float shift = 0);
     // Cannot be touched. Two columns too
-    void create_text(lv_obj_t *parent, const Lines &lines, const char *name, int column);
+    void create_text(lv_obj_t *parent, const Lines &lines, const char *name, int column, float shift);
 
     void show(const char *value, const BottomLook &look);
 
 private:
-    void create(lv_obj_t *parent, const Lines &lines, const char *name, int column, int columns, bool triangle);
+    void create(lv_obj_t *parent, const Lines &lines, const char *name, int column, int columns, bool triangle,
+                float shift);
     void draw(Painter &painter) const override;
 
     float name_y() const { return lines_->top + lines_->name; }
@@ -32,11 +34,13 @@ private:
 
     const Lines *lines_ = nullptr;
     float x_ = 0, width_ = 0;
+    float centre_ = 0;  // Of the texts
     float longest_value_ = 0;
     const char *name_ = "";
     float name_x_ = 0;
     char value_[64] = "";
     float value_width_ = 0;
+    TextSize value_size_ = TextSize::k28;
     BottomLook look_ = {};
     ShapeMask triangle_;
     BottomKey key_ = BottomKey::Mode;

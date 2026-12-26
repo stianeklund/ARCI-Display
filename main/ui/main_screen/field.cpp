@@ -40,7 +40,7 @@ static_assert(kTouchBelow <= kLineGap);        // The second frequency does not 
 constexpr float kTouchHeightWithoutNames = 133;  // Here its upper edge does
 
 constexpr TextStyle kNameStyle = {TextSize::k40, color::kIdle, Align::Right};
-constexpr TextStyle kMessageStyle = {TextSize::k20, color::kOn};
+constexpr TextStyle kMessageStyle = {TextSize::k20, color::kOn, Align::Left, Weight::Wide};
 
 // High enough for accents and commas
 constexpr Rect line_around(float x, float y, float width, TextSize size) {
@@ -139,7 +139,7 @@ void Field::show_name(const char *name) {
 
 void Field::show_message(const char *message) {
     char text[sizeof message_];
-    fit_text(message, kSecondLeft - line_x_ - 10, kMessageStyle.size, text, sizeof text);
+    fit_text(message, kSecondLeft - line_x_ - 10, kMessageStyle.size, text, sizeof text, kMessageStyle.weight);
     show_left_line(text, locked_);
 }
 
@@ -148,8 +148,9 @@ void Field::show_left_line(const char *text, bool locked) {
     const bool had_sign = locked_ && message_[0] == 0, has_sign = locked && text[0] == 0;
     locked_ = locked;
     if (same_text && has_sign == had_sign) return;
-    float width = std::max(text_width(text, kMessageStyle.size), text_width(message_, kMessageStyle.size));
-    if (has_sign || had_sign) width = std::max(width, kLockTextX + text_width(kLockText, kMessageStyle.size));
+    const auto wide = [](const char *line) { return text_width(line, kMessageStyle.size, kMessageStyle.weight); };
+    float width = std::max(wide(text), wide(message_));
+    if (has_sign || had_sign) width = std::max(width, kLockTextX + wide(kLockText));
     if (!same_text) strcpy(message_, text);
     redraw(line_around(line_x_, line_y_, width, kMessageStyle.size));
 }

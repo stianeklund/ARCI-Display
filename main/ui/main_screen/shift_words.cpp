@@ -23,7 +23,8 @@ void ShiftWords::create(lv_obj_t *parent, float y, float right, Callback<BottomK
     const float left = kMargin - kTouchBefore, top = y - kTouchHeight / 2;
     create_part(parent, {left, top, right - left, kTouchHeight});
     const auto word = [&](LampWord &lamp, const char *text, float x, float width, BottomKey key) {
-        lamp.create(obj(), text, {.x = x, .y = y, .bar_y = y + 16, .touch = {x - kTouchBefore, top, width, kTouchHeight}}, key, on_press);
+        lamp.create(obj(), text, {.x = x, .y = y, .bar_y = y + 16, .touch = {x - kTouchBefore, top, width, kTouchHeight}}, key,
+                    Weight::Bold, on_press);
     };
     word(split_, "SPLIT", kMargin, kSplitTouch, BottomKey::Split);
     word(rit_, "RIT", kRitX, kTouch, BottomKey::Rit);

@@ -29,7 +29,7 @@ public:
     void create(lv_obj_t *parent, const Rect &key, const Rect &touch);
     void create(lv_obj_t *parent, const Rect &key) { create(parent, key, key); }
 
-    // A text that is too wide gets smaller, then two lines on a high key, and is cut last
+    // In the wide letters. A text that is too wide gets smaller, then two lines on a high key, and is cut last
     void set_text(const char *text, TextSize largest = TextSize::k20);
     void set_sign(KeySign sign);
 

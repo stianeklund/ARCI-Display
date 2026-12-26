@@ -1,6 +1,8 @@
 #include "main_screen/function_word.h"
 
+#include <algorithm>
 #include <cstring>
+#include <iterator>
 
 #include "main_screen/layout.h"
 #include "theme/icons.h"
@@ -14,7 +16,15 @@ constexpr float kTextY = kTopPanelHeight - 21;
 constexpr float kTextTop = kTopPanelHeight - 30;
 constexpr float kBarHeight = 5;
 constexpr float kBarY = kTopPanelHeight - kBarHeight;
-constexpr float kTriangleSpace = 17;
+constexpr float kTriangleRoom = kTriangleGap + kDownTriangleWidth;
+
+struct Letters {
+    TextSize size;
+    Weight weight;
+};
+// The first ones that fit. A.NOTCH with its triangle only stays above its bar in the narrow letters
+constexpr Letters kLetters[] = {{TextSize::k20, Weight::Wide}, {TextSize::k18, Weight::Wide},
+                                {TextSize::k18, Weight::Bold}, {TextSize::k16, Weight::Bold}};
 
 constexpr bool opens_strip(FunctionKey key) {
     return key == FunctionKey::Tuner || key == FunctionKey::Notch || key == FunctionKey::NoiseReduction ||
@@ -56,14 +66,14 @@ void FunctionWord::show(const char *text, LampState state, bool touch) {
     fit_text(text, kWidth, TextSize::k20, shown, sizeof shown);  // Only copied: no word is that wide
     const bool blocked = state == LampState::Blocked, strip = opens_strip(key_);
     lv_obj_set_clickable(obj(), touch && (strip || !blocked));
-    const bool wants_triangle = touch && strip && !blocked;
-    const bool new_shape = std::strcmp(shown, text_) != 0 || wants_triangle != wants_triangle_;
+    const bool triangle = touch && strip && !blocked;
+    const bool new_shape = std::strcmp(shown, text_) != 0 || triangle != has_triangle_;
     if (!new_shape && state == state_) return;
 
     const bool new_text = new_shape || !lv_color_eq(text_color(state), text_color(state_));
     std::memcpy(text_, shown, sizeof text_);
     state_ = state;
-    wants_triangle_ = wants_triangle;
+    has_triangle_ = triangle;
     if (new_shape) lay_out();
     const float top = new_text ? kTextTop : kBarY;
     redraw({column_x(static_cast<int>(key_)), top, kColumnPitch, kTopPanelHeight - top});
@@ -71,24 +81,20 @@ void FunctionWord::show(const char *text, LampState state, bool touch) {
 
 void FunctionWord::lay_out() {
     const float centre = column_x(static_cast<int>(key_)) + kColumnPitch / 2;
-    has_triangle_ = false;
-    size_ = text_width(text_, TextSize::k20) <= kBarWidth ? TextSize::k20 : TextSize::k18;
-    if (wants_triangle_) {
-        for (const TextSize size : {TextSize::k20, TextSize::k18, TextSize::k16}) {
-            if (text_width(text_, size) + kTriangleSpace > kColumnPitch - 4) continue;
-            size_ = size;
-            has_triangle_ = true;
-            break;
-        }
-    }
-    const float width = text_width(text_, size_);
-    text_x_ = centre - width / 2 - (has_triangle_ ? 8 : 0);
-    if (has_triangle_) make_down_triangle(triangle_, centre + width / 2 - 2, kTextY);
+    // The room for the triangle also counts while it is hidden, so that the letters stay the same
+    const float room = kBarWidth - (opens_strip(key_) ? kTriangleRoom : 0);
+    const auto fits = [&](const Letters &letters) { return text_width(text_, letters.size, letters.weight) <= room; };
+    const Letters *letters = std::find_if(std::begin(kLetters), std::end(kLetters) - 1, fits);
+    size_ = letters->size;
+    weight_ = letters->weight;
+    const float width = text_width(text_, size_, weight_);
+    text_x_ = centre - (width + (has_triangle_ ? kTriangleRoom : 0)) / 2;
+    if (has_triangle_) make_down_triangle(triangle_, text_x_ + width + kTriangleGap, kTextY);
 }
 
 void FunctionWord::draw(Painter &painter) const {
     const lv_color_t color = text_color(state_);
-    painter.text(text_, text_x_, kTextY, {.size = size_, .color = color});
+    painter.text(text_, text_x_, kTextY, {.size = size_, .color = color, .weight = weight_});
     if (has_triangle_) painter.mask(triangle_, color);
     if (state_ == LampState::Blocked) return;
     painter.rect({column_x(static_cast<int>(key_)) + kBarGap / 2, kBarY, kBarWidth, kBarHeight}, bar_color(state_));
