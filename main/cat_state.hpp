@@ -23,26 +23,6 @@ extern "C" {
  * Using std::atomic provides lock-free access without mutex overhead.
  */
 struct RadioState {
-    // === Transceiver status ===
-    std::atomic<bool> is_transmitting{false};    // TX/RX status
-    std::atomic<bool> tfset_active{false};       // TF-Set mode engaged
-    std::atomic<bool> split_enabled{false};      // Split mode active
-
-    // === VFO state ===
-    std::atomic<int8_t> rx_vfo_function{0};      // 0=A, 1=B, 2=MEM
-    std::atomic<int8_t> tx_vfo_function{0};      // 0=A, 1=B, 2=MEM
-    std::atomic<uint32_t> vfo_a_hz{0};           // VFO-A frequency (raw radio-side)
-    std::atomic<uint32_t> vfo_b_hz{0};           // VFO-B frequency (raw radio-side)
-
-    // === Filter state ===
-    std::atomic<uint8_t> highcut_index{0};       // Current high-cut filter index
-    std::atomic<uint8_t> lowcut_index{0};        // Current low-cut filter index
-
-    // === Antenna state ===
-    std::atomic<int8_t> antenna_select{0};       // 0=ANT1, 1=ANT2
-    std::atomic<bool> rx_ant_used{false};        // RX antenna in use
-    std::atomic<bool> drive_out_on{false};       // Drive output enabled
-
     // === Transverter ===
     std::atomic<bool> transverter_enabled{false};      // UIXD: ARCI adds the offset to the frequencies it sends
     std::atomic<bool> xvtr_offset_mix_enabled{false};  // Setting: the display adds the offset itself
@@ -60,29 +40,10 @@ RadioState& radio_state();
 // === C-compatible getter functions ===
 // These maintain API compatibility with existing code
 
-bool radio_get_transmit_status(void);
-bool radio_get_split_status(void);
-int radio_get_rx_vfo_function(void);
-int radio_get_tx_vfo_function(void);
-uint32_t radio_get_vfo_a_hz(void);
-uint32_t radio_get_vfo_b_hz(void);
-bool radio_get_tfset_active(void);
 bool radio_get_transverter_enabled(void);
 bool radio_get_xvtr_offset_mix_enabled(void);
 
 // === C-compatible setter functions ===
-void radio_set_transmit_status(bool tx);
-void radio_set_split_status(bool split);
-void radio_set_rx_vfo_function(int vfo);
-void radio_set_tx_vfo_function(int vfo);
-void radio_set_vfo_a_hz(uint32_t freq);
-void radio_set_vfo_b_hz(uint32_t freq);
-void radio_set_tfset_active(bool active);
-void radio_set_highcut_index(uint8_t idx);
-void radio_set_lowcut_index(uint8_t idx);
-void radio_set_antenna_select(int ant);
-void radio_set_rx_ant_used(bool used);
-void radio_set_drive_out_on(bool on);
 void radio_set_transverter_enabled(bool enabled);
 void radio_set_xvtr_offset_mix_enabled(bool enabled);
 

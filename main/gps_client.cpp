@@ -41,15 +41,6 @@ esp_err_t init_gps_client(void) {
     return ESP_OK;
 }
 
-void deinit_gps_client(void) {
-    if (gps_task_handle != NULL) {
-        vTaskDelete(gps_task_handle);
-        gps_task_handle = NULL;
-    }
-    uart_driver_delete(GPS_UART_NUM);
-    ESP_LOGI(TAG, "GPS client deinitialized");
-}
-
 static int parse_rmc_sentence(const char* sentence, struct tm *timeinfo) {
     char time_str[7], date_str[7];
     if (sscanf(sentence, "$GPRMC,%6s,A,%*f,%*c,%*f,%*c,%*f,%*f,%6s", time_str, date_str) == 2) {

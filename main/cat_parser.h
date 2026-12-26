@@ -9,28 +9,17 @@
 #include "radio/adjust_state.h"
 #include "radio/notch.h"
 
-// Structure to hold USB/LSB filter width data
-typedef struct {
-    int low_cut;
-    int high_cut;
-} filter_usb_width_t;
-
-// kenwood_if_data_t is now defined in cat_shared_types.h
-
 bool cat_get_split_status(void); // Getter for split status
 void parse_if_command(const char* response);
 void parse_ri_command(const char* response);
 void parse_rm_command(const char* response);
 void parse_sm_command(const char* response);
 void parse_ai_command(const char* response);
-// uint32_t parse_frequency(const char* frequency);
-esp_err_t parse_frequency(const char *freq_str, uint32_t *frequency);
 int parse_mode(const char* response);
 int parse_filter(const char* response);
 bool parse_rit_status(const char* response);
 bool parse_xit_status(const char* response);
 bool parse_split_operation_status(const char* response);  // SP cmd: split freq operation, NOT split mode
-uint32_t parse_tx_frequency(const char* response);
 int parse_power(const char* response);
 int parse_preamp(const char* response);
 int parse_att(const char* response);
@@ -51,13 +40,8 @@ void parse_mr_command(const char* response);
 // Transverter helper functions
 bool transverter_is_enabled(void);
 uint64_t apply_transverter_offset_for_display(uint64_t radio_frequency);
-uint64_t compute_radio_frequency_from_display(uint64_t display_frequency);
 // Request fresh VFO frequencies from radio (sends FA; and FB; commands)
 void cat_request_transverter_display_refresh(void);
-// Request fresh transverter configuration from radio (XO and EX056 commands)
-void cat_request_transverter_config_update(void);
-// Request filter mode settings (EX028 for SSB, EX029 for SSB-DATA)
-void cat_request_filter_mode_update(void);
 
 // What came in since the last call, for RadioModel
 enum class CatPowerReport : uint8_t { None, Off, On };  // The last PS answer

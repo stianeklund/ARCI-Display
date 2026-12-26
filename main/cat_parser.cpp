@@ -20,7 +20,6 @@
 #include "radio/radio_subjects.h" // For LVGL 9 observer subjects
 #include "radio/radio_subject_updater.h" // For async subject updates
 #include <atomic>
-#include <errno.h>
 #include <ctype.h> // For isdigit
 #include "driver/uart.h" // For uart_write_bytes and UART definitions
 #include "uart.h"        // For uart_write_raw()
@@ -89,14 +88,6 @@ static bool g_current_drive_out_on = false;
 // Forward declarations
 static void update_frequency_displays(int rx_vfo_function, int tx_vfo_function, bool split_on);
 
-/* Legacy direct UI update callback declarations removed */
-
-/* Legacy direct sync update declarations removed */
-
-/* Legacy async wrapper declarations removed */
-
-// Helper function stubs for filter index management
-// TODO: Replace these with actual hardware/DSP control logic
 static uint8_t get_current_highcut_index() {
     return g_current_highcut_index;
 }
@@ -106,14 +97,12 @@ static uint8_t get_current_lowcut_index() {
 }
 
 static void set_highcut_index(uint8_t idx) {
-    // TODO: Implement actual high-cut filter setting
     g_current_highcut_index = idx;
     ESP_LOGD(TAG, "Set high-cut index to: %u", idx);
     radio_subject_set_int_async(&radio_sh_filter_subject, idx);
 }
 
 static void set_lowcut_index(uint8_t idx) {
-    // TODO: Implement actual low-cut filter setting
     g_current_lowcut_index = idx;
     ESP_LOGD(TAG, "Set low-cut index to: %u", idx);
     radio_subject_set_int_async(&radio_sl_filter_subject, idx);
@@ -374,19 +363,6 @@ bool parse_split_operation_status(const char *response) {
 }
 
 
-uint32_t parse_tx_frequency(const char *response) {
-    // FB + 11 digits = 13 chars minimum; prefix verified by dispatcher
-    size_t len = strlen(response);
-    if (len < 13) return 0;
-
-    uint32_t tx_freq = (uint32_t) parse_long(response + 2, 11);
-    // Cache last raw VFO-B
-    g_last_raw_vfo_b_hz = tx_freq;
-    ESP_LOGV(TAG, "Parsed TX frequency: %" PRIu32, tx_freq);
-    // Keep TX message as raw radio-side frequency
-    return tx_freq;
-}
-
 int parse_agc_mode(const char *response) {
     // Prefix verified by dispatcher; just check minimum length
     if (response[2] == '\0') return -1;
@@ -613,28 +589,9 @@ void parse_data_command(const char *response) {
     radio_subject_set_int_async(&radio_data_mode_subject, data_mode ? 1 : 0);
 }
 
-#define FREQ_STR_LENGTH 11
 #define RIT_XIT_FREQ_STR_LENGTH 5
 
 static const char *IF_TAG = "IF_COMMAND_PARSER";
-
-esp_err_t parse_frequency(const char *freq_str, uint32_t *frequency) {
-    if (strlen(freq_str) != FREQ_STR_LENGTH) {
-        ESP_LOGE(IF_TAG, "Invalid frequency string length");
-        return ESP_ERR_INVALID_ARG;
-    }
-
-    *frequency = strtoul(freq_str, NULL, 10);
-    if (*frequency == 0 && errno == EINVAL) {
-        ESP_LOGE(TAG, "Invalid frequency format");
-        return ESP_ERR_INVALID_ARG;
-    }
-
-    return ESP_OK;
-}
-
-
-// kenwood_if_data_t struct is now defined in cat_parser.h
 
 static radio::Vfo to_vfo(int function) {
     return function == 0 ? radio::Vfo::A : function == 1 ? radio::Vfo::B : radio::Vfo::Memory;
@@ -721,7 +678,6 @@ static void post_transmit_event(radio::RadioEvent::Kind kind, bool transmitting)
     }
 }
 
-/* Legacy direct/async VFO update functions removed */
 
 void parse_if_command(const char *response) {
     static kenwood_if_data_t if_data_payload; // Use a static struct for the message payload
@@ -1593,26 +1549,6 @@ uint64_t apply_transverter_offset_for_display(uint64_t radio_frequency) {
     }
 }
 
-uint64_t compute_radio_frequency_from_display(uint64_t display_frequency) {
-    if (!transverter_is_enabled()) {
-        return display_frequency;
-    }
-    
-    if (g_transverter_state.xo_data.direction_plus) {
-        // Plus direction: radio_freq = display_freq - offset
-        if (display_frequency >= g_transverter_state.xo_data.offset_frequency) {
-            return display_frequency - g_transverter_state.xo_data.offset_frequency;
-        } else {
-            // Prevent underflow
-            ESP_LOGW(TAG, "Display frequency would cause radio frequency underflow");
-            return 0;
-        }
-    } else {
-        // Minus direction: radio_freq = display_freq + offset
-        return display_frequency + g_transverter_state.xo_data.offset_frequency;
-    }
-}
-
 // Request fresh VFO frequencies from radio when transverter state changes.
 // Sends FA; and FB; commands to get current frequencies reflecting UIXD translation state.
 void cat_request_transverter_display_refresh(void) {
@@ -1626,20 +1562,6 @@ void cat_request_transverter_display_refresh(void) {
     ESP_LOGI(TAG, "Requesting fresh VFO frequencies for transverter state change");
     uart_write_message("FA;");
     uart_write_message("FB;");
-}
-
-// Request fresh transverter configuration from radio
-void cat_request_transverter_config_update(void) {
-    ESP_LOGI(TAG, "Requesting fresh transverter configuration from radio");
-    uart_write_message("XO;");
-    uart_write_message("EX0560000;");
-}
-
-// Request filter mode settings from radio (EX028 for SSB, EX029 for SSB-DATA)
-void cat_request_filter_mode_update(void) {
-    ESP_LOGI(TAG, "Requesting filter mode settings from radio");
-    uart_write_message("EX0280000;"); // SSB filter mode (Hi/Lo vs Width/Shift)
-    uart_write_message("EX0290000;"); // SSB-DATA filter mode
 }
 
 void parse_xo_command(const char *response) {
