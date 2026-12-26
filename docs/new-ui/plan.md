@@ -83,17 +83,17 @@ Pixel edges are `round(v * scale)`, and a width is the difference between two ro
 LVGL cuts the low bits for 16-bit colour, which turns the blue-grey panel plain grey. The palette is rounded to the nearest 16-bit colour at compile time.
 
 ### 3.3 Fonts
-A condensed sans serif in bold and medium, plus Vernier Bold for the digits of the frequency. `tools/make_ui_fonts.py` names the font files. 4 bits per pixel.
+The font is Vernier 1.900: Vernier Text for the labels, and Vernier for the frequency and the notes. `tools/make_ui_fonts.py` names the font files. 4 bits per pixel.
 
 | Role | 800 px | 1280 px |
 |---|---|---|
 | Bold | 16 18 20 22 24 26 28 40 | 24 27 30 33 36 39 42 60 |
-| Medium (grey notes 16, settings menu 18) | 16 18 | 24 27 |
+| Vernier for notes (grey notes 16, settings menu 18) | 16 18 | 24 27 |
 | Frequency, main / second | 114 / 62 | 187 / 101 |
-| Flash | 176 KB | 361 KB |
+| Flash | 185 KB | 366 KB |
 
 - The present fonts use about 523 KB on the 800 board, so flash use falls.
-- `lv_font_conv` silently loses most kerning in this font. The kerning table is flattened first. `python tools/make_ui_fonts.py` makes every font file again, byte for byte.
+- `python tools/make_ui_fonts.py` makes every font file again, byte for byte.
 - The generated `.c` files are committed, so a build never needs npm.
 - One helper centres text on its capital letters. `LV_ALIGN_CENTER` centres the line box and sits wrong.
 - Icons, arrows, + and − are drawn, so no icon font is needed.
@@ -501,6 +501,7 @@ The display cannot go around the rows about `FL`, `BU` and `FR`: it has no way t
 | The code's CAT transmit pin is not on the header of the 1280 board | Settled in stage 0b, before any radio test on that board |
 | Strips and settings open as a visible wipe on the 800 board (about 50 ms and up to 240 ms) | Accepted, as today. Removing it needs a second frame buffer, which risks the picture-shift fault. |
 | The display runs out of internal RAM | Recorded at each stage |
+| The first frequency font may not be free to publish | Solved for new versions: the frequency and all text use Vernier, under the SIL Open Font License. Digits made from the first font are still in the git history, from February to December 2026. That font file stays out of git. |
 | Asking for transverter data at start once crashed with heap corruption | On again since stage 2. The crash did not come back in a heavy test on the 1280 board, but the cause is unknown. If it returns on the 800 board, the question is switched off again and the "DISPLAY" choice is left out. |
 
 ## 11. Answers, 25 December

@@ -22,7 +22,7 @@ enum class KeySign : uint8_t { Minus, Plus, Left, Right };
 
 class Key final : public Part {
 public:
-    static constexpr float kTextMargin = 10;  // Both sides together
+    static constexpr float kTextMargin = 9;  // Both sides together
 
     ~Key() override;
 

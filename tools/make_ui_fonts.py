@@ -6,22 +6,14 @@
 Needs Node.js: the converter lv_font_conv is fetched with npx. A firmware build does not need this script,
 because the generated files are in the project.
 
-The text fonts in assets/fonts are cut-down copies of Roboto Condensed. To make those again, for example with
-more characters (needs `pip install fonttools uharfbuzz`):
-
-    python tools/make_ui_fonts.py --prepare RobotoCondensed[wght].ttf
-
-The source is https://github.com/google/fonts, ofl/robotocondensed, version 3.008.
-
-The digits of the frequency are from the font Vernier, see assets/fonts/ORIGIN.md.
+The fonts are Vernier 1.900, under the SIL Open Font License (assets/fonts/OFL.txt): Vernier Text for the labels, and
+Vernier for the frequency and as the lighter weight of the notes. Its project makes the .otf files.
 """
 
-import argparse
 import re
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -29,8 +21,8 @@ SOURCES = "assets/fonts"
 OUTPUT = "main/ui/theme/fonts"
 CONVERTER = "lv_font_conv@1.5.3"
 
-BOLD = "RobotoCondensed-Bold.ttf"
-MEDIUM = "RobotoCondensed-Medium.ttf"
+BOLD = "VernierText-Bold.otf"
+MEDIUM = "Vernier-Bold.otf"
 DIGITS = "Vernier-Bold.otf"
 
 # The minus sign, dashes, ellipsis, degree and infinity are used by the design
@@ -82,81 +74,12 @@ def make_all() -> None:
             make_text_font(BOLD, size, f"{folder}/ui_font_bold_{size}.c")
         for size in sizes["medium"]:
             make_text_font(MEDIUM, size, f"{folder}/ui_font_medium_{size}.c")
-        if not (ROOT / SOURCES / DIGITS).exists():
-            print(f"{board}: {SOURCES}/{DIGITS} is missing, so the digits of the frequency are kept as they are")
-            continue
         for size in sizes["digits"]:
-            # Automatic hinting would put the "4" one pixel below the other digits
+            # Automatic hinting would make the digits up to 2 pixels shorter
             convert(DIGITS, size, "0x2E,0x30-0x39", ["--autohint-off", "--no-kerning"],
                     f"{folder}/ui_font_freq_{size}.c")
         print(f"{board}: done")
 
 
-def code_points(ranges: str) -> list:
-    points = []
-    for part in ranges.split(","):
-        first, _, last = part.partition("-")
-        points += range(int(first, 16), int(last or first, 16) + 1)
-    return points
-
-
-def prepare(source: Path, weight: int, characters: str, target: Path) -> None:
-    """Fix the weight, keep the characters we use, and write the kerning as a plain table.
-
-    lv_font_conv does not read most of the kerning in this font, and does not say so."""
-    import uharfbuzz as hb
-    from fontTools import subset
-    from fontTools.ttLib import TTFont, newTable
-    from fontTools.ttLib.tables._k_e_r_n import KernTable_format_0
-    from fontTools.varLib import instancer
-
-    points = code_points(characters)
-    font = instancer.instantiateVariableFont(TTFont(source, recalcTimestamp=False), {"wght": weight})
-    with tempfile.TemporaryDirectory() as folder:
-        whole = Path(folder) / "whole.ttf"
-        font.save(whole)
-        shaper = hb.Font(hb.Face(whole.read_bytes()))
-        font = TTFont(whole, recalcTimestamp=False, lazy=False)
-
-    def width(text: str, kerning: bool) -> int:
-        buffer = hb.Buffer()
-        buffer.add_str(text)
-        buffer.guess_segment_properties()
-        hb.shape(shaper, buffer, {"kern": kerning, "liga": False})
-        return sum(position.x_advance for position in buffer.glyph_positions)
-
-    names = font.getBestCmap()
-    pairs = {}
-    for left in points:
-        for right in points:
-            text = chr(left) + chr(right)
-            if difference := width(text, True) - width(text, False):
-                pairs[names[left], names[right]] = difference
-
-    options = subset.Options(layout_features=[], hinting=True, name_IDs=["*"], notdef_outline=True, glyph_names=True)
-    subsetter = subset.Subsetter(options)
-    subsetter.populate(unicodes=points)
-    subsetter.subset(font)
-    for tag in ("GPOS", "GSUB", "GDEF"):
-        if tag in font:
-            del font[tag]
-    table = KernTable_format_0()
-    table.version, table.coverage, table.apple, table.kernTable = 0, 1, False, pairs
-    font["kern"] = kern = newTable("kern")
-    kern.version, kern.kernTables = 0, [table]
-    font.save(target)
-    print(f"{target.name}: {len(points)} characters, {len(pairs)} kerning pairs")
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--prepare", type=Path, metavar="TTF", help="first make the text fonts in assets/fonts again")
-    source = parser.parse_args().prepare
-    if source:
-        prepare(source, 700, f"{TEXT},{LATIN_1}", ROOT / SOURCES / BOLD)
-        prepare(source, 500, TEXT, ROOT / SOURCES / MEDIUM)
-    make_all()
-
-
 if __name__ == "__main__":
-    main()
+    make_all()
