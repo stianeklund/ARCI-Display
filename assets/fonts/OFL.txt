@@ -1,5 +1,5 @@
 Copyright 2026 Stian Eklund (https://github.com/stianeklund)
-The letters and digits are based on Milford by Roger White, 1994, which is in the public domain.
+The letters and digits are based on Milford by Roger White, 1994, who declared it public domain.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
