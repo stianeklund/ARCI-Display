@@ -362,7 +362,7 @@ static void check_limits() {
     owner.open(Section::Meters);
     owner.meters = {.peak_hold = true};
     owner.show();
-    const float track = 3 * kUnit + 8 - text_width("30.0 s", TextSize::k24, Weight::Wide) - 18;
+    const float track = 3 * kUnit + 8 - std::ceil(text_width("30.0 s", TextSize::k24, Weight::Wide)) - 18;
     tap(kRight - 3 * kUnit - 6, 388);
     CHECK(owner.meters.peak_fall_ms == 10, "the shortest fall time is %d", owner.meters.peak_fall_ms);
     tap(kRight - 3 * kUnit - 8 + track - 2, 388);
@@ -494,7 +494,7 @@ static void check_repeat() {
 }
 
 static void check_slider() {
-    const float x = kRight - 3 * kUnit - 8, y = 100, value_width = text_width("100 %", TextSize::k24, Weight::Wide) + 18;
+    const float x = kRight - 3 * kUnit - 8, y = 100, value_width = std::ceil(text_width("100 %", TextSize::k24, Weight::Wide)) + 18;
     const float width = 3 * kUnit + 8 - value_width;
     const auto finger_at = [&](int percent) { return x + 20 + (width - 40) * (percent - 5) / 95; };
     owner.open(Section::Display);
