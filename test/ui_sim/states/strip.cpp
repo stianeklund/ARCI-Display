@@ -42,7 +42,7 @@ ui::StripData antennas(bool answers) {
 }
 
 ui::StripData f_keys() {
-    return ui::f_keys_strip(std::array<ui::FKeyMacro, ui::kFKeys>{{{"20M FT8"}, {"10M FT8"}, {"30M CW"}, {"CQ CALL", true}, {"TNX 73", true}, {}}});
+    return ui::f_keys_strip(std::array<ui::FKeyMacro, ui::kFKeys>{{{"20M FT8"}, {"10M FT8"}, {"30M CW"}, {"CQ CALL", true}, {"TNX 73", true}, {}}}, true);
 }
 ui::StripData f_keys_with_long_names() {
     return ui::f_keys_strip(std::array<ui::FKeyMacro, ui::kFKeys>{{{"CQ CONTEST LONG ONE", true},
@@ -50,7 +50,14 @@ ui::StripData f_keys_with_long_names() {
                                                                   {"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"},
                                                                   {"MEMORY KEYER FOUR", true},
                                                                   {},
-                                                                  {"SPLIT UP FIVE"}}});
+                                                                  {"SPLIT UP FIVE"}}}, true);
+}
+// Those of before, until ARCI has told what they are now
+ui::StripData f_keys_not_told(bool answers) {
+    ui::StripData data = f_keys();
+    if (!answers) data.name = "NO ANSWER";
+    for (ui::StripOption &option : data.options) option.available = false;
+    return data;
 }
 
 ui::StripData band(const char *metres) {
@@ -87,6 +94,8 @@ ui::StripData strip_state(const char *state) {
         {"Choose_ANT_1_or_2", ui::connector_strip(1)},
         {"Choose_F_key", f_keys()},
         {"Choose_F_key_refused_when_locked", f_keys()},
+        {"Choose_F_key_while_asked", f_keys_not_told(true)},
+        {"Choose_F_key_without_an_answer", f_keys_not_told(false)},
         {"Choose_F_key_with_long_names", f_keys_with_long_names()},
         {"Choose_band", band("20")},
         {"Choose_band_refused_on_air", band("20")},

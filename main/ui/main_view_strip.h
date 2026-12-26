@@ -12,7 +12,10 @@ class MainViewStrip {
 public:
     std::optional<radio::Touch> key() const { return key_; }  // The key it belongs to. Empty: closed
     void open(radio::Touch key, const radio::ChoiceState &state);
-    void close() { key_.reset(); }
+    void close() {
+        key_.reset();
+        drawn_ = {};
+    }
 
     // The level that ARCI's knob turns belongs to this strip
     bool has_level(radio::Control control) const;
@@ -20,7 +23,8 @@ public:
     bool still_offered(const radio::ChoiceState &state) const;
     void note_frequency(const radio::VfoState &vfo);
     // In every update. True once after its keys began to do something else: the tuner started or stopped, so TUNE means
-    // the other thing, or an F-key got another macro
+    // the other thing, or an F-key got another macro,
+    // or may be used now that ARCI has told its macro
     bool take_new_meaning(const radio::ChoiceState &state);
 
     radio::Pick pick(int option, radio::ChoiceState state);

@@ -49,6 +49,7 @@ constexpr const char *kStates[] = {
 
     "Large_Names_off_SSB_receive", "Large_Names_off_SSB_transmit", "Large_Names_off_Turn_AF_gain", "Large_Names_off_Link_lost",
     "Large_Names_off_Radio_off", "Large_Names_off_Choose_F_key", "Large_Names_off_Choose_F_key_refused_when_locked",
+    "Large_Names_off_Choose_F_key_while_asked", "Large_Names_off_Choose_F_key_without_an_answer",
     "Large_Antenna_key_Names_off_Choose_F_key_with_long_names", "Large_Antenna_key_Names_off_Largest_offsets",
 };
 

@@ -58,8 +58,8 @@ void StripCell::draw(Painter &painter) const {
     if (transmits_) painter.frame(key, color::kTransmit, kFrameWidth);
     const float x = key.x + key.w / 2, y = key.y + key.h / 2;
     if (f_key_[0] != 0) {
-        painter.text(f_key_, key.x + kFKeyX, y, {.size = TextSize::k18, .color = color::kOn});
-        painter.text(label_, key.x + kMacroX, y, {.size = kMacroSize});
+        painter.text(f_key_, key.x + kFKeyX, y, {.size = TextSize::k18, .color = available_ ? color::kOn : color::kOff});
+        painter.text(label_, key.x + kMacroX, y, {.size = kMacroSize, .color = available_ ? color::kValue : color::kOff});
         return;
     }
     const bool noted = note_[0] != 0;

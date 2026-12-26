@@ -95,6 +95,9 @@ Pick pick_filter(int option, const ChoiceState &state) {
 
 // No question: ARCI does not answer MXE, and what the macro changes comes by itself
 Pick pick_macro(int option, const ChoiceState &state) {
+    using Answers = FKeyCheck::Answers;
+    if (state.f_keys.answers == Answers::Missing) return refuse(state, "NO ANSWER");
+    if (state.f_keys.answers == Answers::Waiting) return no_change(state);
     constexpr const char *kRun[] = {"MXE1;", "MXE2;", "MXE3;", "MXE4;", "MXE5;", "MXE6;"};
     const bool exists = option >= 0 && option < static_cast<int>(std::size(kRun)) && (state.f_keys.with_macro >> option & 1) != 0;
     if (!exists) return no_change(state);
@@ -143,6 +146,9 @@ Choice choice(Touch key, const ChoiceState &state) {
         case Touch::Antenna:
             result.chosen = antenna_in_use(state);
             result.unavailable = antennas_not_available(state);
+            break;
+        case Touch::Macros:
+            if (state.f_keys.answers != FKeyCheck::Answers::All) result.unavailable = 0b111111;
             break;
         default: break;
     }

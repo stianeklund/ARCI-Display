@@ -43,7 +43,12 @@ void put_macro(int key, const char *name, const char *command) {
     std::snprintf(macro.name, sizeof macro.name, "%s", name);
     std::snprintf(macro.command, sizeof macro.command, "%s", command);
     s_macros.set(macro);
-    set(s_macros_changed, lv_subject_get_int(&s_macros_changed) + 1);
+}
+// It comes to the display as an answer to a question of before
+void tell_key(int key) { tell_macro(arci_macro_answer(s_macros, "MXR0" + std::to_string(key + 1) + ";")); }
+void put_and_tell_macro(int key, const char *name, const char *command) {
+    put_macro(key, name, command);
+    tell_key(key);
 }
 
 // ---- Tests
@@ -194,7 +199,7 @@ void test_a_macro_that_changes_under_the_finger() {
     open_macros();
     take_sent();
     finger(true, key_at(1), 70);
-    put_macro(1, "CQ DX", "KY CQ DX");  // Changed at a PC
+    put_and_tell_macro(1, "CQ DX", "KY CQ DX");  // Changed at a PC
     run_with_messages(700);
     finger(false, key_at(1), 70);
     check(take_sent().empty() && strip_open(), "a macro runs that was not there when the finger came");
@@ -209,10 +214,10 @@ void test_a_macro_that_changes_under_the_finger() {
     run_with_messages(500);
 
     // The same answers again, as after a new question for all of them
-    put_macro(1, "10M FT8", "FA00014074000|MD2|DA1");
+    put_and_tell_macro(1, "10M FT8", "FA00014074000|MD2|DA1");
     open_macros();
     s_redrawn = 0;
-    put_macro(1, "10M FT8", "FA00014074000|MD2|DA1");
+    put_and_tell_macro(1, "10M FT8", "FA00014074000|MD2|DA1");
     run_with_messages(100);
     check(s_redrawn == 0, "an answer that says nothing new draws something");
     take_sent();
@@ -223,13 +228,13 @@ void test_a_macro_that_changes_under_the_finger() {
     // Taken off the key
     open_macros();
     s_macros.set_place(3, 0);
-    set(s_macros_changed, lv_subject_get_int(&s_macros_changed) + 1);
+    tell_macro(arci_macro_answer(s_macros, "MXA;"));
     run_with_messages(600);
     take_sent();
     touch(key_at(2));
     check(take_sent().empty() && strip_open(), "a key whose macro was taken away sends something");
     s_macros.set_place(3, 3);
-    set(s_macros_changed, lv_subject_get_int(&s_macros_changed) + 1);
+    tell_macro(arci_macro_answer(s_macros, "MXA;"));
     close_strip();
     check_picture("SSB_receive", "all macros are back");
 }
@@ -245,11 +250,11 @@ void test_a_change_that_cannot_be_seen() {
         {"another end of a long name", "CQ CONTEST LONG NAME ONE", "KY CQ", "CQ CONTEST LONG NAME TWO", "KY CQ"},
     };
     for (const Change &change : kChanges) {
-        put_macro(1, change.name, change.command);
+        put_and_tell_macro(1, change.name, change.command);
         open_macros();
         take_sent();
         finger(true, key_at(1), 70);
-        put_macro(1, change.new_name, change.new_command);
+        put_and_tell_macro(1, change.new_name, change.new_command);
         run_with_messages(700);
         finger(false, key_at(1), 70);
         const std::string sent = take_sent();
@@ -265,20 +270,143 @@ void test_a_change_that_cannot_be_seen() {
 void test_a_change_just_before_the_finger_is_lifted() {
     int runs = 0;
     for (uint32_t ms = 0; ms < 40; ms++) {
-        put_macro(1, "10M FT8", "FA00028074000|MD2|DA1");
+        put_and_tell_macro(1, "10M FT8", "FA00028074000|MD2|DA1");
         open_macros();
         finger(true, key_at(1), 100);
         take_sent();
         set(radio_af_gain_subject, 100 + static_cast<int>(ms));  // Draws, so the next change has to wait for the next picture
         sim_run(2);
-        put_macro(1, "CQ DX", "TX0|KY CQ DX");
+        put_and_tell_macro(1, "CQ DX", "TX0|KY CQ DX");
         if (ms > 0) sim_run(ms);
         finger(false, key_at(1), 70);
         runs += !take_sent().empty();
         close_strip();
     }
     check(runs == 0, "a macro that came just before the finger was lifted ran " + std::to_string(runs) + " of 40 times");
+    put_and_tell_macro(1, "10M FT8", "FA00014074000|MD2|DA1");
+    ssb_again();
+}
+
+// ---- ARCI does not tell what was changed at a PC, so it is asked when the strip opens
+
+constexpr char kAllQuestions[] = "MXA;MXR01;MXR02;MXR03;MXR04;MXR05;";
+std::string take_asked() { return std::exchange(s_macros_asked, {}); }
+bool lose_all(const std::string &) { return true; }
+bool lose_none(const std::string &) { return false; }
+
+void test_a_macro_changed_at_a_pc() {
+    put_macro(1, "CQ DX", "TX0|KY CQ DX");
+    s_macros.set_place(3, 0);
+    take_asked();
+    open_macros();
+    const std::string asked = take_asked();
+    check(asked == "MXA;MXR01;MXR02;MXR04;MXR05;", "opening the strip asks " + asked);
+    check_picture("Choose_F_key", "what was changed at a PC is in the strip", "", [](MainScreenState &state) {
+        state.strip.options[1].label = "CQ DX";
+        state.strip.options[1].transmits = true;
+        state.strip.options[2].label = "\u2014";
+    });
+    take_sent();
+    touch(key_at(2));
+    check(take_sent().empty(), "a key that was emptied at a PC runs something");
+    touch(key_at(1));
+    check(take_sent() == run_of(1), "the new macro runs");
+    run_with_messages(5000);
+    check(take_asked().empty(), "a closed strip asks on");
+
     put_macro(1, "10M FT8", "FA00014074000|MD2|DA1");
+    s_macros.set_place(3, 3);
+    open_macros();
+    check(take_asked() == kAllQuestions, "the next opening does not ask again");
+    check_picture("Choose_F_key", "changed back");
+    close_strip();
+}
+
+void test_late_answers() {
+    s_macro_answer_ms = 450;  // For each of the two messages
+    put_macro(1, "CQ DX", "TX0|KY CQ DX");
+    open_macros();
+    check_picture("Choose_F_key_while_asked", "the keys before the answers");
+    take_sent();
+    for (int key = 0; key < ui::kFKeys; key++) touch(key_at(key));
+    check(take_sent().empty() && strip_open(), "a key runs before the answers");
+    finger(true, key_at(1), 700);
+    finger(false, key_at(1), 70);
+    check(take_sent().empty() && strip_open(), "a finger from before the answers runs a macro");
+    run_with_messages(500);
+    touch(key_at(1));
+    check(take_sent() == run_of(1), "the keys stay blocked after late answers");
+    put_and_tell_macro(1, "10M FT8", "FA00014074000|MD2|DA1");
+    s_macro_answer_ms = 20;
+    run_with_messages(3000);
+}
+
+void test_no_answers() {
+    s_macro_answer_lost = lose_all;
+    open_macros();
+    run_with_messages(700);
+    check_picture("Choose_F_key_without_an_answer", "without answers");
+    take_sent();
+    for (int key = 0; key < ui::kFKeys; key++) {
+        run_with_messages(500);
+        touch(key_at(key));
+        check(take_sent().empty() && strip_open(), "a key runs without answers");
+    }
+    check_picture("Choose_F_key_without_an_answer", "a touch without answers", "NO ANSWER");
+    take_asked();
+    touch(kClose);
+    check(!strip_open(), "CLOSE does not work without answers");
+    run_with_messages(3000);
+    check(take_asked().empty(), "it goes on to ask when the strip is closed");
+
+    // They come later
+    open_macros();
+    run_with_messages(1500);
+    s_macro_answer_lost = lose_none;
+    run_with_messages(1200);
+    check_picture("Choose_F_key", "the answers came after a while");
+    take_sent();
+    touch(key_at(0));
+    check(take_sent() == run_of(0), "a key stays blocked though the answers came");
+    ssb_again();
+}
+
+void test_one_answer_is_lost() {
+    for (const char *lost : {"MXA;", "MXR04;"}) {
+        static std::string s_lost;
+        s_lost = lost;
+        s_macro_answer_lost = [](const std::string &question) { return std::exchange(s_lost, question == s_lost ? "" : s_lost) == question; };
+        take_asked();
+        touch(kWord);
+        run_with_messages(100);
+        check_picture("Choose_F_key_while_asked", std::string("lost: ") + lost);
+        run_with_messages(600);
+        const std::string asked = take_asked();
+        check(asked == (s_lost.empty() && lost[2] == 'A' ? std::string("MXA;") + kAllQuestions : std::string(kAllQuestions) + "MXR04;"),
+              std::string("after the loss of ") + lost + " it asked " + asked);
+        check_picture("Choose_F_key", std::string("answered in the end: ") + lost);
+        close_strip();
+    }
+    s_macro_answer_lost = lose_none;
+}
+
+// The names above the keys below have to be right too
+void test_all_macros_are_asked_when_the_link_returns() {
+    put_macro(1, "CQ DX", "TX0|KY CQ DX");
+    s_arci_answers = false;
+    s_message = false;
+    sim_run(40'000);
+    check(radio_state() == ui::RadioState::NoLink, "the link is lost");
+    take_asked();
+    s_arci_answers = true;
+    run_with_messages(5000);
+    std::string all = "MXA;";
+    for (int id = 1; id <= 50; id++) all += (id < 10 ? "MXR0" : "MXR") + std::to_string(id) + ";";
+    const std::string asked = take_asked();
+    check(asked == all, "with the link back it asks " + asked);
+    const radio::Macro *macro = macro_library_store().on_place(2);
+    check(macro != nullptr && std::string(macro->name) == "CQ DX", "the change at a PC is not known after the link came back");
+    put_and_tell_macro(1, "10M FT8", "FA00014074000|MD2|DA1");
     ssb_again();
 }
 
@@ -298,6 +426,7 @@ void test_cost() {
         open_macros();
         touch(key_at(0));
         run_with_messages(500);
+        take_asked();
     };
     for (int i = 0; i < 3; i++) round();
     const size_t before = heap_used();
@@ -318,6 +447,11 @@ int main() {
     test_a_macro_that_changes_under_the_finger();
     test_a_change_that_cannot_be_seen();
     test_a_change_just_before_the_finger_is_lifted();
+    test_a_macro_changed_at_a_pc();
+    test_late_answers();
+    test_no_answers();
+    test_one_answer_is_lost();
+    test_all_macros_are_asked_when_the_link_returns();
     test_cost();
     return result();
 }

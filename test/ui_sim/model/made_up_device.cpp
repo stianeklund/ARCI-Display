@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "antenna_link.h"
+#include "arci_macros.h"
 #include "cat_parser.h"
 #include "cat_state.hpp"
 #include "esp_system.h"
@@ -73,17 +74,8 @@ void post_macro(const std::string &text) {
 void answer_macros(const std::string &frame) {
     radio::MacroStore &macros = device.macros;
     const radio::MacroReply change = radio::parse_macro_reply(frame, COMMAND_BUFFER_SIZE - 1);
-    if (frame == "MXA;") {
-        std::string places = "MXA";
-        for (int place = 1; place <= radio::kKeyPlaceCount; place++) {
-            const radio::Macro *macro = macros.on_place(place);
-            places += text_of(place > 1 ? ",%02d" : "%02d", macro != nullptr ? macro->id : 0);
-        }
-        post_macro(places);
-    } else if (frame.starts_with("MXR")) {
-        const int id = std::stoi(frame.substr(3));
-        const radio::Macro *macro = macros.find(static_cast<uint8_t>(id));
-        post_macro(text_of("MXR%02d,%s,%s", id, macro != nullptr ? macro->name : "", macro != nullptr ? macro->command : ""));
+    if (frame == "MXA;" || frame.starts_with("MXR")) {
+        post_macro(arci_macro_answer(macros, frame));
     } else if (change.kind == radio::MacroReplyKind::Macro) {
         macros.set(change.macro);
     } else if (change.kind == radio::MacroReplyKind::OnePlace) {

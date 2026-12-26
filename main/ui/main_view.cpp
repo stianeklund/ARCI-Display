@@ -2,6 +2,7 @@
 
 #include <ctime>
 #include <optional>
+#include <utility>
 
 #include "antenna_link.h"
 #include "esp_log.h"
@@ -102,6 +103,7 @@ private:
     void close_strip();
     void end_strip();
     void check_strip();
+    void on_link();
     void strip_changed();
     bool filter_may_change();
 
@@ -116,6 +118,7 @@ private:
     Parts changed_ = 0;
     bool rest_waits_ = false;  // The first half of a large change is on the screen
 
+    radio::LinkMonitor::State link_ = radio::LinkMonitor::State::Unknown;
     time_t shown_time_ = 0;
     AntennaSwitch shown_switch_;
 
@@ -180,7 +183,7 @@ void MainView::observe(lv_obj_t *screen) {
         screen);
     observe<kField | kBottom>(Part::Vfo, screen);
     observe<kAllParts>(Part::Transmit, screen);
-    observe<kAllParts>(Part::Link, screen);
+    radio_model().observe(Part::Link, [](lv_observer_t *, lv_subject_t *) { main_view().on_link(); }, screen);
 }
 
 ui::MainScreen::Actions MainView::actions() {
@@ -236,6 +239,14 @@ void MainView::update() {
         screen_.show_strip(strip_.data(choice_state(split())));
         screen_.show_large_filter(filter_.large_filter());
     }
+}
+
+// While the link was lost ARCI could get other macros, and the names above the keys would be the old ones
+void MainView::on_link() {
+    using State = radio::LinkMonitor::State;
+    const State before = std::exchange(link_, radio_model().link());
+    if (before == State::Lost && link_ != State::Lost) macro_library_ask_later();
+    changed(kAllParts);
 }
 
 void MainView::on_clock_tick() {
@@ -307,6 +318,7 @@ void MainView::open_strip(radio::Touch key) {
     const char *level = radio::choice(key, state).open_level;
     if (level[0] == 0 || !send(level)) radio_model().close_turned_value();
     strip_.open(key, state);
+    if (key == radio::Touch::Macros) macro_library_check_f_keys();
     strip_changed();
     update();
 }
@@ -321,6 +333,7 @@ void MainView::close_strip() {
 void MainView::end_strip() {
     const std::optional<radio::Control> open = radio_model().open_in_arci();
     const bool its_level = open && strip_.has_level(*open);
+    if (strip_.key() == radio::Touch::Macros) macro_library_stop_f_key_check();
     strip_.close();
     strip_changed();
     if (its_level && radio_model().link() == radio::LinkMonitor::State::Connected) radio_model().close_turned_value();
