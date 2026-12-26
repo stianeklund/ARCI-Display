@@ -141,7 +141,7 @@ ui::BottomValues bottom_row_state(const char *state) {
 
 ui::KeyNamesValues key_names_state(const char *state) {
     if (std::strcmp(state, "Long_names") == 0) {
-        return {.pressed = {"CQ CONTEST SM", "ANTENNA TUNING", "40M FT8 DATA", "TNX 73", "Nattnett p\u00e5 80m", nullptr},
+        return {.pressed = {"CQ CONTEST FD", "ANTENNA TUNING", "40M FT8 DATA", "TNX 73", "Nattnett p\u00e5 80m", nullptr},
                 .held = {"CQ CONTEST LONG ONE", "\u00d8stfold nettet kl 21", "20M CW", "MEMORY KEYER FOUR", nullptr, "SPLIT UP FIVE"},
                 .radio = RadioState::Receive};
     }

@@ -94,7 +94,7 @@ void MacroKeyboard::draw(Painter &painter) const {
         } else {
             const char text[] = {place.letter, 0};
             if (place.letter == '.') {  // Hard to see in the size of the letters
-                painter.text(text, x, y - 0.7f, {.size = TextSize::k40, .color = ink, .align = Align::Center});
+                painter.text(text, x, y, {.size = TextSize::k40, .color = ink, .align = Align::Center});
             } else {
                 painter.text(text, x, y, {.size = TextSize::k26, .color = ink, .align = Align::Center, .weight = Weight::Wide});
             }

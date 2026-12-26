@@ -83,7 +83,7 @@ Pixel edges are `round(v * scale)`, and a width is the difference between two ro
 LVGL cuts the low bits for 16-bit colour, which turns the blue-grey panel plain grey. The palette is rounded to the nearest 16-bit colour at compile time.
 
 ### 3.3 Fonts
-The font is Vernier 1.900: Vernier Wide for the words on keys and lamps, Vernier Text for the places with less room, and Vernier for the frequency, the clock and the notes. `VernierWide-Bold.otf` is a trial build from before its release. For the released file, put it in its place and run the script again. `tools/make_ui_fonts.py` names the font files. 4 bits per pixel.
+The font is Vernier 1.900, based on the public domain font Milford by Roger White (`assets/fonts/ORIGIN.md`): Vernier Wide for the words on keys and lamps, Vernier Text for the places with less room, and Vernier for the frequency, the clock and the notes. Version 1.900 is a prototype of version 2.000. For the released files, put them in their place and run the script again. `tools/make_ui_fonts.py` names the font files. 4 bits per pixel.
 
 | Role | 800 px | 1280 px |
 |---|---|---|
@@ -93,11 +93,12 @@ The font is Vernier 1.900: Vernier Wide for the words on keys and lamps, Vernier
 | Frequency, main / second | 114 / 62 | 187 / 101 |
 | Clock, in the digits of the frequency | 40 | 60 |
 | Symbols: menu and lock, gear | 24, 28 and 32 | 36, 42 and 48 |
-| Flash | 295 KB | 585 KB |
+| Flash | 303 KB | 596 KB |
 
 - The fonts of the old screen used about 523 KB on the 800 board, so flash use falls.
 - `python tools/make_ui_fonts.py` makes every font file again, byte for byte.
 - The generated `.c` files are committed, so a build never needs npm.
+- The converter's normal hinting is sharpest for text and the clock: it puts the top and foot of the letters on whole pixels. The digits of the frequency are made without hinting, because that would make the largest ones a pixel lower.
 - One helper centres text on its capital letters. `LV_ALIGN_CENTER` centres the line box and sits wrong.
 - The gear, the lock and the symbols of the settings menu are glyphs of Vernier. Their small fonts only have the symbols in use, from the cut (Vernier or Vernier Text) whose lines fall best on whole pixels.
 - Arrows, triangles, the infinity sign, + and − are drawn.
@@ -505,7 +506,7 @@ The display cannot go around the rows about `FL`, `BU` and `FR`: it has no way t
 | The code's CAT transmit pin is not on the header of the 1280 board | Settled in stage 0b, before any radio test on that board |
 | Strips and settings open as a visible wipe on the 800 board (about 50 ms and up to 240 ms) | Accepted, as today. Removing it needs a second frame buffer, which risks the picture-shift fault. |
 | The display runs out of internal RAM | Recorded at each stage |
-| The first frequency font may not be free to publish | The frequency and all text now use the font Vernier instead. Digits made from the first font are still in the git history, from February to December 2026. That font file stays out of git. |
+| The first frequency font may not be free to publish | The frequency and all text now use the font Vernier instead, based on a public domain font. Digits made from the first font are still in the git history, from February to December 2026. That font file stays out of git. |
 | Asking for transverter data at start once crashed with heap corruption | On again since stage 2. The crash did not come back in a heavy test on the 1280 board, but the cause is unknown. If it returns on the 800 board, the question is switched off again and the "DISPLAY" choice is left out. |
 
 ## 11. Answers, 25 December
