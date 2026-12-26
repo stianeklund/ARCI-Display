@@ -36,7 +36,8 @@ StripCell::Place place_of(const Rect &key, float touch_y, float touch_height, Te
     return {key, {key.x - kGap / 2, touch_y, key.w + kGap, touch_height}, size};
 }
 constexpr float kLabelMargin = 10;  // Both sides together
-constexpr TextSize kLabelSizes[] = {TextSize::k26, TextSize::k24, TextSize::k22, TextSize::k20, TextSize::k18};
+constexpr TextSize kLabelSizes[] = {TextSize::k32, TextSize::k28, TextSize::k26, TextSize::k24,
+                                    TextSize::k22, TextSize::k20, TextSize::k18};
 
 }  // namespace
 
