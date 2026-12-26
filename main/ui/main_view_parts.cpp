@@ -186,12 +186,14 @@ const char *noise_blanker_word() {
 
 using AntennaText = std::array<char, ANTENNA_NAME_MAX_LENGTH + 4>;
 
-AntennaText antenna_text() {
+AntennaText antenna_text(ui::AntennaTouch touch) {
     AntennaText text = {};
     const AntennaSwitch server = antenna_switch();
     const int port = value_of(radio_antenna_select_subject);  // 0 is ANT 1
     if (!server.in_use) {
-        std::snprintf(text.data(), text.size(), "%s", port < 0 ? kUnknown : port == 1 ? "2" : "1");
+        const char *ant = touch == ui::AntennaTouch::ShowOnly ? "" : "ANT ";  // Else it stands above the number
+        if (port < 0) ant = "";
+        std::snprintf(text.data(), text.size(), "%s%s", ant, port < 0 ? kUnknown : port == 1 ? "2" : "1");
         return text;
     }
     const auto &state = data_of<antenna_system_state_t>(radio_antenna_state_subject);
@@ -283,7 +285,8 @@ void show_functions(ui::MainScreen &screen, bool strip_open) {
 
 void show_bottom(ui::MainScreen &screen, std::optional<bool> split) {
     const int mode = cat_mode(), agc = value_of(radio_agc_subject);
-    const AntennaText antenna = antenna_text();
+    const auto antenna_touch = static_cast<ui::AntennaTouch>(value_of(radio_antenna_touch_subject));
+    const AntennaText antenna = antenna_text(antenna_touch);
     const auto split_text = split_offset();
     const auto offset = radio::offset_text(offset_hz());
     // Where the mode has no DATA the radio refuses the question, and DATA is off
@@ -294,6 +297,7 @@ void show_bottom(ui::MainScreen &screen, std::optional<bool> split) {
         .band = radio::band_name(with_offset(radio_model().vfo())),
         .agc = agc < 0 ? kUnknown : radio::agc_name(agc),
         .antenna = antenna.data(),
+        .antenna_touch = antenna_touch,
         .data_available = data_available,
         .agc_available = !radio::why_not_offered(radio::Touch::Agc, mode),
         .data = mode > 0 && !data_available ? false : on_if_known(radio_data_mode_subject),

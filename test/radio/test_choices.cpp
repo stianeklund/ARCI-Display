@@ -13,7 +13,7 @@ namespace {
 constexpr int kLsb = 1, kUsb = 2, kCw = 3, kFm = 4, kAm = 5, kFsk = 6, kCwR = 7, kFskR = 9;
 constexpr int kModes[] = {kLsb, kUsb, kCw, kCwR, kFsk, kFskR, kAm, kFm};  // As they stand in the strip
 constexpr Touch kKeys[] = {Touch::Mode, Touch::Agc,    Touch::NoiseReduction, Touch::NoiseBlanker,
-                           Touch::Band, Touch::Filter, Touch::Notch};
+                           Touch::Band, Touch::Filter, Touch::Notch,          Touch::Antenna};
 
 ChoiceState receiving(int cat_mode = kUsb) {
     return {.touch = {.link = true,
@@ -200,6 +200,22 @@ void test_on_the_air_mode_data_and_band_are_refused() {
     }
 }
 
+void test_antenna() {
+    ChoiceState state = receiving();
+    state.touch.values.antenna = 1;
+    TEST_ASSERT_EQUAL_INT(1, choice(Touch::Antenna, state).chosen);
+    TEST_ASSERT_EQUAL_HEX32(0, choice(Touch::Antenna, state).unavailable);
+    expect_options(Touch::Antenna, state, {{"AN099;AN;", true}, {"AN199;AN;", true}});
+
+    state.antenna_server = {.in_use = true, .connected = true, .active = 3, .available = 0b111};
+    TEST_ASSERT_EQUAL_INT(2, choice(Touch::Antenna, state).chosen);
+    TEST_ASSERT_EQUAL_HEX32(0b11111000, choice(Touch::Antenna, state).unavailable);
+    TEST_ASSERT_EQUAL_INT(1, pick(Touch::Antenna, 0, state).server_antenna);
+    state.touch.transmitting = true;
+    expect_refused(Kind::OnAir, "ON AIR", pick(Touch::Antenna, 0, state));
+    TEST_ASSERT_EQUAL_INT(0, pick(Touch::Antenna, 0, state).server_antenna);
+}
+
 void test_locked_and_without_a_link_all_is_refused() {
     for (const Touch key : kKeys) {
         ChoiceState state = receiving();
@@ -229,9 +245,10 @@ void test_nothing_here_transmits_or_is_cut() {
                         TEST_ASSERT_LESS_OR_EQUAL(61, length);  // uart_write_message() refuses more
                         TEST_ASSERT_EQUAL_CHAR(';', text[length - 1]);
                         for (const char *start = text; start < text + length; start = std::strchr(start, ';') + 1) {
-                            for (const char *never : {"TX", "AC", "KY", "PB", "EX", "AN", "XO"}) {
+                            for (const char *never : {"TX", "AC", "KY", "PB", "EX", "XO"}) {
                                 TEST_ASSERT_NOT_EQUAL(0, std::strncmp(start, never, 2));
                             }
+                            TEST_ASSERT_EQUAL(key == Touch::Antenna, std::strncmp(start, "AN", 2) == 0);
                         }
                     }
                 }
@@ -258,6 +275,7 @@ int main() {
     RUN_TEST(test_no_auto_notch_in_cw);
     RUN_TEST(test_filter_asks_for_its_edges_and_stays_open);
     RUN_TEST(test_band);
+    RUN_TEST(test_antenna);
     RUN_TEST(test_on_the_air_mode_data_and_band_are_refused);
     RUN_TEST(test_locked_and_without_a_link_all_is_refused);
     RUN_TEST(test_nothing_here_transmits_or_is_cut);

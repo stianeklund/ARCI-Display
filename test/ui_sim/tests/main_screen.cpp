@@ -91,7 +91,7 @@ void check_message(MainScreen &shown) {
 
 // The number of an option by its name in the design
 std::string option_named(const char *state, const char *name) {
-    const StripData strip = strip_state(without_large_meter(state));
+    const StripData strip = main_screen_state(state).strip;
     for (int i = 0; i < StripData::kMaxOptions; i++) {
         const char *label = strip.options[i].label;
         if (label != nullptr && std::strcmp(label, name) == 0) return "option " + std::to_string(i);
@@ -128,11 +128,12 @@ std::vector<Hit> hits_of_design(const char *state) {
         if (hit.y > 60 && hit.y < 300) hit.y += kHigher;  // Function words and frequency move with the panel
         if (hit.y == main_layout::kWordsTouchY) hit.action = "word " + std::to_string(column);
         if (hit.y == main_layout::kBottomTouchY) hit.action = "field " + std::to_string(column < 5 ? column : column - 2);
+        if (hit.action == "field 4" && hit.w > main_layout::kColumnPitch) hit.action = "field " + std::to_string(int(BottomKey::Antenna));
         if (hit.y > main_layout::kBottomRowY) hit.action = option_named(state, name);
         if (hit.action == "frequency: bands") hit.action = "bands";
         // The filter and the gear have other places than in the design. They must not become smaller
         namespace half = top_layout::half;
-        const bool large = with_large_meter(state);
+        const bool large = choices_of(state).meters_at_top == MetersAtTop::OneLarge;
         if (hit.action == "filter") {
             const float width = (large ? half::kFilterWidth : top_layout::kFilterWidth) + 16;
             check(width >= hit.w, state, "the filter has less room for the finger");
@@ -143,15 +144,9 @@ std::vector<Hit> hits_of_design(const char *state) {
         if (hit.action == "settings" && hit.x < kWidth / 2) hit.x = half::kGearX - 11;
         hits.push_back(hit);
     }
-    // Not in the design: until the antenna strip exists, a touch on ANT changes ANT 1 and 2
-    if (std::any_of(hits.begin(), hits.end(), [](const Hit &hit) { return hit.action == "field 0"; })) {
-        using namespace main_layout;
-        hits.push_back({"field " + std::to_string(int(BottomKey::Antenna)), column_x(4), kBottomTouchY, 2 * kColumnPitch,
-                        kKeyNamesY - kBottomTouchY});
-    }
-    // Nor the notch in FM, which says why not
+    // Not in the design: the notch in FM, which says why not
     constexpr int kNotch = static_cast<int>(FunctionKey::Notch);
-    if (function_row_state(state)[FunctionKey::Notch].state == LampState::Blocked) {
+    if (main_screen_state(state).functions[FunctionKey::Notch].state == LampState::Blocked) {
         using namespace main_layout;
         hits.push_back({"word " + std::to_string(kNotch), column_x(kNotch) - 1, kWordsTouchY, kColumnPitch + 2, kWordsTouchHeight});
     }
@@ -199,7 +194,8 @@ int main() {
                                   "Choose_mode_with_some_not_available", "Choose_AGC", "Choose_NR", "Choose_NB", "Choose_band",
                                   "Choose_filter", "Type_a_frequency", "Link_lost", "Radio_off",
                                   "Large_SSB_receive", "Large_Turn_AF_gain", "Large_SSB_transmit", "Large_Choose_tuner",
-                                  "Large_Link_lost", "Large_Radio_off"}) {
+                                  "Large_Link_lost", "Large_Radio_off", "Antenna_key_SSB_receive", "Antenna_key_Choose_antenna",
+                                  "Antenna_key_Choose_ANT_1_or_2", "Antenna_key_Link_lost"}) {
             check_touch(shown, state);
         }
         lv_screen_load(create_screen());

@@ -37,6 +37,15 @@ ui::StripData longest_names() {
                          {.label = "Kortb\u00f8lge \u00d8stfold"}}}};
 }
 
+// Two of the eight are not available
+ui::StripData antennas(bool answers) {
+    static constexpr const char *kNames[] = {"Triband", "Inverted V", "Fan Dipole", "Vertical",
+                                             "DXC", "Inverted L", "Long wire to the north", "Kortb\u00f8lge \u00d8stfold"};
+    ui::StripData data = ui::antenna_strip(kNames, answers ? 0 : -1, answers);
+    for (const int option : {0, 1, 2, 3, 4, 5, 6, 7}) data.options[option].available = answers && option != 3 && option != 5;
+    return data;
+}
+
 ui::StripData band(const char *metres) {
     ui::StripData data = ui::band_strip(-1);
     for (ui::StripOption &option : data.options) option.chosen = option.label != nullptr && std::strcmp(option.label, metres) == 0;
@@ -66,6 +75,9 @@ ui::StripData strip_state(const char *state) {
         {"Choose_NB", ui::noise_blanker_strip(1)},
         {"Choose_filter", filter()},
         {"Choose_longest_names", longest_names()},
+        {"Choose_antenna", antennas(true)},
+        {"Choose_antenna_without_an_answer", antennas(false)},
+        {"Choose_ANT_1_or_2", ui::connector_strip(1)},
         {"Choose_band", band("20")},
         {"Choose_band_refused_on_air", band("20")},
     };

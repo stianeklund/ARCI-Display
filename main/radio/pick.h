@@ -14,12 +14,21 @@ namespace radio {
 
 inline constexpr int kExtraOption = 13;  // The number of the option that stands apart, as in ui::StripData
 
+// When it is in use it chooses the antenna, not the radio
+struct AntennaServer {
+    bool in_use = false;
+    bool connected = false;
+    int active = 0;         // 1 to 8, 0: none, or not known yet
+    uint8_t available = 0;  // Bit 0 is antenna 1
+};
+
 struct ChoiceState {
     TouchState touch = {};
     VfoState vfo = {};
     int agc = -1;  // P1 of GC
     TransverterOffset offset = {};
     uint32_t last_60m_hz = 0;  // Where the receive frequency was last in that band, 0: nowhere yet
+    AntennaServer antenna_server = {};
 };
 
 struct Pick {
@@ -28,6 +37,7 @@ struct Pick {
     std::array<char, 64> commands = {};  // One message for uart_write_message(). Empty unless kind is Send
     const char *message = "";            // For the message line, also when the strip closes
     bool closes = false;                 // The strip, and with it the level that ARCI has open
+    int server_antenna = 0;              // 1 to 8: ask the antenna server for it. The server tells when it is done
     // To show at once. The questions at the end of commands can correct them, but ARCI often answers with the value it was
     // just given: one that the radio did not take then stays until ARCI hears otherwise
     RadioValues values = {};

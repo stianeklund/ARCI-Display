@@ -4,13 +4,8 @@
 
 namespace {
 
-// check_picture() with the meters as they are arranged now
-void check_state(const char *state, const std::string &what, const char *message = "", const Change &change = {}) {
-    check_picture(((large_meter() ? "Large_" : "") + std::string(state)).c_str(), what, message, change);
-}
-
 void arrange(ui::MetersAtTop meters) {
-    set(radio_meters_at_top_subject, static_cast<int>(meters));
+    choose(radio_meters_at_top_subject, meters);
     run_with_messages(200);
 }
 
@@ -28,22 +23,22 @@ void go_off_air() {
 
 void test_knobs() {
     turn(radio_sl_filter_subject, 3);
-    check_state("Turn_low_cut", "a knob for the low cut");
+    check_picture("Turn_low_cut", "a knob for the low cut");
     check(take_sent().empty(), "a knob makes the display send something");
     run_with_messages(1700);
     check(large_filter_open(), "it stays for 2 s");
     run_with_messages(400);
-    check_state("SSB_receive", "and goes away");
+    check_picture("SSB_receive", "and goes away");
 
     go_on_air();
     turn(radio_sh_filter_subject, 9);
-    check_state("Turn_high_cut_on_transmit", "a knob for the high cut on the air");
+    check_picture("Turn_high_cut_on_transmit", "a knob for the high cut on the air");
     go_off_air();
     ssb_again();
 
     in_cw();
     turn(radio_cw_bandwidth_subject, 500);
-    check_state("Turn_CW_width", "a knob for the width");
+    check_picture("Turn_CW_width", "a knob for the width");
     run_with_messages(2200);
     console("UIIS0750;");
     check(lv_subject_get_int(&radio_cw_shift_hz_subject) == 750 && large_filter_open(), "the shift that ARCI announces");
@@ -56,7 +51,7 @@ void test_knobs() {
     run_with_messages(1500);
     take_sent();
     console("UINF040;");
-    check_state("Turn_notch", "the notch that ARCI announces");
+    check_picture("Turn_notch", "the notch that ARCI announces");
     console("UIMN0;");
     check(!large_filter_open(), "ARCI closes the notch");
     ssb_again();
@@ -138,22 +133,22 @@ void test_a_knob_with_an_open_strip() {
     tap(BottomKey::Agc);
     run_with_messages(500);
     turn(radio_sl_filter_subject, 3);
-    check_state("Choose_AGC_turn_low_cut", "a knob with another strip open is a text at the top");
+    check_picture("Choose_AGC_turn_low_cut", "a knob with another strip open is a text at the top");
     go_on_air();
     turn(radio_sl_filter_subject, 3);
-    check_state("Choose_AGC_on_transmit_turn_low_cut", "the same on the air");
+    check_picture("Choose_AGC_on_transmit_turn_low_cut", "the same on the air");
     go_off_air();
     run_with_messages(2500);
     turn(radio_sl_filter_subject, 3);
     touch(kClose);
-    check_state("SSB_receive", "CLOSE takes the value with it");
+    check_picture("SSB_receive", "CLOSE takes the value with it");
     run_with_messages(500);
 
     open_filter();
     turn(radio_sl_filter_subject, 3);
-    check_state("Filter_by_touch", "a knob in the open filter marks its edge", "", filter_is(200, 2800, "2.6k", FilterHandle::LowCut));
+    check_picture("Filter_by_touch", "a knob in the open filter marks its edge", "", filter_is(200, 2800, "2.6k", FilterHandle::LowCut));
     run_with_messages(2200);
-    check_state("Filter_by_touch", "the open filter stays");
+    check_picture("Filter_by_touch", "the open filter stays");
     close_strip();
 
     // A strip that is opened over a knob
@@ -171,7 +166,7 @@ void test_other_values_take_its_place() {
     turn(radio_sl_filter_subject, 3);
     run_with_messages(100);
     console("UIRL005;");
-    check_state("Turn_NR_level", "a value that ARCI announces later is shown in its place");
+    check_picture("Turn_NR_level", "a value that ARCI announces later is shown in its place");
     turn(radio_sh_filter_subject, 9);
     run_with_messages(100);
     check(large_filter_open(), "and the filter in place of that one");
@@ -375,16 +370,16 @@ void test_a_transmission_while_it_is_open() {
     turn(radio_sh_filter_subject, 9);
     run_with_messages(300);
     go_on_air();
-    check_state("Turn_high_cut_on_transmit", "the ruler stays when a transmission starts");
+    check_picture("Turn_high_cut_on_transmit", "the ruler stays when a transmission starts");
     go_off_air();
     run_with_messages(2500);
-    check_state("SSB_receive", "and goes away after it");
+    check_picture("SSB_receive", "and goes away after it");
 
     go_on_air();
     turn(radio_sl_filter_subject, 3);
     go_off_air();
     run_with_messages(1000);
-    check_state("Turn_low_cut", "the ruler stays when a transmission ends");
+    check_picture("Turn_low_cut", "the ruler stays when a transmission ends");
     ssb_again();
 }
 
@@ -407,7 +402,7 @@ void test_the_link_is_lost() {
     check(!large_filter_open(), "the ruler opens by itself when the link is back");
     console("UIMN0;");
     ssb_again();
-    check_state("SSB_receive", "the link is back");
+    check_picture("SSB_receive", "the link is back");
 }
 
 void test_other_meters_while_it_is_open() {
@@ -417,15 +412,15 @@ void test_other_meters_while_it_is_open() {
     turn(radio_sl_filter_subject, 3);
     run_with_messages(200);
     arrange(other);
-    check_state("Turn_low_cut", "the ruler stays with the other meters");
+    check_picture("Turn_low_cut", "the ruler stays with the other meters");
     arrange(now);
-    check_state("Turn_low_cut", "and with the first ones again");
+    check_picture("Turn_low_cut", "and with the first ones again");
     run_with_messages(2200);
-    check_state("SSB_receive", "it goes away as always");
+    check_picture("SSB_receive", "it goes away as always");
 
     open_filter();
     arrange(other);
-    check_state("Filter_by_touch", "the opened filter stays with the other meters");
+    check_picture("Filter_by_touch", "the opened filter stays with the other meters");
     arrange(now);
     close_strip();
     ssb_again();
@@ -458,6 +453,6 @@ int main() {
         test_other_meters_while_it_is_open();
     }
     arrange(ui::MetersAtTop::Three);
-    check_state("SSB_receive", "three meters again");
+    check_picture("SSB_receive", "three meters again");
     return result();
 }

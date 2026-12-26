@@ -6,10 +6,27 @@
 #include "main_screen/large_filter_layout.h"
 #include "main_screen/main_screen.h"
 
-// "Large_" before the name of a state shows it with one large meter at the top. Only the top panel differs
-bool with_large_meter(const char *state);
-const char *without_large_meter(const char *state);
+// The choices of the user stand before the name of a state: "Large_Antenna_key_SSB_receive"
+struct MainScreenChoices {
+    ui::MetersAtTop meters_at_top = ui::MetersAtTop::Three;      // Large_
+    ui::AntennaTouch antenna_touch = ui::AntennaTouch::ShowOnly;  // Antenna_key_
+};
+MainScreenChoices choices_of(const char *state);
+const char *without_choices(const char *state);
 
+struct MainScreenState {
+    ui::TopPanelData top;
+    ui::FieldData field;
+    ui::FunctionRowValues functions;
+    ui::BottomRowValues bottom;
+    ui::KeyNamesValues key_names;
+    ui::StripData strip;
+    ui::LargeFilterData large_filter;
+};
+MainScreenState main_screen_state(const char *state);
+void show_main_screen(ui::MainScreen &screen, const MainScreenState &state);
+
+// Of a state without choices
 ui::TopPanelData top_panel_state(const char *state);
 ui::FieldData field_state(const char *state);
 ui::FunctionRowValues function_row_state(const char *state);
@@ -21,6 +38,6 @@ ui::LargeFilterData large_filter_state(const char *state);
 
 // Every state of the main screen that has a picture in reference/
 extern const std::span<const char *const> kMainScreenStates;
-void show_main_screen(ui::MainScreen &screen, const char *state);
+void show_main_screen(ui::MainScreen &screen, const char *state);  // With its message
 void show_settings(lv_obj_t *screen, const char *state);
 bool show_macros(lv_obj_t *screen, const char *state);  // False when it is another state

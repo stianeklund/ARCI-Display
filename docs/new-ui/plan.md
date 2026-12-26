@@ -53,7 +53,8 @@ Defaults: three meters, F-key names on press, antenna show only, large filter by
 
 ### What changes from today
 - The second frequency is always shown, not only in split.
-- With the antenna switch on, ANT 1 / ANT 2 is chosen from Settings > Antennas after setting the switch to OFF. Today a tap on the main screen does it.
+- With the antenna switch on, ANT 1 / ANT 2 is chosen from Settings > Antennas after setting the switch to OFF. Before, a tap on ANT on the main screen did it. The strip of the mockup also has ANT 1 and ANT 2 beside the antennas of the switch; ours has not.
+- An antenna that is only shown (the default) does nothing when it is touched.
 - In CW, PROC becomes CARR and a tap opens the carrier level. Today it is a hold.
 - The two refresh buttons in Settings go. The values are read when CW, Audio levels or Macros opens.
 
@@ -408,7 +409,7 @@ Done with today's screens, results in section 5:
 - [x] Top panel, frequency field, bottom row, F-key names and message line, in every state: receive, transmit, split, memory, CW, FM, tuning, high SWR, link lost, radio off.
 - [x] The value being turned appears at the top right, replacing the popup.
 - [x] Lock, on-air and no-link refusals, then the strip frame, then the AT strip with OUT, IN and TUNE. Unlike the mockup, TUNE is refused on air, except to stop the tuner. An open strip closes when the display goes dark, so a touch to wake it cannot transmit.
-- [x] Every touch that exists today: PRE, ATT, PROC/CARR, NR, NB, DATA, split on and off. Until the antenna strip exists, a tap on ANT switches ANT 1/2.
+- [x] Every touch that exists today: PRE, ATT, PROC/CARR, NR, NB, DATA, split on and off.
 - [x] Give the old Settings screen, the clock, `ui.cpp` and the parser new links. They all use the old main screen today.
 - [x] Delete `ui_Screen1.cpp`, `ui_events.cpp` and `ui_power_popup.cpp`.
 - [ ] Delete the old passband widget, `ui_passband_scope`. Nothing uses it, but it has changes that are not committed.
@@ -454,8 +455,11 @@ Done with today's screens, results in section 5:
 **Done when:** those pages match, old saved settings load correctly, and values survive a restart.
 
 ### Stage 7: Main screen choices
-- [ ] Four more saved values and the full Main screen page.
-- [ ] Antenna touch key with its strip; F-key names off and press + hold; large filter off and tap only; functions show only.
+- [x] Four more saved values and the full Main screen page.
+- [x] Antenna touch key with its strip: the eight antennas of the server, or ANT 1 and ANT 2 with the switch off. Those that the server does not call available are dim and say why.
+- [ ] F-key names off and press + hold.
+- [ ] Large filter off and tap only.
+- [ ] Functions show only.
 - [ ] F-KEYS strip that runs macros by touch. It exists only with one large meter and F-key names off.
 
 **Done when:** each choice matches its images, alone and in the two tightest combinations.

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 
+#include "antenna_choice.h"
 #include "band_choice.h"
 #include "notch.h"
 
@@ -128,6 +129,10 @@ Choice choice(Touch key, const ChoiceState &state) {
             result.chosen = band_in_use(state);
             result.unavailable = bands_out_of_reach(state.offset);
             break;
+        case Touch::Antenna:
+            result.chosen = antenna_in_use(state);
+            result.unavailable = antennas_not_available(state);
+            break;
         default: break;
     }
     return result;
@@ -148,6 +153,7 @@ Pick pick(Touch key, int option, const ChoiceState &state) {
             return pick_with_level(kNotch, option, &RadioValues::notch, is_manual_notch(option), state);
         case Touch::Filter: return pick_filter(option, state);
         case Touch::Band: return pick_band(option, state);
+        case Touch::Antenna: return pick_antenna(option, state);
         default: return no_change(state);
     }
 }

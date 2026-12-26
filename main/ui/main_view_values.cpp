@@ -1,9 +1,11 @@
 #include "main_view_values.h"
 
 #include "lvgl.h"
+#include "radio/antenna_choice.h"
 #include "radio/radio_subjects.h"
 #include "radio_model.h"
 #include "settings_boot.h"
+#include "websocket_client.h"
 
 namespace {
 struct Place {
@@ -47,6 +49,16 @@ radio::TransverterOffset offset_in_use() {
     }
     return radio::transverter_offset(report);
 }
+
+radio::AntennaServer antenna_server() {
+    const auto &state = data_of<antenna_system_state_t>(radio_antenna_state_subject);
+    radio::AntennaServer server = {.in_use = settings_in_use().antenna_switch_enabled,
+                                   .connected = websocket_client_is_connected(),
+                                   .active = state.reported ? state.active_antenna : 0};
+    static_assert(MAX_ANTENNA_RELAYS == radio::kServerAntennas);
+    for (int i = 0; i < radio::kServerAntennas; i++) server.available |= state.antennas[i].available << i;
+    return server;
+}
 }  // namespace
 
 radio::TouchState touch_state(std::optional<bool> split) {
@@ -70,7 +82,8 @@ radio::ChoiceState choice_state(std::optional<bool> split) {
     return {.touch = touch_state(split),
             .vfo = data_of<radio::VfoState>(radio_vfo_consolidated_subject),
             .agc = value_of(radio_agc_subject),
-            .offset = offset_in_use()};
+            .offset = offset_in_use(),
+            .antenna_server = antenna_server()};
 }
 
 radio::FilterReadings filter_readings() {

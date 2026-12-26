@@ -3,6 +3,7 @@
 #include <ctime>
 #include <optional>
 
+#include "antenna_link.h"
 #include "esp_log.h"
 #include "macro_library.h"
 #include "main_view_filter.h"
@@ -68,9 +69,10 @@ constexpr Source kSources[] = {
     {&radio_rit_status_subject, kField | kBottom},
     {&radio_xit_status_subject, kField | kBottom},
     {&radio_agc_subject, kBottom | kStrip},
-    {&radio_antenna_select_subject, kBottom},
-    {&radio_antenna_state_subject, kBottom},
-    {&radio_antenna_names_subject, kBottom},
+    {&radio_antenna_touch_subject, kBottom},
+    {&radio_antenna_select_subject, kBottom | kStrip},
+    {&radio_antenna_state_subject, kBottom | kStrip},
+    {&radio_antenna_names_subject, kBottom | kStrip},
 };
 
 class MainView {
@@ -238,7 +240,7 @@ void MainView::on_clock_tick() {
     }
     if (const AntennaSwitch now = antenna_switch(); now != shown_switch_) {
         shown_switch_ = now;
-        changed(kBottom);
+        changed(kBottom | kStrip);
     }
     if (touched_split_) changed(kField | kBottom);
 }
@@ -284,6 +286,7 @@ void MainView::apply(const radio::Pick &pick) {
         if (!send(pick.commands.data())) return;
         show_at_once(pick);
     }
+    if (pick.server_antenna != 0) antenna_link_select(static_cast<uint8_t>(pick.server_antenna));
     if (pick.message[0] != 0) screen_.show_message(pick.message);
     if (pick.kind == Kind::Open) open_strip(radio::Touch::Frequency);
     if (pick.closes) close_strip();

@@ -18,46 +18,39 @@ constexpr float kNameY = kBottomRowY + 22, kNameTop = kNameY - 9, kNameBottom = 
 constexpr float kValueY = kBottomRowY + 52, kValueTop = kValueY - 18, kValueBottom = kValueY + 18;
 
 constexpr bool opens_strip(BottomKey key) {
-    return key == BottomKey::Mode || key == BottomKey::Band || key == BottomKey::Agc;
+    return key == BottomKey::Mode || key == BottomKey::Band || key == BottomKey::Agc || key == BottomKey::Antenna;
 }
 
 }  // namespace
 
-void BottomField::create_key(lv_obj_t *parent, const char *name, int column, BottomKey key, Callback<BottomKey> on_press) {
+void BottomField::create(lv_obj_t *parent, const char *name, int column, int columns, bool triangle) {
     const float name_width = text_width(name, kNameSize);
     x_ = column_x(column);
-    width_ = kColumnPitch;
-    longest_value_ = kWidth;  // The values of keys are short and are not cut
+    width_ = columns * kColumnPitch;
+    longest_value_ = columns > 1 ? width_ - 4 : kWidth;  // The values of one column are short and are not cut
     name_ = name;
-    name_x_ = x_ + (width_ - name_width - (opens_strip(key) ? 17 : 0)) / 2;
-    if (opens_strip(key)) make_down_triangle(triangle_, name_x_ + name_width + 6, kNameY);
-    create_touch(parent, key, on_press);
+    name_x_ = x_ + (width_ - name_width - (triangle ? 17 : 0)) / 2;
+    if (triangle) make_down_triangle(triangle_, name_x_ + name_width + 6, kNameY);
+    create_part(parent, {x_ + 1, kBottomTouchY, width_ - 2, kKeyNamesY - kBottomTouchY});
+    if (columns > 1) return;
     // "+36.1M" is wider than the touch area on the small screen
     lv_obj_add_event_cb(
         obj(), [](lv_event_t *event) { lv_event_set_ext_draw_size(event, px(3)); }, LV_EVENT_REFR_EXT_DRAW_SIZE, nullptr);
     lv_obj_refresh_ext_draw_size(obj());
 }
 
-void BottomField::create_touch(lv_obj_t *parent, BottomKey key, Callback<BottomKey> on_press) {
+void BottomField::create_text(lv_obj_t *parent, const char *name, int column) { create(parent, name, column, 2, false); }
+
+void BottomField::create_key(lv_obj_t *parent, const char *name, int column, BottomKey key, Callback<BottomKey> on_press) {
+    create(parent, name, column, key == BottomKey::Antenna ? 2 : 1, opens_strip(key));
     key_ = key;
     on_press_ = on_press;
-    create_part(parent, {x_ + 1, kBottomTouchY, width_ - 2, kKeyNamesY - kBottomTouchY});
     set_action(Trigger::Press, {[](void *context) {
                                     const auto &field = *static_cast<BottomField *>(context);
                                     field.on_press_(field.key_);
                                 },
                                 this});
     lv_obj_set_clickable(obj(), false);
-}
-
-void BottomField::create_wide(lv_obj_t *parent, const char *name, int column, BottomKey key,
-                              Callback<BottomKey> on_press) {
-    x_ = column_x(column);
-    width_ = 2 * kColumnPitch;
-    longest_value_ = width_ - 4;
-    name_ = name;
-    name_x_ = x_ + (width_ - text_width(name, kNameSize)) / 2;
-    create_touch(parent, key, on_press);
 }
 
 void BottomField::show(const char *value, const Look &look) {

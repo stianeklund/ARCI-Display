@@ -1,6 +1,8 @@
 #include "main_view_strip.h"
 
+#include "antenna_control.h"
 #include "main_screen/strip_choices.h"
+#include "radio/antenna_choice.h"
 #include "radio/band_choice.h"
 #include "radio/bands.h"
 #include "radio/choices.h"
@@ -21,6 +23,13 @@ ui::StripData tuner_strip(int tuner) {
                          {.label = "TUNE", .note = "transmits", .transmits = true}}}};
 }
 
+ui::StripData antenna_strip(int chosen, const radio::AntennaServer &server) {
+    if (!server.in_use) return ui::connector_strip(chosen);
+    std::array<const char *, radio::kServerAntennas> names;
+    for (size_t i = 0; i < names.size(); i++) names[i] = antenna_get_name(static_cast<uint8_t>(i + 1));
+    return ui::antenna_strip(names, chosen, server.connected);
+}
+
 ui::StripData strip_of(Touch key, const radio::Choice &choice, const ChoiceState &state) {
     switch (key) {
         case Touch::Tuner: return tuner_strip(state.touch.values.tuner);
@@ -29,6 +38,7 @@ ui::StripData strip_of(Touch key, const radio::Choice &choice, const ChoiceState
         case Touch::NoiseReduction: return ui::noise_reduction_strip(choice.chosen);
         case Touch::NoiseBlanker: return ui::noise_blanker_strip(choice.chosen);
         case Touch::Band: return ui::band_strip(choice.chosen);
+        case Touch::Antenna: return antenna_strip(choice.chosen, state.antenna_server);
         case Touch::Frequency: return ui::frequency_strip();
         case Touch::Filter: return {.name = "FILTER"};  // The large filter lies in these two, with keys of its own
         case Touch::Notch: return {.name = "NOTCH"};

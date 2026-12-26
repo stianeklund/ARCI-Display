@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "antenna_control.h"
+#include "antenna_link.h"
 #include "cat_polling.h"
 #include "gfx/lcd_init.h"
 #include "macro_library.h"
@@ -47,6 +48,7 @@ radio::ConsoleMessage s_console;
 int s_asks = 0;  // For all values of the radio
 user_settings_t s_settings = {};
 bool s_switch_connected = true;
+int s_switch_asked = 0;  // For this antenna
 int s_bottom_fills = 0;  // The name of the antenna is read once each time the bottom row is filled
 int s_settings_opened = 0;
 uint8_t s_backlight = 200, s_last_backlight = 200;
@@ -93,8 +95,11 @@ void frequencies(uint32_t a, uint32_t b, bool split = false) {
                          .split_known = true});
 }
 
+constexpr int kNotAvailable[] = {4, 6};  // Antennas of the switch
+
 void antenna(int active) {
     antenna_system_state_t state = {};
+    for (int i = 1; i <= MAX_ANTENNA_RELAYS; i++) state.antennas[i - 1].available = i != kNotAvailable[0] && i != kNotAvailable[1];
     state.active_antenna = static_cast<uint8_t>(active);
     state.reported = true;
     post(radio_antenna_state_subject, state);
@@ -140,7 +145,18 @@ constexpr ui::Rect clock_area(float x) {
 constexpr ui::Rect kClock = clock_area(ui::top_layout::kClockX), kOffClock = clock_area(ui::main_layout::kMargin);
 constexpr ui::Rect kClockWithLargeMeter = clock_area(ui::top_layout::half::kClockX);
 
-bool large_meter() { return lv_subject_get_int(&radio_meters_at_top_subject) == static_cast<int>(ui::MetersAtTop::OneLarge); }
+template <typename Choice>
+void choose(lv_subject_t &subject, Choice choice) { set(subject, static_cast<int>(choice)); }
+template <typename Choice>
+bool chosen(lv_subject_t &subject, Choice choice) { return lv_subject_get_int(&subject) == static_cast<int>(choice); }
+
+bool large_meter() { return chosen(radio_meters_at_top_subject, ui::MetersAtTop::OneLarge); }
+
+// The name of a state with the choices of the user as they are now
+std::string with_choices(const char *state) {
+    return std::string(large_meter() ? "Large_" : "") +
+           (chosen(radio_antenna_touch_subject, ui::AntennaTouch::TouchKey) ? "Antenna_key_" : "") + state;
+}
 
 bool in_clock(int x, int y) {
     // On the left there are meters below it
@@ -150,31 +166,24 @@ bool in_clock(int x, int y) {
 }
 
 // The meters have a test of their own: they are the ones of the model here
-using Change = std::function<void(ui::TopPanelData &, ui::LargeFilterData &)>;  // Of what states/ has
+using Change = std::function<void(MainScreenState &)>;  // Of what states/ has
 
 void check_picture(const char *state, const std::string &what, const char *message = "", const Change &change = {}) {
     run_with_messages(100);
     lv_obj_invalidate(s_screen);
     sim_refresh_us();
     const auto shown = picture();
-    const std::string file = std::string("main_view_") + state + (ui::kWide ? "_1280x720.png" : "_800x480.png");
+    const std::string full_state = with_choices(state);
+    const std::string file = "main_view_" + full_state + (ui::kWide ? "_1280x720.png" : "_800x480.png");
     sim_save_png(file.c_str());
 
     ui::MainScreen expected;
     lv_screen_load(expected.create({}));
-    ui::TopPanelData top = top_panel_state(state);
+    MainScreenState data = main_screen_state(full_state.c_str());
     const auto f = radio_model().meter_fractions();
-    top.meters = {f.signal, f.signal_peak, f.power, f.power_peak, f.alc, f.compression, f.swr, f.high_swr};
-    ui::LargeFilterData filter = large_filter_state(without_large_meter(state));
-    if (change) change(top, filter);
-    expected.show_top(top);
-    state = without_large_meter(state);
-    expected.show_field(field_state(state));
-    expected.show_functions(function_row_state(state));
-    expected.show_bottom(bottom_row_state(state));
-    expected.show_key_names(key_names_state(state));
-    expected.show_strip(strip_state(state));
-    expected.show_large_filter(filter);
+    data.top.meters = {f.signal, f.signal_peak, f.power, f.power_peak, f.alc, f.compression, f.swr, f.high_swr};
+    if (change) change(data);
+    show_main_screen(expected, data);
     expected.show_message(message);
     sim_refresh_us();
     const auto wanted = picture();
@@ -309,8 +318,11 @@ user_settings_t &settings_in_use(void) { return s_settings; }
 bool websocket_client_is_connected(void) { return s_switch_connected; }
 const char *antenna_get_name(uint8_t id) {
     s_bottom_fills++;
-    return id == 1 ? "Triband" : id == 2 ? "Inverted V" : "Fan Dipole";
+    constexpr const char *kNames[] = {"Triband", "Inverted V", "Fan Dipole", "Vertical",
+                                      "DXC", "Inverted L", "Long wire to the north", "Kortb\u00f8lge \u00d8stfold"};
+    return kNames[id - 1];
 }
+void antenna_link_select(uint8_t antenna) { s_switch_asked = antenna; }
 void ui_show_settings(void) { s_settings_opened++; }
 void lcd_set_backlight_level(uint8_t level) {
     s_backlight = level;

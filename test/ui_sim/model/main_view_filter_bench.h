@@ -87,10 +87,12 @@ inline std::vector<std::string> split_up(const std::string &sent) {
 
 // The same filter in the top panel and on the ruler
 inline Change filter_is(int low_hz, int high_hz, const char *width, FilterHandle active) {
-    return [=](TopPanelData &top, LargeFilterData &large) {
-        top.filter.graph.low_hz = large.low_hz = low_hz;
-        top.filter.graph.high_hz = large.high_hz = high_hz;
-        top.filter.width_text = width;
+    return [=](MainScreenState &state) {
+        ui::FilterGraph::Values &small = state.top.filter.graph;
+        LargeFilterData &large = state.large_filter;
+        small.low_hz = large.low_hz = low_hz;
+        small.high_hz = large.high_hz = high_hz;
+        state.top.filter.width_text = width;
         large.width_hz = high_hz - low_hz;
         large.center_hz = (low_hz + high_hz) / 2;
         large.active = active;

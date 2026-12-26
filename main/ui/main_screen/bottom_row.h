@@ -4,6 +4,7 @@
 #include <optional>
 
 #include "main_screen/bottom_field.h"
+#include "main_screen/main_screen_choices.h"
 #include "main_screen/radio_state.h"
 
 namespace ui {
@@ -14,7 +15,8 @@ struct BottomRowValues {
     const char *mode = "";
     const char *band = "";     // "20 m", or "–" outside the bands
     const char *agc = "";
-    const char *antenna = "";  // Its name or number, without "ANT"
+    const char *antenna = "";
+    AntennaTouch antenna_touch = AntennaTouch::ShowOnly;
     bool data_available = false;
     bool agc_available = true;  // Without it a touch still says why
     // Empty until the radio has told it
@@ -34,7 +36,8 @@ public:
 private:
     void draw(Painter &) const override {}
 
-    BottomField mode_, data_, band_, agc_, antenna_, split_, rit_, xit_;
+    BottomField mode_, data_, band_, agc_, split_, rit_, xit_;
+    BottomField antenna_, antenna_key_;  // One of them is there
     bool link_ = true;
 };
 
