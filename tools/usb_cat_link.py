@@ -45,11 +45,13 @@ READ_COMMANDS = frozenset(
     ).split()
 ) | {"SM0;", "AG0;", "SQ0;"}
 READ_WITH_NUMBER = re.compile(r"EX[0-9]{3}0000;|MR[01][0-9]{3};")
+# The keys with their macros, and one macro. ARCI answers only the port that asked.
+READ_MACROS = re.compile(r"MXA;|MXR(?:0[1-9]|[1-4][0-9]|50);")
 UPDATE_SETTING = re.compile(r"AI[0-9];")
 
 
 def is_read(frame):
-    return bool(frame in READ_COMMANDS or READ_WITH_NUMBER.fullmatch(frame))
+    return bool(frame in READ_COMMANDS or READ_WITH_NUMBER.fullmatch(frame) or READ_MACROS.fullmatch(frame))
 
 
 def may_forward(frame, control):
@@ -191,8 +193,11 @@ class Recording:
 
     @staticmethod
     def _key(frame):
-        # Menu number, and for memories the channel with its receive or transmit side
-        return frame[: {"EX": 5, "MR": 6}.get(frame[:2], 2)]
+        # The answer to MXA; has all 12 places. With one place it is the answer to a change
+        if frame.startswith("MXA"):
+            return "MXA" if frame.count(",") in (0, 11) else frame
+        # Number of the menu or the macro, and for memories the channel with its receive or transmit side
+        return frame[: {"EX": 5, "MR": 6, "MX": 5}.get(frame[:2], 2)]
 
 
 class Output:
