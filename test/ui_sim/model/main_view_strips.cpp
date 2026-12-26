@@ -29,6 +29,7 @@ const std::vector<Key> kKeys = {
     {"BAND", "Choose_band", place_of(BottomKey::Band)},
     {"BAND", "Choose_band", kFrequency},
     {"TUNER", "Choose_tuner", place_of(FunctionKey::Tuner), "", true},
+    {"ANTENNA", "Choose_antenna", place_of(BottomKey::Antenna)},
 };
 const Key &key(const char *name) {
     return *std::find_if(kKeys.begin(), kKeys.end(), [name](const Key &k) { return std::strcmp(k.name, name) == 0; });
@@ -52,7 +53,7 @@ Strip strip_now() {
         lv_obj_get_click_area(obj, &area);
         const ui::Rect at = {area.x1 / ui::kScale, area.y1 / ui::kScale, lv_area_get_width(&area) / ui::kScale,
                              lv_area_get_height(&area) / ui::kScale};
-        const bool option = lv_obj_is_clickable(obj) && at.w < 330 && at.x + at.w < ui::kWidth - 100;
+        const bool option = lv_obj_is_clickable(obj) && at.w < 400 && at.x + at.w < ui::kWidth - 100;
         if (option) areas.push_back(at);
         return LV_OBJ_TREE_WALK_NEXT;
     };
@@ -199,6 +200,61 @@ void test_options_of_other_modes() {
     close_any();
     check(sent_by_opening(key("NOTCH")) == "BP;UINF;", "the place of the notch");
     close_any();
+    ssb_again();
+}
+
+// The server tells later which antenna it has chosen
+void test_antennas_of_the_server() {
+    for (int number = 1; number <= 8; number++) {
+        const bool in_use = number == 1, available = number != kNotAvailable[0] && number != kNotAvailable[1];
+        const std::string what = "antenna " + std::to_string(number);
+        s_switch_asked = 0;
+        open(key("ANTENNA"));
+        touch_option(number - 1);
+        check(take_sent().empty(), what + " sends something to the radio");
+        check(s_switch_asked == (in_use || !available ? 0 : number), what + " asks for " + std::to_string(s_switch_asked));
+        check(is_open() == !available, what + (available ? " leaves the strip open" : " closes the strip"));
+        if (!available) check_picture("Choose_antenna", what + " is not available", "NOT AVAILABLE");
+        close_any();
+        run_with_messages(1500);
+        check_picture("SSB_receive", what + " is not shown before the server tells it");
+    }
+    open(key("ANTENNA"));
+    antenna(3);
+    s_switch_asked = 0;
+    touch_option(2);
+    check(s_switch_asked == 0 && !is_open(), "the antenna that the server chose meanwhile is not asked for");
+    ssb_again();
+}
+
+void test_an_antenna_server_that_does_not_answer() {
+    open(key("ANTENNA"));
+    s_switch_connected = false;
+    run_with_messages(1000);
+    check_picture("Choose_antenna_without_an_answer", "the server is gone while the strip is open");
+    s_switch_asked = 0;
+    for (int i = 0; i < 8; i++) touch_option(i);
+    check(s_switch_asked == 0 && is_open() && take_sent().empty(), "a server that is gone is asked for an antenna");
+    s_switch_connected = true;
+    run_with_messages(2000);
+    check_picture("Choose_antenna", "the server is back");
+    close_any();
+    ssb_again();
+}
+
+void test_antennas_of_the_radio() {
+    s_settings.antenna_switch_enabled = false;
+    run_with_messages(500);
+    check_options({{"ANTENNA", 0, "AN099;AN;", true}, {"ANTENNA", 1, "AN199;AN;", true}}, ssb_receive);
+    s_switch_asked = 0;
+    open(key("ANTENNA"));
+    touch_option(1);
+    check(lv_subject_get_int(&radio_antenna_select_subject) == 1 && s_switch_asked == 0, "ANT 2 is shown at once");
+    run_with_messages(500);
+    open(key("ANTENNA"));
+    check_picture("Choose_ANT_1_or_2", "ANT 1 and 2");
+    close_any();
+    s_settings.antenna_switch_enabled = true;
     ssb_again();
 }
 
@@ -459,7 +515,8 @@ void test_touch_is_ignored_after_a_change() {
 
 void test_what_could_not_be_sent() {
     for (const Key &one : kKeys) {
-        if (std::strcmp(one.name, "TUNER") == 0) continue;  // Has its own test
+        if (std::strcmp(one.name, "TUNER") == 0) continue;    // Has its own test
+        if (std::strcmp(one.name, "ANTENNA") == 0) continue;  // Not sent to the radio
         open(one);
         s_can_send = false;
         touch_option(2 % static_cast<int>(strip_now().options.size()));
@@ -478,7 +535,8 @@ void test_one_strip_after_the_other() {
         open(first);
         for (const Key &second : kKeys) {
             const std::string_view name = second.name;
-            if (name == "MODE" || name == "AGC" || (name == "BAND" && &second != &kKeys[7])) continue;  // Options stand there
+            // Options stand there
+            if (name == "MODE" || name == "AGC" || name == "ANTENNA" || (name == "BAND" && &second != &kKeys[7])) continue;
             take_sent();
             touch(second.at);
             check(take_sent().empty(), std::string(second.name) + " answers behind " + first.name);
@@ -615,7 +673,7 @@ void test_60_metres_come_back() {
 // ---- One large meter, no growth and what it costs
 
 void test_with_one_large_meter() {
-    set(radio_meters_at_top_subject, static_cast<int>(ui::MetersAtTop::OneLarge));
+    choose(radio_meters_at_top_subject, ui::MetersAtTop::OneLarge);
     run_with_messages(200);
     for (const Key &one : kKeys) {
         if (std::strcmp(one.name, "FILTER") == 0) {
@@ -627,12 +685,12 @@ void test_with_one_large_meter() {
         }
         if (std::strcmp(one.opens_with, "UIRL;") == 0) console("UIRL005;");
         if (std::strcmp(one.opens_with, "UINL;") == 0) console("UINL004;");
-        check_picture((std::string("Large_") + one.state).c_str(), std::string("one large meter: ") + one.name);
+        check_picture(one.state, std::string("one large meter: ") + one.name);
         touch(kClose);
         run_with_messages(500);
-        check_picture("Large_SSB_receive", std::string("one large meter: ") + one.name + " closed");
+        check_picture("SSB_receive", std::string("one large meter: ") + one.name + " closed");
     }
-    set(radio_meters_at_top_subject, static_cast<int>(ui::MetersAtTop::Three));
+    choose(radio_meters_at_top_subject, ui::MetersAtTop::Three);
     ssb_again();
 }
 
@@ -693,10 +751,14 @@ void test_cost() {
 
 int main() {
     start_receiving();
+    choose(radio_antenna_touch_subject, ui::AntennaTouch::TouchKey);  // All the strips there are
 
     test_each_strip_opens();
     test_every_option_in_ssb();
     test_options_of_other_modes();
+    test_antennas_of_the_server();
+    test_an_antenna_server_that_does_not_answer();
+    test_antennas_of_the_radio();
     test_vfo_b_and_memory();
     test_the_answers_win();
     test_refused_to_open();

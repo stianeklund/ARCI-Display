@@ -14,7 +14,8 @@ target_include_directories(unity PUBLIC ${UNITY_DIR})
 enable_testing()
 
 # The other units that a unit calls
-set(choices_NEEDS band_choice frequency_entry pick touch_policy transverter_offset)
+set(antenna_choice_NEEDS pick touch_policy)
+set(choices_NEEDS antenna_choice band_choice frequency_entry pick touch_policy transverter_offset)
 set(band_choice_NEEDS frequency_entry pick touch_policy transverter_offset)
 set(frequency_entry_NEEDS transverter_offset)
 set(filter_editor_NEEDS filter_commands filter_scale)

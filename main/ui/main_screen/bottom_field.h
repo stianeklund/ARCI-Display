@@ -21,15 +21,15 @@ public:
         bool touch = false;
     };
 
-    // name must stay valid
+    // name must stay valid. The antenna has two columns, and there a long value is cut
     void create_key(lv_obj_t *parent, const char *name, int column, BottomKey key, Callback<BottomKey> on_press);
-    // Two columns, a long value is cut
-    void create_wide(lv_obj_t *parent, const char *name, int column, BottomKey key, Callback<BottomKey> on_press);
+    // Cannot be touched. Two columns too
+    void create_text(lv_obj_t *parent, const char *name, int column);
 
     void show(const char *value, const Look &look);
 
 private:
-    void create_touch(lv_obj_t *parent, BottomKey key, Callback<BottomKey> on_press);
+    void create(lv_obj_t *parent, const char *name, int column, int columns, bool triangle);
     void draw(Painter &painter) const override;
 
     float x_ = 0, width_ = 0;

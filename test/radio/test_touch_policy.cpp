@@ -59,7 +59,6 @@ void test_on_and_off_with_a_question_at_the_end() {
     expect_steps(receiving(), Touch::Attenuator, &RadioValues::attenuator, {"RA01;RA;", "RA00;RA;"});
     expect_steps(receiving(), Touch::Rit, &RadioValues::rit, {"RT1;RT;", "RT0;RT;"});
     expect_steps(receiving(), Touch::Xit, &RadioValues::xit, {"XT1;XT;", "XT0;XT;"});
-    expect_steps(receiving(), Touch::Antenna, &RadioValues::antenna, {"AN199;AN;", "AN099;AN;"});
 }
 
 void test_data_ends_the_processor() {
@@ -121,7 +120,7 @@ void test_a_choice_that_does_not_exist_yet_sends_nothing() { expect_no_commands(
 
 void test_keys_that_open_a_choice() {
     constexpr Touch kOpen[] = {Touch::Tuner, Touch::Notch, Touch::NoiseReduction, Touch::NoiseBlanker, Touch::Mode,
-                               Touch::Band,  Touch::Agc,   Touch::Filter,         Touch::Frequency};
+                               Touch::Band,  Touch::Agc,   Touch::Antenna,        Touch::Filter,       Touch::Frequency};
     for (const Touch key : kOpen) {
         for (int mode = 0; mode <= 9; mode++) expect_no_commands(Kind::Open, receiving(mode), key);
         TouchState state = receiving();
@@ -211,7 +210,6 @@ void test_a_value_that_is_not_known_is_only_asked_for() {
     expect_question(Touch::Split, "FR;FT;");
     expect_question(Touch::Rit, "RT;");
     expect_question(Touch::Xit, "XT;");
-    expect_question(Touch::Antenna, "AN;");
     state.values.data = 0;
     expect_question(Touch::Processor, "PR;");
     state.values.attenuator = 7;

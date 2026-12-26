@@ -8,7 +8,7 @@
 The settings, and the main screen below the frequencies, must be as in reference/, the design. Everything outside the
 words must be equal. A word may differ a little, because the browser places letters on parts of a pixel, but its ink
 must start and end at the same place. Every touch area of the design must exist with the same size, and no others but
-OWN_TOUCH.
+STILL_ANSWERS.
 
 The top panel and the frequencies are no longer drawn as in the design. There the design only decides the texts and the
 touch areas: all of them must be there, and no others. How it looks is in approved/, pictures and touch areas of our
@@ -43,10 +43,8 @@ OWN_LAYOUT_HEIGHT = 368  # Above this the main screen has its own layout
 # Beside one large meter the filter keeps its title and width while a place in it is turned behind a strip
 FILTER_STAYS = {"Large_Choose_AGC_turn_low_cut"}
 FILTER_TEXTS = ["FILTER A", "2.6k"]
-# Until the antenna strip exists a touch on ANT changes ANT 1 and 2. The design only shows the antenna
-OWN_TOUCH = {"800x480": (346.0, 366.0, 166.0, 76.0), "1280x720": (369.3, 366.0, 178.7, 76.0)}
 # AUTO is not available in CW, but a touch on it says why
-STILL_ANSWERS = {("800x480", "Set_notch_in_CW"): (87.0, 371.0, 74.0, 55.0), ("1280x720", "Set_notch_in_CW"): (87.3, 371.3, 74.0, 54.0)}
+STILL_ANSWERS = {("800x480", "Set_notch_in_CW"): [(87.0, 371.0, 74.0, 55.0)], ("1280x720", "Set_notch_in_CW"): [(87.3, 371.3, 74.0, 54.0)]}
 # What FM does not have is dim but says why, as plan.md has it. The design has an AGC in FM, and a NOTCH without touch
 REFUSED_IN_FM = {"FM_receive", "Memory_channel"}
 TYPED_IN = ("NAME", "CAT COMMANDS")     # Touch areas of the fields with a cursor. It stands after a word
@@ -280,7 +278,7 @@ def check(render, size, state, only, out, approving):
         share = (np.abs(theirs - mine).max(axis=2) > 96).sum() / max(1, (ink_a | ink_b).sum())
         if share > SHARE_LIMIT:
             problems.append(f"{where}: {share:.0%} of the ink differs, wrong weight?")
-    own = [OWN_TOUCH[size], STILL_ANSWERS.get((size, state), OWN_TOUCH[size])]
+    own = STILL_ANSWERS.get((size, state), [])
     if not main_screen:
         problems += check_touch(log["hits"], run.stdout, only, own)
     else:

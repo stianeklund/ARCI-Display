@@ -21,7 +21,7 @@ struct Choice {
 std::vector<Choice> choices() {
     return {{"MODE", mode_strip(1, false)},     {"MODE without DATA", mode_strip(2, {})}, {"AGC", agc_strip(0)},
             {"NR", noise_reduction_strip(1)},   {"NB", noise_blanker_strip(1)},           {"BAND", band_strip(5)},
-            {"FREQ", frequency_strip()}};
+            {"ANT 1 and 2", connector_strip(0)}, {"FREQ", frequency_strip()}};
 }
 
 bool exists(const StripOption &option) { return option.label != nullptr; }

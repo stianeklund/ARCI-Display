@@ -8,13 +8,14 @@ constexpr const char *kAgc[] = {"SLOW", "FAST", "OFF"};
 constexpr const char *kNoiseReduction[] = {"OFF", "NR1", "NR2"};
 constexpr const char *kNoiseBlanker[] = {"OFF", "NB1", "NB2", "NB3"};
 constexpr const char *kBands[] = {"160", "80", "60", "40", "30", "20", "17", "15", "12", "10", "6"};
+constexpr const char *kConnectors[] = {"ANT 1", "ANT 2"};
 constexpr const char *kFrequencyKeys[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ".", "DEL", "SET"};
 
-template <size_t Count>
-StripData strip(const char *name, const char *const (&labels)[Count], int chosen) {
-    static_assert(Count <= StripData::kMaxOptions);
+StripData strip(const char *name, std::span<const char *const> labels, int chosen) {
     StripData data = {.name = name};
-    for (size_t i = 0; i < Count; i++) data.options[i] = {.label = labels[i], .chosen = static_cast<int>(i) == chosen};
+    for (size_t i = 0; i < labels.size() && i < data.options.size(); i++) {
+        data.options[i] = {.label = labels[i], .chosen = static_cast<int>(i) == chosen};
+    }
     return data;
 }
 
@@ -29,6 +30,12 @@ StripData mode_strip(int chosen, std::optional<bool> data) {
 StripData agc_strip(int chosen) { return strip("AGC", kAgc, chosen); }
 StripData noise_reduction_strip(int chosen) { return strip("NR", kNoiseReduction, chosen); }
 StripData noise_blanker_strip(int chosen) { return strip("NB", kNoiseBlanker, chosen); }
+
+StripData connector_strip(int chosen) { return strip("ANTENNA", kConnectors, chosen); }
+
+StripData antenna_strip(std::span<const char *const> names, int chosen, bool answers) {
+    return strip(answers ? "ANTENNA" : "NO LINK", names, chosen);
+}
 
 StripData band_strip(int chosen) {
     StripData result = strip("BAND", kBands, chosen);

@@ -165,8 +165,7 @@ void test_transmit() {
     set(radio_proc_subject, 0);
     take_sent();
 
-    for (const BottomKey key : {BottomKey::Data, BottomKey::Mode, BottomKey::Band, BottomKey::Split, BottomKey::Xit,
-                                BottomKey::Antenna}) {
+    for (const BottomKey key : {BottomKey::Data, BottomKey::Mode, BottomKey::Band, BottomKey::Split, BottomKey::Xit}) {
         tap(key);
         check(take_sent().empty(), "on air this key sends nothing");
         check_picture("Refused_on_air", "refused on air", "ON AIR");
@@ -466,10 +465,10 @@ void test_keys_show_at_once() {
     check(take_sent() == "RT1;RT;" && lv_subject_get_int(&radio_rit_status_subject) == 1, "RIT goes on");
     tap(BottomKey::Rit);
     check(take_sent() == "RT0;RT;", "RIT goes off");
+    s_settings.antenna_switch_enabled = false;
     tap(BottomKey::Antenna);
-    check(take_sent() == "AN199;AN;" && lv_subject_get_int(&radio_antenna_select_subject) == 1, "ANT 2 is chosen");
-    tap(BottomKey::Antenna);
-    check(take_sent() == "AN099;AN;" && lv_subject_get_int(&radio_antenna_select_subject) == 0, "ANT 1 is back");
+    check(take_sent().empty(), "an antenna that is only shown sends nothing");
+    s_settings.antenna_switch_enabled = true;
     tap(BottomKey::Data);
     const std::string data = take_sent();
     check(data.starts_with("DA1;DA;PR;") && data.find("SH;") != std::string::npos, "DATA is sent before the questions about its filter");
@@ -634,15 +633,14 @@ void test_radio_off() {
 }
 
 void test_large_meter() {
-    const auto choose = [](ui::MetersAtTop meters) { set(radio_meters_at_top_subject, static_cast<int>(meters)); };
-    choose(ui::MetersAtTop::OneLarge);
-    check_picture("Large_SSB_receive", "one large meter");
+    choose(radio_meters_at_top_subject, ui::MetersAtTop::OneLarge);
+    check_picture("SSB_receive", "one large meter");
     test_equal_data();
     test_large_changes_are_spread(ui::kWide ? 185'000 : 80'000);  // Less than a strip that opens
     test_moving_meters();
     take_sent();
     tap(ui::top_layout::half::kRightX + 40, 50);
-    check_picture("Large_Filter_by_touch", "the filter opens its strip from the other place");
+    check_picture("Filter_by_touch", "the filter opens its strip from the other place");
     run_with_messages(500);
     tap(kClose.x, kClose.y);
     ssb_again();
@@ -652,23 +650,23 @@ void test_large_meter() {
 
     set(radio_af_gain_subject, 114);
     set(radio_af_gain_subject, 115);
-    check_picture("Large_Turn_AF_gain", "a turned value beside the large meter");
+    check_picture("Turn_AF_gain", "a turned value beside the large meter");
     run_with_messages(2200);
     event(Kind::Tx);
     event(Kind::MainMeter, 24);
     event(Kind::Swr, 4);
     event(Kind::Alc, 15);
     run_with_messages(400);
-    check_picture("Large_SSB_transmit", "transmit with the large meter");
-    choose(ui::MetersAtTop::Three);
+    check_picture("SSB_transmit", "transmit with the large meter");
+    choose(radio_meters_at_top_subject, ui::MetersAtTop::Three);
     check_picture("SSB_transmit", "three meters again, on air");
-    choose(ui::MetersAtTop::OneLarge);
+    choose(radio_meters_at_top_subject, ui::MetersAtTop::OneLarge);
     event(Kind::Rx);
     event(Kind::MainMeter, 21);
     ssb_again();
 
     open_tuner();
-    check_picture("Large_Choose_tuner", "the strip with the large meter");
+    check_picture("Choose_tuner", "the strip with the large meter");
     take_sent();
     s_settings_opened = 0;
     tap(ui::top_layout::half::kRightX + 40, 50);
@@ -676,43 +674,43 @@ void test_large_meter() {
     check(take_sent().empty() && s_settings_opened == 0, "the filter and the gear answer behind a strip");
     test_equal_data();
     frequencies(14'195'000, 14'202'300, true);
-    check_picture("Large_Choose_tuner_split_pile_up", "split while the strip is open");
+    check_picture("Choose_tuner_split_pile_up", "split while the strip is open");
     event(Kind::Tx);
     event(Kind::MainMeter, 24);
     event(Kind::Swr, 4);
     event(Kind::Alc, 15);
     run_with_messages(400);
-    check_picture("Large_Choose_tuner_split_transmit", "transmit in split while the strip is open");
+    check_picture("Choose_tuner_split_transmit", "transmit in split while the strip is open");
     frequencies(14'195'000, 14'200'000);
     take_sent();
     tap(kOptions[kTune].x, 425);
     check(take_sent().find("AC") == std::string::npos, "TUNE is sent on air");
-    check_picture("Large_Choose_tuner_refused_on_air", "TUNE on air with the large meter", "ON AIR");
+    check_picture("Choose_tuner_refused_on_air", "TUNE on air with the large meter", "ON AIR");
     event(Kind::Rx);
     event(Kind::MainMeter, 21);
     run_with_messages(2500);
     set(radio_af_gain_subject, 114);
     set(radio_af_gain_subject, 115);
-    check_picture("Large_Choose_tuner_turn_AF_gain", "a turned value while the strip is open");
+    check_picture("Choose_tuner_turn_AF_gain", "a turned value while the strip is open");
     run_with_messages(2200);
-    choose(ui::MetersAtTop::Three);
+    choose(radio_meters_at_top_subject, ui::MetersAtTop::Three);
     check_picture("Choose_tuner", "three meters while the strip is open");
-    choose(ui::MetersAtTop::OneLarge);
+    choose(radio_meters_at_top_subject, ui::MetersAtTop::OneLarge);
     tap(kClose.x, kClose.y);
-    check_picture("Large_SSB_receive", "CLOSE with the large meter");
-    choose(ui::MetersAtTop::OneLarge);
+    check_picture("SSB_receive", "CLOSE with the large meter");
+    choose(radio_meters_at_top_subject, ui::MetersAtTop::OneLarge);
     event(Kind::Rx);
     event(Kind::MainMeter, 21);
     ssb_again();
-    check_picture("Large_SSB_receive", "receive with the large meter");
+    check_picture("SSB_receive", "receive with the large meter");
     s_power = CatPowerReport::Off;
     run_with_messages(2200);
-    check_picture("Large_Radio_off", "the radio is off with the large meter");
+    check_picture("Radio_off", "the radio is off with the large meter");
     s_power = CatPowerReport::On;
     event(Kind::MainMeter, 21);
     run_with_messages(1200);
     event(Kind::MainMeter, 21);
-    choose(ui::MetersAtTop::Three);
+    choose(radio_meters_at_top_subject, ui::MetersAtTop::Three);
     ssb_again();
     check_picture("SSB_receive", "three meters again");
 }

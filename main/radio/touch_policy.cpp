@@ -18,7 +18,6 @@ constexpr const char *kAttenuator[] = {"RA00;", "RA01;"};
 constexpr const char *kData[] = {"DA0;", "DA1;"};
 constexpr const char *kRit[] = {"RT0;", "RT1;"};
 constexpr const char *kXit[] = {"XT0;", "XT1;"};
-constexpr const char *kAntenna[] = {"AN099;", "AN199;"};  // 9: leave the receive antenna and the drive output
 
 constexpr int kReceivePath = 1, kTransmitPath = 2;  // Bits of RadioValues::tuner
 
@@ -139,7 +138,6 @@ TouchResult touch(Touch touch, const TouchState &state) {
         case Touch::Split: return touch_split(state);
         case Touch::Rit: return step(values, &RadioValues::rit, kRit, "RT;");
         case Touch::Xit: return step(values, &RadioValues::xit, kXit, "XT;");
-        case Touch::Antenna: return step(values, &RadioValues::antenna, kAntenna, "AN;");
         case Touch::Tuner:
         case Touch::Notch:
         case Touch::NoiseReduction:
@@ -147,6 +145,7 @@ TouchResult touch(Touch touch, const TouchState &state) {
         case Touch::Mode:
         case Touch::Band:
         case Touch::Agc:
+        case Touch::Antenna:
         case Touch::Filter:
         case Touch::Frequency: return {.kind = Kind::Open, .values = values};
         case Touch::TunerOut: return set_tuner(values, false, "AC000;AC;");

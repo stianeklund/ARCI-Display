@@ -138,13 +138,10 @@ const State *find_state(const char *name) {
 }  // namespace
 
 ui::TopPanelData top_panel_state(const char *name) {
-    const bool large = with_large_meter(name);
-    name = without_large_meter(name);
     const State *state = find_state(name);
     if (state == nullptr) state = kStates;
     const bool known = std::strcmp(name, "Nothing_known") != 0;
     return {.radio = state->radio,
-            .meters_at_top = large ? ui::MetersAtTop::OneLarge : ui::MetersAtTop::Three,
             .processor = state->processor,
             .meters = state->meters,
             .clock = "11:26:34",

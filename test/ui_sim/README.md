@@ -26,6 +26,9 @@ There are two sets of pictures, because the top panel and the place of the frequ
   Every pixel must be the same; `<build>/pictures/<state>_<size>_approved.png` shows a difference. After a change that is
   wanted, look at the new pictures, then save them with `--approve`.
 
+The choices of the user stand before the name of a state: `Large_` one large meter, `Antenna_key_` the antenna as a touch
+key. `Large_Antenna_key_SSB_receive` has both.
+
 | Path | Content |
 |---|---|
 | `states/` | The values of each named state. `main_screen.cpp` shows them on the real `ui::MainScreen` |

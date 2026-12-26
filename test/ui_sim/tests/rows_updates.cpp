@@ -212,6 +212,13 @@ void check_updates(Rows &rows) {
         step(rows, "Antenna", data, {field_column(4, 2)});
     }
     data = start;
+    data.bottom.antenna_touch = ui::AntennaTouch::TouchKey;
+    const Rect antenna = {column_x(4), kBottomTouchY, 2 * kColumnPitch, kKeyNamesY - kBottomTouchY};
+    step(rows, "The antenna becomes a touch key", data, {antenna});
+    data.bottom.antenna = "\u00C5s\u00E5ne \u00D8vre \u00E6\u00F8\u00E5 WWWWWWWWWW";
+    step(rows, "Another antenna on the touch key", data, {field_column(4, 2)});
+    data = start;
+    step(rows, "The antenna is only shown again", data, {antenna});
     data.names.names[2] = "CQ CONTEST WWWWW";
     step(rows, "Long name of F3", data, {field_column(4, 2), name_cell(2)});
     data.names.names[0] = "";
@@ -306,8 +313,14 @@ void check_touch(Rows &rows) {
     data.radio(RadioState::Off);
     expect("Radio off", data, [](const Touch &) { return false; });
 
+    data = receiving();
+    rows.show(data);
+    const Touch antenna = {"ANTENNA", column_x(5), 404};
+    check(tap(antenna).empty(), "ANT", "answers although it is only shown");
+    data.bottom.antenna_touch = ui::AntennaTouch::TouchKey;
+    rows.show(data);
+    check(tap(antenna) == "field 7;", "ANTENNA", "does not answer");
     rows.show(receiving());
-    check(tap({"ANT", column_x(5), 404}) == "field 7;", "ANT", "does not answer");
     check(tap({"F1", 80, 465}).empty(), "F1", "answers");
 }
 

@@ -1,4 +1,4 @@
-// What the strips offer and what each option sends: MODE, AGC, NR, NB, BAND, FILTER and NOTCH.
+// What the strips offer and what each option sends: MODE, AGC, NR, NB, BAND, FILTER, NOTCH and ANTENNA.
 //   Mode            LSB USB CW CW-R FSK FSK-R AM FM, extra: DATA
 //   Agc             SLOW FAST OFF
 //   NoiseReduction  OFF NR1 NR2
@@ -6,6 +6,7 @@
 //   Notch           OFF AUTO MAN WIDE
 //   Filter          A B
 //   Band            as kBands, extra: TYPE
+//   Antenna         1 to 8 of the antenna server, or ANT 1 and ANT 2 without it
 #pragma once
 
 #include <cstdint>

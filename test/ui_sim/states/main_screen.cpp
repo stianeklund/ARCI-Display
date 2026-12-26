@@ -28,6 +28,10 @@ constexpr const char *kStates[] = {
     "Large_Choose_tuner", "Large_Choose_tuner_while_tuning", "Large_Choose_tuner_refused_when_locked",
     "Large_Choose_tuner_refused_on_air", "Large_Choose_tuner_turn_AF_gain", "Large_Choose_tuner_split_pile_up",
     "Large_Choose_tuner_split_transmit", "Large_Choose_AGC_turn_low_cut", "Large_Choose_AGC_on_transmit_turn_low_cut",
+
+    "Antenna_key_SSB_receive", "Antenna_key_SSB_transmit", "Antenna_key_CW_with_RIT", "Antenna_key_Largest_offsets",
+    "Antenna_key_Link_lost", "Antenna_key_Choose_antenna",
+    "Antenna_key_Choose_antenna_without_an_answer", "Antenna_key_Choose_ANT_1_or_2", "Large_Antenna_key_Choose_antenna",
 };
 
 constexpr const char *kMessages[][2] = {
@@ -41,24 +45,71 @@ constexpr const char *kMessages[][2] = {
     {"Choose_tuner_refused_on_air", "ON AIR"},
 };
 
-constexpr char kLarge[] = "Large_";
+struct ChoiceName {
+    const char *before;  // The name of the state
+    void (*choose)(MainScreenChoices &);
+};
+constexpr ChoiceName kChoices[] = {
+    {"Large_", [](MainScreenChoices &c) { c.meters_at_top = ui::MetersAtTop::OneLarge; }},
+    {"Antenna_key_", [](MainScreenChoices &c) { c.antenna_touch = ui::AntennaTouch::TouchKey; }},
+};
+
+const char *read_choices(const char *state, MainScreenChoices &choices) {
+    for (const ChoiceName &one : kChoices) {
+        const size_t length = std::strlen(one.before);
+        if (std::strncmp(state, one.before, length) != 0) continue;
+        one.choose(choices);
+        state += length;
+    }
+    return state;
+}
 
 }  // namespace
 
-bool with_large_meter(const char *state) { return std::strncmp(state, kLarge, sizeof kLarge - 1) == 0; }
-const char *without_large_meter(const char *state) { return with_large_meter(state) ? state + sizeof kLarge - 1 : state; }
+MainScreenChoices choices_of(const char *state) {
+    MainScreenChoices choices;
+    read_choices(state, choices);
+    return choices;
+}
+
+const char *without_choices(const char *state) {
+    MainScreenChoices choices;
+    return read_choices(state, choices);
+}
 
 const std::span<const char *const> kMainScreenStates = kStates;
 
+MainScreenState main_screen_state(const char *state) {
+    const MainScreenChoices choices = choices_of(state);
+    state = without_choices(state);
+    MainScreenState result = {.top = top_panel_state(state),
+                              .field = field_state(state),
+                              .functions = function_row_state(state),
+                              .bottom = bottom_row_state(state),
+                              .key_names = key_names_state(state),
+                              .strip = strip_state(state),
+                              .large_filter = large_filter_state(state)};
+    result.top.meters_at_top = choices.meters_at_top;
+    result.bottom.antenna_touch = choices.antenna_touch;
+    if (choices.antenna_touch == ui::AntennaTouch::TouchKey && std::strcmp(result.bottom.antenna, "2") == 0) {
+        result.bottom.antenna = "ANT 2";
+    }
+    return result;
+}
+
+void show_main_screen(ui::MainScreen &screen, const MainScreenState &state) {
+    screen.show_top(state.top);
+    screen.show_field(state.field);
+    screen.show_functions(state.functions);
+    screen.show_bottom(state.bottom);
+    screen.show_key_names(state.key_names);
+    screen.show_strip(state.strip);
+    screen.show_large_filter(state.large_filter);
+}
+
 void show_main_screen(ui::MainScreen &screen, const char *state) {
-    screen.show_top(top_panel_state(state));
-    state = without_large_meter(state);
-    screen.show_field(field_state(state));
-    screen.show_functions(function_row_state(state));
-    screen.show_bottom(bottom_row_state(state));
-    screen.show_key_names(key_names_state(state));
-    screen.show_strip(strip_state(state));
-    screen.show_large_filter(large_filter_state(state));
+    show_main_screen(screen, main_screen_state(state));
+    state = without_choices(state);
     const char *text = "";
     for (const auto &message : kMessages) {
         if (std::strcmp(message[0], state) == 0) text = message[1];

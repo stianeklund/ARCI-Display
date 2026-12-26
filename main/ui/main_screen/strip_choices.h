@@ -2,6 +2,7 @@
 #pragma once
 
 #include <optional>
+#include <span>
 
 #include "main_screen/strip.h"
 
@@ -14,6 +15,9 @@ StripData agc_strip(int chosen);              // SLOW FAST OFF
 StripData noise_reduction_strip(int chosen);  // OFF NR1 NR2
 StripData noise_blanker_strip(int chosen);    // OFF NB1 NB2 NB3
 StripData band_strip(int chosen);             // 160 80 60 40 30 20 17 15 12 10 6. TYPE is StripData::kExtra
+
+StripData connector_strip(int chosen);        // ANT 1 ANT 2
+StripData antenna_strip(std::span<const char *const> names, int chosen, bool answers);  // Those of the antenna server
 
 // The keys to type a frequency. What is typed stands in FieldData::typed
 StripData frequency_strip();

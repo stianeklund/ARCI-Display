@@ -14,7 +14,8 @@ void BottomRow::create(lv_obj_t *screen, Callback<BottomKey> on_press) {
     data_.create_key(obj(), "DATA", 1, BottomKey::Data, on_press);
     band_.create_key(obj(), "BAND", 2, BottomKey::Band, on_press);
     agc_.create_key(obj(), "AGC", 3, BottomKey::Agc, on_press);
-    antenna_.create_wide(obj(), "ANT", 4, BottomKey::Antenna, on_press);
+    antenna_.create_text(obj(), "ANT", 4);
+    antenna_key_.create_key(obj(), "ANTENNA", 4, BottomKey::Antenna, on_press);
     split_.create_key(obj(), "SPLIT", 6, BottomKey::Split, on_press);
     rit_.create_key(obj(), "RIT", 7, BottomKey::Rit, on_press);
     xit_.create_key(obj(), "XIT", 8, BottomKey::Xit, on_press);
@@ -23,9 +24,10 @@ void BottomRow::create(lv_obj_t *screen, Callback<BottomKey> on_press) {
 void BottomRow::show(const BottomRowValues &values) {
     const bool off = values.radio == RadioState::Off, link = values.radio != RadioState::NoLink;
     const bool transmit = values.radio == RadioState::Transmit;
-    for (BottomField *field : {&mode_, &data_, &band_, &agc_, &antenna_, &split_, &rit_, &xit_}) {
-        lv_obj_set_hidden(field->obj(), off);
-    }
+    const bool antenna_key = values.antenna_touch == AntennaTouch::TouchKey;
+    for (BottomField *field : {&mode_, &data_, &band_, &agc_, &split_, &rit_, &xit_}) lv_obj_set_hidden(field->obj(), off);
+    lv_obj_set_hidden(antenna_.obj(), off || antenna_key);
+    lv_obj_set_hidden(antenna_key_.obj(), off || !antenna_key);
     if (off) return;
     if (link != link_) redraw();  // Every field changes: one area instead of eight
     link_ = link;
@@ -38,6 +40,8 @@ void BottomRow::show(const BottomRowValues &values) {
                                .touch = link};
     mode_.show(values.mode, opens);
     band_.show(values.band, opens);
+    antenna_key_.show(values.antenna, opens);
+    antenna_.show(values.antenna, {.name_color = link ? color::kIdle : color::kOff, .value_color = value_color});
     opens.triangle = link;
     if (transmit) opens.value_color = color::kIdle;
     if (!values.agc_available) {
@@ -45,10 +49,6 @@ void BottomRow::show(const BottomRowValues &values) {
         opens.triangle = false;
     }
     agc_.show(values.agc, opens);
-
-    // Looks as if it only shows, as in the design. Until the antenna strip exists a touch changes ANT 1 and 2
-    antenna_.show(values.antenna,
-                  {.name_color = link ? color::kIdle : color::kOff, .value_color = value_color, .touch = link});
 
     const auto show_lamp = [&](BottomField &field, std::optional<bool> on, const char *on_text, bool available = true) {
         const bool lit = on.value_or(false) && link;
