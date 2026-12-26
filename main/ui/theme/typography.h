@@ -8,9 +8,10 @@
 
 namespace ui {
 
-enum class TextSize : uint8_t { k16 = 16, k18 = 18, k20 = 20, k22 = 22, k24 = 24, k26 = 26, k28 = 28, k40 = 40 };
+enum class TextSize : uint8_t { k16 = 16, k18 = 18, k20 = 20, k22 = 22, k24 = 24, k26 = 26, k28 = 28, k32 = 32, k40 = 40 };
 // Medium exists only in 16 and 18, for notes in the settings, and in 40 with the characters of the clock.
-// Wide has broader letters, in 16 to 28, for the words on keys and lamps and for their values. 26 exists only in it
+// Wide has broader letters, in 16 to 32, for the words on keys and lamps and for their values. 26 and 32 exist only in it.
+// 32 is a little narrower than the others, for the large keys of a strip
 enum class Weight : uint8_t { Bold, Medium, Wide };
 enum class DigitFont : uint8_t { Main, Second };
 

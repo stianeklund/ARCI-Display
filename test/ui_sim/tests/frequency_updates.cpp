@@ -12,7 +12,7 @@ using ui::RadioState;
 // The most one digit may cost: its cell and the overshoot below the line
 constexpr uint64_t cell_pixels(ui::DigitFont font) {
     const float em = ui::digit_em(font) * ui::kScale;
-    return static_cast<uint64_t>((em * 0.5f + 1) * (ui::digit_height(font) * ui::kScale + 4));
+    return static_cast<uint64_t>((em * ui::kDigitEm + 1) * (ui::digit_height(font) * ui::kScale + 4));
 }
 constexpr uint64_t kMainCell = cell_pixels(ui::DigitFont::Main);
 constexpr uint64_t kSecondCell = cell_pixels(ui::DigitFont::Second);

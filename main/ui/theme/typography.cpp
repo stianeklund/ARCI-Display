@@ -41,6 +41,7 @@ const lv_font_t *wide_font(TextSize size) {
         case TextSize::k22: return &UI_FONT_WIDE_22;
         case TextSize::k24: return &UI_FONT_WIDE_24;
         case TextSize::k26: return &UI_FONT_WIDE_26;
+        case TextSize::k32: return &UI_FONT_KEYS_32;
         case TextSize::k28:
         case TextSize::k40: break;
     }
@@ -62,7 +63,8 @@ const lv_font_t *font(TextSize size, Weight weight) {
         case TextSize::k22: return &UI_FONT_BOLD_22;
         case TextSize::k24: return &UI_FONT_BOLD_24;
         case TextSize::k26:
-        case TextSize::k28: return &UI_FONT_BOLD_28;
+        case TextSize::k28:
+        case TextSize::k32: return &UI_FONT_BOLD_28;
         case TextSize::k40: return &UI_FONT_BOLD_40;
     }
     return &UI_FONT_BOLD_16;

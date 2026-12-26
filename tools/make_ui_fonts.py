@@ -6,9 +6,9 @@
 Needs Node.js: the converter lv_font_conv is fetched with npx. A firmware build does not need this script,
 because the generated files are in the project.
 
-The fonts are Vernier 2.000 (assets/fonts/ORIGIN.md): Vernier Wide for the words on keys and lamps, Vernier Text for the
-places with less room, and Vernier for the frequency, the clock and as the lighter weight of the notes. The symbols are
-in all of them.
+The fonts are Vernier 2.100 (assets/fonts/ORIGIN.md): Vernier Wide for the words on keys and lamps, Vernier Keys for the
+large keys of a strip, Vernier Text for the places with less room, and Vernier for the frequency, the clock and as the
+lighter weight of the notes. The symbols are in all of them.
 """
 
 import re
@@ -27,6 +27,7 @@ PARALLEL_JOBS = 8
 BOLD = "VernierText-Bold.otf"
 MEDIUM = "Vernier-Bold.otf"
 WIDE = "VernierWide-Bold.otf"
+KEYS = "VernierKeys-Bold.otf"
 DIGITS = "Vernier-Bold.otf"
 
 # The minus sign, dashes, ellipsis, degree and infinity are used by the design
@@ -41,11 +42,13 @@ MENU_AND_LOCK = "0xE000,0xE011-0xE018"
 # Each symbol size takes the font whose lines fall best on whole pixels.
 BOARDS = {
     "800x480": {"names": (16, 18, 20, 22, 24, 28), "bold": (40,), "medium": (16, 18),
-                "wide": (16, 18, 20, 22, 24, 26, 28), "digits": (62, 114),
-                "clock": 40, "symbols": ((24, BOLD, MENU_AND_LOCK), (28, DIGITS, GEAR), (32, BOLD, GEAR))},
+                "wide": (16, 18, 20, 22, 24, 26, 28), "keys": 32,
+                "digits": (62, 114), "clock": 40,
+                "symbols": ((24, BOLD, MENU_AND_LOCK), (28, DIGITS, GEAR), (32, BOLD, GEAR))},
     "1280x720": {"names": (24, 27, 30, 33, 36, 42), "bold": (60,), "medium": (24, 27),
-                 "wide": (24, 27, 30, 33, 36, 39, 42), "digits": (101, 187),
-                 "clock": 60, "symbols": ((36, DIGITS, MENU_AND_LOCK), (42, DIGITS, GEAR), (48, BOLD, GEAR))},
+                 "wide": (24, 27, 30, 33, 36, 39, 42), "keys": 48,
+                 "digits": (101, 187), "clock": 60,
+                 "symbols": ((36, DIGITS, MENU_AND_LOCK), (42, DIGITS, GEAR), (48, BOLD, GEAR))},
 }
 
 
@@ -57,9 +60,13 @@ def run_converter(*arguments: str) -> None:
 
 
 def convert(font: str, size: int, characters: str, options: list, target: str) -> str:
-    """Run lv_font_conv and return the text of the file it made."""
-    run_converter("--size", str(size), "--bpp", "4", "--font", f"{SOURCES}/{font}", *options, "-r", characters,
-                  "--format", "lvgl", "--no-compress", "--lv-include", "lvgl.h", "-o", target)
+    """Run lv_font_conv and return the text of the file it made.
+
+    Without automatic hinting. It moves the lines of the letters to whole pixels, which made words up to 8 % too wide
+    and digits up to 7 % too low, by another amount in each size. tools/test_ui_fonts.py checks the proportions.
+    """
+    run_converter("--size", str(size), "--bpp", "4", "--font", f"{SOURCES}/{font}", "--autohint-off", *options,
+                  "-r", characters, "--format", "lvgl", "--no-compress", "--lv-include", "lvgl.h", "-o", target)
     return (ROOT / target).read_text(encoding="utf-8")
 
 
@@ -91,15 +98,15 @@ def add_board(pool: ThreadPoolExecutor, board: str, sizes: dict) -> list:
         jobs.append(pool.submit(make_text_font, MEDIUM, size, f"{folder}/ui_font_medium_{size}.c"))
     for size in sizes["wide"]:
         jobs.append(pool.submit(make_text_font, WIDE, size, f"{folder}/ui_font_wide_{size}.c", LATIN_1))
+    # The names of antennas are on these keys too
+    jobs.append(pool.submit(make_text_font, KEYS, sizes["keys"], f"{folder}/ui_font_keys_{sizes['keys']}.c", LATIN_1))
     for size in sizes["digits"]:
-        # Automatic hinting would make the digits up to 2 pixels shorter
-        jobs.append(pool.submit(convert, DIGITS, size, "0x2E,0x30-0x39", ["--autohint-off", "--no-kerning"],
+        jobs.append(pool.submit(convert, DIGITS, size, "0x2E,0x30-0x39", ["--no-kerning"],
                                 f"{folder}/ui_font_freq_{size}.c"))
     jobs.append(pool.submit(convert, DIGITS, sizes["clock"], CLOCK, ["--no-kerning"],
                             f"{folder}/ui_font_clock_{sizes['clock']}.c"))
     for size, font, characters in sizes["symbols"]:
-        jobs.append(pool.submit(convert, font, size, characters, ["--autohint-off", "--no-kerning"],
-                                f"{folder}/ui_font_symbols_{size}.c"))
+        jobs.append(pool.submit(convert, font, size, characters, ["--no-kerning"], f"{folder}/ui_font_symbols_{size}.c"))
     return jobs
 
 

@@ -19,7 +19,8 @@ constexpr TextSize kOnlySize = TextSize::k18, kHeldSize = TextSize::k16;
 constexpr TextSize kPressedSizes[] = {TextSize::k22, TextSize::k20, TextSize::k18};
 
 constexpr float centre_x(int key) { return kWidth * (88 + 148 * key) / 905; }
-constexpr Rect area_of(int key, float y) { return {centre_x(key) - kNameWidth / 2 - 2, y - 16, kNameWidth + 4, 29}; }
+// Room for the ring on Å and for what hangs below Ç
+constexpr Rect area_of(int key, float y) { return {centre_x(key) - kNameWidth / 2 - 2, y - 16, kNameWidth + 4, 30}; }
 
 }  // namespace
 

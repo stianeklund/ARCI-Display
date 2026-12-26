@@ -14,7 +14,8 @@ inline constexpr float kRuleY = main_layout::kTopPanelHeight - 42;  // The line 
 inline constexpr TextSize kNameSize = TextSize::k22;  // Of the meters and the gains
 inline constexpr TextSize kClockSize = TextSize::k40;
 inline constexpr Weight kClockWeight = Weight::Medium;  // The digits of the frequency
-inline constexpr float kClockWidth = 145;
+inline constexpr float kClockWidth = 152;
+inline constexpr float kClockStart = 52;  // From the left side of the receive mark, which is 44 wide
 inline constexpr float kFilterWidth = kWide ? 200 : 160;
 inline constexpr float kFilterHeight = kWide ? 38 : 34;  // In proportion to its width, as in the mockup
 
@@ -37,7 +38,7 @@ inline constexpr float kLowerFiguresY = kWide ? 114 : 113;  // Of SWR
 inline constexpr float kFilterX = kMargin + kMetersWidth + kGap;
 inline constexpr float kRightX = kFilterX + kFilterWidth + kGap;
 inline constexpr float kRightWidth = kRightEdge - kRightX;
-inline constexpr float kClockX = kRightX + 55;
+inline constexpr float kClockX = kRightX + kClockStart;
 inline constexpr SymbolSize kGearSize = SymbolSize::k28;
 inline constexpr float kGearX = kRightEdge - static_cast<float>(kGearSize);
 inline constexpr float kLevelsY = main_layout::kFirstLineY + 19;  // AF and RF gain, or the turned value
@@ -55,7 +56,7 @@ inline constexpr float kTopY = 6, kFootY = 114;  // Of all that is in the panel
 inline constexpr float kMeterY = kFootY - kMeterBarHeight;
 inline constexpr float kUpperMeterY = main_layout::kFirstLineY - kMeterBarHeight / 2;  // ALC, on the line of the clock
 inline constexpr float kScaleY = kMeterY - 13;  // Centre of the figures above the meters
-inline constexpr float kClockX = kMargin + 55;
+inline constexpr float kClockX = kMargin + kClockStart;
 inline constexpr SymbolSize kGearSize = SymbolSize::k32;
 inline constexpr float kGearX = kMargin + kLeftWidth - static_cast<float>(kGearSize);
 inline constexpr float kMacrosRight = kGearX - 26;  // The end of F-KEYS
