@@ -26,7 +26,8 @@ struct MacrosActions {
     Callback<const MacroTexts &> save;
     Callback<uint8_t, int> move;  // This macro to one place, away from all others. Place 0: on no F-key
     Callback<uint8_t> erase;
-    Action refused;               // A change without the link to ARCI
+    Action refresh;               // Ask ARCI for all again
+    Action refused;               // A change or REFRESH without the link to ARCI
 };
 
 class MacrosPage {

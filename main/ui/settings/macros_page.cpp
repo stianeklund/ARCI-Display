@@ -138,6 +138,7 @@ void MacrosPage::on_bar(void *context, MacrosBar::Press press) {
             page.edit(draft);
             break;
         }
+        case MacrosBar::Press::Refresh: page.actions_.refresh(); break;
         case MacrosBar::Press::Keys:
         case MacrosBar::Press::Cancel: page.change_view(MacrosView::Keys); break;
         case MacrosBar::Press::All: page.change_view(MacrosView::All); break;

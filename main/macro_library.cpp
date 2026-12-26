@@ -14,7 +14,8 @@ static const char *TAG = "MACRO_LIBRARY";
 
 static constexpr uint32_t FIRST_ASK_MS = 1000;      // Leaves the line to the questions about the radio
 static constexpr uint32_t MESSAGE_PERIOD_MS = 300;  // Ten long answers take 180 ms at 57600 baud
-static constexpr uint32_t NO_ANSWER_MS = 10000;
+static constexpr uint32_t NO_ANSWER_MS = 2000;
+static constexpr uint32_t ASK_AGAIN_MS = 10000;
 static constexpr uint32_t CHECK_PERIOD_MS = 50;
 
 enum class Asking : uint8_t {
@@ -30,15 +31,19 @@ static lv_subject_t s_reply_subject;
 static lv_subject_t s_changed_subject;
 static lv_timer_t *s_ask_timer = nullptr;
 static Asking s_asking = Asking::Nothing;
+static bool s_keys_asked = false;
+static MacroAnswers s_answers = MacroAnswers::Waiting;
 static radio::FKeyCheck s_f_key_check;
 static lv_timer_t *s_check_timer = nullptr;  // Runs during the check
-static radio::FKeyCheck::Answers s_answers_told = radio::FKeyCheck::Answers::Waiting;
+static radio::FKeyCheck::Answers s_f_key_answers_told = radio::FKeyCheck::Answers::Waiting;
 
 static_assert(std::is_trivially_copyable_v<radio::MacroReply>, "It goes through the queue as bytes");
 
 static void start_asking(Asking what, uint32_t first_ms)
 {
     s_asking = what;
+    s_keys_asked = false;
+    s_answers = MacroAnswers::Waiting;
     lv_timer_set_period(s_ask_timer, first_ms);
     lv_timer_reset(s_ask_timer);
     lv_timer_resume(s_ask_timer);
@@ -47,14 +52,19 @@ static void start_asking(Asking what, uint32_t first_ms)
 static void ask_timer_cb(lv_timer_t *timer)
 {
     if (s_asking == Asking::Keys) {
+        if (s_keys_asked) {
+            s_answers = MacroAnswers::Missing;
+        }
         uart_write_message("MXA;");
-        lv_timer_set_period(timer, NO_ANSWER_MS);
+        lv_timer_set_period(timer, s_keys_asked ? ASK_AGAIN_MS : NO_ANSWER_MS);
+        s_keys_asked = true;
         return;
     }
 
     const radio::MacroFrame message = s_questions.next();
     if (message.text[0] == '\0') {
         s_asking = Asking::Nothing;
+        s_answers = s_questions.complete() ? MacroAnswers::All : MacroAnswers::Missing;
         lv_timer_pause(timer);
         return;
     }
@@ -74,10 +84,25 @@ static void check_timer_cb(lv_timer_t *timer)
     LV_UNUSED(timer);
     ask_about_f_keys();
     const radio::FKeyCheck::Answers answers = macro_library_f_key_answers();
-    if (answers != s_answers_told) {
-        s_answers_told = answers;
+    if (answers != s_f_key_answers_told) {
+        s_f_key_answers_told = answers;
         lv_subject_notify(&s_changed_subject);
     }
+}
+
+static void send(const char *frame)
+{
+    if (uart_write_message(frame) != ESP_OK) {
+        ESP_LOGW(TAG, "Not sent, asking ARCI for its macros: %s", frame);
+        macro_library_ask();
+    }
+}
+
+static void ask_about_macro(uint8_t id)
+{
+    char question[sizeof("MXR01;")];
+    snprintf(question, sizeof(question), "MXR%02u;", id % 100u);
+    send(question);
 }
 
 static void reply_observer_cb(lv_observer_t *observer, lv_subject_t *subject)
@@ -97,7 +122,8 @@ static void reply_observer_cb(lv_observer_t *observer, lv_subject_t *subject)
             // For an own delete there is nothing left to do. Otherwise it was the PC, or a new macro has
             // this number by now: only ARCI knows
             if (s_store->find(reply.macro.id) != nullptr) {
-                macro_library_ask();
+                ask_about_macro(reply.macro.id);
+                send("MXA;");  // It took the macro off its keys too
             }
             return;
         case radio::MacroReplyKind::AllPlaces:
@@ -114,14 +140,6 @@ static void reply_observer_cb(lv_observer_t *observer, lv_subject_t *subject)
             break;
     }
     lv_subject_notify(&s_changed_subject);
-}
-
-static void send(const char *frame)
-{
-    if (uart_write_message(frame) != ESP_OK) {
-        ESP_LOGW(TAG, "Not sent, asking ARCI for its macros: %s", frame);
-        macro_library_ask();
-    }
 }
 
 esp_err_t macro_library_init(void)
@@ -165,10 +183,15 @@ void macro_library_ask_later(void)
     start_asking(Asking::Keys, FIRST_ASK_MS);
 }
 
+MacroAnswers macro_library_answers(void)
+{
+    return s_answers;
+}
+
 void macro_library_check_f_keys(void)
 {
     s_f_key_check.start(lv_tick_get());
-    s_answers_told = radio::FKeyCheck::Answers::Waiting;
+    s_f_key_answers_told = radio::FKeyCheck::Answers::Waiting;
     lv_timer_resume(s_check_timer);
     ask_about_f_keys();
 }
@@ -190,10 +213,7 @@ radio::MacroError macro_library_save(uint8_t id, std::string_view name, std::str
     const radio::MacroError error = s_store->save(id, name, typed_command, frame);
     if (error == radio::MacroError::None) {
         send(frame.text);
-        // An older answer can still be on its way and put the old texts back. The answer to this one comes last
-        char question[sizeof("MXR01;")];
-        snprintf(question, sizeof(question), "MXR%02u;", id % 100u);
-        send(question);
+        ask_about_macro(id);  // An older answer can still be on its way and put the old texts back. This one comes last
         lv_subject_notify(&s_changed_subject);
     }
     return error;

@@ -366,7 +366,9 @@ Meter segments mean "this is a reading" and are never a control.
 
 - The console keeps and runs the macros. The display shows, edits and starts them.
 - 50 macros and 12 places: F1 to F6 pressed, and F1 to F6 held.
-- The page has two views: by key, and all macros.
+- The page has two views: by key, and all macros. Beside them stands how many are on no key ("3 more"), or how many there are.
+- `REFRESH` asks the console for all keys and macros again, as opening the page does without a word. The known ones stay until the answers come, and the key is dim meanwhile. Then the message is `UPDATED`, or `NO ANSWER` when some or all answers are missing.
+- What the console announces by itself counts at once, on the page, in the names above the keys and in the strip.
 - A name has at most 31 characters, and the name and commands together at most 53, because of the length of a message.
 - A new macro is only put in a place that the console has said is empty.
 - The editor uses the whole screen, with its own keyboard and a picture of the F-keys to choose a place. A macro that would lose its key is named before that happens.

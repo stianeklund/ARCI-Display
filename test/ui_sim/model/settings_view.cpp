@@ -580,6 +580,180 @@ void test_macros() {
     close_settings();
 }
 
+// ---- REFRESH on the macros page
+
+constexpr Point kRefresh = {kRight - 144, 78};
+
+// How wide the short message at the right of the header is, to tell one from another
+int message_width() {
+    const auto all = picture();
+    const int right = static_cast<int>(kRight * ui::kScale);
+    for (int x = ui::kScreenWidthPx / 2; x < right; x++) {
+        for (int y = 0; y < static_cast<int>(48 * ui::kScale); y++) {
+            if (all[static_cast<size_t>(y) * ui::kScreenWidthPx + x] != 0) return right - x;
+        }
+    }
+    return 0;
+}
+bool message_is(const char *text) {
+    const float width = ui::text_width(text, ui::TextSize::k20) * ui::kScale;
+    return std::fabs(static_cast<float>(message_width()) - width) <= 3 * ui::kScale;
+}
+
+int count_of(const std::string &all, const std::string &what) {
+    int count = 0;
+    for (size_t at = all.find(what); at != std::string::npos; at = all.find(what, at + 1)) count++;
+    return count;
+}
+
+// Until a message is there. How long that took, or 0
+uint32_t wait_for_message(uint32_t most_ms) {
+    for (uint32_t ms = 20; ms <= most_ms; ms += 20) {
+        run(20);
+        if (message_width() != 0) return ms;
+        CHECK(macro_library_store().find(1) != nullptr && macro_library_store().find(2) != nullptr, "the macros go away");
+    }
+    return 0;
+}
+
+void open_macros() {
+    open_settings(Section::Macros);
+    for (int i = 0; i < 100; i++) {
+        run(50);
+        CHECK(message_width() == 0, "opening the page shows a message");
+    }
+    take_sent();
+}
+
+void test_macro_refresh() {
+    open_macros();
+    for (const Point view : {Point{260, 78}, Point{420, 78}}) {  // F-KEYS and ALL MACROS
+        later_tap(view);
+        device.set_macro(1, 1, "AT THE PC", "MD2");  // ARCI says nothing about it
+        later_tap(kRefresh);
+        tap(kRefresh);  // Not a second time
+        const uint32_t ms = wait_for_message(5000);
+        CHECK(ms > 0 && message_is("UPDATED"), "UPDATED after %u ms, %d wide", static_cast<unsigned>(ms), message_width());
+        const std::string sent = take_sent();
+        CHECK(count_of(sent, "MXA;") == 1 && count_of(sent, "MXR") == 50, "one refresh sends %s", sent.c_str());
+        CHECK(std::string(macro_library_store().find(1)->name) == "AT THE PC", "the change at the PC is not there");
+        device.set_macro(1, 1, "20M FT8", "FA00014074000|MD2|DA1");
+        run(3000);
+        CHECK(message_width() == 0 && take_sent().empty(), "UPDATED stays, or it asks on");
+    }
+
+    // An answer lost one time is asked again
+    device.macro_answers_lost = "MXR17";
+    later_tap(kRefresh);
+    run(2000);
+    device.macro_answers_lost.clear();
+    CHECK(wait_for_message(5000) > 0 && message_is("UPDATED"), "UPDATED after an answer that was lost once");
+    run(3000);
+
+    // One that never comes: not complete
+    device.macro_answers_lost = "MXR17";
+    later_tap(kRefresh);
+    CHECK(wait_for_message(8000) > 0 && message_is("NO ANSWER"), "one answer is missing");
+    run(3000);
+
+    // None at all. The key works again
+    device.macro_answers_lost = "MX";
+    later_tap(kRefresh);
+    const uint32_t ms = wait_for_message(8000);
+    CHECK(ms > 1000 && ms < 4000 && message_is("NO ANSWER"), "NO ANSWER after %u ms", static_cast<unsigned>(ms));
+    run(2000);
+    device.macro_answers_lost.clear();
+    take_sent();
+    tap(kRefresh);
+    run(400);
+    CHECK(was_sent("MXA;"), "REFRESH does nothing after NO ANSWER");
+    CHECK(wait_for_message(5000) > 0 && message_is("UPDATED"), "UPDATED when ARCI answers again");
+    run(3000);
+
+    // Nothing is said in another section, or after coming back
+    later_tap(kRefresh);
+    tap_menu(Section::Meters);
+    run(5000);
+    CHECK(message_width() == 0, "the message comes in another section");
+    open_macros();
+
+    device.link = false;
+    run(30'000);
+    take_sent();
+    later_tap(kRefresh);
+    CHECK(message_is("LINK LOST") && !was_sent("MXA;"), "REFRESH without the link");
+    device.link = true;
+    run(15'000);
+    close_settings();
+}
+
+// ARCI answers each question with what it has at that moment, and the answer comes a while later
+void test_edits_during_a_refresh() {
+    open_macros();
+    device.macro_answer_ms = 400;
+    for (uint32_t ms = 300; ms <= 1500; ms += 100) {
+        device.set_macro(1, 1, "OLD ONE", "MD1");
+        device.set_macro(2, 2, "OLD TWO", "MD1");
+        device.set_macro(4, 4, "OLD FOUR", "MD1");
+        later_tap(kRefresh);
+        run(3000);
+        later_tap(kRefresh);
+        run(ms);
+        const std::string at = "after " + std::to_string(ms) + " ms";
+        CHECK(macro_library_save(1, "NEW ONE", "MD3;") == radio::MacroError::None, "%s", at.c_str());
+        macro_library_move(2, 5);
+        macro_library_erase(4);
+        run(1000);  // What was on its way is there by now
+        for (int i = 0; i < 100; i++) {
+            run(50);
+            const radio::MacroStore &store = macro_library_store();
+            const radio::Macro *one = store.find(1);
+            CHECK(one != nullptr && std::string(one->name) == "NEW ONE", "an older answer is back %s", at.c_str());
+            CHECK(store.place_of(2) == 5 && store.on_place(2) == nullptr, "an older place is back %s", at.c_str());
+            CHECK(store.find(4) == nullptr && store.on_place(4) == nullptr, "a deleted macro is back %s", at.c_str());
+        }
+        CHECK(std::string(device.macros.find(1)->name) == "NEW ONE" && device.macros.place_of(2) == 5 &&
+                  device.macros.find(4) == nullptr, "ARCI has something else %s", at.c_str());
+    }
+    device.macro_answer_ms = 0;
+    device.set_macro(1, 1, "20M FT8", "FA00014074000|MD2|DA1");
+    device.macros.set_place(5, 0);
+    device.set_macro(2, 2, "CQ CALL", "KY CQ CQ");
+    later_tap(kRefresh);
+    run(5000);
+    close_settings();
+}
+
+// ARCI can announce what is changed at a PC
+void test_macros_announced_by_arci() {
+    open_macros();
+    const auto announce = [](const char *text) {
+        macro_library_post_reply(radio::parse_macro_reply(text, 103));
+        run(100);
+    };
+    const auto before = picture();
+    device.set_macro(1, 1, "80M SSB", "MD1");
+    announce("MXR01,80M SSB,MD1;");
+    const auto renamed = picture();
+    CHECK(renamed != before, "another name is not shown");
+    device.macros.set_place(3, 1);
+    announce("MXA3,01;");
+    const auto placed = picture();
+    CHECK(placed != renamed && macro_library_store().on_place(3) != nullptr, "another place is not shown");
+    device.macros.erase(1);
+    take_sent();
+    announce("MXD01;");
+    const std::string sent = take_sent();
+    CHECK(count_of(sent, "MXR") == 1 && count_of(sent, "MXA;") == 1, "a deleted macro asks %s", sent.c_str());
+    CHECK(picture() != placed && macro_library_store().find(1) == nullptr && macro_library_store().on_place(3) == nullptr,
+          "a deleted macro stays");
+    device.set_macro(1, 1, "20M FT8", "FA00014074000|MD2|DA1");
+    announce("MXA1,01;");
+    announce("MXR01,20M FT8,FA00014074000|MD2|DA1;");
+    CHECK(picture() == before, "all is back");
+    close_settings();
+}
+
 // Only the first contact of a double tap wakes the display. The second one reaches a key
 void test_waking_touch() {
     const auto go_dark = [] {
@@ -833,6 +1007,9 @@ int main() {
     test_locked();
     test_transmit_and_link_lost();
     test_macros();
+    test_macro_refresh();
+    test_edits_during_a_refresh();
+    test_macros_announced_by_arci();
     test_waking_touch();
     test_waking_touch_on_macros();
     test_meters_on_the_main_screen();

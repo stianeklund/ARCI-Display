@@ -48,6 +48,8 @@ private:
     void open(Section section);
     void show();
     void change(int row, int value);
+    void refresh_macros();
+    void tell_refreshed();
     void restart();
     void restart_when_saved();
     void close();
@@ -57,6 +59,7 @@ private:
     Section section_ = Section::MainScreen;
     lv_timer_t *timer_ = nullptr;
     int antennas_not_switched_ = lv_subject_get_int(&radio_antenna_not_switched_subject);
+    bool refreshing_macros_ = false;  // By the key. Opening the page asks without a word
     bool restarting_ = false;
     bool closed_ = false;
 };
@@ -109,6 +112,7 @@ ui::SettingsScreen::Actions SettingsView::actions() {
                                  macro_library_erase(id);
                                  static_cast<SettingsView *>(view)->show();
                              }, this},
+                   .refresh = {[](void *view) { static_cast<SettingsView *>(view)->refresh_macros(); }, this},
                    .refused = {[](void *view) {
                                    static_cast<SettingsView *>(view)->screen_.show_refusal(Reason::LinkLost);
                                }, this}},
@@ -117,9 +121,10 @@ ui::SettingsScreen::Actions SettingsView::actions() {
 
 void SettingsView::open(Section section) {
     section_ = section;
+    refreshing_macros_ = false;
     screen_.open(section);
     radio_settings().open_section(questions_of(section));
-    if (section == Section::Macros) macro_library_ask();  // They can be changed on the PC too
+    if (section == Section::Macros) macro_library_ask();  // Not every ARCI announces what is changed at a PC
     show();
 }
 
@@ -136,6 +141,19 @@ void SettingsView::change(int row, int value) {
     }
     if (const Reason reason = change_setting(section_, row, value); reason != Reason::None) screen_.show_refusal(reason);
     show();
+}
+
+void SettingsView::refresh_macros() {
+    macro_library_ask();
+    refreshing_macros_ = true;
+    show();
+}
+
+void SettingsView::tell_refreshed() {
+    const MacroAnswers answers = macro_library_answers();
+    if (answers == MacroAnswers::Waiting) return;
+    refreshing_macros_ = false;
+    screen_.show_toast(answers == MacroAnswers::All ? "UPDATED" : "NO ANSWER");
 }
 
 void SettingsView::restart() {
@@ -174,6 +192,7 @@ void SettingsView::close() {
 
 void SettingsView::tick() {
     if (restarting_) restart_when_saved();
+    if (refreshing_macros_) tell_refreshed();
     const int not_switched = lv_subject_get_int(&radio_antenna_not_switched_subject);
     if (std::exchange(antennas_not_switched_, not_switched) != not_switched) screen_.show_toast(radio::kNotSwitched);
     show();

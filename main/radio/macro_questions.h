@@ -17,6 +17,9 @@ public:
     // but not without end. Empty when there is nothing more to ask
     MacroFrame next();
 
+    // Every number has got its answer since ask_all()
+    bool complete() const { return open_.none(); }
+
 private:
     std::bitset<kMacroCount> open_;  // Number 1 comes first
     int next_id_ = 1;
