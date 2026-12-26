@@ -28,12 +28,6 @@ esp_err_t lvgl_init(esp_lcd_panel_handle_t panel_handle, esp_lcd_touch_handle_t 
  */
 lv_display_t *lvgl_get_display(void);
 
-/**
- * @brief Get the LVGL touch input device handle
- * @return LVGL input device pointer
- */
-lv_indev_t *lvgl_get_touch_indev(void);
-
 // Note: For thread-safe LVGL access, use lvgl_port_lock() and lvgl_port_unlock()
 // from esp_lvgl_port.h instead of the old get_lvgl_mutex() pattern.
 

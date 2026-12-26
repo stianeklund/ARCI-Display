@@ -191,8 +191,3 @@ lv_display_t *lvgl_get_display(void)
 {
     return s_disp;
 }
-
-lv_indev_t *lvgl_get_touch_indev(void)
-{
-    return s_touch_indev;
-}

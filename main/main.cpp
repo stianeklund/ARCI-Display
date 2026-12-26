@@ -103,8 +103,6 @@ static void log_pipeline_diagnostics(void) {
              (unsigned long)subjects.e2e_samples);
 }
 
-void monitoring_task(void *pvParameters);
-
 void time_sync_task(void *pvParameters);
 
 void stack_monitoring_task(void *pvParameters);
@@ -382,31 +380,6 @@ extern "C" void app_main(void) {
     }
     log_heap_status("After task creation");
     // Returning ends the main task and frees its 3.5 KB stack in internal RAM
-}
-
-void monitoring_task(void *pvParameters) {
-    while (1) {
-        ESP_LOGI(TAG, "--- System Status ---");
-
-        // Log heap usage
-        ESP_LOGI(TAG, "Free heap: %lu bytes", esp_get_free_heap_size());
-        ESP_LOGI(TAG, "Minimum free heap since boot: %lu bytes",
-                 esp_get_minimum_free_heap_size());
-
-        // Log uptime
-        ESP_LOGI(TAG, "Uptime: %lld s", esp_timer_get_time() / 1000000);
-
-        // Log current time
-        time_t now;
-        struct tm timeinfo;
-        char strftime_buf[64];
-        time(&now);
-        localtime_r(&now, &timeinfo);
-        strftime(strftime_buf, sizeof(strftime_buf), "%c", &timeinfo);
-        ESP_LOGI(TAG, "Current time: %s", strftime_buf);
-
-        vTaskDelay(pdMS_TO_TICKS(3000)); // Run every 3 seconds
-    }
 }
 
 void time_sync_task(void *pvParameters) {

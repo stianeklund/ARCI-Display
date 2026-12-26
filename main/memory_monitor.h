@@ -12,12 +12,7 @@ extern "C" {
 #endif
 
 typedef struct {
-    uint32_t interrupt_wdt_timeouts;
-    uint32_t task_wdt_timeouts;
     uint32_t uart_errors;
-    uint32_t i2c_errors;
-    uint32_t lvgl_mutex_timeouts;
-    uint32_t heap_corruption_events;
     uint32_t websocket_timeouts; // Track WebSocket send timeouts that could cause display freezes
     uint32_t last_health_check_time;
 } hardware_health_stats_t;
@@ -34,11 +29,7 @@ void init_memory_monitoring(void);
 void hardware_health_init(void);
 void hardware_health_check(void);
 void hardware_health_report_uart_error(void);
-void hardware_health_report_i2c_error(void);
-void hardware_health_report_lvgl_timeout(void);
-void hardware_health_report_heap_corruption(void);
 void hardware_health_report_ws_timeout(void); // Report WebSocket send timeouts
-hardware_health_stats_t* hardware_health_get_stats(void);
 
 #ifdef __cplusplus
 }
