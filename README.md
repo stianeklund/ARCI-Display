@@ -1,4 +1,4 @@
-# Remote Radio Display
+# ARCI-Display
 
 A 5-inch touchscreen for the Kenwood TS-590SG. It shows the state of the radio live, and sets mode, band, filter, notch and more by touch.
 

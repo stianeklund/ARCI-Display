@@ -1,4 +1,4 @@
-menu "Remote Radio Display"
+menu "ARCI-Display"
 
     menu "WiFi Configuration"
 
