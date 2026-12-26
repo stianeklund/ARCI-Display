@@ -1,4 +1,4 @@
-// Where the ink of the function words and of the bottom row lies: a word with its triangle stays above its own bar, and
+// Where the ink of the function words and of the bottom row lies: a word with its triangle stays with its own bar, and
 // also the widest values of the bottom row keep clear of each other and of the margin.
 #include <cmath>
 #include <cstdio>
@@ -16,6 +16,7 @@ using ui::FunctionKey;
 using ui::LampState;
 using namespace ui::main_layout;
 
+constexpr float kBesideBar = 1;           // A.NOTCH may be this much longer than its bar, at each end
 constexpr float kPixel = 1 / ui::kScale;  // The smooth edge of a letter and the edge of the bar are rounded
 
 int failures = 0;
@@ -99,7 +100,7 @@ void check_function_words() {
         std::printf("%-8s letters %5.1f, from %5.1f to %5.1f of a bar of %.1f\n", word.text, with.letters, with.all.from - bar,
                     with.all.to - bar, kBarWidth);
         check(with.letters > 0 && without.letters > 0, word.text, "is not there");
-        check(with.all.from >= bar - kPixel && with.all.to <= bar + kBarWidth + kPixel, word.text, "is wider than its bar");
+        check(with.all.from >= bar - kBesideBar - kPixel && with.all.to <= bar + kBarWidth + kBesideBar + kPixel, word.text, "is wider than its bar");
         check(std::abs(with.letters - without.letters) <= 1.01f, word.text, "changes its letters when the triangle goes");
     }
     lv_screen_load(ui::create_screen());

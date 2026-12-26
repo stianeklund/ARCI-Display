@@ -31,8 +31,7 @@ private:
     char text_[12] = "";
     LampState state_ = LampState::Blocked;
     bool has_triangle_ = false;
-    TextSize size_ = TextSize::k20;
-    Weight weight_ = Weight::Wide;
+    Letters letters_ = {TextSize::k20, Weight::Wide};
     float text_x_ = 0;
     ShapeMask triangle_;
     FunctionKey key_ = FunctionKey::Vox;
