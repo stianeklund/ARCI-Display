@@ -5,6 +5,7 @@
 #include <cstring>
 #include <initializer_list>
 
+#include "main_screen/top_layout.h"
 #include "screen.h"
 #include "theme/screen_size.h"
 #include "theme/typography.h"
@@ -121,6 +122,23 @@ static void check_fit(const char *name, TextSize size) {
     }
 }
 
+// The clock changes every second, so no digit may move the ones beside it
+static void check_clock() {
+    using namespace top_layout;
+    const lv_font_t *face = font(kClockSize, kClockWeight);
+    for (const char character : {'-', ':', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'}) {
+        check(in_font(face, character), "clock font: %c is missing", character);
+    }
+    const float wanted = text_width("00:00:00", kClockSize, kClockWeight);
+    check(wanted <= kClockWidth, "the clock is %.1f wide, there is room for %.1f", wanted, kClockWidth);
+    for (int second = 0; second < 24 * 60 * 60; second++) {
+        char text[16];
+        std::snprintf(text, sizeof text, "%02d:%02d:%02d", second / 3600, second / 60 % 60, second % 60);
+        const float width = text_width(text, kClockSize, kClockWeight);
+        check(width == wanted, "the clock is %.3f wide at %s, else %.3f", width, text, wanted);
+    }
+}
+
 int main() {
     start_display();
 
@@ -140,6 +158,7 @@ int main() {
         }
         check(width > 0, "frequency font: 0 has no width");
     }
+    check_clock();
 
     for (const char *name : {"Blåbærøya loop ÆØÅ", "ÅÆØåæø", "Dipol 80 m", "Übergroße Antenne à côté"}) {
         for (const TextFont &text_font : kTextFonts) {

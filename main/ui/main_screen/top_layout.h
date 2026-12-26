@@ -13,6 +13,7 @@ inline constexpr float kRightEdge = kWidth - kMargin;
 inline constexpr float kRuleY = main_layout::kTopPanelHeight - 42;  // The line between the values and the function words
 inline constexpr TextSize kNameSize = TextSize::k22;  // Of the meters and the gains
 inline constexpr TextSize kClockSize = TextSize::k40;
+inline constexpr Weight kClockWeight = Weight::Medium;  // The digits of the frequency
 inline constexpr float kClockWidth = 145;
 inline constexpr float kFilterWidth = kWide ? 200 : 160;
 inline constexpr float kFilterHeight = kWide ? 38 : 34;  // In proportion to its width, as in the mockup

@@ -22,7 +22,7 @@ void ThreeMetersTop::create(lv_obj_t *parent, const Action &open_filter) {
     connected_ = create_panel(parent, {kConnectedX, 0, kWidth - kConnectedX, kRuleY - 1}, color::kPanel);
     filter_.create(connected_, {.x = kFilterX, .width = kFilterWidth, .shape_y = kShapeY, .shape_height = kFilterHeight});
     filter_.set_action(Trigger::Press, open_filter);
-    clock_.create(connected_, kClockX, main_layout::kFirstLineY, kClockWidth, {.size = kClockSize});
+    clock_.create(connected_, kClockX, main_layout::kFirstLineY, kClockWidth, {.size = kClockSize, .weight = kClockWeight});
     levels_.create(connected_);
 
     mark_.create(parent, kRightX);

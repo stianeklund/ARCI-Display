@@ -42,7 +42,8 @@ void TextPart::set(const char *text) {
     std::array<char, 24> next = {};
     strncpy(next.data(), text, next.size() - 1);
     if (next == text_) return;
-    const float old_width = text_width(text_.data(), style_.size), new_width = text_width(next.data(), style_.size);
+    const float old_width = text_width(text_.data(), style_.size, style_.weight);
+    const float new_width = text_width(next.data(), style_.size, style_.weight);
     float left = std::min(left_edge(old_width), left_edge(new_width));
     const float right = std::max(left_edge(old_width) + old_width, left_edge(new_width) + new_width);
     if (style_.align == Align::Left) {
@@ -50,7 +51,7 @@ void TextPart::set(const char *text) {
         while (same > 0 && (next[same] & 0xC0) == 0x80) same--;  // Not inside a character
         std::array<char, 24> start = {};
         std::copy_n(next.begin(), same, start.begin());
-        left += text_width(start.data(), style_.size);
+        left += text_width(start.data(), style_.size, style_.weight);
     }
     text_ = next;
     const float height = static_cast<float>(style_.size) * kLineHeight;

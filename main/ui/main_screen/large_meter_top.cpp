@@ -16,7 +16,7 @@ constexpr Rect kMiddleLine = {half::kMiddleX, half::kTopY, 1, half::kFootY - hal
 }  // namespace
 
 void LargeMeterTop::create(lv_obj_t *parent, const Action &open_filter, const Action &open_macros) {
-    clock_.create(parent, half::kClockX, kFirstLineY, kClockWidth, {.size = kClockSize});
+    clock_.create(parent, half::kClockX, kFirstLineY, kClockWidth, {.size = kClockSize, .weight = kClockWeight});
     mark_.create(parent, kMargin);
     macros_.create(parent, half::kMacrosRight);
     macros_.set_action(Trigger::Press, open_macros);
