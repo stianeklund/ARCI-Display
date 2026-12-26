@@ -124,8 +124,7 @@ struct Owner {
             if (row == 1) owner.main_screen.antenna_touch = static_cast<AntennaTouch>(value);
             if (row == 2) owner.main_screen.meters_at_top = static_cast<MetersAtTop>(value);
             if (row == 3) owner.main_screen.key_names_shown = static_cast<KeyNamesShown>(value);
-            if (row == 4) owner.main_screen.large_filter_opens = static_cast<LargeFilterOpens>(value);
-            if (row == 5) owner.main_screen.function_touch = static_cast<FunctionTouch>(value);
+            if (row == 4) owner.main_screen.function_touch = static_cast<FunctionTouch>(value);
         }
         if (owner.section == Section::Meters) {
             if (row == 0) owner.meters.smoothing = value != 0;
@@ -269,6 +268,7 @@ static void check_audio_keys() {
 // Every option of the other rows with keys, each pressed while another one is chosen
 static void check_option_keys() {
     const float two = kRight - 2 * kUnit - 4, three = kRight - 3 * kUnit - 8, ai = (2 * kUnit + 4 - 8) / 3;
+    const auto main_screen_y = [](int row) { return 66.0f + 84 * static_cast<float>(row); };
     const auto check = [](Section section, const Target &target, auto choose) {
         owner.open(section);
         check_targets({&target, 1}, [&] { choose(); owner.show(); });
@@ -283,10 +283,10 @@ static void check_option_keys() {
     for (const bool on : {false, true}) {
         const float x = on ? kRight - kUnit : two;
         const auto key = [&](float y, int row) { return Target{on ? "ON" : "OFF", {x, y, kUnit, 56}, row, on}; };
-        check(Section::MainScreen, key(59, 0), [&] { owner.main_screen.filled_filter = !on; });
-        check(Section::MainScreen, key(129, 1), [&] { owner.main_screen.antenna_touch = static_cast<AntennaTouch>(!on); });
-        check(Section::MainScreen, key(199, 2), [&] { owner.main_screen.meters_at_top = static_cast<MetersAtTop>(!on); });
-        check(Section::MainScreen, key(409, 5), [&] { owner.main_screen.function_touch = static_cast<FunctionTouch>(!on); });
+        check(Section::MainScreen, key(main_screen_y(0), 0), [&] { owner.main_screen.filled_filter = !on; });
+        check(Section::MainScreen, key(main_screen_y(1), 1), [&] { owner.main_screen.antenna_touch = static_cast<AntennaTouch>(!on); });
+        check(Section::MainScreen, key(main_screen_y(2), 2), [&] { owner.main_screen.meters_at_top = static_cast<MetersAtTop>(!on); });
+        check(Section::MainScreen, key(main_screen_y(4), 4), [&] { owner.main_screen.function_touch = static_cast<FunctionTouch>(!on); });
         check(Section::Meters, key(72, 0), [&] { owner.meters.smoothing = !on; });
         check(Section::Meters, key(168, 1), [&] { owner.meters.peak_hold = !on; });
         check(Section::Meters, key(264, 2), [&] { owner.meters = {.peak_hold = true, .pep = !on}; });
@@ -299,12 +299,8 @@ static void check_option_keys() {
         const Target auto_information = {"AI", {two + option * (ai + 4), 66 + 84, ai, 56}, 1, option};
         check(Section::Cat, auto_information, [&] { owner.cat.auto_information = static_cast<AutoInformation>((option + 1) % 3); });
         const Target transverter = {"transverter", {three + option * (kUnit + 4), 66 + 4 * 84, kUnit, 56}, 4, option};
-        const Target names = {"names", {three + option * (kUnit + 4), 269, kUnit, 56}, 3, option};
+        const Target names = {"names", {three + option * (kUnit + 4), main_screen_y(3), kUnit, 56}, 3, option};
         check(Section::MainScreen, names, [&] { owner.main_screen.key_names_shown = static_cast<KeyNamesShown>((option + 1) % 3); });
-        const Target large_filter = {"large filter", {three + option * (kUnit + 4), 339, kUnit, 56}, 4, option};
-        check(Section::MainScreen, large_filter, [&] {
-            owner.main_screen.large_filter_opens = static_cast<LargeFilterOpens>((option + 1) % 3);
-        });
         check(Section::Cat, transverter, [&] { owner.cat.transverter = static_cast<TransverterFrequency>((option + 1) % 3); });
     }
     owner.main_screen = {};

@@ -25,7 +25,6 @@ extern "C" {
 #define KEY_METERS_AT_TOP "meters_at_top"
 #define KEY_ANTENNA_TOUCH "antenna_touch"
 #define KEY_KEY_NAMES_SHOWN "key_names"
-#define KEY_LARGE_FILTER_OPENS "large_filter"
 #define KEY_FUNCTION_TOUCH "function_touch"
 #define KEY_BRIGHTNESS "brightness"
 #define KEY_SCREENSAVER_TIMEOUT "saver_timeout"
@@ -46,7 +45,6 @@ typedef struct {
     ui::MetersAtTop meters_at_top;
     ui::AntennaTouch antenna_touch;
     ui::KeyNamesShown key_names_shown;
-    ui::LargeFilterOpens large_filter_opens;
     ui::FunctionTouch function_touch;
     uint8_t brightness;                       // 1-255
     screensaver_timeout_t screensaver_timeout;
@@ -67,7 +65,6 @@ typedef struct {
 #define DEFAULT_METERS_AT_TOP ui::MetersAtTop::Three
 #define DEFAULT_ANTENNA_TOUCH ui::AntennaTouch::ShowOnly
 #define DEFAULT_KEY_NAMES_SHOWN ui::KeyNamesShown::Press
-#define DEFAULT_LARGE_FILTER_OPENS ui::LargeFilterOpens::ByKnobOrTap
 #define DEFAULT_FUNCTION_TOUCH ui::FunctionTouch::TouchKeys
 #define DEFAULT_BRIGHTNESS 200
 #define DEFAULT_SCREENSAVER_TIMEOUT SCREENSAVER_15_MIN

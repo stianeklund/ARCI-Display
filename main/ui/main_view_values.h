@@ -3,7 +3,6 @@
 
 #include <optional>
 
-#include "main_screen/main_screen_choices.h"
 #include "radio/filter_scale.h"
 #include "radio/pick.h"
 #include "radio/touch_policy.h"
@@ -12,7 +11,6 @@
 radio::TouchState touch_state(std::optional<bool> split);
 radio::ChoiceState choice_state(std::optional<bool> split);  // Without last_60m_hz
 radio::FilterReadings filter_readings();
-ui::LargeFilterOpens large_filter_opens();  // As the user chose it
 
 // As if the radio had reported them, until its answer comes. Without split
 void show_at_once(const radio::RadioValues &values);

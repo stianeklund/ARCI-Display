@@ -84,7 +84,7 @@ Point option(int row, int rows, int number, int count = 2) {
 }
 template <typename Choice>
 Point main_screen_option(ui::MainScreenRow row, Choice choice, int count = 2) {
-    return option(static_cast<int>(row), 6, static_cast<int>(choice), count);
+    return option(static_cast<int>(row), 5, static_cast<int>(choice), count);
 }
 Point plus(int row, int rows) { return {kRight - 20, row_y(row, rows)}; }
 Point minus(int row, int rows) { return {kRight - 2 * kUnit + 16, row_y(row, rows)}; }
@@ -170,11 +170,6 @@ void test_main_screen_and_meters() {
         tap(main_screen_option(ui::MainScreenRow::KeyNames, names, 3));
         CHECK(saved.key_names_shown == names && lv_subject_get_int(&radio_key_names_shown_subject) == static_cast<int>(names),
               "key names %d", static_cast<int>(names));
-    }
-    for (const auto opens : {ui::LargeFilterOpens::Never, ui::LargeFilterOpens::ByTap, ui::LargeFilterOpens::ByKnobOrTap}) {
-        tap(main_screen_option(ui::MainScreenRow::LargeFilter, opens, 3));
-        CHECK(saved.large_filter_opens == opens && lv_subject_get_int(&radio_large_filter_opens_subject) == static_cast<int>(opens),
-              "large filter %d", static_cast<int>(opens));
     }
     for (const auto functions : {ui::FunctionTouch::ShowOnly, ui::FunctionTouch::TouchKeys}) {
         tap(main_screen_option(ui::MainScreenRow::Functions, functions));
@@ -486,9 +481,9 @@ void test_transmit_and_link_lost() {
     CHECK(!was_sent("EX006"), "nothing is sent without a link");
     tap_menu(Section::MainScreen);
     const bool filled = device.saved.solid_filter_graph_enabled;
-    tap(option(0, 2, !filled));
+    tap(main_screen_option(ui::MainScreenRow::Filter, !filled));
     CHECK(device.saved.solid_filter_graph_enabled != filled, "the settings of the display work without a link");
-    tap(option(0, 2, filled));
+    tap(main_screen_option(ui::MainScreenRow::Filter, filled));
 
     tap_menu(Section::Cw);
     device.menus[6] = 11;
@@ -810,7 +805,7 @@ int main() {
     CHECK(radio_subjects_init() == ESP_OK, "the subjects");
     device.saved = {.ai_mode = AI_MODE_ON, .smeter_averaging_enabled = true, .wake_on_tx_enabled = true,
                     .meters_at_top = ui::MetersAtTop::Three, .key_names_shown = ui::KeyNamesShown::Press,
-                    .large_filter_opens = ui::LargeFilterOpens::ByKnobOrTap, .function_touch = ui::FunctionTouch::TouchKeys,
+                    .function_touch = ui::FunctionTouch::TouchKeys,
                     .brightness = 200, .screensaver_timeout = SCREENSAVER_5_MIN};
     device.set_macro(1, 1, "20M FT8", "FA00014074000|MD2|DA1");
     device.set_macro(2, 2, "CQ CALL", "KY CQ CQ");

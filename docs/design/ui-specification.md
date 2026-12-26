@@ -279,7 +279,7 @@ AGC is not offered in FM, NOTCH not in FM and AM, and AUTO not in CW.
 
 ### 6.2 The large filter
 
-It opens when FILTER or NOTCH is tapped, and also when a filter knob is turned if the operator chose that. Opened by a knob it has no keys, covers the full width, and closes 2 seconds after the last turn (5 after a touch).
+It opens when FILTER or NOTCH is tapped, and also when a filter knob is turned. Opened by a knob it has no keys, covers the full width, and closes 2 seconds after the last turn (5 after a touch).
 
 - The body is 18 high, at y 417-435, on a ruler with ticks and figures.
 - Each edge has a line and a triangular grip below the ruler. The part being changed is amber and thicker.
@@ -342,7 +342,7 @@ Meter segments mean "this is a reading" and are never a control.
 
 | Section | Settings |
 |---|---|
-| Main screen | Filter, Antenna, Meters at the top, F-key names, Large filter graph, Functions |
+| Main screen | Filter, Antenna, Meters at the top, F-key names, Functions |
 | Meters | S-meter smoothing, Peak hold, PEP on transmit, Peak fall time (0.3 to 30 s for the whole bar) |
 | Display | Brightness (5 to 100 %), Screen off after (5, 10, 15, 30 min, Never), Wake on transmit, Restart |
 | Antennas | The antennas, Use antenna switch |
@@ -359,7 +359,6 @@ Meter segments mean "this is a reading" and are never a control.
 | Antenna | **Show only**, touch key |
 | Meters at the top | One large, **three** |
 | F-key names | Off, **press**, press + hold |
-| Large filter graph | Off, tap, **knob or tap** |
 | Functions | Show only (AT can still be tapped), **touch keys** |
 
 ## 9. Macros

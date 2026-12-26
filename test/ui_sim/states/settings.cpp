@@ -78,14 +78,12 @@ void show_settings(lv_obj_t *screen, const char *state) {
                      .antenna_touch = AntennaTouch::TouchKey,
                      .meters_at_top = MetersAtTop::OneLarge,
                      .key_names_shown = KeyNamesShown::PressAndHold,
-                     .large_filter_opens = LargeFilterOpens::Never,
                      .function_touch = FunctionTouch::ShowOnly});
     }
     if (is("Settings_main_screen_no_key_names")) {
         main_screen({.antenna_touch = AntennaTouch::ShowOnly,
                      .meters_at_top = MetersAtTop::OneLarge,
-                     .key_names_shown = KeyNamesShown::Off,
-                     .large_filter_opens = LargeFilterOpens::ByTap});
+                     .key_names_shown = KeyNamesShown::Off});
     }
 
     if (is("Settings_meters")) meters({});

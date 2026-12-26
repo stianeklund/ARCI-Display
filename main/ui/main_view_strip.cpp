@@ -19,11 +19,6 @@ namespace {
 
 static_assert(radio::kExtraOption == ui::StripData::kExtra);
 
-// It lies in the strip, with keys of its own
-bool has_large_filter(Touch key) {
-    return key == Touch::Notch || (key == Touch::Filter && large_filter_opens() != ui::LargeFilterOpens::Never);
-}
-
 ui::StripData tuner_strip(int tuner) {
     const bool in = radio::tuner_in(tuner);
     return {.name = "TUNER",
@@ -60,7 +55,8 @@ ui::StripData strip_of(Touch key, const radio::Choice &choice, const ChoiceState
         case Touch::Antenna: return antenna_strip(choice.chosen, state.antenna_server);
         case Touch::Macros: return f_keys_strip(state.f_keys.answers);
         case Touch::Frequency: return ui::frequency_strip();
-        case Touch::Filter: return has_large_filter(key) ? ui::StripData{.name = "FILTER"} : ui::filter_strip(choice.chosen);
+        // The large filter lies in these two, with keys of its own
+        case Touch::Filter: return {.name = "FILTER"};
         case Touch::Notch: return {.name = "NOTCH"};
         default: return {};
     }
@@ -80,8 +76,8 @@ bool MainViewStrip::has_level(radio::Control control) const {
         case Control::Nr1Level:
         case Control::Nr2Speed: return key_ == Touch::NoiseReduction;
         case Control::NbLevel: return key_ == Touch::NoiseBlanker;
-        case Control::Notch: return key_ && has_large_filter(*key_);
-        case Control::IfShift: return key_ == Touch::Filter && has_large_filter(*key_);
+        case Control::Notch: return key_ == Touch::Notch || key_ == Touch::Filter;
+        case Control::IfShift: return key_ == Touch::Filter;
         default: return false;
     }
 }
@@ -117,9 +113,7 @@ Pick MainViewStrip::pick(int option, ChoiceState state) {
     state.last_60m_hz = last_60m_hz_;
     if (key_ == Touch::Tuner) return pick_tuner(option, state);
     if (key_ == Touch::Frequency) return press_key(option, state);
-    Pick result = radio::pick(*key_, option, state);
-    result.closes |= key_ == Touch::Filter && !has_large_filter(*key_) && result.message[0] == 0;
-    return result;
+    return radio::pick(*key_, option, state);
 }
 
 Pick MainViewStrip::pick_tuner(int option, const ChoiceState &state) const {
