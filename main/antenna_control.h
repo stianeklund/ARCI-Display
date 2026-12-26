@@ -27,9 +27,10 @@ typedef struct {
 
 esp_err_t antenna_control_init(void);
 
+// The screens get all of this as a copy in radio_antenna_state_subject. After the last new name: antenna_publish_names()
 esp_err_t antenna_set_name(uint8_t antenna_id, const char *name);
 
-const char* antenna_get_name(uint8_t antenna_id);
+void antenna_publish_names(void);
 
 // NVS caching functions for antenna names persistence
 esp_err_t antenna_save_names_to_nvs(void);

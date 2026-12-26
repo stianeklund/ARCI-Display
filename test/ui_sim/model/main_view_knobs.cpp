@@ -338,13 +338,13 @@ void test_a_gain_over_the_notch() {
 void test_the_rows_behind_it_wait() {
     turn(radio_sl_filter_subject, 3);
     run_with_messages(200);
-    s_bottom_fills = 0;
+    s_redrawn_below = 0;
     set(radio_agc_subject, 2);
     set(radio_rit_status_subject, 1);
     run_with_messages(500);
-    check(large_filter_open() && s_bottom_fills == 0, "the bottom row is filled behind the ruler");
+    check(large_filter_open() && s_redrawn_below == 0, "the bottom row is filled behind the ruler");
     run_with_messages(2000);
-    check(!large_filter_open() && s_bottom_fills > 0, "the bottom row is not filled afterwards");
+    check(!large_filter_open() && s_redrawn_below > 0, "the bottom row is not filled afterwards");
     set(radio_rit_status_subject, 0);
     ssb_again();
 }

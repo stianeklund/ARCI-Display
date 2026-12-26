@@ -12,6 +12,7 @@ static const char *NVS_ANTENNA_NAMES_KEY = "names";
 
 static antenna_system_state_t g_antenna_state = {0};
 static bool g_initialized = false;
+static constexpr uint32_t PUBLISH_WAIT_MS = 100;  // Names come only once in a connection
 
 // Default antenna names
 static const char* default_antenna_names[MAX_ANTENNA_RELAYS] = {
@@ -24,6 +25,15 @@ static const char* default_antenna_names[MAX_ANTENNA_RELAYS] = {
     "Relay 7",
     "Relay 8"
 };
+
+// The LVGL task gets a copy: it never reads g_antenna_state, which belongs to the task of the connection
+static void publish_state(void)
+{
+    if (!radio_subject_set_pointer_async_wait(&radio_antenna_state_subject, &g_antenna_state, sizeof(g_antenna_state),
+                                              PUBLISH_WAIT_MS)) {
+        ESP_LOGW(TAG, "The state of the antennas is not shown: the queue is full");
+    }
+}
 
 // Note: GPIO control removed - antenna switching now done via WebSocket API
 // to remote antenna controller server
@@ -52,6 +62,7 @@ esp_err_t antenna_control_init(void)
 
     // Names cached from the last connection replace the defaults until the server answers
     antenna_load_names_from_nvs();
+    publish_state();
     ESP_LOGI(TAG, "Antenna control system initialized (WebSocket client mode)");
     return ESP_OK;
 }
@@ -74,13 +85,9 @@ esp_err_t antenna_set_name(uint8_t antenna_id, const char *name)
     return ESP_OK;
 }
 
-const char* antenna_get_name(uint8_t antenna_id)
+void antenna_publish_names(void)
 {
-    if (!g_initialized || antenna_id < 1 || antenna_id > MAX_ANTENNA_RELAYS) {
-        return "Invalid";
-    }
-
-    return g_antenna_state.antennas[antenna_id - 1].name;
+    publish_state();
 }
 
 // NVS Storage Functions for antenna names caching
@@ -199,8 +206,7 @@ esp_err_t antenna_update_relay_from_server(uint8_t relay_id, bool state)
 
     ESP_LOGD(TAG, "Relay %d state updated from server: %s", relay_id, state ? "ON" : "OFF");
 
-    // Notify UI via observer
-    radio_subject_set_pointer_async(&radio_antenna_state_subject, &g_antenna_state, sizeof(g_antenna_state));
+    publish_state();
 
     return ESP_OK;
 }
@@ -261,8 +267,7 @@ esp_err_t antenna_update_status_from_server(uint8_t current_antenna, const uint8
 
     ESP_LOGD(TAG, "Status updated from server: active=%d, available_count=%d", current_antenna, count);
 
-    // Notify UI via observer
-    radio_subject_set_pointer_async(&radio_antenna_state_subject, &g_antenna_state, sizeof(g_antenna_state));
+    publish_state();
 
     return ESP_OK;
 }

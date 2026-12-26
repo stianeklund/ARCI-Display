@@ -178,7 +178,7 @@ extern lv_subject_t radio_transverter_ex056_subject;
 // Antenna Subjects (POINTER to static buffers)
 // ============================================================================
 
-/** Antenna system state (pointer to antenna_system_state_t) */
+/** Antenna system state with the names (pointer to antenna_system_state_t) */
 extern lv_subject_t radio_antenna_state_subject;
 
 /** Antenna of the radio (AN, 0=ANT 1, 1=ANT 2), -1 until reported */
@@ -229,13 +229,6 @@ extern lv_subject_t radio_auto_filter_b_split_cw_subject;
 
 /** Updates from ARCI (UIDE) (0=OFF: ARCI only answers UIDE;, 1=ON, -1 until ARCI has told it) */
 extern lv_subject_t radio_updates_from_arci_subject;
-
-// ============================================================================
-// Notification Subjects (increment counter to notify)
-// ============================================================================
-
-/** Antenna names updated (increment to trigger) */
-extern lv_subject_t radio_antenna_names_subject;
 
 // ============================================================================
 // Initialization
