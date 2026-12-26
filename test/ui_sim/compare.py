@@ -88,11 +88,17 @@ def plain(image):
 
 
 def ink_edges(part, background):
-    ink = np.abs(part - background).max(axis=2) > INK
+    """Left, right, top and bottom of the ink, in parts of a pixel: a smooth edge fills only a part of its last pixel"""
+    strength = np.abs(part - background).max(axis=2)
+    ink = strength > INK
     if not ink.any():
         return None, ink
-    rows, columns = np.where(ink.any(axis=1))[0], np.where(ink.any(axis=0))[0]
-    return (columns[0], columns[-1], rows[0], rows[-1]), ink
+
+    def ends(lines):
+        filled = np.where(lines > INK)[0]
+        first, last = filled[0], filled[-1]
+        return first + 1 - lines[first] / lines.max(), last + lines[last] / lines.max()
+    return (*ends(strength.max(axis=0)), *ends(strength.max(axis=1))), ink
 
 
 def ink_color(part, background, ink):

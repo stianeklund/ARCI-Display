@@ -104,7 +104,7 @@ bool show_macros(lv_obj_t *screen, const char *state) {
     }
     if (is("Edit_macro_long_command")) {
         data.macros[5].name = "W";
-        data.macros[5].command = "KY WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW";
+        data.macros[5].command = "KY WMWMWMWMWMWMWMWMWMWMWMWMWMWMWMWMWMWMWMWMWMWMWMWMW";
     }
 
     const StateMark mark = no_link ? StateMark::LinkLost : on_air ? StateMark::Transmit : StateMark::None;
