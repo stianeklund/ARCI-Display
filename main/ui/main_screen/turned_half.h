@@ -1,6 +1,6 @@
 // The value being turned, in the right half of the top panel beside the large meter. On receive it has the whole half:
 // a track with figures. A value without a track only takes the place of the gains, so that the filter stays. A place in the
-// filter is shown here only while a strip covers the lower part of the screen, where the large filter would open.
+// filter is shown here only while a strip covers the place of the large filter, or when a knob must not open it.
 // On transmit the value has the upper line.
 #pragma once
 

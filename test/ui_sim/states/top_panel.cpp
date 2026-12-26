@@ -34,6 +34,7 @@ constexpr ui::TurnedValue kOffset = {"RIT/XIT OFFSET", "OFFSET", "+120 Hz", Trac
                                      {{{"\u221210k", 0}, {"+10k", 1}}}};
 constexpr ui::TurnedValue kProcInput = {"PROC INPUT", "IN", "50", Track::Level, 0.5f, Judge::Compression};
 constexpr ui::TurnedValue kLowCut = {"LOW CUT", "LO CUT", "200 Hz", Track::None};
+constexpr ui::TurnedValue kNotchPlace = {"NOTCH", "NOTCH", "1150 Hz", Track::None};
 constexpr ui::TurnedValue af_gain(const char *text, float value) {
     return {"AF GAIN", "AF", text, Track::Level, value, Judge::Swr, {{{"0", 0}, {"50", 128 / 255.0f}, {"100", 1}}}};
 }
@@ -114,6 +115,9 @@ constexpr State kStates[] = {
     {"Choose_NB", Radio::Receive, signal(0.7f), kSsb, false, false, one_to_ten("NB LEVEL", "NB", "4", 4)},
     {"Choose_AGC_turn_low_cut", Radio::Receive, signal(0.7f), kSsb, false, false, kLowCut},
     {"Choose_AGC_on_transmit_turn_low_cut", Radio::Transmit, kVoice, kSsb, false, false, kLowCut},
+    // When a knob does not open the large filter
+    {"Turn_low_cut_as_text", Radio::Receive, signal(0.7f), kSsb, false, false, kLowCut},
+    {"Turn_notch_as_text", Radio::Receive, signal(0.7f), kNotch, false, false, kNotchPlace},
     {"PROC_level_on_transmit", Radio::Transmit, kVoice, kSsb, true, false, kProcInput},
     // Only with one large meter
     {"Split_CW", Radio::Receive, signal(0.82f), kCw},

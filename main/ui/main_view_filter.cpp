@@ -74,9 +74,10 @@ void MainViewFilter::tick() {
 }
 
 Form MainViewFilter::form_for(std::optional<radio::Touch> strip) const {
-    if (strip == radio::Touch::Filter) return Form::Filter;
-    if (strip == radio::Touch::Notch) return Form::Notch;
-    const bool shown = !strip && connected() && active() && filter_view(readings()).known();
+    const ui::LargeFilterOpens opens = large_filter_opens();
+    if (strip == radio::Touch::Filter) return opens == ui::LargeFilterOpens::Never ? Form::Closed : Form::Filter;
+    if (strip == radio::Touch::Notch) return Form::Notch;  // Always: a touch has no other way to move the notch
+    const bool shown = opens == ui::LargeFilterOpens::ByKnobOrTap && !strip && connected() && active() && filter_view(readings()).known();
     return shown ? Form::Knob : Form::Closed;
 }
 

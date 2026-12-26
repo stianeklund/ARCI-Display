@@ -40,6 +40,8 @@ constexpr const char *kStates[] = {
     "Names_off_SSB_transmit", "Names_off_Everything_on", "Antenna_key_Names_off_Largest_offsets", "Names_off_Memory_channel",
     "Names_off_Link_lost", "Names_off_Radio_off", "Names_off_Refused_on_air", "Antenna_key_Names_off_SSB_receive",
     "Names_off_Choose_mode",
+
+    "Turn_low_cut_as_text", "Turn_notch_as_text", "Large_Turn_low_cut_as_text", "Large_Turn_notch_as_text", "Large_Choose_filter",
 };
 
 constexpr const char *kMessages[][2] = {
