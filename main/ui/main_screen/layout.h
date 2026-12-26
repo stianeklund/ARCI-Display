@@ -24,8 +24,9 @@ static_assert(kCoverY <= kBottomTouchY);
 
 // Nine columns shared by the function words and the bottom row, with a gap after the sixth
 inline constexpr int kColumns = 9;
-inline constexpr float kColumnGap = 26;     // The extra space after column 5
-inline constexpr float kBarGap = 16;        // Between the bars of two neighbours
+inline constexpr float kColumnGap = 16;     // The extra space after column 5
+inline constexpr float kBarGap = 6;         // Between the bars of two neighbours
+inline constexpr float kTriangleGap = 4;    // Between a name and its triangle
 inline constexpr float kColumnPitch = (kWidth - 2 * kMargin - kColumnGap + kBarGap) / kColumns;
 inline constexpr float kBarWidth = kColumnPitch - kBarGap;
 

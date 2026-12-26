@@ -19,7 +19,7 @@ constexpr float kAgcX = kBandX + 114 * kStretch;
 constexpr float kAntennaX = kAgcX + 170 * kStretch;
 constexpr float kEnd = kWidth - kMargin;
 
-constexpr TextStyle kAntennaStyle = {.size = TextSize::k18, .align = Align::Right};
+constexpr TextStyle kAntennaStyle = {.size = TextSize::k18, .align = Align::Right, .weight = Weight::Wide};
 constexpr float kLongestAntenna = 170;
 
 }  // namespace
@@ -31,7 +31,7 @@ void BottomLine::create(lv_obj_t *parent, Callback<BottomKey> on_press) {
     data_.create(obj(), "DATA",
                  {.x = kDataX, .y = kBottomLineY, .bar_y = kBottomRowY,
                   .touch = {kDataX - kLineTouchBefore, top, kBandX - kDataX, kLineTouchHeight}},
-                 BottomKey::Data, on_press);
+                 BottomKey::Data, Weight::Wide, on_press);
     band_.create(obj(), "", kBandX, kAgcX - kBandX, BottomKey::Band, on_press);
     agc_.create(obj(), "AGC", kAgcX, kAntennaX - kAgcX, BottomKey::Agc, on_press);
     antenna_key_.create(obj(), "ANT", kAntennaX, kEnd - kAntennaX, BottomKey::Antenna, on_press);
@@ -58,10 +58,11 @@ void BottomLine::show_antenna(const char *name, lv_color_t color) {
     if (name[0] != 0) {
         char text[sizeof antenna_];
         std::snprintf(text, sizeof text, "ANT: %s", name);
-        fit_text(text, kLongestAntenna, kAntennaStyle.size, shown, sizeof shown);
+        fit_text(text, kLongestAntenna, kAntennaStyle.size, shown, sizeof shown, kAntennaStyle.weight);
     }
     if (std::strcmp(shown, antenna_) == 0 && lv_color_eq(color, antenna_color_)) return;
-    const float width = std::max(text_width(shown, kAntennaStyle.size), text_width(antenna_, kAntennaStyle.size));
+    const float width = std::max(text_width(shown, kAntennaStyle.size, kAntennaStyle.weight),
+                                 text_width(antenna_, kAntennaStyle.size, kAntennaStyle.weight));
     std::memcpy(antenna_, shown, sizeof antenna_);
     antenna_color_ = color;
     redraw({kEnd - width - 2, kBottomLineY - 13, width + 4, 25});

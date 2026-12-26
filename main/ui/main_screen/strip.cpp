@@ -110,7 +110,8 @@ bool Strip::lay_out(const StripData &data) {
 
     TextSize size = kLabelSizes[0];
     for (const StripOption &option : data.options) {
-        if (exists(option)) size = std::min(size, fitting_size(option.label, width - kLabelMargin, kLabelSizes, std::size(kLabelSizes)));
+        if (!exists(option)) continue;
+        size = std::min(size, fitting_size(option.label, width - kLabelMargin, kLabelSizes, std::size(kLabelSizes), Weight::Wide));
     }
     int place = 0;
     for (size_t i = 0; i < data.options.size(); i++) {
@@ -142,8 +143,9 @@ void Strip::draw(Painter &painter) const {
     painter.rect({0, kBottomRowY, kWidth, 3}, color::kOn);
     painter.rect(divider(kCloseX - 1), color::kLine);
     if (extra_) painter.rect(kExtraDivider, color::kLine);
-    painter.text(name_, kCloseTextX, kBottomRowY + 36, {.color = color::kOn, .align = Align::Center});
-    painter.text("CLOSE", kCloseTextX, kBottomRowY + 76, {.size = TextSize::k20, .align = Align::Center});
+    painter.text(name_, kCloseTextX, kBottomRowY + 36, {.color = color::kOn, .align = Align::Center, .weight = Weight::Wide});
+    painter.text("CLOSE", kCloseTextX, kBottomRowY + 76,
+                 {.size = TextSize::k20, .align = Align::Center, .weight = Weight::Wide});
 }
 
 }  // namespace ui

@@ -13,10 +13,10 @@ constexpr TextSize kMacroSize = TextSize::k20;
 bool equal(const Rect &a, const Rect &b) { return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h; }
 
 template <size_t Size>
-bool copy_text(char (&to)[Size], const char *text, float width, TextSize size) {
+bool copy_text(char (&to)[Size], const char *text, float width, TextSize size, Weight weight) {
     static_assert(Size > sizeof "…", "fit_text needs room for the dots");
     char copy[Size];
-    fit_text(text, width, size, copy, Size);
+    fit_text(text, width, size, copy, Size, weight);
     if (std::strcmp(copy, to) == 0) return false;
     std::memcpy(to, copy, Size);
     return true;
@@ -40,9 +40,11 @@ void StripCell::show(const StripOption &option, const Place &place) {
     available_ = option.available;
     const bool f_key = option.f_key[0] != 0;
     const float text_width = place.key.w - (f_key ? kMacroMargin : kTextMargin);
-    changed |= copy_text(label_, option.label, text_width, f_key ? kMacroSize : place.size);
-    changed |= copy_text(note_, option.note, text_width, TextSize::k16);
-    changed |= copy_text(f_key_, option.f_key, kMacroX, TextSize::k18);
+    // The name of a macro looks the same as on the page of the macros
+    changed |= f_key ? copy_text(label_, option.label, text_width, kMacroSize, Weight::Bold)
+                     : copy_text(label_, option.label, text_width, place.size, Weight::Wide);
+    changed |= copy_text(note_, option.note, text_width, TextSize::k16, Weight::Wide);
+    changed |= copy_text(f_key_, option.f_key, kMacroX, TextSize::k18, Weight::Bold);
     set_action(transmits_ || f_key ? Trigger::Release : Trigger::Press, {[](void *context) {
                                                                     const auto &cell = *static_cast<StripCell *>(context);
                                                                     cell.on_touch_(cell.number_);
@@ -66,12 +68,14 @@ void StripCell::draw(Painter &painter) const {
     painter.text(label_, x, noted ? y - 10 : y,
                  {.size = place_.size,
                   .color = chosen_ ? color::kOnInk : available_ ? color::kValue : color::kOff,
-                  .align = Align::Center});
+                  .align = Align::Center,
+                  .weight = Weight::Wide});
     if (!noted) return;
     painter.text(note_, x, y + 15,
                  {.size = TextSize::k16,
                   .color = chosen_ ? color::kOnInk : transmits_ ? color::kTransmit : color::kIdle,
-                  .align = Align::Center});
+                  .align = Align::Center,
+                  .weight = Weight::Wide});
 }
 
 }  // namespace ui

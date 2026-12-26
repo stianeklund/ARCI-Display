@@ -8,7 +8,8 @@
 
 namespace ui {
 
-// The triangle after a word that opens something: 11 wide, y is the centre of the capitals beside it
+// The triangle after a word that opens something. y is the centre of the capitals beside it
+inline constexpr float kDownTriangleWidth = 11;
 void make_down_triangle(ShapeMask &mask, float x, float y);
 
 // The triangle on an arrow key, centred

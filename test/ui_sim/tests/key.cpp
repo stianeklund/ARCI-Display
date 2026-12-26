@@ -8,7 +8,7 @@
 namespace {
 using namespace ui;
 
-constexpr float kKeyWidth = 100, kX = 300, kY = 200;
+constexpr float kKeyWidth = 112, kX = 300, kY = 200;
 int s_failures = 0;
 
 void check(bool good, const char *what) {
@@ -31,7 +31,7 @@ void check_lines(const char *text, float height, const char *first, const char *
     }
     lv_obj_t *face = create_panel(screen, {kX, kY, kKeyWidth, height}, color::kKey);
     const float x = kX + kKeyWidth / 2, y = kY + height / 2, apart = second != nullptr ? 10 : 0;
-    const TextStyle style = {.size = TextSize::k16, .color = color::kValue, .align = Align::Center};
+    const TextStyle style = {.size = TextSize::k16, .color = color::kValue, .align = Align::Center, .weight = Weight::Wide};
     TextPart lines[2];
     lines[0].create(face, x, y - apart, kKeyWidth, style, first);
     if (second != nullptr) lines[1].create(face, x, y + apart, kKeyWidth, style, second);
@@ -69,9 +69,9 @@ int main() {
     check_lines("SCREEN BRIGHTNESS", 56, "SCREEN", "BRIGHTNESS");
     check_lines("ON A B BRIGHTNESS", 56, "ON A B", "BRIGHTNESS");
     char cut[48];
-    fit_text("SCREENBRIGHTNESSLEVEL", kKeyWidth - Key::kTextMargin, TextSize::k16, cut, sizeof cut);
+    fit_text("SCREENBRIGHTNESSLEVEL", kKeyWidth - Key::kTextMargin, TextSize::k16, cut, sizeof cut, Weight::Wide);
     check_lines("SCREENBRIGHTNESSLEVEL", 56, cut, nullptr);
-    fit_text("SCREEN BRIGHTNESS", kKeyWidth - Key::kTextMargin, TextSize::k16, cut, sizeof cut);
+    fit_text("SCREEN BRIGHTNESS", kKeyWidth - Key::kTextMargin, TextSize::k16, cut, sizeof cut, Weight::Wide);
     check_lines("SCREEN BRIGHTNESS", 48, cut, nullptr);
 
     check_stops("a key repeats after its container was hidden", [](lv_obj_t *panel) { lv_obj_set_hidden(panel, true); });

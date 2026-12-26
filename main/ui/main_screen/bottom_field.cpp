@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 
 #include "main_screen/layout.h"
 #include "theme/icons.h"
@@ -12,7 +13,8 @@ namespace {
 
 using namespace main_layout;
 
-constexpr TextSize kNameSize = TextSize::k20, kValueSize = TextSize::k28;
+constexpr TextSize kNameSize = TextSize::k20;
+constexpr TextSize kValueSizes[] = {TextSize::k28, TextSize::k26, TextSize::k24, TextSize::k22};
 constexpr float kBarHeight = 5;
 
 constexpr bool opens_strip(BottomKey key) {
@@ -22,30 +24,33 @@ constexpr bool opens_strip(BottomKey key) {
 }  // namespace
 
 void BottomField::create(lv_obj_t *parent, const Lines &lines, const char *name, int column, int columns,
-                         bool triangle) {
+                         bool triangle, float shift) {
     lines_ = &lines;
-    const float name_width = text_width(name, kNameSize);
+    const float name_width = text_width(name, kNameSize, Weight::Wide);
     x_ = column_x(column);
     width_ = columns * kColumnPitch;
-    longest_value_ = columns > 1 ? width_ - 4 : kWidth;  // The values of one column are short and are not cut
+    centre_ = x_ + width_ / 2 + shift;
+    // The values of one column are short and are not cut. The antenna keeps away from its neighbours
+    longest_value_ = columns > 1 ? width_ - 2 * shift - 8 : kWidth;
     name_ = name;
-    name_x_ = x_ + (width_ - name_width - (triangle ? 17 : 0)) / 2;
-    if (triangle) make_down_triangle(triangle_, name_x_ + name_width + 6, name_y());
+    name_x_ = centre_ - (name_width + (triangle ? kTriangleGap + kDownTriangleWidth : 0)) / 2;
+    if (triangle) make_down_triangle(triangle_, name_x_ + name_width + kTriangleGap, name_y());
     create_part(parent, {x_ + 1, lines.top - kBottomTouchAbove, width_ - 2, lines.end - lines.top + kBottomTouchAbove});
     if (columns > 1) return;
-    // "+36.1M" is wider than the touch area on the small screen
+    // "160 m" beside its column is wider than the touch area on the small screen
     lv_obj_add_event_cb(
-        obj(), [](lv_event_t *event) { lv_event_set_ext_draw_size(event, px(3)); }, LV_EVENT_REFR_EXT_DRAW_SIZE, nullptr);
+        obj(), [](lv_event_t *event) { lv_event_set_ext_draw_size(event, px(5)); }, LV_EVENT_REFR_EXT_DRAW_SIZE, nullptr);
     lv_obj_refresh_ext_draw_size(obj());
 }
 
-void BottomField::create_text(lv_obj_t *parent, const Lines &lines, const char *name, int column) {
-    create(parent, lines, name, column, 2, false);
+void BottomField::create_text(lv_obj_t *parent, const Lines &lines, const char *name, int column,
+                              float shift) {
+    create(parent, lines, name, column, 2, false, shift);
 }
 
 void BottomField::create_key(lv_obj_t *parent, const Lines &lines, const char *name, int column, BottomKey key,
-                             Callback<BottomKey> on_press) {
-    create(parent, lines, name, column, key == BottomKey::Antenna ? 2 : 1, opens_strip(key));
+                             Callback<BottomKey> on_press, float shift) {
+    create(parent, lines, name, column, key == BottomKey::Antenna ? 2 : 1, opens_strip(key), shift);
     key_ = key;
     on_press_ = on_press;
     set_action(Trigger::Press, {[](void *context) {
@@ -58,29 +63,34 @@ void BottomField::create_key(lv_obj_t *parent, const Lines &lines, const char *n
 
 void BottomField::show(const char *value, const BottomLook &look) {
     char shown[sizeof value_] = "";
-    fit_text(value, longest_value_, kValueSize, shown, sizeof shown);
+    const float room = std::min(longest_value_, width_ - 6);
+    const TextSize size = fitting_size(value, room, kValueSizes, std::size(kValueSizes), Weight::Wide);
+    fit_text(value, longest_value_, size, shown, sizeof shown, Weight::Wide);
 
     // Only the changed lines are redrawn, and a value alone only as wide as it is or was
-    const float value_width = text_width(shown, kValueSize);
-    float top = lines_->end, bottom = lines_->top, width = 0;
-    const auto changed = [&](float from, float to, float wide) {
+    const float value_width = text_width(shown, size, Weight::Wide);
+    float top = lines_->end, bottom = lines_->top, left = centre_, right = centre_;
+    const auto changed = [&](float from, float to, float x, float width) {
         top = std::min(top, from);
         bottom = std::max(bottom, to);
-        width = std::max(width, wide);
+        left = std::min(left, x);
+        right = std::max(right, x + width);
     };
-    if (look.bar != look_.bar) changed(lines_->top, lines_->top + kBarHeight, width_);
+    if (look.bar != look_.bar) changed(lines_->top, lines_->top + kBarHeight, x_, width_);
     if (!lv_color_eq(look.name_color, look_.name_color) || look.triangle != look_.triangle) {
-        changed(name_y() - 9, name_y() + 10, width_);
+        changed(name_y() - 9, name_y() + 10, x_, width_);
     }
     if (std::strcmp(shown, value_) != 0 || !lv_color_eq(look.value_color, look_.value_color)) {
-        changed(value_y() - 18, value_y() + 18, std::max(value_width, value_width_) + 2);
+        const float width = std::max(value_width, value_width_) + 2;
+        changed(value_y() - 18, value_y() + 18, centre_ - width / 2, width);
     }
 
     lv_obj_set_clickable(obj(), look.touch);
     std::memcpy(value_, shown, sizeof value_);
     value_width_ = value_width;
+    value_size_ = size;
     look_ = look;
-    if (top < bottom) redraw({x_ + (width_ - width) / 2, top, width, bottom - top});
+    if (top < bottom) redraw({left, top, right - left, bottom - top});
 }
 
 void BottomField::draw(Painter &painter) const {
@@ -88,9 +98,10 @@ void BottomField::draw(Painter &painter) const {
         painter.rect({x_ + kBarGap / 2, lines_->top, kBarWidth, kBarHeight},
                      look_.bar == BottomLook::Bar::Lit ? color::kOn : color::kUnlit);
     }
-    painter.text(name_, name_x_, name_y(), {.size = kNameSize, .color = look_.name_color});
+    painter.text(name_, name_x_, name_y(), {.size = kNameSize, .color = look_.name_color, .weight = Weight::Wide});
     if (look_.triangle) painter.mask(triangle_, look_.name_color);
-    painter.text(value_, x_ + (width_ - value_width_) / 2, value_y(), {.size = kValueSize, .color = look_.value_color});
+    painter.text(value_, centre_ - value_width_ / 2, value_y(),
+                 {.size = value_size_, .color = look_.value_color, .weight = Weight::Wide});
 }
 
 }  // namespace ui
