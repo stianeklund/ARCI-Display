@@ -9,8 +9,9 @@
 namespace ui {
 
 enum class TextSize : uint8_t { k16 = 16, k18 = 18, k20 = 20, k22 = 22, k24 = 24, k26 = 26, k28 = 28, k40 = 40 };
-// Medium exists only in 16 and 18, for notes in the settings, and in 40 with the characters of the clock
-enum class Weight : uint8_t { Bold, Medium };
+// Medium exists only in 16 and 18, for notes in the settings, and in 40 with the characters of the clock.
+// Wide has broader letters, in 16 to 28, for the words on keys and lamps and for their values.
+enum class Weight : uint8_t { Bold, Medium, Wide };
 enum class DigitFont : uint8_t { Main, Second };
 
 // The values are the codes in the font. The gear exists only in 28 and 32, all others only in 24
@@ -49,9 +50,9 @@ float advance_px(const lv_font_t *font, uint32_t character, uint32_t next);
 float text_width(const char *text, TextSize size, Weight weight = Weight::Bold);
 
 // The largest of the given sizes that fits, or the last one
-TextSize fitting_size(const char *text, float width, const TextSize *sizes, size_t count);
+TextSize fitting_size(const char *text, float width, const TextSize *sizes, size_t count, Weight weight = Weight::Bold);
 
 // Copies text to out, cut and ended with "…" if it is wider than width
-void fit_text(const char *text, float width, TextSize size, char *out, size_t out_size);
+void fit_text(const char *text, float width, TextSize size, char *out, size_t out_size, Weight weight = Weight::Bold);
 
 }  // namespace ui

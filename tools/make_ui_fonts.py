@@ -7,8 +7,8 @@ Needs Node.js: the converter lv_font_conv is fetched with npx. A firmware build 
 because the generated files are in the project.
 
 The fonts are Vernier 1.900, under the SIL Open Font License (assets/fonts/OFL.txt): Vernier Text for the labels, and
-Vernier for the frequency, the clock and as the lighter weight of the notes. The symbols are in both. Its project makes
-the .otf files.
+Vernier for the frequency, the clock and as the lighter weight of the notes. The symbols are in both. Vernier Wide, for
+the words on keys and lamps, is a trial build from before its release. Its project makes the .otf files.
 """
 
 import re
@@ -24,6 +24,7 @@ CONVERTER = "lv_font_conv@1.5.3"
 
 BOLD = "VernierText-Bold.otf"
 MEDIUM = "Vernier-Bold.otf"
+WIDE = "VernierWide-Bold.otf"
 DIGITS = "Vernier-Bold.otf"
 
 # The minus sign, dashes, ellipsis, degree and infinity are used by the design
@@ -37,9 +38,11 @@ MENU_AND_LOCK = "0xE000,0xE011-0xE018"
 # Pixel sizes for each board. The design has the same sizes on both, at scale 1.0 and 1.5.
 # Each symbol size takes the font whose lines fall best on whole pixels.
 BOARDS = {
-    "800x480": {"names": (16, 18, 20, 22, 24, 26, 28), "bold": (40,), "medium": (16, 18), "digits": (62, 114),
+    "800x480": {"names": (16, 18, 20, 22, 24, 26, 28), "bold": (40,), "medium": (16, 18),
+                "wide": (16, 18, 20, 22, 24, 26, 28), "digits": (62, 114),
                 "clock": 40, "symbols": ((24, BOLD, MENU_AND_LOCK), (28, DIGITS, GEAR), (32, BOLD, GEAR))},
-    "1280x720": {"names": (24, 27, 30, 33, 36, 39, 42), "bold": (60,), "medium": (24, 27), "digits": (101, 187),
+    "1280x720": {"names": (24, 27, 30, 33, 36, 39, 42), "bold": (60,), "medium": (24, 27),
+                 "wide": (24, 27, 30, 33, 36, 39, 42), "digits": (101, 187),
                  "clock": 60, "symbols": ((36, DIGITS, MENU_AND_LOCK), (42, DIGITS, GEAR), (48, BOLD, GEAR))},
 }
 
@@ -81,6 +84,8 @@ def make_all() -> None:
             make_text_font(BOLD, size, f"{folder}/ui_font_bold_{size}.c")
         for size in sizes["medium"]:
             make_text_font(MEDIUM, size, f"{folder}/ui_font_medium_{size}.c")
+        for size in sizes["wide"]:
+            make_text_font(WIDE, size, f"{folder}/ui_font_wide_{size}.c", LATIN_1)
         for size in sizes["digits"]:
             # Automatic hinting would make the digits up to 2 pixels shorter
             convert(DIGITS, size, "0x2E,0x30-0x39", ["--autohint-off", "--no-kerning"],
