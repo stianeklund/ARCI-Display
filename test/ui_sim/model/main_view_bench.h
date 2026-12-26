@@ -159,6 +159,7 @@ std::string with_choices(const char *state) {
     if (chosen(radio_antenna_touch_subject, ui::AntennaTouch::TouchKey)) name += "Antenna_key_";
     if (chosen(radio_key_names_shown_subject, ui::KeyNamesShown::Off)) name += "Names_off_";
     if (chosen(radio_key_names_shown_subject, ui::KeyNamesShown::PressAndHold)) name += "Names_held_";
+    if (chosen(radio_function_touch_subject, ui::FunctionTouch::ShowOnly)) name += "Functions_shown_";
     return name + state;
 }
 

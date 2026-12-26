@@ -42,6 +42,10 @@ constexpr const char *kStates[] = {
     "Names_off_Choose_mode",
 
     "Turn_low_cut_as_text", "Turn_notch_as_text", "Large_Turn_low_cut_as_text", "Large_Turn_notch_as_text", "Large_Choose_filter",
+
+    "Functions_shown_SSB_receive", "Functions_shown_SSB_transmit", "Functions_shown_CW_with_RIT", "Functions_shown_Everything_on",
+    "Functions_shown_Memory_channel", "Functions_shown_Link_lost", "Functions_shown_Choose_tuner", "Large_Functions_shown_SSB_receive",
+    "Antenna_key_Names_off_Functions_shown_Largest_offsets", "Names_held_Functions_shown_Largest_offsets",
 };
 
 constexpr const char *kMessages[][2] = {
@@ -64,6 +68,7 @@ constexpr ChoiceName kChoices[] = {
     {"Antenna_key_", [](MainScreenChoices &c) { c.antenna_touch = ui::AntennaTouch::TouchKey; }},
     {"Names_off_", [](MainScreenChoices &c) { c.key_names_shown = ui::KeyNamesShown::Off; }},
     {"Names_held_", [](MainScreenChoices &c) { c.key_names_shown = ui::KeyNamesShown::PressAndHold; }},
+    {"Functions_shown_", [](MainScreenChoices &c) { c.function_touch = ui::FunctionTouch::ShowOnly; }},
 };
 
 const char *read_choices(const char *state, MainScreenChoices &choices) {
@@ -104,6 +109,7 @@ MainScreenState main_screen_state(const char *state) {
                               .large_filter = large_filter_state(state)};
     result.top.meters_at_top = choices.meters_at_top;
     result.bottom.antenna_touch = choices.antenna_touch;
+    result.functions.touch = result.bottom.shifts.touch = choices.function_touch;
     result.field.shifts = result.bottom.shifts;
     if (choices.antenna_touch == ui::AntennaTouch::TouchKey && choices.key_names_shown != ui::KeyNamesShown::PressAndHold &&
         std::strcmp(result.bottom.antenna, "2") == 0) {

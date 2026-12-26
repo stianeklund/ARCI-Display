@@ -459,7 +459,7 @@ Done with today's screens, results in section 5:
 - [x] Antenna touch key with its strip: the eight antennas of the server, or ANT 1 and ANT 2 with the switch off. Those that the server does not call available are dim and say why.
 - [x] F-key names off and press + hold. With press + hold the message and LOCK stand above SPLIT, RIT and XIT.
 - [x] Large filter off and tap only. A knob then shows a text at the top right, and without the large filter FILTER opens a strip with A and B.
-- [ ] Functions show only.
+- [x] Functions show only: no triangle and no touch, also on SPLIT, RIT and XIT. AT keeps both, as in the mockup.
 - [ ] F-KEYS strip that runs macros by touch. It exists only with one large meter and F-key names off.
 
 **Done when:** each choice matches its images, alone and in the two tightest combinations.
