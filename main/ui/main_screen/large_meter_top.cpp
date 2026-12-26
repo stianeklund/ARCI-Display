@@ -58,7 +58,7 @@ void LargeMeterTop::set_left(const TopPanelData &data) {
 
 void LargeMeterTop::set_right(const TopPanelData &data) {
     const bool transmit = data.radio == RadioState::Transmit;
-    // A value without a track is a place in the filter: the filter stays, and the value takes the place of the gains
+    // Beside a value without a track, such as a place in the filter, the filter stays: the value takes the place of the gains
     const bool listening = !transmit && (data.turned == nullptr || data.turned->track == TurnedValue::Track::None);
     lv_obj_set_hidden(listening_, !listening);
     lv_obj_set_hidden(gains_area_, data.turned != nullptr);

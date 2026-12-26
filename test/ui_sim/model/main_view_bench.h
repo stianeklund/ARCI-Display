@@ -174,9 +174,7 @@ void check_picture(const char *state, const std::string &what, const char *messa
     expected.show_bottom(bottom_row_state(state));
     expected.show_key_names(key_names_state(state));
     expected.show_strip(strip_state(state));
-    // Beside one large meter a turned value is a text at the top
-    const bool as_text = large_meter() && filter.form == ui::LargeFilterData::Form::Knob;
-    expected.show_large_filter(as_text ? ui::LargeFilterData{} : filter);
+    expected.show_large_filter(filter);
     expected.show_message(message);
     sim_refresh_us();
     const auto wanted = picture();
@@ -215,7 +213,7 @@ void tap(Key key) {
     tap(place_of(key).x, place_of(key).y);
 }
 inline void tap_filter() { tap(ui::top_layout::kFilterX + 40, 50); }
-inline void tap_gear() { tap(ui::kWidth - 20, 20); }
+inline void tap_gear() { tap(large_meter() ? ui::top_layout::half::kGearX + 10 : ui::kWidth - 20, 20); }
 inline void tap_frequency() { tap(ui::kWidth / 2, 220); }
 
 constexpr ui::Point kClose = {ui::kWidth - 50, 440};

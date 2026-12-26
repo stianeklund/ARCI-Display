@@ -333,16 +333,23 @@ void test_cost() {
         ssb_again();
         run_with_messages(500);
 
-        Cost opening, turning, closing;
+        Cost opening, turning, other_knob, closing;
         set(radio_sl_filter_subject, 4);
         opening.run(300);
         for (int i = 0; i < 20; i++) {
             set(radio_sl_filter_subject, i % 8);
             turning.run(100);
         }
+        set(radio_sh_filter_subject, 10);
+        other_knob.run(100);
+        for (int position = 11; position >= 0; position--) {
+            set(radio_sh_filter_subject, position);
+            turning.run(100);
+        }
         closing.run(2500);
         opening.print((layout + "the first step of a knob").c_str());
-        turning.print((layout + "a knob of the low cut").c_str());
+        turning.print((layout + "a knob of the low and the high cut").c_str());
+        other_knob.print((layout + "from the low to the high cut").c_str());
         closing.print((layout + "the end of it").c_str());
         check(turning.largest <= kMost, layout + "a knob draws too much");
         receive();

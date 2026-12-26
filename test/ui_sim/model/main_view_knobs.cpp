@@ -4,29 +4,46 @@
 
 namespace {
 
-void test_knobs() {
-    turn(radio_sl_filter_subject, 3);
-    check_picture("Turn_low_cut", "a knob for the low cut");
-    check(take_sent().empty(), "a knob makes the display send something");
-    run_with_messages(1700);
-    check(large_filter_open(), "it stays for 2 s");
-    run_with_messages(400);
-    check_picture("SSB_receive", "and goes away");
+// check_picture() with the meters as they are arranged now
+void check_state(const char *state, const std::string &what, const char *message = "", const Change &change = {}) {
+    check_picture(((large_meter() ? "Large_" : "") + std::string(state)).c_str(), what, message, change);
+}
 
+void arrange(ui::MetersAtTop meters) {
+    set(radio_meters_at_top_subject, static_cast<int>(meters));
+    run_with_messages(200);
+}
+
+void go_on_air() {
     event(Kind::Tx);
     event(Kind::MainMeter, 24);
     event(Kind::Swr, 4);
     event(Kind::Alc, 15);
     run_with_messages(400);
-    turn(radio_sh_filter_subject, 9);
-    check_picture("Turn_high_cut_on_transmit", "a knob for the high cut on the air");
+}
+void go_off_air() {
     event(Kind::Rx);
     event(Kind::MainMeter, 21);
+}
+
+void test_knobs() {
+    turn(radio_sl_filter_subject, 3);
+    check_state("Turn_low_cut", "a knob for the low cut");
+    check(take_sent().empty(), "a knob makes the display send something");
+    run_with_messages(1700);
+    check(large_filter_open(), "it stays for 2 s");
+    run_with_messages(400);
+    check_state("SSB_receive", "and goes away");
+
+    go_on_air();
+    turn(radio_sh_filter_subject, 9);
+    check_state("Turn_high_cut_on_transmit", "a knob for the high cut on the air");
+    go_off_air();
     ssb_again();
 
     in_cw();
     turn(radio_cw_bandwidth_subject, 500);
-    check_picture("Turn_CW_width", "a knob for the width");
+    check_state("Turn_CW_width", "a knob for the width");
     run_with_messages(2200);
     console("UIIS0750;");
     check(lv_subject_get_int(&radio_cw_shift_hz_subject) == 750 && large_filter_open(), "the shift that ARCI announces");
@@ -39,7 +56,7 @@ void test_knobs() {
     run_with_messages(1500);
     take_sent();
     console("UINF040;");
-    check_picture("Turn_notch", "the notch that ARCI announces");
+    check_state("Turn_notch", "the notch that ARCI announces");
     console("UIMN0;");
     check(!large_filter_open(), "ARCI closes the notch");
     ssb_again();
@@ -121,19 +138,22 @@ void test_a_knob_with_an_open_strip() {
     tap(BottomKey::Agc);
     run_with_messages(500);
     turn(radio_sl_filter_subject, 3);
-    check_picture("Choose_AGC", "a knob with another strip open is a text at the top", "", [](TopPanelData &top, LargeFilterData &) {
-        static constexpr ui::TurnedValue kText = {.label = "LOW CUT", .short_label = "LO CUT", .text = "200 Hz", .track = ui::TurnedValue::Track::None};
-        top.turned = &kText;
-    });
+    check_state("Choose_AGC_turn_low_cut", "a knob with another strip open is a text at the top");
+    go_on_air();
+    turn(radio_sl_filter_subject, 3);
+    check_state("Choose_AGC_on_transmit_turn_low_cut", "the same on the air");
+    go_off_air();
+    run_with_messages(2500);
+    turn(radio_sl_filter_subject, 3);
     touch(kClose);
-    check_picture("SSB_receive", "CLOSE takes the value with it");
+    check_state("SSB_receive", "CLOSE takes the value with it");
     run_with_messages(500);
 
     open_filter();
     turn(radio_sl_filter_subject, 3);
-    check_picture("Filter_by_touch", "a knob in the open filter marks its edge", "", filter_is(200, 2800, "2.6k", FilterHandle::LowCut));
+    check_state("Filter_by_touch", "a knob in the open filter marks its edge", "", filter_is(200, 2800, "2.6k", FilterHandle::LowCut));
     run_with_messages(2200);
-    check_picture("Filter_by_touch", "the open filter stays");
+    check_state("Filter_by_touch", "the open filter stays");
     close_strip();
 
     // A strip that is opened over a knob
@@ -151,7 +171,7 @@ void test_other_values_take_its_place() {
     turn(radio_sl_filter_subject, 3);
     run_with_messages(100);
     console("UIRL005;");
-    check_picture("Turn_NR_level", "a value that ARCI announces later is shown in its place");
+    check_state("Turn_NR_level", "a value that ARCI announces later is shown in its place");
     turn(radio_sh_filter_subject, 9);
     run_with_messages(100);
     check(large_filter_open(), "and the filter in place of that one");
@@ -192,6 +212,29 @@ void test_a_finger_on_the_ruler_of_a_knob() {
     check(large_filter_open(), "a finger keeps it open for 5 s");
     run_with_messages(2000);
     check(!large_filter_open(), "then it goes away");
+    ssb_again();
+}
+
+// The console and the setting do not take the handle out of the finger
+void test_changes_under_a_finger() {
+    turn(radio_sl_filter_subject, 3);
+    run_with_messages(600);
+    const Place high("Turn_low_cut", FilterHandle::HighCut);
+    const ui::MetersAtTop now = large_meter() ? ui::MetersAtTop::OneLarge : ui::MetersAtTop::Three;
+    const ui::MetersAtTop other = large_meter() ? ui::MetersAtTop::Three : ui::MetersAtTop::OneLarge;
+    finger(true, {high.x, kRulerY}, 50);
+    slide(high.x, high.x - 100 * high.per_hz, 200);
+    turn(radio_sl_filter_subject, 4);
+    arrange(other);
+    check(large_filter_open(), "the ruler goes away under a finger that pulls");
+    take_sent();
+    slide(high.x - 100 * high.per_hz, high.x - 200 * high.per_hz, 400);
+    finger(false, {high.x - 200 * high.per_hz, kRulerY}, 200);
+    const std::string sent = take_sent();
+    check(sent.find("SH08;") != std::string::npos && sent.find("SL") == std::string::npos, "the pull goes on and sends " + sent);
+    arrange(now);
+    run_with_messages(5200);
+    check(!large_filter_open(), "it goes away after that pull");
     ssb_again();
 }
 
@@ -327,28 +370,65 @@ void test_the_strip_of_the_notch_leaves_no_ruler() {
     ssb_again();
 }
 
-void test_with_one_large_meter() {
-    set(radio_meters_at_top_subject, static_cast<int>(ui::MetersAtTop::OneLarge));
-    run_with_messages(200);
+// With the same picture of it on the air
+void test_a_transmission_while_it_is_open() {
+    turn(radio_sh_filter_subject, 9);
+    run_with_messages(300);
+    go_on_air();
+    check_state("Turn_high_cut_on_transmit", "the ruler stays when a transmission starts");
+    go_off_air();
+    run_with_messages(2500);
+    check_state("SSB_receive", "and goes away after it");
+
+    go_on_air();
     turn(radio_sl_filter_subject, 3);
-    check_picture("Large_Turn_low_cut", "a knob beside the large meter is a text");
-    run_with_messages(2200);
-    check_picture("Large_SSB_receive", "it goes away");
+    go_off_air();
+    run_with_messages(1000);
+    check_state("Turn_low_cut", "the ruler stays when a transmission ends");
+    ssb_again();
+}
+
+void test_the_link_is_lost() {
     set(radio_notch_subject, 2);
-    set(radio_notch_freq_subject, 40);
+    set(radio_notch_freq_subject, 20);
     run_with_messages(1500);
     console("UINF040;");
-    check_picture("Large_Set_notch", "the notch beside the large meter");
+    check(large_filter_open(), "the notch of ARCI before the link is lost");
+    s_arci_answers = false;
+    s_message = false;
+    sim_run(40'000);
+    check(radio_state() == ui::RadioState::NoLink && !large_filter_open(), "the ruler stays without a link");
+    turn(radio_sl_filter_subject, 3);
+    check(!large_filter_open(), "a value opens the ruler without a link");
+    s_arci_answers = true;
+    s_power = CatPowerReport::On;
+    event(Kind::MainMeter, 21);
+    run_with_messages(15'000);  // Everything is asked again. The answers are no knob
+    check(!large_filter_open(), "the ruler opens by itself when the link is back");
     console("UIMN0;");
     ssb_again();
-    open_filter();
-    check_picture("Large_Filter_by_touch", "the filter opened by touch");
+    check_state("SSB_receive", "the link is back");
+}
+
+void test_other_meters_while_it_is_open() {
+    const bool large = large_meter();
+    const ui::MetersAtTop now = large ? ui::MetersAtTop::OneLarge : ui::MetersAtTop::Three;
+    const ui::MetersAtTop other = large ? ui::MetersAtTop::Three : ui::MetersAtTop::OneLarge;
     turn(radio_sl_filter_subject, 3);
-    check_picture("Large_Filter_by_touch", "a knob marks the edge", "", filter_is(200, 2800, "2.6k", FilterHandle::LowCut));
+    run_with_messages(200);
+    arrange(other);
+    check_state("Turn_low_cut", "the ruler stays with the other meters");
+    arrange(now);
+    check_state("Turn_low_cut", "and with the first ones again");
+    run_with_messages(2200);
+    check_state("SSB_receive", "it goes away as always");
+
+    open_filter();
+    arrange(other);
+    check_state("Filter_by_touch", "the opened filter stays with the other meters");
+    arrange(now);
     close_strip();
-    set(radio_meters_at_top_subject, static_cast<int>(ui::MetersAtTop::Three));
     ssb_again();
-    check_picture("SSB_receive", "three meters again");
 }
 
 }  // namespace
@@ -356,18 +436,28 @@ void test_with_one_large_meter() {
 int main() {
     start_receiving();
 
-    test_knobs();
-    test_no_knob();
-    test_a_knob_with_an_open_strip();
-    test_other_values_take_its_place();
-    test_the_settings_take_it_away();
-    test_a_finger_on_the_ruler_of_a_knob();
-    test_a_long_touch_keeps_it_open();
-    test_what_ends_a_finger_on_it();
-    test_the_radio_goes_off();
-    test_a_gain_over_the_notch();
-    test_the_rows_behind_it_wait();
-    test_the_strip_of_the_notch_leaves_no_ruler();
-    test_with_one_large_meter();
+    for (const ui::MetersAtTop meters : {ui::MetersAtTop::Three, ui::MetersAtTop::OneLarge}) {
+        std::printf("%s\n", meters == ui::MetersAtTop::Three ? "Three meters" : "One large meter");
+        arrange(meters);
+        ssb_again();
+        test_knobs();
+        test_no_knob();
+        test_a_knob_with_an_open_strip();
+        test_other_values_take_its_place();
+        test_the_settings_take_it_away();
+        test_a_finger_on_the_ruler_of_a_knob();
+        test_changes_under_a_finger();
+        test_a_long_touch_keeps_it_open();
+        test_what_ends_a_finger_on_it();
+        test_the_radio_goes_off();
+        test_a_gain_over_the_notch();
+        test_the_rows_behind_it_wait();
+        test_the_strip_of_the_notch_leaves_no_ruler();
+        test_a_transmission_while_it_is_open();
+        test_the_link_is_lost();
+        test_other_meters_while_it_is_open();
+    }
+    arrange(ui::MetersAtTop::Three);
+    check_state("SSB_receive", "three meters again");
     return result();
 }

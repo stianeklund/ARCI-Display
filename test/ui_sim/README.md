@@ -42,7 +42,7 @@ There are two sets of pictures, because the top panel and the place of the frequ
 | `model/main_view.cpp` | The main screen on top of that, with the real screensaver: messages of the radio in, touches out as CAT commands. Each result must be the same picture as its state in `states/`, which is saved as `main_view_*.png` |
 | `model/main_view_strips.cpp` | Every strip on the same main screen: each option with its exact commands, every reason to close, what is refused, a typed frequency, memory after opening 50 times |
 | `model/main_view_filter.cpp` | The receive filter on it: fingers on the large filter, what ends a pull, the notch that ARCI has open, what a drag draws while all meters move |
-| `model/main_view_knobs.cpp` | The filter knobs of the console on it: when the ruler opens and closes, and which changes are not a knob |
+| `model/main_view_knobs.cpp` | The filter knobs of the console on it, with three meters and with one large: when the ruler opens and closes, and which changes are not a knob |
 | `model/main_view_filter_bench.h` | What these two share: the places of the handles, turning a knob, the answers of ARCI |
 | `model/main_view_bench.h` | What all of these share: the messages of the radio, the finger, what was sent, and the comparison with a state |
 | `model/large_filter.cpp` | The large filter on top of its rules: what one step draws, each change against a complete redraw, and no text on another one |

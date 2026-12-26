@@ -16,7 +16,7 @@ public:
     static constexpr int kFullScale = 30;  // Dots
     // All bars together. With one large meter more is too much to draw in one frame
     static constexpr int kMostDotsInTick = 40;
-    static constexpr int kMostDotsWhenBusy = 12;
+    static constexpr int kMostDotsWhenBusy = 8;
 
     struct Options {
         bool smoothing = true;  // Of the S meter
