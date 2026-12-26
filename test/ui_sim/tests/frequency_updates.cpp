@@ -64,7 +64,7 @@ int main() {
 
     int opened = 0;
     ui::Field field;
-    field.create(screen, {[](void *count) { ++*static_cast<int *>(count); }, &opened});
+    field.create(screen, ui::KeyNamesShown::Press, {.open_bands = {[](void *count) { ++*static_cast<int *>(count); }, &opened}, .shift_key = {}});
 
     ui::FieldData data = {.radio = RadioState::Receive, .main_hz = 14195000, .second_hz = 14200000};
     step(field, "first picture", data, kNoLimit, 1);
@@ -98,7 +98,7 @@ int main() {
     data.radio = RadioState::Transmit;
     step(field, "transmit", data, kMainCell * 2, 2);
     data.radio = RadioState::Receive;
-    data.split = true;
+    data.shifts.split = true;
     step(field, "receive in split", data, kMainCell * 3, 3);
     data.locked = true;
     step(field, "lock", data, kMainCell, 1);

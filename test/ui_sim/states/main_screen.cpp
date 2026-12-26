@@ -32,6 +32,14 @@ constexpr const char *kStates[] = {
     "Antenna_key_SSB_receive", "Antenna_key_SSB_transmit", "Antenna_key_CW_with_RIT", "Antenna_key_Largest_offsets",
     "Antenna_key_Link_lost", "Antenna_key_Choose_antenna",
     "Antenna_key_Choose_antenna_without_an_answer", "Antenna_key_Choose_ANT_1_or_2", "Large_Antenna_key_Choose_antenna",
+
+    "Names_held_SSB_receive", "Names_held_SSB_transmit", "Names_held_CW_with_RIT", "Names_held_Everything_on",
+    "Antenna_key_Names_held_Largest_offsets", "Names_held_Memory_channel", "Names_held_Locked", "Names_held_Refused_on_air",
+    "Names_held_Link_lost", "Names_held_Radio_off", "Antenna_key_Names_held_SSB_receive", "Antenna_key_Names_held_Long_names",
+    "Names_held_Long_names", "Names_held_Choose_mode", "Large_Names_held_SSB_receive", "Names_off_SSB_receive",
+    "Names_off_SSB_transmit", "Names_off_Everything_on", "Antenna_key_Names_off_Largest_offsets", "Names_off_Memory_channel",
+    "Names_off_Link_lost", "Names_off_Radio_off", "Names_off_Refused_on_air", "Antenna_key_Names_off_SSB_receive",
+    "Names_off_Choose_mode",
 };
 
 constexpr const char *kMessages[][2] = {
@@ -52,6 +60,8 @@ struct ChoiceName {
 constexpr ChoiceName kChoices[] = {
     {"Large_", [](MainScreenChoices &c) { c.meters_at_top = ui::MetersAtTop::OneLarge; }},
     {"Antenna_key_", [](MainScreenChoices &c) { c.antenna_touch = ui::AntennaTouch::TouchKey; }},
+    {"Names_off_", [](MainScreenChoices &c) { c.key_names_shown = ui::KeyNamesShown::Off; }},
+    {"Names_held_", [](MainScreenChoices &c) { c.key_names_shown = ui::KeyNamesShown::PressAndHold; }},
 };
 
 const char *read_choices(const char *state, MainScreenChoices &choices) {
@@ -82,7 +92,8 @@ const std::span<const char *const> kMainScreenStates = kStates;
 MainScreenState main_screen_state(const char *state) {
     const MainScreenChoices choices = choices_of(state);
     state = without_choices(state);
-    MainScreenState result = {.top = top_panel_state(state),
+    MainScreenState result = {.key_names_shown = choices.key_names_shown,
+                              .top = top_panel_state(state),
                               .field = field_state(state),
                               .functions = function_row_state(state),
                               .bottom = bottom_row_state(state),
@@ -91,13 +102,16 @@ MainScreenState main_screen_state(const char *state) {
                               .large_filter = large_filter_state(state)};
     result.top.meters_at_top = choices.meters_at_top;
     result.bottom.antenna_touch = choices.antenna_touch;
-    if (choices.antenna_touch == ui::AntennaTouch::TouchKey && std::strcmp(result.bottom.antenna, "2") == 0) {
+    result.field.shifts = result.bottom.shifts;
+    if (choices.antenna_touch == ui::AntennaTouch::TouchKey && choices.key_names_shown != ui::KeyNamesShown::PressAndHold &&
+        std::strcmp(result.bottom.antenna, "2") == 0) {
         result.bottom.antenna = "ANT 2";
     }
     return result;
 }
 
 void show_main_screen(ui::MainScreen &screen, const MainScreenState &state) {
+    screen.arrange(state.key_names_shown);
     screen.show_top(state.top);
     screen.show_field(state.field);
     screen.show_functions(state.functions);

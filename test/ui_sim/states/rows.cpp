@@ -40,6 +40,7 @@ const Scene kScenes[] = {
      .nb_text = nullptr, .agc = "FAST", .data = true},
     {.name = "High_SWR", .radio = RadioState::Transmit, .preamp = Idle, .nr = Idle, .nb = Idle},
     {.name = "Tuning", .radio = RadioState::Transmit, .tuner = Busy, .preamp = Idle, .nr = Idle, .nb = Idle},
+    {.name = "Long_names", .antenna = "Long wire to the north"},
     {.name = "Choose_tuner_out", .tuner = Off},
     {.name = "Turn_notch", .notch = On},
     {.name = "Set_notch_in_CW", .vox = On, .notch = On, .nr = Off, .vox_text = "BK-IN", .proc_text = "CARR", .nr_text = nullptr,
@@ -118,7 +119,7 @@ ui::FunctionRowValues function_row_state(const char *state) {
             .strip_open = strip_open(state)};
 }
 
-ui::BottomRowValues bottom_row_state(const char *state) {
+ui::BottomValues bottom_row_state(const char *state) {
     const Scene &s = find_scene(state);
     if (std::strcmp(state, "Nothing_known") == 0) {
         return {.radio = s.radio, .mode = s.mode, .band = s.band, .agc = s.agc, .antenna = s.antenna};
@@ -131,13 +132,20 @@ ui::BottomRowValues bottom_row_state(const char *state) {
             .data_available = s.data_available,
             .agc_available = std::strcmp(s.mode, "FM") != 0,
             .data = s.data,
-            .split = s.split != nullptr,
-            .rit = s.rit,
-            .xit = s.xit,
-            .split_offset = s.split != nullptr ? s.split : "",
-            .offset = s.offset};
+            .shifts = {.split = s.split != nullptr,
+                       .rit = s.rit,
+                       .xit = s.xit,
+                       .split_offset = s.split != nullptr ? s.split : "",
+                       .offset = s.offset}};
 }
 
 ui::KeyNamesValues key_names_state(const char *state) {
-    return {.names = {"20M FT8", "10M FT8", "30M CW", "CQ CALL", "TNX 73", nullptr}, .radio = find_scene(state).radio};
+    if (std::strcmp(state, "Long_names") == 0) {
+        return {.pressed = {"CQ CONTEST SM", "ANTENNA TUNING", "40M FT8 DATA", "TNX 73", "Nattnett p\u00e5 80m", nullptr},
+                .held = {"CQ CONTEST LONG ONE", "\u00d8stfold nettet kl 21", "20M CW", "MEMORY KEYER FOUR", nullptr, "SPLIT UP FIVE"},
+                .radio = RadioState::Receive};
+    }
+    return {.pressed = {"20M FT8", "10M FT8", "30M CW", "CQ CALL", "TNX 73", nullptr},
+            .held = {"40M FT8", nullptr, "20M CW", "CQ CONTEST", nullptr, nullptr},
+            .radio = find_scene(state).radio};
 }

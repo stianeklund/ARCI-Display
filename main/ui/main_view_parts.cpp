@@ -144,6 +144,24 @@ std::array<char, 12> split_offset() {
     return receive_on_a ? radio::split_offset_text(state.a_hz, state.b_hz) : radio::split_offset_text(state.b_hz, state.a_hz);
 }
 
+// The texts are kept here
+struct Shifts {
+    explicit Shifts(std::optional<bool> split)
+        : split_text(split_offset()), text(radio::offset_text(offset_hz())), split(split) {}
+
+    ui::ShiftValues values() const {
+        return {.split = split,
+                .rit = on_if_known(radio_rit_status_subject),
+                .xit = on_if_known(radio_xit_status_subject),
+                .split_offset = split_text.data(),
+                .offset = text.data()};
+    }
+
+    std::array<char, 12> split_text;
+    decltype(radio::offset_text(0)) text;
+    std::optional<bool> split;
+};
+
 // ---- Lamps
 
 LampState lamp(bool on) { return on ? LampState::On : LampState::Off; }
@@ -186,14 +204,13 @@ const char *noise_blanker_word() {
 
 using AntennaText = std::array<char, ANTENNA_NAME_MAX_LENGTH + 4>;
 
-AntennaText antenna_text(ui::AntennaTouch touch) {
+// with_ant: when the number stands alone, without the word above or before it
+AntennaText antenna_text(bool with_ant) {
     AntennaText text = {};
     const AntennaSwitch server = antenna_switch();
     const int port = value_of(radio_antenna_select_subject);  // 0 is ANT 1
     if (!server.in_use) {
-        const char *ant = touch == ui::AntennaTouch::ShowOnly ? "" : "ANT ";  // Else it stands above the number
-        if (port < 0) ant = "";
-        std::snprintf(text.data(), text.size(), "%s%s", ant, port < 0 ? kUnknown : port == 1 ? "2" : "1");
+        std::snprintf(text.data(), text.size(), "%s%s", with_ant && port >= 0 ? "ANT " : "", port < 0 ? kUnknown : port == 1 ? "2" : "1");
         return text;
     }
     const auto &state = data_of<antenna_system_state_t>(radio_antenna_state_subject);
@@ -219,6 +236,8 @@ ui::RadioState radio_state() {
     return radio_model().transmit().transmitting() ? RadioState::Transmit : RadioState::Receive;
 }
 
+ui::KeyNamesShown key_names_shown() { return static_cast<ui::KeyNamesShown>(value_of(radio_key_names_shown_subject)); }
+
 void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_open) {
     const auto clock = radio::clock_text(std::time(nullptr));
     const radio::FilterView view = filter_view(filter.readings());
@@ -241,9 +260,10 @@ void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_o
 
 void show_field(ui::MainScreen &screen, std::optional<bool> split, const char *typed, bool strip_open) {
     const radio::VfoView::Shown &shown = radio_model().vfo();
+    const Shifts shifts(split);
     screen.show_field({
         .radio = radio_state(),
-        .split = split.value_or(false),
+        .shifts = shifts.values(),
         .locked = is_on(radio_lock_subject),
         .strip_open = strip_open,
         .main_hz = with_offset(shown),
@@ -286,9 +306,9 @@ void show_functions(ui::MainScreen &screen, bool strip_open) {
 void show_bottom(ui::MainScreen &screen, std::optional<bool> split) {
     const int mode = cat_mode(), agc = value_of(radio_agc_subject);
     const auto antenna_touch = static_cast<ui::AntennaTouch>(value_of(radio_antenna_touch_subject));
-    const AntennaText antenna = antenna_text(antenna_touch);
-    const auto split_text = split_offset();
-    const auto offset = radio::offset_text(offset_hz());
+    const AntennaText antenna =
+        antenna_text(antenna_touch == ui::AntennaTouch::TouchKey && key_names_shown() != ui::KeyNamesShown::PressAndHold);
+    const Shifts shifts(split);
     // Where the mode has no DATA the radio refuses the question, and DATA is off
     const bool data_available = radio::data_available(mode);
     screen.show_bottom({
@@ -301,19 +321,19 @@ void show_bottom(ui::MainScreen &screen, std::optional<bool> split) {
         .data_available = data_available,
         .agc_available = !radio::why_not_offered(radio::Touch::Agc, mode),
         .data = mode > 0 && !data_available ? false : on_if_known(radio_data_mode_subject),
-        .split = split,
-        .rit = on_if_known(radio_rit_status_subject),
-        .xit = on_if_known(radio_xit_status_subject),
-        .split_offset = split_text.data(),
-        .offset = offset.data(),
+        .shifts = shifts.values(),
     });
 }
 
 void show_key_names(ui::MainScreen &screen) {
     ui::KeyNamesValues values = {.radio = radio_state()};
-    for (size_t i = 0; i < values.names.size(); i++) {
-        const radio::Macro *macro = macro_library_store().on_place(static_cast<int>(i) + 1);
-        values.names[i] = macro != nullptr ? macro->name : nullptr;
+    const auto name_on = [](int place) {
+        const radio::Macro *macro = macro_library_store().on_place(place);
+        return macro != nullptr ? macro->name : nullptr;
+    };
+    for (int i = 0; i < ui::KeyNamesValues::kKeys; i++) {
+        values.pressed[i] = name_on(i + 1);
+        values.held[i] = name_on(i + 1 + ui::KeyNamesValues::kKeys);
     }
     screen.show_key_names(values);
 }

@@ -154,8 +154,12 @@ bool large_meter() { return chosen(radio_meters_at_top_subject, ui::MetersAtTop:
 
 // The name of a state with the choices of the user as they are now
 std::string with_choices(const char *state) {
-    return std::string(large_meter() ? "Large_" : "") +
-           (chosen(radio_antenna_touch_subject, ui::AntennaTouch::TouchKey) ? "Antenna_key_" : "") + state;
+    std::string name;
+    if (large_meter()) name += "Large_";
+    if (chosen(radio_antenna_touch_subject, ui::AntennaTouch::TouchKey)) name += "Antenna_key_";
+    if (chosen(radio_key_names_shown_subject, ui::KeyNamesShown::Off)) name += "Names_off_";
+    if (chosen(radio_key_names_shown_subject, ui::KeyNamesShown::PressAndHold)) name += "Names_held_";
+    return name + state;
 }
 
 bool in_clock(int x, int y) {
@@ -214,6 +218,12 @@ float middle_of(int column) { return ui::main_layout::column_x(column) + ui::mai
 inline ui::Point place_of(FunctionKey key) { return {middle_of(static_cast<int>(key)), 125}; }
 inline ui::Point place_of(BottomKey key) {
     const int number = static_cast<int>(key);
+    if (chosen(radio_key_names_shown_subject, ui::KeyNamesShown::PressAndHold)) {
+        constexpr float kStretch = (ui::kWidth - 32) / 768;
+        constexpr ui::Point kPlaces[] = {{30, 395}, {16 + 135 * kStretch, 395}, {16 + 225 * kStretch, 395}, {16 + 345 * kStretch, 395},
+                                         {40, 312}, {155, 312}, {207, 312}, {16 + 510 * kStretch, 395}};
+        return kPlaces[number];
+    }
     // The antenna is in columns 4 and 5
     return {middle_of(key == BottomKey::Antenna ? 4 : number < 4 ? number : number + 2), 405};
 }
@@ -226,7 +236,7 @@ inline void tap_gear() { tap(large_meter() ? ui::top_layout::half::kGearX + 10 :
 inline void tap_frequency() { tap(ui::kWidth / 2, 220); }
 
 constexpr ui::Point kClose = {ui::kWidth - 50, 440};
-void finger(bool down, ui::Point at, uint32_t ms) {
+inline void finger(bool down, ui::Point at, uint32_t ms) {
     sim_touch(down, px(at.x), px(at.y));
     sim_run(ms);
 }
@@ -248,8 +258,10 @@ void start() {
     lv_subject_init_int(&s_macros_changed, 0);
     set(radio_solid_filter_graph_subject, 1);
     s_settings.antenna_switch_enabled = true;
-    constexpr const char *kNames[] = {"20M FT8", "10M FT8", "30M CW", "CQ CALL", "TNX 73"};
+    // Places 7 to 12 are F1 to F6 held
+    constexpr const char *kNames[] = {"20M FT8", "10M FT8", "30M CW", "CQ CALL", "TNX 73", nullptr, "40M FT8", nullptr, "20M CW", "CQ CONTEST"};
     for (uint8_t i = 0; i < std::size(kNames); i++) {
+        if (kNames[i] == nullptr) continue;
         radio::Macro macro = {.id = static_cast<uint8_t>(i + 1)};
         std::snprintf(macro.name, sizeof macro.name, "%s", kNames[i]);
         s_macros.set(macro);

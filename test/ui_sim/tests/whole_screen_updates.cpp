@@ -14,7 +14,7 @@ struct Data {
     TopPanelData top;
     FieldData field;
     FunctionRowValues functions;
-    BottomRowValues bottom;
+    BottomValues bottom;
     KeyNamesValues names;
 
     void radio(RadioState state) { top.radio = field.radio = functions.radio = bottom.radio = names.radio = state; }
@@ -40,8 +40,8 @@ Data ssb() {
     data.functions[FunctionKey::NoiseReduction] = {LampState::On, "NR1"};
     data.functions[FunctionKey::NoiseBlanker] = {LampState::On, "NB1"};
     data.bottom = {.mode = "USB", .band = "20 m", .agc = "SLOW", .antenna = "Triband", .data_available = true,
-                   .data = false, .split = false, .rit = false, .xit = false};
-    data.names.names = {"20M FT8", "10M FT8", "30M CW", "CQ CALL", "TNX 73", nullptr};
+                   .data = false, .shifts = {.split = false, .rit = false, .xit = false}};
+    data.names.pressed = {"20M FT8", "10M FT8", "30M CW", "CQ CALL", "TNX 73", nullptr};
     data.radio(RadioState::Receive);
     return data;
 }
@@ -55,12 +55,14 @@ Data cw() {
     data.top.gains = {0.8f, 0.5f, true};
     data.field.main_hz = 7025420;
     data.field.second_hz = 7030000;
-    data.field.split = data.field.locked = true;
+    data.field.locked = true;
     data.functions.words = {{{LampState::On, "BK-IN"}, {LampState::On}, {}, {LampState::Off, "CARR"}, {}, {LampState::On},
                              {LampState::On}, {}, {}}};
     data.bottom = {.mode = "CW", .band = "40 m", .agc = "FAST", .antenna = "Inverted V", .data = false,
-                   .split = true, .rit = true, .xit = true, .split_offset = "+4.6", .offset = "+0.12"};
-    data.names.names = {"CQ", "TEST", "599", "AGN", "QRZ", "TU"};
+                   .shifts = {.split = true, .rit = true, .xit = true, .split_offset = "+4.6", .offset = "+0.12"}};
+    data.field.shifts = data.bottom.shifts;
+    data.names.held = {"TEST", "599", "AGN", "QRZ", "TU", "CQ"};
+    data.names.pressed = {"CQ", "TEST", "599", "AGN", "QRZ", "TU"};
     data.radio(RadioState::Receive);
     return data;
 }
@@ -85,14 +87,17 @@ int main() {
     start_display();
     MainScreen shown;
     lv_screen_load(shown.create({}));
-    show(shown, ssb());
-    sim_refresh_us();
-    step(shown, "Another band and mode", cw());
-    Data data = cw();
-    data.radio(RadioState::Transmit);
-    data.top.meters = {.power = 1, .power_peak = 1, .alc = 0.5f, .swr = 0.132f};
-    step(shown, "Transmit", data);
-    step(shown, "Back", ssb());
+    for (const KeyNamesShown names : {KeyNamesShown::Press, KeyNamesShown::PressAndHold, KeyNamesShown::Off}) {
+        shown.arrange(names);
+        show(shown, ssb());
+        sim_refresh_us();
+        step(shown, "Another band and mode", cw());
+        Data data = cw();
+        data.radio(RadioState::Transmit);
+        data.top.meters = {.power = 1, .power_peak = 1, .alc = 0.5f, .swr = 0.132f};
+        step(shown, "Transmit", data);
+        step(shown, "Back", ssb());
+    }
     lv_screen_load(create_screen());
     return s_failures == 0 ? 0 : 1;
 }

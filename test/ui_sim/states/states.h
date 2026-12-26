@@ -10,15 +10,17 @@
 struct MainScreenChoices {
     ui::MetersAtTop meters_at_top = ui::MetersAtTop::Three;      // Large_
     ui::AntennaTouch antenna_touch = ui::AntennaTouch::ShowOnly;  // Antenna_key_
+    ui::KeyNamesShown key_names_shown = ui::KeyNamesShown::Press;  // Names_off_, Names_held_
 };
 MainScreenChoices choices_of(const char *state);
 const char *without_choices(const char *state);
 
 struct MainScreenState {
+    ui::KeyNamesShown key_names_shown = ui::KeyNamesShown::Press;
     ui::TopPanelData top;
     ui::FieldData field;
     ui::FunctionRowValues functions;
-    ui::BottomRowValues bottom;
+    ui::BottomValues bottom;
     ui::KeyNamesValues key_names;
     ui::StripData strip;
     ui::LargeFilterData large_filter;
@@ -30,7 +32,7 @@ void show_main_screen(ui::MainScreen &screen, const MainScreenState &state);
 ui::TopPanelData top_panel_state(const char *state);
 ui::FieldData field_state(const char *state);
 ui::FunctionRowValues function_row_state(const char *state);
-ui::BottomRowValues bottom_row_state(const char *state);
+ui::BottomValues bottom_row_state(const char *state);
 ui::KeyNamesValues key_names_state(const char *state);
 ui::StripData strip_state(const char *state);
 bool strip_open(const char *state);
