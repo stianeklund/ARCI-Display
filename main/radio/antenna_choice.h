@@ -1,4 +1,5 @@
-// The choice of an antenna: one of the eight of the antenna server, or ANT 1 and ANT 2 of the radio when it is not used.
+// The choice of an antenna: one of the eight of the antenna server, or ANT 1 and ANT 2 of the radio
+// when it is not used or does not answer.
 #pragma once
 
 #include <cstdint>

@@ -96,6 +96,7 @@ void show_settings(lv_obj_t *screen, const char *state) {
     if (is("Settings_antenna_switch_without_answer")) {
         AntennasValues values = antennas_of_switch({});
         values.switch_answers = false;
+        values.radio_antenna = 0;
         show_antennas(screen, values);
     }
     if (is("Settings_antenna_switch_off")) show_antennas(screen, {.radio_antenna = 0});

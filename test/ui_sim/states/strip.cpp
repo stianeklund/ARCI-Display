@@ -33,11 +33,11 @@ ui::StripData longest_names() {
 }
 
 // Two of the eight are not available
-ui::StripData antennas(bool answers) {
+ui::StripData antennas() {
     static constexpr const char *kNames[] = {"Triband", "Inverted V", "Fan Dipole", "Vertical",
                                              "DXC", "Inverted L", "Long wire to the north", "Kortb\u00f8lge \u00d8stfold"};
-    ui::StripData data = ui::antenna_strip(kNames, answers ? 0 : -1, answers);
-    for (const int option : {0, 1, 2, 3, 4, 5, 6, 7}) data.options[option].available = answers && option != 3 && option != 5;
+    ui::StripData data = ui::antenna_strip(kNames, 0);
+    for (const int option : {0, 1, 2, 3, 4, 5, 6, 7}) data.options[option].available = option != 3 && option != 5;
     return data;
 }
 
@@ -89,8 +89,7 @@ ui::StripData strip_state(const char *state) {
         {"Choose_NB", ui::noise_blanker_strip(1)},
         {"Choose_filter", ui::filter_strip(0)},
         {"Choose_longest_names", longest_names()},
-        {"Choose_antenna", antennas(true)},
-        {"Choose_antenna_without_an_answer", antennas(false)},
+        {"Choose_antenna", antennas()},
         {"Choose_ANT_1_or_2", ui::connector_strip(1)},
         {"Choose_F_key", f_keys()},
         {"Choose_F_key_refused_when_locked", f_keys()},

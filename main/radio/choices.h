@@ -7,7 +7,7 @@
 //   Notch           OFF AUTO MAN WIDE
 //   Filter          A B
 //   Band            as kBands, extra: TYPE
-//   Antenna         1 to 8 of the antenna server, or ANT 1 and ANT 2 without it
+//   Antenna         1 to 8 of the antenna server, or ANT 1 and ANT 2 without it or its answer
 //   Macros          F1 to F6. ARCI runs the macro of the key. Not before it has told which macros they are
 #pragma once
 

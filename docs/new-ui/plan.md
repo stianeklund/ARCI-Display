@@ -53,7 +53,7 @@ Defaults: three meters, F-key names on press, antenna show only, large filter by
 
 ### What changes from today
 - The second frequency is always shown, not only in split.
-- With the antenna switch on, ANT 1 / ANT 2 is chosen from Settings > Antennas after setting the switch to OFF. Before, a tap on ANT on the main screen did it. The strip of the mockup also has ANT 1 and ANT 2 beside the antennas of the switch; ours has not.
+- While the antenna switch is on and answers, it chooses the antenna. When it is off or does not answer, the main screen and Settings > Antennas show and choose ANT 1 and ANT 2 of the radio (you asked for this on 26 December; before, a switch that did not answer left only dim names and NO LINK). When this changes while the strip or the page is open, touches are ignored for 400 ms. The strip of the mockup also has ANT 1 and ANT 2 beside the antennas of the switch; ours has not.
 - An antenna that is only shown (the default) does nothing when it is touched.
 - An antenna of the server is sent within one second of the touch and only in receive. If that fails the message line says NOT SWITCHED.
 - In CW, PROC becomes CARR and a tap opens the carrier level. Today it is a hold.
@@ -457,7 +457,7 @@ Done with today's screens, results in section 5:
 
 ### Stage 7: Main screen choices
 - [x] Four more saved values and the full Main screen page.
-- [x] Antenna touch key with its strip: the eight antennas of the server, or ANT 1 and ANT 2 with the switch off. Those that the server does not call available are dim and say why.
+- [x] Antenna touch key with its strip: the eight antennas of the server, or ANT 1 and ANT 2 with the switch off or without its answer. Those that the server does not call available are dim and say why.
 - [x] F-key names off and press + hold. With press + hold the message and LOCK stand above SPLIT, RIT and XIT.
 - [x] Large filter off and tap only. A knob then shows a text at the top right, and without the large filter FILTER opens a strip with A and B.
 - [x] Functions show only: no triangle and no touch, also on SPLIT, RIT and XIT. AT keeps both, as in the mockup.

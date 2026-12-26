@@ -387,6 +387,9 @@ void test_antennas() {
     device.switch_state(1);
     run(100);
     tap(antenna_key(2, kSwitchHeight));
+    CHECK(device.switch_wanted == 0, "a touch right after the keys changed asks for antenna %d", device.switch_wanted);
+    run(500);
+    tap(antenna_key(2, kSwitchHeight));
     CHECK(device.switch_wanted == 3, "antenna 3 is asked for");
     device.switch_wanted = 0;
     device.switch_state(3);
@@ -402,6 +405,19 @@ void test_antennas() {
     sim_save_png("settings_view_not_switched.png");
     run(3000);
     CHECK(before == picture(), "that message ends");
+
+    device.switch_answers = false;
+    run(1500);
+    tap(antenna_key(1, kConnectorHeight));
+    run(1000);
+    CHECK(device.connector == 1 && device.switch_wanted == 0, "ANT 2 of the radio while the switch does not answer");
+    sim_save_png("settings_view_switch_without_answer.png");
+    tap(antenna_key(0, kConnectorHeight));
+    run(1000);
+    CHECK(device.connector == 0, "ANT 1 of the radio while the switch does not answer");
+    device.switch_answers = true;
+    run(1500);
+    CHECK(before == picture(), "the antennas of the switch are back");
 
     device.event(Kind::Tx);
     run(100);

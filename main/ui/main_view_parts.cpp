@@ -210,18 +210,16 @@ using AntennaText = std::array<char, ANTENNA_NAME_MAX_LENGTH + 4>;
 // with_ant: when the number stands alone, without the word above or before it
 AntennaText antenna_text(bool with_ant) {
     AntennaText text = {};
-    const AntennaSwitch server = antenna_switch();
     const int port = value_of(radio_antenna_select_subject);  // 0 is ANT 1
-    if (!server.in_use) {
+    if (!antenna_switch().chooses()) {
         std::snprintf(text.data(), text.size(), "%s%s", with_ant && port >= 0 ? "ANT " : "", port < 0 ? kUnknown : port == 1 ? "2" : "1");
         return text;
     }
     const auto &state = data_of<antenna_system_state_t>(radio_antenna_state_subject);
     const int active = state.active_antenna;
-    const char *name = !server.connected ? "\u2013"
-                       : !state.reported ? kUnknown
-                       : active == 0     ? "NONE"
-                                         : state.antennas[active - 1].name;
+    const char *name = !state.reported ? kUnknown
+                       : active == 0   ? "NONE"
+                                       : state.antennas[active - 1].name;
     // The server is on ANT 1, so ANT 2 has to be told
     std::snprintf(text.data(), text.size(), "%s%s", port == 1 ? "2 " : "", name);
     return text;

@@ -21,21 +21,18 @@ Pick pick_connector(int option, const ChoiceState &state) {
 
 int antenna_in_use(const ChoiceState &state) {
     const AntennaServer &server = state.antenna_server;
-    if (server.in_use) return server.connected && server.active > 0 ? server.active - 1 : -1;
-    return state.touch.values.antenna;
+    return server.chooses() ? server.active - 1 : state.touch.values.antenna;
 }
 
 uint32_t antennas_not_available(const ChoiceState &state) {
     const AntennaServer &server = state.antenna_server;
-    if (!server.in_use) return 0;
-    return server.connected ? kAllOfServer & ~server.available : kAllOfServer;
+    return server.chooses() ? kAllOfServer & ~server.available : 0;
 }
 
 Pick pick_antenna(int option, const ChoiceState &state) {
     const AntennaServer &server = state.antenna_server;
-    if (!server.in_use) return pick_connector(option, state);
+    if (!server.chooses()) return pick_connector(option, state);
     if (option < 0 || option >= kServerAntennas) return no_change(state);
-    if (!server.connected) return refuse(state, "NO LINK");
     Pick result = no_change(state);
     result.closes = true;
     if (option == antenna_in_use(state)) return result;

@@ -31,7 +31,7 @@ constexpr const char *kStates[] = {
 
     "Antenna_key_SSB_receive", "Antenna_key_SSB_transmit", "Antenna_key_CW_with_RIT", "Antenna_key_Largest_offsets",
     "Antenna_key_Link_lost", "Antenna_key_Choose_antenna",
-    "Antenna_key_Choose_antenna_without_an_answer", "Antenna_key_Choose_ANT_1_or_2", "Large_Antenna_key_Choose_antenna",
+    "Antenna_key_Choose_ANT_1_or_2", "Large_Antenna_key_Choose_antenna",
 
     "Names_held_SSB_receive", "Names_held_SSB_transmit", "Names_held_CW_with_RIT", "Names_held_Everything_on",
     "Antenna_key_Names_held_Largest_offsets", "Names_held_Memory_channel", "Names_held_Locked", "Names_held_Refused_on_air",

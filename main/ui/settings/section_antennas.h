@@ -1,5 +1,5 @@
 // Settings > Antennas: a key for each antenna, and below them the row for the antenna switch.
-// Without the switch the keys are the two connectors on the radio.
+// Without the switch, or without its answer, the keys are the two connectors on the radio.
 #pragma once
 
 #include <array>
@@ -26,6 +26,8 @@ struct AntennasValues {
     std::array<bool, kSwitchAntennas> available = {};      // As the switch tells it for the present band
     int radio_antenna = kNotKnown;                    // 0 for ANT 1, 1 for ANT 2
     RadioAccess radio = {};
+
+    bool switch_chooses() const { return use_switch && switch_answers; }
 };
 
 std::array<RowValue, 1> antennas_rows(const AntennasValues &values);
@@ -49,9 +51,12 @@ private:
 
     void draw(Painter &painter) const override;
     void create_keys(bool of_switch);
+    bool ignores_touch() const;
 
     RowAction action_;
     bool of_switch_ = false;
+    uint32_t changed_at_ = 0;  // When the keys became those of the switch or of the radio, under a finger perhaps
+    bool changed_ = false;
     std::unique_ptr<AntennaKey[]> keys_;
     SettingRow row_;
 };

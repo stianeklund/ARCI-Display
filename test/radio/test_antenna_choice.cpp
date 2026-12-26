@@ -12,10 +12,14 @@ ChoiceState with_server(int active = 1) {
             .antenna_server = {.in_use = true, .connected = true, .active = active, .available = 0b10001101}};
 }
 
-ChoiceState without_server(int connector = 0) {
+// Off in the settings, or on without an answer: both leave the choice to the radio
+constexpr AntennaServer kNoServer[] = {{.in_use = false, .connected = false}, {.in_use = false, .connected = true}, {.in_use = true, .connected = false}};
+
+ChoiceState without_server(int connector = 0, const AntennaServer &server = kNoServer[0]) {
     ChoiceState state = with_server();
     state.touch.values.antenna = connector;
-    state.antenna_server.in_use = false;
+    state.antenna_server.in_use = server.in_use;
+    state.antenna_server.connected = server.connected;  // What it told last stays
     return state;
 }
 
@@ -53,44 +57,34 @@ void test_an_antenna_that_is_not_available() {
     }
 }
 
-void test_a_server_that_does_not_answer() {
-    ChoiceState state = with_server();
-    state.antenna_server.connected = false;
-    TEST_ASSERT_EQUAL_HEX32(0xFF, antennas_not_available(state));
-    TEST_ASSERT_EQUAL_INT(-1, antenna_in_use(state));
-    for (int option = 0; option < kServerAntennas; option++) {
-        const Pick pick = pick_antenna(option, state);
-        expect_nothing_for_the_radio(pick);
-        TEST_ASSERT_EQUAL_INT(0, pick.server_antenna);
-        TEST_ASSERT_EQUAL_STRING("NO LINK", pick.message);
-        TEST_ASSERT_FALSE(pick.closes);
-    }
-}
-
 void test_which_antenna_is_in_use() {
     for (int active = 1; active <= kServerAntennas; active++) TEST_ASSERT_EQUAL_INT(active - 1, antenna_in_use(with_server(active)));
     TEST_ASSERT_EQUAL_INT(-1, antenna_in_use(with_server(0)));
-    for (const int connector : {-1, 0, 1}) TEST_ASSERT_EQUAL_INT(connector, antenna_in_use(without_server(connector)));
+    for (const AntennaServer &server : kNoServer) {
+        for (const int connector : {-1, 0, 1}) TEST_ASSERT_EQUAL_INT(connector, antenna_in_use(without_server(connector, server)));
+    }
 }
 
 void test_without_the_server_the_radio_chooses() {
-    TEST_ASSERT_EQUAL_HEX32(0, antennas_not_available(without_server()));
     constexpr const char *kCommands[] = {"AN099;AN;", "AN199;AN;"};
-    for (const int option : {0, 1}) {
-        for (const int connector : {-1, 0, 1}) {
-            const Pick pick = pick_antenna(option, without_server(connector));
-            TEST_ASSERT_EQUAL_STRING(kCommands[option], pick.commands.data());
-            TEST_ASSERT_EQUAL_INT(static_cast<int>(Kind::Send), static_cast<int>(pick.kind));
-            TEST_ASSERT_EQUAL_INT(option, pick.values.antenna);
-            TEST_ASSERT_EQUAL_INT(0, pick.server_antenna);
-            TEST_ASSERT_TRUE(pick.closes);
+    for (const AntennaServer &server : kNoServer) {
+        TEST_ASSERT_EQUAL_HEX32(0, antennas_not_available(without_server(0, server)));
+        for (const int option : {0, 1}) {
+            for (const int connector : {-1, 0, 1}) {
+                const Pick pick = pick_antenna(option, without_server(connector, server));
+                TEST_ASSERT_EQUAL_STRING(kCommands[option], pick.commands.data());
+                TEST_ASSERT_EQUAL_INT(static_cast<int>(Kind::Send), static_cast<int>(pick.kind));
+                TEST_ASSERT_EQUAL_INT(option, pick.values.antenna);
+                TEST_ASSERT_EQUAL_INT(0, pick.server_antenna);
+                TEST_ASSERT_TRUE(pick.closes);
+            }
         }
     }
 }
 
 void test_options_that_do_not_exist() {
-    for (const ChoiceState &state : {with_server(), without_server()}) {
-        for (const int option : {-1, state.antenna_server.in_use ? 8 : 2, kExtraOption}) {
+    for (const ChoiceState &state : {with_server(), without_server(), without_server(0, kNoServer[2])}) {
+        for (const int option : {-1, state.antenna_server.chooses() ? 8 : 2, kExtraOption}) {
             const Pick pick = pick_antenna(option, state);
             expect_nothing_for_the_radio(pick);
             TEST_ASSERT_EQUAL_INT(0, pick.server_antenna);
@@ -109,7 +103,6 @@ int main() {
     RUN_TEST(test_the_server_is_asked_for_an_antenna_it_has);
     RUN_TEST(test_the_antenna_in_use_only_closes);
     RUN_TEST(test_an_antenna_that_is_not_available);
-    RUN_TEST(test_a_server_that_does_not_answer);
     RUN_TEST(test_which_antenna_is_in_use);
     RUN_TEST(test_without_the_server_the_radio_chooses);
     RUN_TEST(test_options_that_do_not_exist);

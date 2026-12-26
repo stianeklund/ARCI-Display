@@ -399,8 +399,15 @@ static void check_antennas() {
     owner.antennas.switch_answers = false;
     owner.show();
     owner.reports.clear();
-    for (int i = 0; i < 8; i++) tap_key(i, 74);
-    CHECK(owner.reports.empty(), "without the switch the antennas reported %zu times", owner.reports.size());
+    owner.antennas.radio_antenna = 0;
+    owner.show();
+    tap_key(1, 96);
+    CHECK(owner.reports.empty(), "a touch right after the keys changed reported");
+    sim_run(500);
+    tap_key(1, 96);
+    CHECK(owner.reports.size() == 1 && owner.reports[0].row == static_cast<int>(AntennasRow::RadioAntenna) && owner.reports[0].value == 1,
+          "a switch that does not answer must leave ANT 1 and ANT 2");
+    owner.reports.clear();
 
     // The keys change under the finger that switches it off
     tap(kRight - kUnit * 1.5f, 436);
@@ -597,9 +604,9 @@ static void check_redraw() {
     check_cost("same antennas again", 0, [] { owner.show(); });
     check_cost("antenna 1 to 3", pixels(2 * 74 * 312), [] { owner.antennas.switch_antenna = 3; owner.show(); });
     check_cost("one antenna gets another name", pixels(74 * 312), [] { owner.antennas.names[4] = "Beverage"; owner.show(); });
-    check_cost("the switch stops answering", pixels(4 * 74 * 312 + 60000), [] { owner.antennas.switch_answers = false; owner.show(); });
-    // The two changes of a whole page have more areas, still far below the LV_INV_BUF_SIZE of 64
-    check_cost("switch off", pixels(230000), [] { owner.antennas.use_switch = false; owner.show(); }, 12);
+    // The change of a whole page has more areas, still far below the LV_INV_BUF_SIZE of 64
+    check_cost("the switch stops answering", pixels(230000), [] { owner.antennas.switch_answers = false; owner.show(); }, 12);
+    check_cost("switch off", pixels(60000), [] { owner.antennas.use_switch = false; owner.show(); });
     check_cost("ANT 2", pixels(2 * 96 * 312), [] { owner.antennas.radio_antenna = 1; owner.show(); });
     owner.antennas = {};
     owner.open(Section::Cat);
