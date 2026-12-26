@@ -34,6 +34,10 @@ class DisplayStreamTest(unittest.TestCase):
         out = [item for byte in b"\x1elog\x1fNT;\r\n" for item in stream.feed(bytes([byte]))]
         self.assertEqual(out, [("log", "log"), ("cat", "NT;")])
 
+    def test_all_questions_about_macros_on_one_line(self):
+        frames = ["MXA;"] + [f"MXR{number:02d};" for number in range(1, 51)]
+        self.assertEqual(DisplayStream().feed("".join(frames).encode("ascii") + b"\r\n"), [("cat", frame) for frame in frames])
+
     def test_a_line_cut_off_before_a_log_message_does_not_spoil_the_next_command(self):
         self.assertEqual(
             DisplayStream().feed(b"I (900) UART: Initia\x1elog\x1fGC;\r\n"),
@@ -78,6 +82,18 @@ class MayForwardTest(unittest.TestCase):
         for frame in ("FA;", "SM0;", "EX0280000;", "MR0012;"):
             with self.subTest(frame=frame):
                 self.assertTrue(may_forward(frame, control=False))
+
+    def test_questions_about_macros_pass(self):
+        for frame in ("MXA;", *(f"MXR{number:02d};" for number in range(1, 51))):
+            with self.subTest(frame=frame):
+                self.assertTrue(may_forward(frame, control=False))
+
+    def test_macros_are_not_changed_or_started_without_control(self):
+        frames = ("MXW01,CQ,KY CQ;", "MXA1,05;", "MXA12,00;", "MXD01;", "MXE1;", "MXR;", "MXR00;", "MXR51;", "MXR1;", "MXR001;",
+                  "MXR01,CQ,TX;", "MXA0;", "MX;")
+        for frame in frames:
+            with self.subTest(frame=frame):
+                self.assertFalse(may_forward(frame, control=False))
 
     def test_changes_are_stopped_without_control(self):
         for frame in ("TX;", "TX1;", "RX;", "VV;", "QI;", "SV;", "UP;", "FA00014000000;", "PC100;", "EX05600001;", "PS0;"):
@@ -140,6 +156,20 @@ class FrameStreamTest(unittest.TestCase):
         self.assertEqual(stream.feed(b"00000;SM0"), ["FA00014000000;"])
         self.assertEqual(stream.feed(b"0012;"), ["SM00012;"])
 
+    def test_the_longest_macro_arrives_whole(self):
+        # ARCI: a name of at most 31 characters and commands of at most 63
+        commands = "KY CQ, CQ DE TEST|FA00014074000|MD2|DA1".ljust(63, "7")
+        frame = f"MXR50,{'20M, FT8 | a long name'.ljust(31, 'x')},{commands};"
+        self.assertEqual(len(frame), 102)
+        self.assertEqual(FrameStream().feed(frame.encode("ascii")), [frame])
+        stream = FrameStream()
+        self.assertEqual([whole for byte in frame.encode("ascii") for whole in stream.feed(bytes([byte]))], [frame])
+
+    def test_all_macros_at_once(self):
+        frames = ["MXA01,02,03,04,05,00,07,08,09,10,11,12;"]
+        frames += [f"MXR{number:02d},{'n' * 31},{'c' * 63};" for number in range(1, 51)]
+        self.assertEqual(FrameStream().feed("".join(frames).encode("ascii")), frames)
+
 
 class RecordingTest(unittest.TestCase):
     def setUp(self):
@@ -165,6 +195,15 @@ class RecordingTest(unittest.TestCase):
         recording = Recording([(0.0, "MR00100014074000;"), (0.0, "MR00200007074000;")])
         self.assertEqual(recording.answer("MR0002;"), None)
         self.assertEqual(recording.answer("MR0010;"), "MR00100014074000;")
+
+    def test_a_macro_is_never_answered_with_another_one(self):
+        places = "MXA01,02,03,04,05,00,07,08,09,10,11,12;"
+        recording = Recording([(0.0, places), (0.0, "MXR01,CQ,KY CQ;"), (0.0, "MXR02,,;"), (1.0, "MXA1,05;")])
+        recording.due(1.0)
+        self.assertEqual(recording.answer("MXA;"), places)
+        self.assertEqual(recording.answer("MXR01;"), "MXR01,CQ,KY CQ;")
+        self.assertEqual(recording.answer("MXR02;"), "MXR02,,;")
+        self.assertIsNone(recording.answer("MXR03;"))
 
     def test_loads_a_recording_that_was_cut_off(self):
         with tempfile.TemporaryDirectory() as folder:
