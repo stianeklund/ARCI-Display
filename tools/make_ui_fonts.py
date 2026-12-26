@@ -15,12 +15,14 @@ import re
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = "assets/fonts"
 OUTPUT = "main/ui/theme/fonts"
 CONVERTER = "lv_font_conv@1.5.3"
+PARALLEL_JOBS = 8
 
 BOLD = "VernierText-Bold.otf"
 MEDIUM = "Vernier-Bold.otf"
@@ -47,15 +49,17 @@ BOARDS = {
 }
 
 
-def convert(font: str, size: int, characters: str, options: list, target: str) -> str:
-    """Run lv_font_conv and return the text of the file it made."""
+def run_converter(*arguments: str) -> None:
     npx = shutil.which("npx")
     if npx is None:
         sys.exit("npx not found: install Node.js")
-    subprocess.run(
-        [npx, "--yes", CONVERTER, "--size", str(size), "--bpp", "4", "--font", f"{SOURCES}/{font}", *options,
-         "-r", characters, "--format", "lvgl", "--no-compress", "--lv-include", "lvgl.h", "-o", target],
-        cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([npx, "--yes", CONVERTER, *arguments], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+
+
+def convert(font: str, size: int, characters: str, options: list, target: str) -> str:
+    """Run lv_font_conv and return the text of the file it made."""
+    run_converter("--size", str(size), "--bpp", "4", "--font", f"{SOURCES}/{font}", *options, "-r", characters,
+                  "--format", "lvgl", "--no-compress", "--lv-include", "lvgl.h", "-o", target)
     return (ROOT / target).read_text(encoding="utf-8")
 
 
@@ -75,25 +79,38 @@ def make_text_font(font: str, size: int, target: str, extra: str = "") -> None:
     (ROOT / target).write_text(text, encoding="utf-8", newline="\n")
 
 
+def add_board(pool: ThreadPoolExecutor, board: str, sizes: dict) -> list:
+    """Start the conversions of one board. Each makes a file of its own, so their order does not matter."""
+    folder = f"{OUTPUT}/{board}"
+    jobs = []
+    for size in sizes["names"]:
+        jobs.append(pool.submit(make_text_font, BOLD, size, f"{folder}/ui_font_bold_{size}.c", LATIN_1))
+    for size in sizes["bold"]:
+        jobs.append(pool.submit(make_text_font, BOLD, size, f"{folder}/ui_font_bold_{size}.c"))
+    for size in sizes["medium"]:
+        jobs.append(pool.submit(make_text_font, MEDIUM, size, f"{folder}/ui_font_medium_{size}.c"))
+    for size in sizes["wide"]:
+        jobs.append(pool.submit(make_text_font, WIDE, size, f"{folder}/ui_font_wide_{size}.c", LATIN_1))
+    for size in sizes["digits"]:
+        # Automatic hinting would make the digits up to 2 pixels shorter
+        jobs.append(pool.submit(convert, DIGITS, size, "0x2E,0x30-0x39", ["--autohint-off", "--no-kerning"],
+                                f"{folder}/ui_font_freq_{size}.c"))
+    jobs.append(pool.submit(convert, DIGITS, sizes["clock"], CLOCK, ["--no-kerning"],
+                            f"{folder}/ui_font_clock_{sizes['clock']}.c"))
+    for size, font, characters in sizes["symbols"]:
+        jobs.append(pool.submit(convert, font, size, characters, ["--autohint-off", "--no-kerning"],
+                                f"{folder}/ui_font_symbols_{size}.c"))
+    return jobs
+
+
 def make_all() -> None:
-    for board, sizes in BOARDS.items():
-        folder = f"{OUTPUT}/{board}"
-        for size in sizes["names"]:
-            make_text_font(BOLD, size, f"{folder}/ui_font_bold_{size}.c", LATIN_1)
-        for size in sizes["bold"]:
-            make_text_font(BOLD, size, f"{folder}/ui_font_bold_{size}.c")
-        for size in sizes["medium"]:
-            make_text_font(MEDIUM, size, f"{folder}/ui_font_medium_{size}.c")
-        for size in sizes["wide"]:
-            make_text_font(WIDE, size, f"{folder}/ui_font_wide_{size}.c", LATIN_1)
-        for size in sizes["digits"]:
-            # Automatic hinting would make the digits up to 2 pixels shorter
-            convert(DIGITS, size, "0x2E,0x30-0x39", ["--autohint-off", "--no-kerning"],
-                    f"{folder}/ui_font_freq_{size}.c")
-        convert(DIGITS, sizes["clock"], CLOCK, ["--no-kerning"], f"{folder}/ui_font_clock_{sizes['clock']}.c")
-        for size, font, characters in sizes["symbols"]:
-            convert(font, size, characters, ["--autohint-off", "--no-kerning"], f"{folder}/ui_font_symbols_{size}.c")
-        print(f"{board}: done")
+    run_converter("--version")  # Fetches the converter once, before the parallel runs need it
+    with ThreadPoolExecutor(PARALLEL_JOBS) as pool:
+        jobs = {board: add_board(pool, board, sizes) for board, sizes in BOARDS.items()}
+        for board, board_jobs in jobs.items():
+            for job in board_jobs:
+                job.result()
+            print(f"{board}: done")
 
 
 if __name__ == "__main__":
