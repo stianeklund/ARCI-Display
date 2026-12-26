@@ -4,7 +4,7 @@
 #include "main_screen/filter_box.h"
 #include "main_screen/gain_pair.h"
 #include "main_screen/meter_block.h"
-#include "main_screen/meters_at_top.h"
+#include "main_screen/main_screen_choices.h"
 #include "main_screen/radio_state.h"
 #include "main_screen/turned_value.h"
 

@@ -48,9 +48,25 @@ void change_main_screen(ui::MainScreenRow row, int value) {
             settings.solid_filter_graph_enabled = value != 0;
             lv_subject_set_int(&radio_solid_filter_graph_subject, value);
             break;
+        case ui::MainScreenRow::Antenna:
+            settings.antenna_touch = static_cast<ui::AntennaTouch>(value);
+            lv_subject_set_int(&radio_antenna_touch_subject, value);
+            break;
         case ui::MainScreenRow::MetersAtTop:
             settings.meters_at_top = static_cast<ui::MetersAtTop>(value);
             lv_subject_set_int(&radio_meters_at_top_subject, value);
+            break;
+        case ui::MainScreenRow::KeyNames:
+            settings.key_names_shown = static_cast<ui::KeyNamesShown>(value);
+            lv_subject_set_int(&radio_key_names_shown_subject, value);
+            break;
+        case ui::MainScreenRow::LargeFilter:
+            settings.large_filter_opens = static_cast<ui::LargeFilterOpens>(value);
+            lv_subject_set_int(&radio_large_filter_opens_subject, value);
+            break;
+        case ui::MainScreenRow::Functions:
+            settings.function_touch = static_cast<ui::FunctionTouch>(value);
+            lv_subject_set_int(&radio_function_touch_subject, value);
             break;
     }
     settings_in_use_save();

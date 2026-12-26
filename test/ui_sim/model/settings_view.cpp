@@ -20,6 +20,7 @@
 #include "screen.h"
 #include "screensaver.h"
 #include "settings/macro_keyboard.h"
+#include "settings/section_main_screen.h"
 #include "settings/settings_frame.h"
 #include "settings_boot.h"
 #include "settings_view_values.h"
@@ -71,9 +72,13 @@ void tap_gear() { tap({kWidth - 20, 20}); }
 void tap_menu(Section section) { tap({80, 56 + (static_cast<int>(section) + 0.5f) * (480 - 56) / kSections}); }
 
 // The middle of a row in a section with this number of rows
-float row_y(int row, int rows) { return 52 + (static_cast<float>(row) + 0.5f) * (rows > 4 ? 84 : 96); }
+float row_y(int row, int rows) { return 52 + (static_cast<float>(row) + 0.5f) * (rows > 5 ? 70 : rows > 4 ? 84 : 96); }
 Point option(int row, int rows, int number, int count = 2) {
     return {kRight - (count - number - 0.5f) * kUnit - (count - number - 1) * 4, row_y(row, rows)};
+}
+template <typename Choice>
+Point main_screen_option(ui::MainScreenRow row, Choice choice, int count = 2) {
+    return option(static_cast<int>(row), 6, static_cast<int>(choice), count);
 }
 Point plus(int row, int rows) { return {kRight - 20, row_y(row, rows)}; }
 Point minus(int row, int rows) { return {kRight - 2 * kUnit + 16, row_y(row, rows)}; }
@@ -141,14 +146,34 @@ void test_main_screen_and_meters() {
     open_settings(Section::MainScreen);
     for (const bool on : {true, false, true}) {
         const int before = device.saves;
-        tap(option(0, 2, on));
+        tap(main_screen_option(ui::MainScreenRow::Filter, on));
         CHECK(saved.solid_filter_graph_enabled == on && lv_subject_get_int(&radio_solid_filter_graph_subject) == on &&
                   device.saves == before + 1, "filter %d", on);
     }
     for (const auto meters : {ui::MetersAtTop::OneLarge, ui::MetersAtTop::Three}) {
-        tap(option(1, 2, static_cast<int>(meters)));
+        tap(main_screen_option(ui::MainScreenRow::MetersAtTop, meters));
         CHECK(saved.meters_at_top == meters && lv_subject_get_int(&radio_meters_at_top_subject) == static_cast<int>(meters),
               "meters %d", static_cast<int>(meters));
+    }
+    for (const auto antenna : {ui::AntennaTouch::TouchKey, ui::AntennaTouch::ShowOnly}) {
+        tap(main_screen_option(ui::MainScreenRow::Antenna, antenna));
+        CHECK(saved.antenna_touch == antenna && lv_subject_get_int(&radio_antenna_touch_subject) == static_cast<int>(antenna),
+              "antenna %d", static_cast<int>(antenna));
+    }
+    for (const auto names : {ui::KeyNamesShown::Off, ui::KeyNamesShown::PressAndHold, ui::KeyNamesShown::Press}) {
+        tap(main_screen_option(ui::MainScreenRow::KeyNames, names, 3));
+        CHECK(saved.key_names_shown == names && lv_subject_get_int(&radio_key_names_shown_subject) == static_cast<int>(names),
+              "key names %d", static_cast<int>(names));
+    }
+    for (const auto opens : {ui::LargeFilterOpens::Never, ui::LargeFilterOpens::ByTap, ui::LargeFilterOpens::ByKnobOrTap}) {
+        tap(main_screen_option(ui::MainScreenRow::LargeFilter, opens, 3));
+        CHECK(saved.large_filter_opens == opens && lv_subject_get_int(&radio_large_filter_opens_subject) == static_cast<int>(opens),
+              "large filter %d", static_cast<int>(opens));
+    }
+    for (const auto functions : {ui::FunctionTouch::ShowOnly, ui::FunctionTouch::TouchKeys}) {
+        tap(main_screen_option(ui::MainScreenRow::Functions, functions));
+        CHECK(saved.function_touch == functions && lv_subject_get_int(&radio_function_touch_subject) == static_cast<int>(functions),
+              "functions %d", static_cast<int>(functions));
     }
     tap_menu(Section::Meters);
     for (const bool on : {false, true}) {
@@ -651,13 +676,13 @@ void test_meters_on_the_main_screen() {
     // Without the clock
     const auto three = columns(200, 500);
     open_settings(Section::MainScreen);
-    tap(option(1, 2, static_cast<int>(ui::MetersAtTop::OneLarge)));
+    tap(main_screen_option(ui::MainScreenRow::MetersAtTop, ui::MetersAtTop::OneLarge));
     close_settings();
     CHECK(three != columns(200, 500), "one large meter is seen after CLOSE");
     sim_save_png(ui::kWide ? "settings_view_large_1280x720.png" : "settings_view_large_800x480.png");
     tap({ui::top_layout::half::kGearX + 10, 20});
     CHECK(settings_open(), "the gear works in its other place");
-    tap(option(1, 2, static_cast<int>(ui::MetersAtTop::Three)));
+    tap(main_screen_option(ui::MainScreenRow::MetersAtTop, ui::MetersAtTop::Three));
     close_settings();
     CHECK(three == columns(200, 500), "three meters are back");
 }
@@ -753,7 +778,9 @@ int main() {
     start_display();
     CHECK(radio_subjects_init() == ESP_OK, "the subjects");
     device.saved = {.ai_mode = AI_MODE_ON, .smeter_averaging_enabled = true, .wake_on_tx_enabled = true,
-                    .meters_at_top = ui::MetersAtTop::Three, .brightness = 200, .screensaver_timeout = SCREENSAVER_5_MIN};
+                    .meters_at_top = ui::MetersAtTop::Three, .key_names_shown = ui::KeyNamesShown::Press,
+                    .large_filter_opens = ui::LargeFilterOpens::ByKnobOrTap, .function_touch = ui::FunctionTouch::TouchKeys,
+                    .brightness = 200, .screensaver_timeout = SCREENSAVER_5_MIN};
     device.set_macro(1, 1, "20M FT8", "FA00014074000|MD2|DA1");
     device.set_macro(2, 2, "CQ CALL", "KY CQ CQ");
     device.switch_state(0);

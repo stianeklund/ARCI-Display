@@ -66,8 +66,42 @@ static bool is_valid_screensaver_timeout(uint8_t minutes) {
     }
 }
 
-static bool is_valid_meters_at_top(uint8_t value) {
-    return value == (uint8_t)ui::MetersAtTop::OneLarge || value == (uint8_t)ui::MetersAtTop::Three;
+// A choice is saved as its number. One that is missing or higher than the last choice gives the fallback
+template <typename Choice>
+static Choice load_choice(const char *key, Choice last, Choice fallback) {
+    uint8_t number = 0;
+    size_t size = sizeof(number);
+    const esp_err_t err = nvs_get_blob(settings_nvs_handle, key, &number, &size);
+    return err == ESP_OK && size == sizeof(number) && number <= static_cast<uint8_t>(last) ? static_cast<Choice>(number)
+                                                                                           : fallback;
+}
+
+template <typename Choice>
+static esp_err_t save_choice(const char *key, Choice choice) {
+    const uint8_t number = static_cast<uint8_t>(choice);
+    const esp_err_t err = nvs_set_blob(settings_nvs_handle, key, &number, sizeof(number));
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to save %s: %s", key, esp_err_to_name(err));
+    }
+    return err;
+}
+
+static void load_main_screen_choices(user_settings_t *settings) {
+    settings->meters_at_top = load_choice(KEY_METERS_AT_TOP, ui::MetersAtTop::Three, DEFAULT_METERS_AT_TOP);
+    settings->antenna_touch = load_choice(KEY_ANTENNA_TOUCH, ui::AntennaTouch::TouchKey, DEFAULT_ANTENNA_TOUCH);
+    settings->key_names_shown = load_choice(KEY_KEY_NAMES_SHOWN, ui::KeyNamesShown::PressAndHold, DEFAULT_KEY_NAMES_SHOWN);
+    settings->large_filter_opens =
+        load_choice(KEY_LARGE_FILTER_OPENS, ui::LargeFilterOpens::ByKnobOrTap, DEFAULT_LARGE_FILTER_OPENS);
+    settings->function_touch = load_choice(KEY_FUNCTION_TOUCH, ui::FunctionTouch::TouchKeys, DEFAULT_FUNCTION_TOUCH);
+}
+
+static esp_err_t save_main_screen_choices(const user_settings_t *settings) {
+    esp_err_t err = save_choice(KEY_METERS_AT_TOP, settings->meters_at_top);
+    if (err == ESP_OK) err = save_choice(KEY_ANTENNA_TOUCH, settings->antenna_touch);
+    if (err == ESP_OK) err = save_choice(KEY_KEY_NAMES_SHOWN, settings->key_names_shown);
+    if (err == ESP_OK) err = save_choice(KEY_LARGE_FILTER_OPENS, settings->large_filter_opens);
+    if (err == ESP_OK) err = save_choice(KEY_FUNCTION_TOUCH, settings->function_touch);
+    return err;
 }
 
 esp_err_t settings_storage_init(void) {
@@ -224,11 +258,7 @@ esp_err_t settings_load(user_settings_t *settings) {
         ESP_LOGD(TAG, "Solid filter graph not found, using default: %s", settings->solid_filter_graph_enabled ? "ON" : "OFF");
     }
 
-    // Load what the top of the main screen shows
-    required_size = sizeof(value_u8);
-    err = nvs_get_blob(settings_nvs_handle, KEY_METERS_AT_TOP, &value_u8, &required_size);
-    settings->meters_at_top = (err == ESP_OK && is_valid_meters_at_top(value_u8)) ? (ui::MetersAtTop)value_u8
-                                                                                 : DEFAULT_METERS_AT_TOP;
+    load_main_screen_choices(settings);
 
     // Load brightness. 0 is refused: the display would start up black
     required_size = sizeof(value_u8);
@@ -242,7 +272,7 @@ esp_err_t settings_load(user_settings_t *settings) {
                                         ? (screensaver_timeout_t)value_u8
                                         : DEFAULT_SCREENSAVER_TIMEOUT;
 
-    ESP_LOGI(TAG, "Settings loaded: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, MetersAtTop=%d, Brightness=%u, Screensaver=%dmin",
+    ESP_LOGI(TAG, "Settings loaded: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, LargeFilter=%d, FunctionTouch=%d, Brightness=%u, Screensaver=%dmin",
              settings->xvtr_offset_mix_enabled ? "ON" : "OFF",
              settings->cat_polling_enabled ? "ON" : "OFF",
              settings->ai_mode,
@@ -255,6 +285,10 @@ esp_err_t settings_load(user_settings_t *settings) {
              settings->auto_filter_b_split_cw_enabled ? "ON" : "OFF",
              settings->solid_filter_graph_enabled ? "ON" : "OFF",
              (int)settings->meters_at_top,
+             (int)settings->antenna_touch,
+             (int)settings->key_names_shown,
+             (int)settings->large_filter_opens,
+             (int)settings->function_touch,
              settings->brightness,
              (int)settings->screensaver_timeout);
 
@@ -363,11 +397,8 @@ esp_err_t settings_save(const user_settings_t *settings) {
         return err;
     }
 
-    // Save what the top of the main screen shows
-    value_u8 = (uint8_t)settings->meters_at_top;
-    err = nvs_set_blob(settings_nvs_handle, KEY_METERS_AT_TOP, &value_u8, sizeof(value_u8));
+    err = save_main_screen_choices(settings);
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to save meters at the top: %s", esp_err_to_name(err));
         return err;
     }
 
@@ -394,7 +425,7 @@ esp_err_t settings_save(const user_settings_t *settings) {
         return err;
     }
 
-    ESP_LOGI(TAG, "Settings saved: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, MetersAtTop=%d, Brightness=%u, Screensaver=%dmin",
+    ESP_LOGI(TAG, "Settings saved: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, LargeFilter=%d, FunctionTouch=%d, Brightness=%u, Screensaver=%dmin",
              settings->xvtr_offset_mix_enabled ? "ON" : "OFF",
              settings->cat_polling_enabled ? "ON" : "OFF",
              settings->ai_mode,
@@ -407,6 +438,10 @@ esp_err_t settings_save(const user_settings_t *settings) {
              settings->auto_filter_b_split_cw_enabled ? "ON" : "OFF",
              settings->solid_filter_graph_enabled ? "ON" : "OFF",
              (int)settings->meters_at_top,
+             (int)settings->antenna_touch,
+             (int)settings->key_names_shown,
+             (int)settings->large_filter_opens,
+             (int)settings->function_touch,
              settings->brightness,
              (int)settings->screensaver_timeout);
 

@@ -73,7 +73,20 @@ void show_settings(lv_obj_t *screen, const char *state) {
     if (is("Settings_display")) show_section(screen, Section::Display, display_specs(), display_rows({.brightness = 78}));
 
     if (is("Settings_main_screen")) main_screen({.filled_filter = true});
-    if (is("Settings_main_screen_one_large")) main_screen({.meters_at_top = MetersAtTop::OneLarge});
+    if (is("Settings_main_screen_least_to_touch")) {
+        main_screen({.filled_filter = true,
+                     .antenna_touch = AntennaTouch::TouchKey,
+                     .meters_at_top = MetersAtTop::OneLarge,
+                     .key_names_shown = KeyNamesShown::PressAndHold,
+                     .large_filter_opens = LargeFilterOpens::Never,
+                     .function_touch = FunctionTouch::ShowOnly});
+    }
+    if (is("Settings_main_screen_no_key_names")) {
+        main_screen({.antenna_touch = AntennaTouch::ShowOnly,
+                     .meters_at_top = MetersAtTop::OneLarge,
+                     .key_names_shown = KeyNamesShown::Off,
+                     .large_filter_opens = LargeFilterOpens::ByTap});
+    }
 
     if (is("Settings_meters")) meters({});
     if (is("Settings_meters_with_peak_hold")) meters({.smoothing = false, .peak_hold = true, .peak_fall_ms = 500});

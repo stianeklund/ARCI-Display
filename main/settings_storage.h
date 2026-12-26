@@ -3,7 +3,7 @@
 #include "esp_err.h"
 #include "cat_polling.h"
 #include "screensaver.h"
-#include "ui/main_screen/meters_at_top.h"
+#include "ui/main_screen/main_screen_choices.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -23,6 +23,10 @@ extern "C" {
 #define KEY_AUTO_FILTER_B_SPLIT_CW "auto_filt_b_cw"
 #define KEY_SOLID_FILTER_GRAPH "solid_filter"
 #define KEY_METERS_AT_TOP "meters_at_top"
+#define KEY_ANTENNA_TOUCH "antenna_touch"
+#define KEY_KEY_NAMES_SHOWN "key_names"
+#define KEY_LARGE_FILTER_OPENS "large_filter"
+#define KEY_FUNCTION_TOUCH "function_touch"
 #define KEY_BRIGHTNESS "brightness"
 #define KEY_SCREENSAVER_TIMEOUT "saver_timeout"
 
@@ -40,6 +44,10 @@ typedef struct {
     bool auto_filter_b_split_cw_enabled;
     bool solid_filter_graph_enabled;
     ui::MetersAtTop meters_at_top;
+    ui::AntennaTouch antenna_touch;
+    ui::KeyNamesShown key_names_shown;
+    ui::LargeFilterOpens large_filter_opens;
+    ui::FunctionTouch function_touch;
     uint8_t brightness;                       // 1-255
     screensaver_timeout_t screensaver_timeout;
 } user_settings_t;
@@ -57,6 +65,10 @@ typedef struct {
 #define DEFAULT_AUTO_FILTER_B_SPLIT_CW false
 #define DEFAULT_SOLID_FILTER_GRAPH false
 #define DEFAULT_METERS_AT_TOP ui::MetersAtTop::Three
+#define DEFAULT_ANTENNA_TOUCH ui::AntennaTouch::ShowOnly
+#define DEFAULT_KEY_NAMES_SHOWN ui::KeyNamesShown::Press
+#define DEFAULT_LARGE_FILTER_OPENS ui::LargeFilterOpens::ByKnobOrTap
+#define DEFAULT_FUNCTION_TOUCH ui::FunctionTouch::TouchKeys
 #define DEFAULT_BRIGHTNESS 200
 #define DEFAULT_SCREENSAVER_TIMEOUT SCREENSAVER_15_MIN
 
