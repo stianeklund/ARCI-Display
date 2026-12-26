@@ -51,7 +51,7 @@ void Strip::create(lv_obj_t *screen, Callback<int> choose, Action close) {
     lv_obj_set_style_bg_opa(obj(), LV_OPA_COVER, 0);
     // Between the options it takes the finger too. The keys below start a little higher than it
     lv_obj_set_clickable(obj(), true);
-    lv_obj_set_ext_click_area(obj(), px(kBottomRowY) - px(kBottomTouchY));
+    lv_obj_set_ext_click_area(obj(), px(kBottomRowY) - px(kCoverY));
     lv_obj_set_hidden(obj(), true);
 
     for (size_t i = 0; i < cells_.size(); i++) {
@@ -62,7 +62,7 @@ void Strip::create(lv_obj_t *screen, Callback<int> choose, Action close) {
     close_.set_action(Trigger::Press, close);
     lv_obj_set_clickable(close_.obj(), true);
 
-    guard_.create(screen, {0, kBottomTouchY, kWidth, kHeight - kBottomTouchY});
+    guard_.create(screen, {0, kCoverY, kWidth, kHeight - kCoverY});
     guard_end_ = lv_timer_create(
         [](lv_timer_t *timer) {
             lv_obj_set_clickable(static_cast<Strip *>(lv_timer_get_user_data(timer))->guard_.obj(), false);

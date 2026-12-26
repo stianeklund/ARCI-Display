@@ -60,7 +60,7 @@ void LargeFilter::create(lv_obj_t *screen, const Actions &actions) {
     lv_obj_set_style_bg_opa(obj(), LV_OPA_COVER, 0);
     // It takes the finger everywhere: the keys below it start a little higher
     lv_obj_set_clickable(obj(), true);
-    lv_obj_set_ext_click_area(obj(), px(kBottomRowY) - px(kBottomTouchY));
+    lv_obj_set_ext_click_area(obj(), px(kBottomRowY) - px(kCoverY));
     lv_obj_add_event_cb(obj(), on_touch, LV_EVENT_ALL, this);
     lv_obj_set_hidden(obj(), true);
     create_keys();
