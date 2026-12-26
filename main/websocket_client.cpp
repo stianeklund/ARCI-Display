@@ -80,6 +80,7 @@ esp_err_t websocket_client_start(void)
     esp_websocket_client_config_t websocket_cfg = {
         .uri = g_server_uri,
         .disable_auto_reconnect = false,
+        .enable_close_reconnect = true,     // Also after the server closed the connection itself, as when it restarts
         .task_prio = 5,
         .task_stack = 6144,                 // Increase from 4KB to 6KB for stability
         .buffer_size = 8192,                // Match server WS_MAX_MESSAGE_SIZE
@@ -327,7 +328,11 @@ static void websocket_event_handler(void *handler_args, esp_event_base_t base, i
         case WEBSOCKET_EVENT_CLOSED:
             ESP_LOGW(TAG, "WebSocket closed cleanly by server (cause=%s)",
                     ws_error_type_str(data->error_handle.error_type));
-            // No state change here; DISCONNECTED already handled transition/reconnect
+            g_client_state = WS_CLIENT_STATE_DISCONNECTED;  // No DISCONNECTED comes in this case
+            break;
+
+        case WEBSOCKET_EVENT_FINISH:  // The task of the client ended
+            g_client_state = WS_CLIENT_STATE_DISCONNECTED;
             break;
 
         case WEBSOCKET_EVENT_ERROR: {
