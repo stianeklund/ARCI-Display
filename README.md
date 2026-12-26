@@ -32,6 +32,10 @@ Both boards use 16+ MB flash and PSRAM. The ESP32-P4 board includes an ESP32-C6 
 | ![CAT settings](assets/RemoteRadioDisplay_mhcj4QMzFR.png) | ![Antenna selection](assets/RemoteRadioDisplay_3VG6CJqHG3.png) |
 | Transverter offset, CAT polling, and AI mode toggles | One-touch antenna relay switching via WebSocket |
 
+## Design
+
+What is on the screen, where it stands, what the colours mean and what a touch does: [design specification](docs/design/ui-specification.md).
+
 ## Prerequisites
 
 - [ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/get-started/) v6.1.1 or newer

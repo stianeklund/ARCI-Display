@@ -1,0 +1,422 @@
+# Display design specification
+
+This is the design of the screen as it is built: what is on it, where it stands, what the colours mean and what a touch does. It names no products and needs no pictures. "The radio" is the transceiver, and "the console" is the control unit with knobs and keys that the display sits in and gets its data through.
+
+The code is the final word. If this text and the code disagree, correct this text. Section 12 says where each part is in the code.
+
+## 1. Principles
+
+1. **The screen shows, the console controls.** Knobs, dial and keys are on the console. Touch is for what the console lacks, and as a second way.
+2. **The frequency in use comes first.** Nothing covers it, and it never moves.
+3. **Only show what the radio reports.** No invented signals, no spectrum, no guesses. An unknown value is shown as unknown.
+4. **Nothing transmits or switches an antenna by accident.**
+5. **Colour carries meaning**, never decoration.
+6. **Nothing jumps** between receive and transmit. Position becomes memory.
+7. **Flat and quiet.** No shadows, gradients, transparency, rounded corners, slides or fades.
+8. **Physical size is the limit, not pixels.** The screen is about 5 inches, seen from 15 to 30 cm. More pixels make things sharper, not more numerous.
+
+## 2. Units and grid
+
+One layout in logical units, always **480 high**.
+
+| | Small screen | Wide screen |
+|---|---|---|
+| Pixels | 800 x 480 | 1280 x 720 |
+| Scale, both ways | 1.0 | 1.5 |
+| Logical width | 800 | 853.33 |
+
+- Where two numbers are given below, the first is for the small screen and the second for the wide one.
+- An edge in pixels is `round(value x scale)`. A width is the difference between two rounded edges, so that neighbours never leave a gap.
+- Side margin: 16.
+- The function words and the bottom row share **nine columns**, pitch 84.22 / 90.15, with 26 extra after the sixth. The bars in the columns are 16 apart.
+
+## 3. Colours
+
+| Name | Hex | Means |
+|---|---|---|
+| Background | `#000000` | Behind the frequencies, and text on amber |
+| Panel | `#111317` | The panels above and below |
+| Key | `#23272e` | The face of a key |
+| Line | `#2e333a` | Thin dividing lines |
+| Unlit | `#363b43` | Empty lamps, meter segments and tracks |
+| Measure | `#1a86e8` | Measured values, and the square of the VFO in use |
+| Filter | `#d46ad0` | The body of the receive filter |
+| On | `#f2a93b` | Switched on or chosen, names that can be touched, the line of an open strip |
+| Transmit | `#ff4232` | Transmit, past a limit, link lost |
+| Receive | `#55d884` | Receive, and levels the operator sets |
+| Value | `#ffffff` | Values, names and figures of active meters |
+| Idle | `#969ca5` | The second frequency, resting meters, notes |
+| Off | `#5f656e` | Off, not available, or no link |
+
+- On a 16-bit screen each colour is rounded to the nearest one it can show. Cutting the low bits turns the panels plain grey.
+- In a choice where one option is OFF, a chosen OFF has the Idle colour, because amber means on.
+
+## 4. Type
+
+| Role | Typeface | Sizes |
+|---|---|---|
+| Text | Condensed sans serif, bold | 16 18 20 22 24 26 28 40 |
+| Notes and the messages in settings | The same, medium | 16 18 |
+| Main frequency | Bold condensed display digits | 88 / 96 high |
+| Second frequency | The same | 48 / 52 high |
+
+- Digits have equal width: 0.5 of the em. A point takes 0.33. The em is the digit height divided by 0.77.
+- Text is centred on its **capital letters**, not on its line box.
+- Text that does not fit first tries the smaller sizes allowed at that place. Then it is cut and ends in "…".
+- Negative numbers use the true minus sign (U+2212).
+- Icons, arrows, triangles, + and − are drawn, not letters.
+
+## 5. Main screen
+
+```
++------------------------+-------------+--------------------------+
+| S                      | FILTER A    | RX/TX   clock      gear  |  top panel
+| ALC                    | (its shape) | AF -----|---             |  y 0-168
+| SWR                    |             | RF ----------|           |
+| VOX XVTR AT PROC PRE ATT NOTCH NR NB                            |  function words with lamps
++-----------------------------------------------------------------+
+|                    14.195.000  [A]                              |  frequencies, on black
+|                       14.200.000  B                             |  y 168-368
++-----------------------------------------------------------------+
+| MODE  DATA  BAND  AGC      ANT       SPLIT  RIT  XIT             |  bottom row, y 368-442
++-----------------------------------------------------------------+
+| F1      F2      F3      F4      F5      F6                       |  key names, y 442-480
++-----------------------------------------------------------------+
+```
+
+### 5.1 Meters
+
+Every meter has **30 segments**, one for each step the radio reports, with a gap of 2. The pitch is a whole number of pixels.
+
+| Meter | Last blue step | Figures, as a share of the bar |
+|---|---|---|
+| S | 15 | 1 at 0.083, 3 at 0.183, 5 at 0.283, 7 at 0.383, 9 at 0.483, 20 at 0.65, 40 at 0.85, 60 at 0.98 |
+| PWR | 18 | 10 at 0.2, 25 at 0.4, 50 at 0.6, 100 at 1 |
+| ALC | 21 | none |
+| COMP | 22 | none |
+| SWR | 15 | 1 at 0.03, 1.5 at 0.2, 2 at 0.4, 3 at 0.5, infinity at 1 |
+
+- Lit segments up to the last blue step are blue, and lit ones after it are red. Unlit segments never show red. Figures past the limit are red too.
+- **At rest** (ALC and SWR on receive): no lit segment, name and figures in Idle. **Without a link:** Off.
+- **High SWR** (above 3): the letters "SWR" turn red for at least 2 seconds. No label, and nothing moves.
+- No numbers beside a meter: the scale says it.
+
+Movement, in steps of 33 ms:
+
+| Bar | Rises | Falls |
+|---|---|---|
+| S, smoothing on | half of the distance each step | an eighth each step |
+| S with smoothing off, PWR, SWR | at once | at once |
+| ALC, COMP | at once | about a quarter of the distance in 100 ms |
+
+Peak hold, when it is on, leaves one lit segment at the highest S or power. It falls one segment each 100 ms unless the operator sets another time. With PEP on, the mark follows the highest power sample instead of the bar.
+
+### 5.2 Top panel with three meters (the default)
+
+| Part | Place |
+|---|---|
+| Meters | names at x 16, size 22; bars x 64-334 / 64-344, height **22** |
+| Tops of the bars | y 25, 52, 79 / 25.33, 52.67, 80 |
+| Segment pitch | 9 / 9.33 |
+| Figures | size 22; S and PWR centred at y 12.5, SWR at 113 / 114 |
+| With speech processor on transmit | ALC and COMP share the second row, 15 segments each, COMP in size 20 |
+| Filter | x 360 / 370, width 160 / 200, height 34 / 38, foot y 100 / 100.67 |
+| Right column | from x 546 / 596 to the margin |
+| Receive mark, clock, gear | centre y 20; the clock size 40, the gear 28 |
+| AF and RF gain | centre y 68 and 109 |
+
+- On receive the first row is S, on transmit PWR.
+- The receive mark is a 44 x 30 frame with green "RX". On transmit it is filled red with white "TX". Without a link it is red and 114 wide: "LINK LOST".
+- Without a link the filter, the gains and the clock are hidden.
+
+### 5.3 Top panel with one large meter
+
+The panel has two halves with a thin line between them, at x 391 / 432.67.
+
+| Part | Place |
+|---|---|
+| Left half | x 16-376 / 16-416 |
+| Right half | x 406 / 449.33 to the margin |
+| S or PWR | top y 92, height **22**, pitch 12 / 13.33. Its name and figures stand above it, centre y 79 |
+| ALC, SWR (transmit only) | tops y 9 and 92, height 22, pitch 11 / 11.33 |
+| ALC beside COMP | 15 segments each, pitch 8 / 8.67 |
+| Receive mark, clock, gear | x 16, x 71, and a gear of 32 at x 344 / 384 |
+| Filter (receive) | width 180 / 200, height 38, foot y 94 |
+| AF and RF gain (receive) | centre y 42 and 87 |
+
+The bar is as high as each of the three meters. Higher bars were tried (38 and 24) and took over the screen.
+
+### 5.4 The small filter
+
+- The title is `FILTER A` or `FILTER B` with a triangle at the left, and the bandwidth at the right: `500`, or `2.6k` from 1000 Hz.
+- The shape has the real edges on a scale from 0 to 3600 Hz (CW 1800, AM and FM 5000), with both edges in figures below it.
+- It is filled or an outline, as the operator chose.
+- A manual notch is cut out of the shape. It takes at most a third of the filter, so that a narrow filter stays visible.
+- On transmit it is dimmed, because it has no effect.
+
+### 5.5 Gains and the value being turned
+
+AF and RF are tracks: 6 thick, green up to a white marker of 6 x 22. When AF is 0 the word **MUTE** takes the place of its track.
+
+When a knob on the console turns a value, that value takes the place of AF and RF, and an amber line of 3 marks the edge of the panel below it. When the turning ends the gains come back. A changed gain shows for 2 seconds.
+
+| Value | Label | Text | Kind |
+|---|---|---|---|
+| Transmit power | RF POWER | 50 W | track |
+| Monitor level | TX MONITOR | 10 | track |
+| Carrier level | CW CARRIER | 50% | track |
+| Keying speed | CW SPEED | 22 WPM | track |
+| Noise reduction | NR1 LEVEL, NR2 | 5, 12 ms | track |
+| Noise blanker | NB LEVEL | 5 | track |
+| Speech processor | PROC INPUT, PROC OUTPUT | 50 | track |
+| RIT/XIT offset | RIT/XIT OFFSET | +120 Hz | track from the middle |
+| Gains | AF GAIN, RF GAIN | 40, or MUTED | track |
+| Edges, width, shift, notch | LOW CUT, HIGH CUT, FILTER WIDTH, IF SHIFT, NOTCH | 300 Hz | no track |
+| Data mode | DATA | ON | no track |
+
+- The label is amber, size 20 (22 with one large meter). The value is white, size 28.
+- A label that does not fit beside its value is replaced by a short one, such as OFFSET.
+- With one large meter on transmit, the meter that judges the value stays below it: ALC for the carrier, the monitor and the processor output, COMP for the processor input, SWR for the rest.
+
+### 5.6 Function words
+
+`VOX XVTR AT PROC PRE ATT NOTCH NR NB`, one in each column, text centre y 147, with a lamp bar at y 163, 5 high.
+
+| State | Word | Lamp |
+|---|---|---|
+| On | amber | amber |
+| On, but without effect now (such as PRE on transmit) | Idle | amber |
+| Off | Off | Unlit |
+| Not available in this mode | Off | none |
+| Tuner working | red | red |
+
+- In CW, VOX reads `BK-IN` and PROC reads `CARR`. NR and NB show which kind is on, and an automatic notch reads `A.NOTCH`.
+- AT, NOTCH, NR and NB open a choice, and have a small triangle when they can be touched.
+- There is no TUNING label. The red lamp says it.
+
+### 5.7 Frequencies
+
+| Part | Key names shown on one line | Key names off |
+|---|---|---|
+| Main digits, top y | 188 / 181 | 194 / 180 |
+| Second digits, top y | 300 / 303 | 306 / 302 |
+
+- The main digits begin at x 97 / 99 and end at x 629.6 / 680. The last digit of both frequencies stands at the same x and never moves.
+- **Main:** the VFO in use, white. **Second:** the other VFO, always shown, in Idle. RIT is added to the frequency on receive and XIT on transmit.
+- **The square,** 56 x 56 at x 648 / 698, holds A or B, or M and the channel number in memory mode. It is blue on receive and red on transmit.
+- The letter of the second VFO stands under the square. **In split** it has a red frame of 44 x 44 on receive, because that VFO will transmit.
+- In memory mode the name of the channel takes the place of the second frequency.
+- Left of the second frequency is **the message line**, amber, size 20. A message stays for 1.4 seconds. While the console is locked, a lock and `LOCK` stand there.
+- **No mark under a digit** for the step of the dial. The step depends on how fast the dial is turned and is not reported, so a mark would often be under the wrong digit.
+- With the radio off, only the clock, the gear and `RADIO OFF` are shown.
+
+### 5.8 Bottom row
+
+Name in size 20 above its value in size 28.
+
+| Field | Value | A tap |
+|---|---|---|
+| MODE, BAND, AGC | the present one | opens the choice |
+| DATA, SPLIT, RIT, XIT | ON or OFF, or the offset; with a lamp bar on top | switches |
+| ANT | the antenna, two columns wide | nothing, or the choice, see 5.10 |
+
+- Names that open a choice are amber with a triangle. ANT is grey with a white value when it is only shown. As a touch key it reads ANTENNA in the normal row.
+- An unknown value reads `---`.
+- On transmit the triangles of MODE and BAND go. AGC keeps its triangle, because it can be changed on air.
+
+### 5.9 Names of the console keys F1 to F6
+
+The names of the macros stand above the keys of the console, six cells centred at x = width x (88 + 148n) / 905. A key without a macro shows its own name in Off.
+
+| Setting | Bottom of the screen |
+|---|---|
+| Off | No names. The bottom row begins at y 390. With one large meter, a key `F-KEYS` beside the gear opens the macros |
+| Press (default) | One line, y 442-480, size 18 |
+| Press + hold | Two lines from y 414, size 22 to 18 and 16. The bottom row becomes one line, and SPLIT, RIT and XIT move up beside the second frequency |
+
+### 5.10 Antennas
+
+- When an antenna switch is in use **and answers**, it chooses the antenna, by name. An antenna it reports as not available is dim.
+- Otherwise the choice is `ANT 1` and `ANT 2`: the two connectors of the radio itself.
+- The antenna is a touch key only when the operator has chosen that. The default is to show it.
+- An antenna is sent only on receive and within one second of the touch. If that fails, the message line says `NOT SWITCHED`.
+
+## 6. Three depths
+
+| Depth | Where | For |
+|---|---|---|
+| **Turn** | In the top panel, in the place of the gains | One value on a knob. Covers nothing |
+| **Choose** | A strip over the bottom of the screen, y 368-480 | One choice out of a few |
+| **Set up** | The whole screen | Settings and macros |
+
+### 6.1 Strips
+
+- An amber line of 3 on top. At the right, 112 wide, the name of the strip in amber above `CLOSE`. All of that area closes the strip.
+- Up to 4 options stand in one row of keys 68 high. More stand in two rows of keys 46 high, with 4, 6 or 7 columns. The gap is 6.
+- All labels of a strip have the same size: the largest of 26 to 18 that fits the longest.
+- An extra option that is no part of the choice (DATA, TYPE) stands apart at the right, behind a line.
+- An option that transmits has a red frame of 3 and stands 18 away from the others.
+- A strip closes when something is chosen. NR, NB and NOTCH stay open when the choice has a level, so that it can be turned, and FILTER stays open for its edges.
+- A strip closes by itself when its choice is no longer allowed: on air, locked, or the link is lost.
+
+| Strip | Options |
+|---|---|
+| MODE | LSB USB CW CW-R FSK FSK-R AM FM, extra DATA |
+| BAND | 160 80 60 40 30 20 17 15 12 10 6, extra TYPE |
+| AGC | SLOW FAST OFF |
+| NR | OFF NR1 NR2 |
+| NB | OFF NB1 NB2 NB3 |
+| TUNER | OUT IN TUNE (transmits) |
+| FILTER | A B, with the large filter |
+| NOTCH | OFF AUTO MAN WIDE, with the large filter |
+| ANTENNA | 8 names, or ANT 1 and ANT 2 |
+| F-KEYS | The macros of F1 to F6, in the order of the keys |
+| FREQ | Digits, point, DEL and SET |
+
+AGC is not offered in FM, NOTCH not in FM and AM, and AUTO not in CW.
+
+**Typed frequency.** With two points, or above 60000, the number is in Hz. Below 100 it is in MHz, else in kHz. The typed text takes the place of the main frequency, with an amber caret. Outside the range of the radio the message is `OUT OF RANGE`.
+
+### 6.2 The large filter
+
+It opens when FILTER or NOTCH is tapped, and also when a filter knob is turned if the operator chose that. Opened by a knob it has no keys, covers the full width, and closes 2 seconds after the last turn (5 after a touch).
+
+- The body is 18 high, at y 417-435, on a ruler with ticks and figures.
+- Each edge has a line and a triangular grip below the ruler. The part being changed is amber and thicker.
+- Edges are dragged. With low and high cut each edge moves alone. With width and shift, the edges change the width and the middle moves the shift.
+- A touch area for a handle is at least 56 wide. Where handles are close they share the room, and an area never contains the line of another handle.
+- A finger that lies still changes nothing: it must move 3 units first.
+- The notch strip has − and + at the ends of the graph. The notch is an amber line with its value, and can be dragged from anywhere on the graph.
+
+| Filter | Ruler |
+|---|---|
+| Voice | 0-3600 Hz, 0-4200 above 3400, 0-5200 above 4000 |
+| AM, FM | 0-5200 Hz |
+| CW, FSK | the pitch in the middle, at least 750 Hz to both sides, in steps of 250 |
+
+## 7. Touch rules
+
+1. A tap on a word that is on or off **switches** it. A tap on a word with a triangle **opens** its choices.
+2. **No long presses.** They are hidden and hard to explain. Only − and + may be held: they repeat after 450 ms, each 90 ms.
+3. Keys act when the finger comes down. **What can transmit** (TUNE, macros) acts when the finger is **lifted**, and sliding off cancels it.
+4. Something new under a finger **ignores touch for 400 ms**: a strip, another page, a key that got another meaning. A double tap must never reach it.
+5. What is refused looks dim but **still answers**, and says why.
+6. No key works while something covers it. This also holds for the part of its touch area that reaches out from under the cover.
+7. Dragging and holding send at most 10 values a second. The newest wins, and the last one is always sent.
+8. A touch that ends because the screen goes dark, the console is locked, transmission starts or the link is lost ends the drag. What was not sent then is never sent later.
+9. Touch areas are larger than what is seen. Most are 50 to 76 high.
+
+| Message | When | What is refused |
+|---|---|---|
+| `LINK LOST` | No link to the radio | Everything |
+| `LOCKED` | The console is locked | Everything |
+| `ON AIR` | Transmitting or tuning | Band, mode, DATA, antenna, SPLIT, XIT, frequency, macros, TUNE |
+| `TX UNKNOWN` | It is not known whether the radio transmits | The same as on air |
+
+- A tap on TUNE while the tuner works means stop, and is allowed.
+- **Unknown is never treated as receive.** The state is unknown after a start or a lost link until the radio has answered.
+
+## 8. Settings
+
+The whole screen. The settings are a list, not an overview with pages behind it.
+
+| Part | Place |
+|---|---|
+| Menu | width 212, eight items of 53 each, icon of 24, name in size 20 |
+| Open item | Key background with an amber bar of 5 at the left |
+| Header | 56 high, title in size 26, messages at the right |
+| Rows | from y 52; 96 high for up to four rows, 84 for five, 70 for six |
+| Row | name in size 20, a grey note in size 16 below it, the control at the right |
+| Keys | up to 56 high, in a control of 236 / 244, or 356 / 368 for long texts and sliders; gap 4 |
+
+A red `TX` or `LOST` stands in place of the word "Settings" only while it applies. There is no RX mark.
+
+| Kind of setting | Control |
+|---|---|
+| Two or three choices | Keys beside each other |
+| A short range | −, value, +. A key is dim at its limit |
+| A longer list | Arrows with the value between them |
+| Brightness, a time | Slider with a large handle |
+
+Meter segments mean "this is a reading" and are never a control.
+
+| Section | Settings |
+|---|---|
+| Main screen | Filter, Antenna, Meters at the top, F-key names, Large filter graph, Functions |
+| Meters | S-meter smoothing, Peak hold, PEP on transmit, Peak fall time (0.3 to 30 s for the whole bar) |
+| Display | Brightness (5 to 100 %), Screen off after (5, 10, 15, 30 min, Never), Wake on transmit, Restart |
+| Antennas | The antennas, Use antenna switch |
+| CW | Sidetone volume (0 to 20), CW pitch (300 to 1000 Hz, steps of 50), Filter follows VFO in split |
+| Audio levels | Input and output of both audio connections (0 to 9), FM microphone gain (1 to 3) |
+| Macros | See section 9 |
+| Radio link | Link state, automatic updates, polling, updates from the console, transverter frequency |
+
+### Choices for the main screen
+
+| Setting | Choices, the default in bold |
+|---|---|
+| Filter | **Outline**, filled |
+| Antenna | **Show only**, touch key |
+| Meters at the top | One large, **three** |
+| F-key names | Off, **press**, press + hold |
+| Large filter graph | Off, tap, **knob or tap** |
+| Functions | Show only (AT can still be tapped), **touch keys** |
+
+## 9. Macros
+
+- The console keeps and runs the macros. The display shows, edits and starts them.
+- 50 macros and 12 places: F1 to F6 pressed, and F1 to F6 held.
+- The page has two views: by key, and all macros.
+- A name has at most 31 characters, and the name and commands together at most 53, because of the length of a message.
+- A new macro is only put in a place that the console has said is empty.
+- The editor uses the whole screen, with its own keyboard and a picture of the F-keys to choose a place. A macro that would lose its key is named before that happens.
+- Deleting asks first. The red key of the question ignores touch for 400 ms.
+- A macro is not started from the screen before the console has told which macro the key has. Until then the keys are dim, and without an answer the strip reads `NO ANSWER`.
+
+## 10. Drawing cost
+
+These rules keep the smallest board fast. A full screen takes 135 to 240 ms there.
+
+1. What moves all the time stays under 20,000 pixels in 33 ms on the small screen and 55,000 on the wide one.
+2. Only changed digits, segments and edges are drawn again. Compare before setting a value.
+3. A part that changes gives fewer than 10 changed areas. When the graphics library runs out of places for them, it draws the whole screen.
+4. Bars that have a long way to go share the steps: 40 segments in one step at most, or 8 while something else moves.
+5. Settings pages never scroll. They fit, or they have page keys.
+
+## 11. Tried and rejected
+
+Do not bring these back without a new reason.
+
+| Idea | What was wrong |
+|---|---|
+| A large central meter, a tall S meter, or a thicker large meter | Took over the screen |
+| Signal history or last-transmit readings to fill space | Filler |
+| Keys along the edge of the screen | An enclosure may cover them |
+| Tiles, cards, boxes around everything, rounded accents | Looks like a web dashboard |
+| A mode or transmit mark for each VFO | Says the same thing twice |
+| Meters and frequency kept above the settings | Wastes scarce space |
+| Settings as an overview, or one at a time | The list was better |
+| Labels for tuning and high SWR | Noise. The red says it |
+| Holding a word to reach its options | Hidden |
+| Meter segments as a control | Look like a reading |
+| Popups over the lower middle of the screen | Cover things and look slapped on |
+| A mark under the digit the dial changes | The step is not known, see 5.7 |
+
+## 12. Where it is in the code
+
+| Section here | Code |
+|---|---|
+| 2 Units | `main/ui/theme/screen_size.h`, `main/ui/main_screen/layout.h` |
+| 3 Colours | `main/ui/theme/palette.h` |
+| 4 Type | `main/ui/theme/typography.h`, `tools/make_ui_fonts.py` |
+| 5.1 Meters | `main/ui/main_screen/meter_marks.h`, `main/radio/meter_ballistics.*` |
+| 5.2, 5.3 Top panel | `main/ui/main_screen/top_layout.h` and the `*_top.cpp` files beside it |
+| 5.5 Turned values | `main/radio/adjust_state.*`, `main/radio/turned_text.*` |
+| 5.7 Frequencies | `main/ui/main_screen/field.cpp`, `main/ui/widgets/frequency.*` |
+| 6.1 Strips | `main/ui/main_screen/strip*.cpp`, `main/radio/choices.*` |
+| 6.2 Large filter | `main/ui/main_screen/large_filter*.cpp`, `main/radio/filter_scale.*` |
+| 7 Touch rules | `main/radio/touch_policy.*`, `main/ui/widgets/touch_pause.h` |
+| 8 Settings | `main/ui/settings/` |
+| 9 Macros | `main/radio/macro_store.*`, `main/ui/settings/macro*` |
+
+The simulator in `test/ui_sim` runs the same code on a PC and draws every state at both sizes. It is the quickest way to see the design.
