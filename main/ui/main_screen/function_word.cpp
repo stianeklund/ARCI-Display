@@ -1,8 +1,6 @@
 #include "main_screen/function_word.h"
 
-#include <algorithm>
 #include <cstring>
-#include <iterator>
 
 #include "main_screen/layout.h"
 #include "theme/icons.h"
@@ -18,13 +16,8 @@ constexpr float kBarHeight = 5;
 constexpr float kBarY = kTopPanelHeight - kBarHeight;
 constexpr float kTriangleRoom = kTriangleGap + kDownTriangleWidth;
 
-struct Letters {
-    TextSize size;
-    Weight weight;
-};
-// The first ones that fit. A.NOTCH with its triangle only stays above its bar in the narrow letters
-constexpr Letters kLetters[] = {{TextSize::k20, Weight::Wide}, {TextSize::k18, Weight::Wide},
-                                {TextSize::k18, Weight::Bold}, {TextSize::k16, Weight::Bold}};
+constexpr float kBesideBar = 1;  // A long word with its triangle may reach this far past each end of its bar
+constexpr TextSize kSizes[] = {TextSize::k20, TextSize::k18};
 
 constexpr bool opens_strip(FunctionKey key) {
     return key == FunctionKey::Tuner || key == FunctionKey::Notch || key == FunctionKey::NoiseReduction ||
@@ -82,19 +75,16 @@ void FunctionWord::show(const char *text, LampState state, bool touch) {
 void FunctionWord::lay_out() {
     const float centre = column_x(static_cast<int>(key_)) + kColumnPitch / 2;
     // The room for the triangle also counts while it is hidden, so that the letters stay the same
-    const float room = kBarWidth - (opens_strip(key_) ? kTriangleRoom : 0);
-    const auto fits = [&](const Letters &letters) { return text_width(text_, letters.size, letters.weight) <= room; };
-    const Letters *letters = std::find_if(std::begin(kLetters), std::end(kLetters) - 1, fits);
-    size_ = letters->size;
-    weight_ = letters->weight;
-    const float width = text_width(text_, size_, weight_);
+    const float room = kBarWidth + 2 * kBesideBar - (opens_strip(key_) ? kTriangleRoom : 0);
+    letters_ = fitting_letters(text_, room, kSizes);
+    const float width = text_width(text_, letters_.size, letters_.weight);
     text_x_ = centre - (width + (has_triangle_ ? kTriangleRoom : 0)) / 2;
     if (has_triangle_) make_down_triangle(triangle_, text_x_ + width + kTriangleGap, kTextY);
 }
 
 void FunctionWord::draw(Painter &painter) const {
     const lv_color_t color = text_color(state_);
-    painter.text(text_, text_x_, kTextY, {.size = size_, .color = color, .weight = weight_});
+    painter.text(text_, text_x_, kTextY, {.size = letters_.size, .color = color, .weight = letters_.weight});
     if (has_triangle_) painter.mask(triangle_, color);
     if (state_ == LampState::Blocked) return;
     painter.rect({column_x(static_cast<int>(key_)) + kBarGap / 2, kBarY, kBarWidth, kBarHeight}, bar_color(state_));
