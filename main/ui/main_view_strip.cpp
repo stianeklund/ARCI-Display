@@ -68,7 +68,7 @@ ui::StripData strip_of(Touch key, const radio::Choice &choice, const ChoiceState
 
 void MainViewStrip::open(Touch key, const ChoiceState &state) {
     key_ = key;
-    while_tuning_ = state.touch.tuning;
+    drawn_ = meaning_in(state);
     entry_.clear();
 }
 
@@ -95,14 +95,22 @@ void MainViewStrip::note_frequency(const radio::VfoState &vfo) {
     if (hz >= k60m.low_hz && hz <= k60m.high_hz) last_60m_hz_ = hz;
 }
 
+MainViewStrip::Meaning MainViewStrip::meaning_in(const ChoiceState &state) const {
+    if (key_ == Touch::Tuner) return {.tuning = state.touch.tuning};
+    if (key_ == Touch::Macros) return {.f_keys = state.f_keys};
+    return {};
+}
+
 bool MainViewStrip::take_new_meaning(const ChoiceState &state) {
-    if (key_ != Touch::Tuner || state.touch.tuning == while_tuning_) return false;
-    while_tuning_ = state.touch.tuning;
+    const Meaning now = meaning_in(state);
+    if (now == drawn_) return false;
+    drawn_ = now;
     return true;
 }
 
 Pick MainViewStrip::pick(int option, ChoiceState state) {
-    if (!key_) return no_change(state);
+    // A touch on what was drawn must not do what came after it: start the tuner instead of stopping it, or run another macro
+    if (!key_ || meaning_in(state) != drawn_) return no_change(state);
     state.last_60m_hz = last_60m_hz_;
     if (key_ == Touch::Tuner) return pick_tuner(option, state);
     if (key_ == Touch::Frequency) return press_key(option, state);
@@ -114,8 +122,6 @@ Pick MainViewStrip::pick(int option, ChoiceState state) {
 Pick MainViewStrip::pick_tuner(int option, const ChoiceState &state) const {
     constexpr Touch kOptions[] = {Touch::TunerOut, Touch::TunerIn, Touch::Tune};
     Pick result = no_change(state);
-    // The tuner has started or stopped since the strip was drawn. A touch that means stop must not start it
-    if (state.touch.tuning != while_tuning_) return result;
     const radio::TouchResult touched = touch(kOptions[option], state.touch);
     result.kind = touched.kind;
     result.commands = touched.commands;

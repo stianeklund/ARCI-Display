@@ -62,9 +62,10 @@ radio::AntennaServer antenna_server() {
     return server;
 }
 
-uint8_t f_keys_with_macro() {
-    uint8_t keys = 0;
-    for (int key = 0; key < ui::kFKeys; key++) keys |= (macro_library_store().on_place(key + 1) != nullptr) << key;
+radio::FKeys f_keys() {
+    const radio::MacroStore &macros = macro_library_store();
+    radio::FKeys keys = {.changes = macros.key_changes()};
+    for (int key = 0; key < ui::kFKeys; key++) keys.with_macro |= (macros.on_place(key + 1) != nullptr) << key;
     return keys;
 }
 }  // namespace
@@ -92,7 +93,7 @@ radio::ChoiceState choice_state(std::optional<bool> split) {
             .agc = value_of(radio_agc_subject),
             .offset = offset_in_use(),
             .antenna_server = antenna_server(),
-            .f_keys_with_macro = f_keys_with_macro()};
+            .f_keys = f_keys()};
 }
 
 radio::FilterReadings filter_readings() {

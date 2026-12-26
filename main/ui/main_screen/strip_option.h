@@ -24,8 +24,8 @@ public:
     };
 
     void create(lv_obj_t *strip, int number, Callback<int> on_touch);
-    // Texts are copied, and cut when they are too long. True: an F-key has another macro than before
-    bool show(const StripOption &option, const Place &place);
+    // Texts are copied, and cut when they are too long
+    void show(const StripOption &option, const Place &place);
 
 private:
     void draw(Painter &painter) const override;

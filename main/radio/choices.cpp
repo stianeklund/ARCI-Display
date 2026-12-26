@@ -96,7 +96,7 @@ Pick pick_filter(int option, const ChoiceState &state) {
 // No question: ARCI does not answer MXE, and what the macro changes comes by itself
 Pick pick_macro(int option, const ChoiceState &state) {
     constexpr const char *kRun[] = {"MXE1;", "MXE2;", "MXE3;", "MXE4;", "MXE5;", "MXE6;"};
-    const bool exists = option >= 0 && option < static_cast<int>(std::size(kRun)) && (state.f_keys_with_macro >> option & 1) != 0;
+    const bool exists = option >= 0 && option < static_cast<int>(std::size(kRun)) && (state.f_keys.with_macro >> option & 1) != 0;
     if (!exists) return no_change(state);
     Pick result = send_commands(state, kRun[option]);
     result.closes = true;

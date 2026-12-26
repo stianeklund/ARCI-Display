@@ -48,6 +48,48 @@ void expect_order(const MacroStore &store, std::initializer_list<uint8_t> ids) {
     TEST_ASSERT_EQUAL_UINT8_ARRAY(ids.begin(), order.ids.data(), ids.size());
 }
 
+// How often a key began to do something else while this was done
+template <typename Change>
+uint32_t key_changes(MacroStore &store, Change change) {
+    const uint32_t before = store.key_changes();
+    change();
+    return store.key_changes() - before;
+}
+
+void test_counts_what_changes_on_the_keys() {
+    MacroStore store = store_with({1, 2, 3});
+    const auto count = [&store](auto change) { return key_changes(store, change); };
+    TEST_ASSERT_TRUE(count([&] { store.set_place(2, 1); }) > 0);
+    TEST_ASSERT_TRUE(count([&] { store.set_places({3, 1}); }) > 0);
+    TEST_ASSERT_TRUE_MESSAGE(count([&] { store.set(macro(1, "M1", "MD3")); }) > 0, "the command");
+    TEST_ASSERT_TRUE_MESSAGE(count([&] { store.set(macro(1, "M1 new", "MD3")); }) > 0, "the name");
+    TEST_ASSERT_TRUE_MESSAGE(count([&] { store.set(macro(1, "", "")); }) > 0, "deleted at the PC");
+    TEST_ASSERT_TRUE_MESSAGE(count([&] { store.set(macro(1, "M1", "MD3")); }) > 0, "made at the PC");
+
+    MacroFrame frame;
+    TEST_ASSERT_TRUE_MESSAGE(count([&] { store.save(1, "M1", "MD1", frame); }) > 0, "changed here");
+    TEST_ASSERT_TRUE_MESSAGE(count([&] { store.move(1, 4); }) > 0, "moved here");
+    TEST_ASSERT_TRUE_MESSAGE(count([&] { store.erase(1); }) > 0, "deleted here");
+}
+
+void test_does_not_count_what_stays_the_same_on_the_keys() {
+    MacroStore store = store_with({1, 2, 3});
+    store.set_places({1, 2});
+    MacroFrame frame;
+    TEST_ASSERT_EQUAL_UINT32(0, key_changes(store, [&] {
+        store.set(macro(1, "M1", "MD2"));
+        store.save(1, "M1", "MD2", frame);
+        store.set_place(2, 2);
+        store.set_places({1, 2});
+        store.move(1, 1);
+    }));
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, key_changes(store, [&] {
+        store.set(macro(3, "On no key", "MD5"));
+        store.set(macro(4, "New", "MD5"));
+        store.erase(3);
+    }), "macros on no key");
+}
+
 // There were four samples that ARCI knew nothing about
 void test_starts_empty() {
     const MacroStore store;
@@ -300,6 +342,8 @@ void tearDown() {}
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_starts_empty);
+    RUN_TEST(test_counts_what_changes_on_the_keys);
+    RUN_TEST(test_does_not_count_what_stays_the_same_on_the_keys);
     RUN_TEST(test_keeps_what_arci_answers);
     RUN_TEST(test_a_macro_deleted_elsewhere_goes_away);
     RUN_TEST(test_a_macro_without_a_name_is_still_there);

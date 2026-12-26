@@ -59,7 +59,7 @@ class MacroStore {
 public:
     // What ARCI answered. A macro without name and command does not exist
     void set(const Macro &macro);
-    void set_places(const KeyPlaces &places) { places_ = places; }
+    void set_places(const KeyPlaces &places);
     void set_place(int place, uint8_t id);
 
     // Changes made here. They count at once, and the frames tell ARCI
@@ -76,11 +76,17 @@ public:
     // macro, and a new one would overwrite it
     uint8_t free_id() const;
     MacroOrder order() const;        // For a list: by place, then those without a key by number
+    // Another number each time a key gets something else to do, also where a cut name does not show it
+    uint32_t key_changes() const { return key_changes_; }
 
 private:
+    void keep(const Macro &macro);
+    void put_on_place(int place, uint8_t id);
+
     std::array<Macro, kMacroCount> macros_ = {};  // Number 1 comes first
     std::bitset<kMacroCount> answered_;           // Numbers of which ARCI told what they hold
     KeyPlaces places_ = {};
+    uint32_t key_changes_ = 0;
 };
 
 }  // namespace radio

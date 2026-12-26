@@ -22,6 +22,13 @@ struct AntennaServer {
     uint8_t available = 0;  // Bit 0 is antenna 1
 };
 
+struct FKeys {
+    uint8_t with_macro = 0;  // Bit 0 is F1
+    uint32_t changes = 0;    // MacroStore::key_changes()
+
+    bool operator==(const FKeys &) const = default;
+};
+
 struct ChoiceState {
     TouchState touch = {};
     VfoState vfo = {};
@@ -29,7 +36,7 @@ struct ChoiceState {
     TransverterOffset offset = {};
     uint32_t last_60m_hz = 0;  // Where the receive frequency was last in that band, 0: nowhere yet
     AntennaServer antenna_server = {};
-    uint8_t f_keys_with_macro = 0;  // Bit 0 is F1
+    FKeys f_keys = {};
 };
 
 struct Pick {
