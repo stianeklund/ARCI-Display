@@ -342,7 +342,7 @@ Meter segments mean "this is a reading" and are never a control.
 
 | Section | Settings |
 |---|---|
-| Main screen | VFO B, Filter, Antenna, Meters at the top, F-key names, Functions |
+| Main screen | VFO B, Filter, Antenna, Meters at the top, F-key names |
 | Meters | S-meter smoothing, Peak hold, PEP on transmit, Peak fall time (0.3 to 30 s for the whole bar) |
 | Display | Brightness (5 to 100 %), Screen off after (5, 10, 15, 30 min, Never), Wake on transmit, Restart |
 | Antennas | The antennas, Use antenna switch |
@@ -360,7 +360,6 @@ Meter segments mean "this is a reading" and are never a control.
 | Antenna | **Show only**, touch key |
 | Meters at the top | One large, **three** |
 | F-key names | Off, **press**, press + hold |
-| Functions | Show only (AT can still be tapped), **touch keys** |
 
 ## 9. Macros
 

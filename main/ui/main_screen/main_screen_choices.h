@@ -28,9 +28,4 @@ enum class KeyNamesShown : uint8_t {
     PressAndHold = 2,  // Two lines, so the settings stand on one line and SPLIT, RIT and XIT beside the second frequency
 };
 
-enum class FunctionTouch : uint8_t {
-    ShowOnly = 0,  // Only AT can be touched
-    TouchKeys = 1,
-};
-
 }  // namespace ui

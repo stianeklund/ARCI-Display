@@ -15,7 +15,6 @@ struct ShiftValues {
     std::optional<bool> xit = {};
     const char *split_offset = "";  // Shown when split is on
     const char *offset = "";        // Shown when RIT or XIT is on
-    FunctionTouch touch = FunctionTouch::TouchKeys;
 };
 
 }  // namespace ui

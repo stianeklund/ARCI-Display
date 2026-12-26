@@ -73,13 +73,12 @@ void show_settings(lv_obj_t *screen, const char *state) {
     if (is("Settings_display")) show_section(screen, Section::Display, display_specs(), display_rows({.brightness = 78}));
 
     if (is("Settings_main_screen")) main_screen({.filled_filter = true});
-    if (is("Settings_main_screen_least_to_touch")) {
+    if (is("Settings_main_screen_other_choices")) {
         main_screen({.second_vfo_shown = SecondVfoShown::Always,
                      .filled_filter = true,
                      .antenna_touch = AntennaTouch::TouchKey,
                      .meters_at_top = MetersAtTop::OneLarge,
-                     .key_names_shown = KeyNamesShown::PressAndHold,
-                     .function_touch = FunctionTouch::ShowOnly});
+                     .key_names_shown = KeyNamesShown::PressAndHold});
     }
     if (is("Settings_main_screen_no_key_names")) {
         main_screen({.antenna_touch = AntennaTouch::ShowOnly,

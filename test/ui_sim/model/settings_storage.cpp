@@ -56,9 +56,9 @@ void check_older_settings(const user_settings_t &s) {
 }
 
 void check_default_choices(const user_settings_t &s, const char *what) {
-    check(s.second_vfo_shown == ui::SecondVfoShown::InSplit && s.meters_at_top == ui::MetersAtTop::Three && s.antenna_touch == ui::AntennaTouch::ShowOnly &&
-              s.key_names_shown == ui::KeyNamesShown::Press &&
-              s.function_touch == ui::FunctionTouch::TouchKeys, what);
+    check(s.second_vfo_shown == ui::SecondVfoShown::InSplit && s.meters_at_top == ui::MetersAtTop::Three &&
+              s.antenna_touch == ui::AntennaTouch::ShowOnly &&
+              s.key_names_shown == ui::KeyNamesShown::Press, what);
 }
 
 void test_empty_flash() {
@@ -92,33 +92,36 @@ void test_choices_are_kept() {
     settings.second_vfo_shown = ui::SecondVfoShown::Always;
     settings.meters_at_top = ui::MetersAtTop::OneLarge;
     settings.antenna_touch = ui::AntennaTouch::TouchKey;
-    settings.function_touch = ui::FunctionTouch::ShowOnly;
     for (const auto names : {ui::KeyNamesShown::Off, ui::KeyNamesShown::PressAndHold}) {
         settings.key_names_shown = names;
         check(settings_save(&settings) == ESP_OK, "saving");
         const user_settings_t again = load();
-        check(again.second_vfo_shown == ui::SecondVfoShown::Always && again.meters_at_top == ui::MetersAtTop::OneLarge && again.antenna_touch == ui::AntennaTouch::TouchKey &&
-                  again.key_names_shown == names && again.function_touch == ui::FunctionTouch::ShowOnly, "the choices are kept");
+        check(again.second_vfo_shown == ui::SecondVfoShown::Always &&
+                  again.meters_at_top == ui::MetersAtTop::OneLarge && again.antenna_touch == ui::AntennaTouch::TouchKey &&
+                  again.key_names_shown == names, "the choices are kept");
         check_older_settings(again);
     }
     for (const auto &[key, value] : s_flash) check(key.size() <= 15, "a key of NVS has at most 15 characters");
 }
 
-// Displays that had a choice for the large filter still have its number
-void test_a_key_without_a_use() {
+// Displays that had a choice for the large filter and for the touch of the functions still have the numbers
+void test_keys_without_a_use() {
+    constexpr const char *kKeys[] = {"large_filter", "function_touch"};
     for (const uint8_t number : {0, 1, 2, 255}) {
         store_older_settings();
-        store<uint8_t>("large_filter", number);
+        for (const char *key : kKeys) store<uint8_t>(key, number);
         const user_settings_t settings = load();
         check_older_settings(settings);
         check_default_choices(settings, "a key of an older version");
         check(settings_save(&settings) == ESP_OK, "saving beside a key of an older version");
-        check(s_flash["large_filter"] == std::string(1, static_cast<char>(number)), "a key of an older version is left alone");
+        for (const char *key : kKeys) {
+            check(s_flash[key] == std::string(1, static_cast<char>(number)), "a key of an older version is left alone");
+        }
     }
 }
 
 void test_damaged_choices() {
-    const char *const keys[] = {KEY_SECOND_VFO_SHOWN, KEY_METERS_AT_TOP, KEY_ANTENNA_TOUCH, KEY_KEY_NAMES_SHOWN, KEY_FUNCTION_TOUCH};
+    const char *const keys[] = {KEY_SECOND_VFO_SHOWN, KEY_METERS_AT_TOP, KEY_ANTENNA_TOUCH, KEY_KEY_NAMES_SHOWN};
     for (const uint8_t number : {3, 9, 255}) {
         store_older_settings();
         for (const char *key : keys) store<uint8_t>(key, number);
@@ -127,7 +130,6 @@ void test_damaged_choices() {
     store<uint8_t>(KEY_SECOND_VFO_SHOWN, 2);
     store<uint8_t>(KEY_METERS_AT_TOP, 2);
     store<uint8_t>(KEY_ANTENNA_TOUCH, 2);
-    store<uint8_t>(KEY_FUNCTION_TOUCH, 2);
     check_default_choices(load(), "2 is no choice where there are two");
     for (const char *key : keys) s_flash[key] = "";
     check_default_choices(load(), "a choice without a number gives the default");
@@ -165,7 +167,7 @@ int main() {
     test_older_settings();
     test_only_the_meters_were_saved();
     test_choices_are_kept();
-    test_a_key_without_a_use();
+    test_keys_without_a_use();
     test_damaged_choices();
     test_pending();
     if (s_failures == 0) std::printf("settings storage: good\n");
