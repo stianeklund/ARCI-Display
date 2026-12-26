@@ -7,8 +7,7 @@
 
 The settings, and the main screen below the frequencies, must be as in reference/, the design. Everything outside the
 words must be equal. A word may differ a little, because the browser places letters on parts of a pixel, but its ink
-must start and end at the same place. Every touch area of the design must exist with the same size, and no others but
-STILL_ANSWERS.
+must start and end at the same place. Every touch area of the design must exist with the same size, and no others.
 
 The top panel and the frequencies are no longer drawn as in the design. There the design only decides the texts and the
 touch areas: all of them must be there, and no others. How it looks is in approved/, pictures and touch areas of our
@@ -38,19 +37,7 @@ VERTICAL_LIMIT = 1.0
 TOUCH_LIMIT = 1.0       # logical units an edge of a touch area may differ
 INK_COLOR_LIMIT = 20    # of 255: the strongest ink of a word. The greys of an idle and an unlit word are 55 apart
 SHARE_LIMIT = 0.45      # part of the ink that may differ, which catches a wrong weight or place
-OLD_UNLIT, UNLIT = (0x272B31, 0x363B43)     # The design, and the lighter one we use
 OWN_LAYOUT_HEIGHT = 368  # Above this the main screen has its own layout
-# Beside one large meter the filter keeps its title and width while the place that is turned in it is a text
-FILTER_STAYS = {"Large_Choose_AGC_turn_low_cut"}
-FILTER_TEXTS = ["FILTER A", "2.6k"]
-# AUTO is not available in CW, but a touch on it says why
-STILL_ANSWERS = {("800x480", "Set_notch_in_CW"): [(87.0, 371.0, 74.0, 55.0)], ("1280x720", "Set_notch_in_CW"): [(87.3, 371.3, 74.0, 54.0)]}
-# What FM does not have is dim but says why, as plan.md has it. The design has an AGC in FM, and a NOTCH without touch
-REFUSED_IN_FM = {"FM_receive", "Memory_channel"}
-# The choices of the user before the name of a state, see states/main_screen.cpp
-CHOICES = ("Large_", "Antenna_key_", "Names_off_", "Names_held_", "Functions_shown_")
-# With names of the held F-keys the design has a lock without its word, in a place that our clock needs
-ALSO_SHOWN = {"Names_held_Locked": ["LOCK"], "Names_held_Everything_on": ["LOCK"]}
 # After the longest name the triangle stands a third of a pixel to the right: the parts of a pixel add up. Its x and width
 AFTER_LONG_NAME = {("1280x720", "Antenna_key_Names_held_Long_names"): (795, 16)}
 TYPED_IN = ("NAME", "CAT COMMANDS")     # Touch areas of the fields with a cursor. It stands after a word
@@ -71,20 +58,8 @@ def screen_colors(image):
     return out
 
 
-def without_choices(state):
-    for choice in CHOICES:
-        state = state.removeprefix(choice)
-    return state
-
-
 def is_main_screen(state):
     return not state.startswith(("Settings", "Edit", "New", "Confirm"))
-
-
-def with_our_unlit(design):
-    old, new = (screen_colors(np.array([[[c >> 16, c >> 8 & 255, c & 255]]]))[0, 0] for c in (OLD_UNLIT, UNLIT))
-    design[(design == old).all(axis=2)] = new
-    return design
 
 
 def word_box(text, scale, shape):
@@ -145,10 +120,9 @@ def mask_cursor(hits, words, ours, design, scale):
             words[y0:y1, x0 + min(f[0] for f in found):x0 + max(f[-1] for f in found) + 1] = True
 
 
-def check_touch(hits, printed, only, own):
+def check_touch(hits, printed, only):
     inside = lambda a: not only or any(x <= a[0] + a[2] / 2 < x + w and y <= a[1] + a[3] / 2 < y + h for x, y, w, h in only)
     found = [tuple(map(float, line.split()[1:5])) for line in printed.splitlines() if line.startswith("touch ")]
-    found = [f for f in found if all(any(abs(p - q) > 0.1 for p, q in zip(f, area)) for area in own)]
     problems = []
     for hit in hits:
         area = (hit["x"], hit["y"], hit["w"], hit["h"])
@@ -165,7 +139,7 @@ def check_touch(hits, printed, only, own):
     return problems
 
 
-def check_texts(state, texts, letters):
+def check_texts(texts, letters):
     """Every text of the design in our own layout, and no other. The place does not matter"""
     lines = []  # Letters on one line, from left to right
     for code, x, y in sorted(letters, key=lambda letter: letter[2]):
@@ -175,8 +149,7 @@ def check_texts(state, texts, letters):
             lines.append([])
         lines[-1].append((y, x, chr(int(code))))
     lines = ["".join(letter for _, _, letter in sorted(line, key=lambda i: i[1])) for line in lines]
-    wanted = [t["str"] for t in texts if t["y"] < OWN_LAYOUT_HEIGHT] + (FILTER_TEXTS if state in FILTER_STAYS else [])
-    wanted += ALSO_SHOWN.get(state, [])
+    wanted = [t["str"] for t in texts if t["y"] < OWN_LAYOUT_HEIGHT]
     problems = []
     for text in sorted(wanted, key=len, reverse=True):
         plain_text = text.replace(" ", "").replace("\u221e", "")  # The infinity sign is a shape, not a letter
@@ -252,16 +225,8 @@ def check(render, size, state, only, out, approving):
         for x, y, w, h in only:
             counts[round(y * scale):round((y + h) * scale), round(x * scale):round((x + w) * scale)] = True
     main_screen = is_main_screen(state)
-    own_hits = []
     if main_screen:
-        design = with_our_unlit(design)
         counts[:round(OWN_LAYOUT_HEIGHT * scale)] = False
-    if without_choices(state) in REFUSED_IN_FM:
-        agc = next(h for h in log["hits"] if h["name"] == "AGC")
-        counts[:, round(agc["x"] * scale):round((agc["x"] + agc["w"]) * scale)] = False
-        usual = json.loads((reference / "SSB_receive.json").read_text(encoding="utf8"))
-        if "Functions_shown_" not in state:
-            own_hits += [h for h in usual["hits"] if h["name"] == "NOTCH"]
     letters = [tuple(map(float, line.split()[1:])) for line in run.stdout.splitlines() if line.startswith("letter ")]
     problems, words = [], np.zeros(ours.shape[:2], bool)
     for text in texts:
@@ -292,14 +257,13 @@ def check(render, size, state, only, out, approving):
         share = (np.abs(theirs - mine).max(axis=2) > 96).sum() / max(1, (ink_a | ink_b).sum())
         if share > SHARE_LIMIT:
             problems.append(f"{where}: {share:.0%} of the ink differs, wrong weight?")
-    own = STILL_ANSWERS.get((size, state), [])
     if not main_screen:
-        problems += check_touch(log["hits"], run.stdout, only, own)
+        problems += check_touch(log["hits"], run.stdout, only)
     else:
         below = [(0, OWN_LAYOUT_HEIGHT - 10, 1000, 200)]
-        problems += check_touch(log["hits"], run.stdout, only or below, own)
-        problems += check_own_touch(log["hits"] + own_hits, run.stdout)
-        problems += check_texts(state, texts, letters)
+        problems += check_touch(log["hits"], run.stdout, only or below)
+        problems += check_own_touch(log["hits"], run.stdout)
+        problems += check_texts(texts, letters)
         problems += check_approved(size, state, ours, run.stdout, out)
     if (size, state) in AFTER_LONG_NAME:
         x, w = AFTER_LONG_NAME[size, state]
