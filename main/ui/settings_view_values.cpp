@@ -35,7 +35,8 @@ int value_of(RadioSetting setting) { return radio_settings().value(setting); }
 
 ui::MainScreenValues main_screen_values() {
     const user_settings_t &settings = settings_in_use();
-    return {.filled_filter = settings.solid_filter_graph_enabled,
+    return {.second_vfo_shown = settings.second_vfo_shown,
+            .filled_filter = settings.solid_filter_graph_enabled,
             .antenna_touch = settings.antenna_touch,
             .meters_at_top = settings.meters_at_top,
             .key_names_shown = settings.key_names_shown,

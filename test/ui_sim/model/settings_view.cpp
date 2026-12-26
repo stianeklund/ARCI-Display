@@ -84,7 +84,7 @@ Point option(int row, int rows, int number, int count = 2) {
 }
 template <typename Choice>
 Point main_screen_option(ui::MainScreenRow row, Choice choice, int count = 2) {
-    return option(static_cast<int>(row), 5, static_cast<int>(choice), count);
+    return option(static_cast<int>(row), 6, static_cast<int>(choice), count);
 }
 Point plus(int row, int rows) { return {kRight - 20, row_y(row, rows)}; }
 Point minus(int row, int rows) { return {kRight - 2 * kUnit + 16, row_y(row, rows)}; }
@@ -155,6 +155,11 @@ void test_main_screen_and_meters() {
         tap(main_screen_option(ui::MainScreenRow::Filter, on));
         CHECK(saved.solid_filter_graph_enabled == on && lv_subject_get_int(&radio_solid_filter_graph_subject) == on &&
                   device.saves == before + 1, "filter %d", on);
+    }
+    for (const auto second : {ui::SecondVfoShown::Always, ui::SecondVfoShown::InSplit}) {
+        tap(main_screen_option(ui::MainScreenRow::SecondVfo, second));
+        CHECK(saved.second_vfo_shown == second && lv_subject_get_int(&radio_second_vfo_shown_subject) == static_cast<int>(second),
+              "second VFO %d", static_cast<int>(second));
     }
     for (const auto meters : {ui::MetersAtTop::OneLarge, ui::MetersAtTop::Three}) {
         tap(main_screen_option(ui::MainScreenRow::MetersAtTop, meters));

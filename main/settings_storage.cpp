@@ -87,6 +87,7 @@ static esp_err_t save_choice(const char *key, Choice choice) {
 }
 
 static void load_main_screen_choices(user_settings_t *settings) {
+    settings->second_vfo_shown = load_choice(KEY_SECOND_VFO_SHOWN, ui::SecondVfoShown::Always, DEFAULT_SECOND_VFO_SHOWN);
     settings->meters_at_top = load_choice(KEY_METERS_AT_TOP, ui::MetersAtTop::Three, DEFAULT_METERS_AT_TOP);
     settings->antenna_touch = load_choice(KEY_ANTENNA_TOUCH, ui::AntennaTouch::TouchKey, DEFAULT_ANTENNA_TOUCH);
     settings->key_names_shown = load_choice(KEY_KEY_NAMES_SHOWN, ui::KeyNamesShown::PressAndHold, DEFAULT_KEY_NAMES_SHOWN);
@@ -94,7 +95,8 @@ static void load_main_screen_choices(user_settings_t *settings) {
 }
 
 static esp_err_t save_main_screen_choices(const user_settings_t *settings) {
-    esp_err_t err = save_choice(KEY_METERS_AT_TOP, settings->meters_at_top);
+    esp_err_t err = save_choice(KEY_SECOND_VFO_SHOWN, settings->second_vfo_shown);
+    if (err == ESP_OK) err = save_choice(KEY_METERS_AT_TOP, settings->meters_at_top);
     if (err == ESP_OK) err = save_choice(KEY_ANTENNA_TOUCH, settings->antenna_touch);
     if (err == ESP_OK) err = save_choice(KEY_KEY_NAMES_SHOWN, settings->key_names_shown);
     if (err == ESP_OK) err = save_choice(KEY_FUNCTION_TOUCH, settings->function_touch);
@@ -269,7 +271,7 @@ esp_err_t settings_load(user_settings_t *settings) {
                                         ? (screensaver_timeout_t)value_u8
                                         : DEFAULT_SCREENSAVER_TIMEOUT;
 
-    ESP_LOGI(TAG, "Settings loaded: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, FunctionTouch=%d, Brightness=%u, Screensaver=%dmin",
+    ESP_LOGI(TAG, "Settings loaded: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, FunctionTouch=%d, Brightness=%u, Screensaver=%dmin",
              settings->xvtr_offset_mix_enabled ? "ON" : "OFF",
              settings->cat_polling_enabled ? "ON" : "OFF",
              settings->ai_mode,
@@ -281,6 +283,7 @@ esp_err_t settings_load(user_settings_t *settings) {
              settings->wake_on_tx_enabled ? "ON" : "OFF",
              settings->auto_filter_b_split_cw_enabled ? "ON" : "OFF",
              settings->solid_filter_graph_enabled ? "ON" : "OFF",
+             (int)settings->second_vfo_shown,
              (int)settings->meters_at_top,
              (int)settings->antenna_touch,
              (int)settings->key_names_shown,
@@ -421,7 +424,7 @@ esp_err_t settings_save(const user_settings_t *settings) {
         return err;
     }
 
-    ESP_LOGI(TAG, "Settings saved: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, FunctionTouch=%d, Brightness=%u, Screensaver=%dmin",
+    ESP_LOGI(TAG, "Settings saved: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, FunctionTouch=%d, Brightness=%u, Screensaver=%dmin",
              settings->xvtr_offset_mix_enabled ? "ON" : "OFF",
              settings->cat_polling_enabled ? "ON" : "OFF",
              settings->ai_mode,
@@ -433,6 +436,7 @@ esp_err_t settings_save(const user_settings_t *settings) {
              settings->wake_on_tx_enabled ? "ON" : "OFF",
              settings->auto_filter_b_split_cw_enabled ? "ON" : "OFF",
              settings->solid_filter_graph_enabled ? "ON" : "OFF",
+             (int)settings->second_vfo_shown,
              (int)settings->meters_at_top,
              (int)settings->antenna_touch,
              (int)settings->key_names_shown,

@@ -42,8 +42,8 @@ bool equal(const radio::MeterBallistics::Fractions &a, const radio::MeterBallist
 
 bool equal(const radio::VfoView::Shown &a, const radio::VfoView::Shown &b) {
     const auto all = [](const radio::VfoView::Shown &s) {
-        return std::tie(s.main_hz, s.second_hz, s.main_vfo, s.second_vfo, s.split, s.split_known, s.second_shown,
-                        s.memory_channel, s.memory_name_known, s.memory_name);
+        return std::tie(s.main_hz, s.second_hz, s.main_vfo, s.second_vfo, s.split, s.split_known, s.memory_channel,
+                        s.memory_name_known, s.memory_name);
     };
     return all(a) == all(b);
 }

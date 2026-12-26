@@ -206,6 +206,9 @@ extern lv_subject_t radio_backlight_subject;
 /** Filter graph style (0=outlined and tinted, 1=solid) */
 extern lv_subject_t radio_solid_filter_graph_subject;
 
+/** When the other VFO stands below the main frequency (ui::SecondVfoShown) */
+extern lv_subject_t radio_second_vfo_shown_subject;
+
 /** What the left half of the top panel shows (ui::MetersAtTop) */
 extern lv_subject_t radio_meters_at_top_subject;
 

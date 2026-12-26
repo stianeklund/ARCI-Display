@@ -42,7 +42,6 @@ void test_nothing_is_known_at_start() {
     VfoView view;
     expect(view, 'A', 0, 'B', 0);
     TEST_ASSERT_FALSE(view.shown().split);
-    TEST_ASSERT_FALSE(view.shown().second_shown);
     TEST_ASSERT_EQUAL_INT(-1, view.shown().memory_channel);
     expect_name(view, false, "");
 }
@@ -57,13 +56,13 @@ void test_receiving_vfo_is_the_main_one() {
     expect(view, 'B', 14200000, 'A', 14195000);
 }
 
-void test_second_frequency_shows_only_in_split() {
+void test_split_on_receive_keeps_the_main_frequency() {
     VfoView view;
     view.set_state(kVfoA);
-    TEST_ASSERT_FALSE(view.shown().second_shown);
+    TEST_ASSERT_FALSE(view.shown().split);
     view.set_state(with_split());
-    TEST_ASSERT_TRUE(view.shown().second_shown);
     TEST_ASSERT_TRUE(view.shown().split);
+    expect(view, 'A', 14195000, 'B', 14200000);
 }
 
 void test_transmit_in_split_swaps_the_frequencies() {
@@ -131,7 +130,6 @@ void test_memory_channel_with_its_name() {
     TEST_ASSERT_EQUAL_CHAR('M', view.shown().main_vfo);
     TEST_ASSERT_EQUAL_UINT32(51810000, view.shown().main_hz);
     TEST_ASSERT_EQUAL_INT(12, view.shown().memory_channel);
-    TEST_ASSERT_FALSE(view.shown().second_shown);
     expect_name(view, false, "");
     view.memory_answer(12, "RV48");
     expect_name(view, true, "RV48");
@@ -198,13 +196,12 @@ void test_leaving_memory_mode_drops_the_name() {
     expect_name(view, false, "");
 }
 
-void test_split_shows_on_a_memory_channel_without_a_second_frequency() {
+void test_split_shows_on_a_memory_channel() {
     VfoView view;
     VfoState state = on_memory(12);
     state.split = true;
     view.set_state(state);
     TEST_ASSERT_TRUE(view.shown().split);
-    TEST_ASSERT_FALSE(view.shown().second_shown);
     view.set_transmitting(true);
     TEST_ASSERT_EQUAL_CHAR('M', view.shown().main_vfo);
 }
@@ -293,7 +290,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_nothing_is_known_at_start);
     RUN_TEST(test_receiving_vfo_is_the_main_one);
-    RUN_TEST(test_second_frequency_shows_only_in_split);
+    RUN_TEST(test_split_on_receive_keeps_the_main_frequency);
     RUN_TEST(test_transmit_in_split_swaps_the_frequencies);
     RUN_TEST(test_transmit_without_split_changes_nothing);
     RUN_TEST(test_tf_set_shows_the_transmit_frequency_in_split_only);
@@ -306,7 +303,7 @@ int main() {
     RUN_TEST(test_late_answer_for_another_channel_is_ignored);
     RUN_TEST(test_next_channel_does_not_show_the_name_of_the_last_one);
     RUN_TEST(test_leaving_memory_mode_drops_the_name);
-    RUN_TEST(test_split_shows_on_a_memory_channel_without_a_second_frequency);
+    RUN_TEST(test_split_shows_on_a_memory_channel);
     RUN_TEST(test_name_comes_back_after_transmitting_on_a_vfo);
     RUN_TEST(test_impossible_channel_is_not_taken_over);
     RUN_TEST(test_memory_mode_before_the_channel_is_known);

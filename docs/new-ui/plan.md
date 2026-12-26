@@ -31,7 +31,7 @@ Not proven yet: speed and look of the new UI on the real panels, strips, icons a
 | Settings drawing | Removed. Main screen is six plain rows. |
 | Settings grounded in LVGL | Built from standard LVGL objects with one shared style set, see 4.3. |
 
-Defaults: three meters, F-key names on press, antenna show only, functions as touch keys, filled filter shape. If a board already has saved settings, its own filter shape is kept.
+Defaults: second frequency only in split, three meters, F-key names on press, antenna show only, functions as touch keys, filled filter shape. If a board already has saved settings, its own filter shape is kept.
 
 ### Corrected because the mockup was wrong
 - **S meter:** S9 sits at 48 %, as on your present scale, not 60 %. The radio sends 30 steps and S9 is about step 15.
@@ -53,7 +53,7 @@ Defaults: three meters, F-key names on press, antenna show only, functions as to
 - **Macro editor:** the "." key is drawn at size 28, not 36, to save a font.
 
 ### What changes from today
-- The second frequency is always shown, not only in split.
+- The second frequency is shown only while split is on, or always, as Settings > Main screen has it. You asked for the choice on 26 December. Until split is known it is hidden.
 - Settings > Macros, the antenna keys and the red key of a question ignore touch for 400 ms after something else came under the finger, as the strips do. Before, a double tap on an F-key gave it the macro that came under the finger.
 - What is refused on air (antenna, band, mode, DATA, SPLIT, XIT, frequency, macros, TUNE, transverter by ARCI) is also refused while it is not known whether the radio transmits: TX UNKNOWN. That is before the first answer after the start or a lost link, and as long as "Updates from ARCI" is OFF. Before, not known counted as receive. The display then asks IF; each second, and also with AI OFF, where nothing else tells the start of a transmission.
 - While the antenna switch is on and answers, it chooses the antenna. When it is off or does not answer, the main screen and Settings > Antennas show and choose ANT 1 and ANT 2 of the radio (you asked for this on 26 December; before, a switch that did not answer left only dim names and NO LINK). When this changes while the strip or the page is open, touches are ignored for 400 ms. The strip of the mockup also has ANT 1 and ANT 2 beside the antennas of the switch; ours has not.

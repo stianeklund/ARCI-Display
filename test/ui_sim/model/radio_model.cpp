@@ -388,7 +388,7 @@ void test_split() {
     split.transmit = radio::Vfo::B;
     split.split = true;
     post(radio_vfo_consolidated_subject, split);
-    check(model().vfo().main_vfo == 'A' && model().vfo().second_shown, "split shows both on receive");
+    check(model().vfo().main_vfo == 'A' && model().vfo().second_hz == 14'210'000, "the receive VFO is the main one in split");
     event(Kind::Tx);
     check(model().vfo().main_vfo == 'B' && model().vfo().main_hz == 14'210'000, "the transmit VFO comes up");
     event(Kind::Rx);

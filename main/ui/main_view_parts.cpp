@@ -224,6 +224,14 @@ AntennaText antenna_text(bool with_ant) {
     std::snprintf(text.data(), text.size(), "%s%s", port == 1 ? "2 " : "", name);
     return text;
 }
+
+// split: as the SPLIT lamp has it, so that both change together
+bool second_vfo_shown(std::optional<bool> split) {
+    const radio::VfoView::Shown &shown = radio_model().vfo();
+    if (shown.second_hz == 0 || shown.main_vfo == 'M') return false;
+    const auto choice = static_cast<ui::SecondVfoShown>(value_of(radio_second_vfo_shown_subject));
+    return choice == ui::SecondVfoShown::Always || split.value_or(false);
+}
 }  // namespace
 
 ui::RadioState radio_state() {
@@ -272,7 +280,7 @@ void show_field(ui::MainScreen &screen, std::optional<bool> split, const char *t
         .second_hz = shown.second_hz,
         .main_vfo = shown.main_vfo,
         .second_vfo = shown.second_vfo,
-        .second_shown = shown.second_hz != 0 && shown.main_vfo != 'M',
+        .second_shown = second_vfo_shown(split),
         .memory_channel = shown.memory_channel,
         .memory_name = shown.memory_name_known ? shown.memory_name.data() : "",
         .typed = typed,

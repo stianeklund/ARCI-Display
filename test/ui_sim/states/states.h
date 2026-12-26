@@ -10,6 +10,7 @@
 struct MainScreenChoices {
     ui::MetersAtTop meters_at_top = ui::MetersAtTop::Three;      // Large_
     ui::AntennaTouch antenna_touch = ui::AntennaTouch::ShowOnly;  // Antenna_key_
+    ui::SecondVfoShown second_vfo_shown = ui::SecondVfoShown::InSplit;  // Second_always_
     ui::KeyNamesShown key_names_shown = ui::KeyNamesShown::Press;  // Names_off_, Names_held_
     ui::FunctionTouch function_touch = ui::FunctionTouch::TouchKeys;  // Functions_shown_
 };

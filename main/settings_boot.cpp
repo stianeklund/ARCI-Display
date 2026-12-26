@@ -26,6 +26,7 @@ static user_settings_t s_settings = {
     .wake_on_tx_enabled = DEFAULT_WAKE_ON_TX,
     .auto_filter_b_split_cw_enabled = DEFAULT_AUTO_FILTER_B_SPLIT_CW,
     .solid_filter_graph_enabled = DEFAULT_SOLID_FILTER_GRAPH,
+    .second_vfo_shown = DEFAULT_SECOND_VFO_SHOWN,
     .meters_at_top = DEFAULT_METERS_AT_TOP,
     .antenna_touch = DEFAULT_ANTENNA_TOUCH,
     .key_names_shown = DEFAULT_KEY_NAMES_SHOWN,
@@ -69,6 +70,7 @@ void settings_boot(void)
     lv_subject_set_int(&radio_pep_enabled_subject, s_settings.pep_enabled ? 1 : 0);
     lv_subject_set_int(&radio_smeter_averaging_subject, s_settings.smeter_averaging_enabled ? 1 : 0);
     lv_subject_set_int(&radio_solid_filter_graph_subject, s_settings.solid_filter_graph_enabled ? 1 : 0);
+    lv_subject_set_int(&radio_second_vfo_shown_subject, static_cast<int32_t>(s_settings.second_vfo_shown));
     lv_subject_set_int(&radio_meters_at_top_subject, static_cast<int32_t>(s_settings.meters_at_top));
     lv_subject_set_int(&radio_antenna_touch_subject, static_cast<int32_t>(s_settings.antenna_touch));
     lv_subject_set_int(&radio_key_names_shown_subject, static_cast<int32_t>(s_settings.key_names_shown));

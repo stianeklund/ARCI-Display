@@ -5,6 +5,12 @@
 
 namespace ui {
 
+// The other VFO below the main frequency
+enum class SecondVfoShown : uint8_t {
+    InSplit = 0,
+    Always = 1,
+};
+
 enum class MetersAtTop : uint8_t {
     OneLarge = 0,  // One meter in the left half. The right half shows the filter, the other meters or the value being turned
     Three = 1,     // S or power, ALC and SWR below each other, with the filter always beside them

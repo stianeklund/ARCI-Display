@@ -27,7 +27,7 @@ There are two sets of pictures, because the top panel and the place of the frequ
   wanted, look at the new pictures, then save them with `--approve`.
 
 The choices of the user stand before the name of a state: `Large_` one large meter, `Antenna_key_` the antenna as a touch
-key, `Names_off_` and `Names_held_` the names of the F-keys, `Functions_shown_` functions without touch.
+key, `Second_always_` the second frequency also without split, `Names_off_` and `Names_held_` the names of the F-keys, `Functions_shown_` functions without touch.
 `Large_Antenna_key_SSB_receive` has two of them.
 
 | Path | Content |
