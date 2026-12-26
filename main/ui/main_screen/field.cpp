@@ -94,7 +94,6 @@ void Field::show(const FieldData &data) {
     } else {
         const bool known = !link_lost && data.main_hz != 0;
         main_.show(data.main_hz, known ? color::kValue : color::kOff);
-        main_.show_step(known ? data.step_digit : -1, data.radio == RadioState::Transmit ? color::kTransmit : color::kValue);
     }
     if (second_shown) second_.show(data.second_hz, link_lost ? color::kOff : color::kIdle);
     show_mark(data);

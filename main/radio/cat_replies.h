@@ -40,7 +40,6 @@ std::optional<RadioMenuAnswer> parse_radio_menu(std::string_view text);
 
 // True for on. No value for a question, and for a damaged answer
 std::optional<bool> parse_lock(std::string_view text);                // LK, the panel lock
-std::optional<bool> parse_fine_step(std::string_view text);           // FS, fine tuning
 std::optional<bool> parse_transverter_enabled(std::string_view text); // UIXD, ARCI adds the transverter offset
 std::optional<bool> parse_filter_follows_vfo(std::string_view text);  // UIFF, filter A or B with the VFO in CW split
 std::optional<bool> parse_updates_from_arci(std::string_view text);   // UIDE, off: ARCI only answers UIDE;

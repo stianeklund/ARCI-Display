@@ -273,7 +273,6 @@ void show_field(ui::MainScreen &screen, std::optional<bool> split, const char *t
         .main_vfo = shown.main_vfo,
         .second_vfo = shown.second_vfo,
         .second_shown = shown.second_hz != 0 && shown.main_vfo != 'M',
-        .step_digit = is_on(radio_fine_step_subject) ? 0 : 1,
         .memory_channel = shown.memory_channel,
         .memory_name = shown.memory_name_known ? shown.memory_name.data() : "",
         .typed = typed,

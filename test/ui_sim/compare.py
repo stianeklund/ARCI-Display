@@ -91,7 +91,7 @@ def word_box(text, scale, shape):
     """Pixels around a word, with room for commas, wider letters and overshoot"""
     pad = 3 + min(3, text["w"] * 0.02)  # Less than there is to a triangle
     x0, x1 = (text["x"] - pad) * scale, (text["x"] + text["w"] + pad) * scale
-    below = 0.02 if set(text["str"]) <= set("0123456789.") else 0.32  # Nothing hangs below digits, but the step mark is there
+    below = 0.02 if set(text["str"]) <= set("0123456789.") else 0.32  # Nothing hangs below digits, not even a comma
     y0, y1 = (text["y"] - 2) * scale, (text["y"] + text["h"] * (1 + below) + 1) * scale
     return max(0, int(y0)), min(shape[0], int(y1) + 1), max(0, int(x0)), min(shape[1], int(x1) + 1)
 

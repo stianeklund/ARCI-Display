@@ -89,9 +89,6 @@ extern lv_subject_t radio_rf_gain_subject;
 /** Panel lock of ARCI (LK, 0=OFF, 1=ON) */
 extern lv_subject_t radio_lock_subject;
 
-/** Fine tuning (FS, 0=OFF, 1=ON) */
-extern lv_subject_t radio_fine_step_subject;
-
 /** IF filter (FL, 1=A, 2=B), 0 until reported */
 extern lv_subject_t radio_filter_subject;
 

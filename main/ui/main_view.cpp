@@ -66,7 +66,6 @@ constexpr Source kSources[] = {
     {&radio_af_gain_subject, kTop},
     {&radio_rf_gain_subject, kTop},
     {&radio_lock_subject, kField},
-    {&radio_fine_step_subject, kField},
     {&radio_vfo_consolidated_subject, kField | kBottom | kStrip},
     {&radio_if_data_subject, kField | kBottom},
     {&radio_rit_status_subject, kField | kBottom},

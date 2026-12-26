@@ -155,7 +155,6 @@ std::optional<bool> parse_lock(std::string_view text) {
     return parse_switch(text, "LK");
 }
 
-std::optional<bool> parse_fine_step(std::string_view text) { return parse_switch(text, "FS"); }
 
 std::optional<bool> parse_transverter_enabled(std::string_view text) { return parse_switch(text, "UIXD"); }
 
