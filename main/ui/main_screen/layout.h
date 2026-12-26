@@ -19,6 +19,8 @@ inline constexpr float kWordsTouchY = kTopPanelHeight - 43, kWordsTouchHeight = 
 inline constexpr float kBottomTouchAbove = 2;
 inline constexpr float kBottomTouchY = kBottomRowY - kBottomTouchAbove;
 inline constexpr float kLineTouchBefore = 8, kLineTouchHeight = 52;  // Of the bottom line, left of and above its text
+inline constexpr float kCoverY = kBottomRowY - kLineTouchBefore;  // What lies over the bottom of the screen takes the finger from here
+static_assert(kCoverY <= kBottomTouchY);
 
 // Nine columns shared by the function words and the bottom row, with a gap after the sixth
 inline constexpr int kColumns = 9;

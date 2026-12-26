@@ -227,6 +227,35 @@ void test_antennas_of_the_server() {
     ssb_again();
 }
 
+// The names of held keys leave one line for the settings, and its touch starts higher than the strip
+void test_the_keys_under_a_strip_do_not_answer() {
+    choose(radio_key_names_shown_subject, ui::KeyNamesShown::PressAndHold);
+    ssb_again();
+    const float line = ui::main_layout::kBottomLineY;
+    const auto strip_picture = [] {
+        const auto all = picture();
+        return std::vector(all.begin() + ui::px(ui::main_layout::kBottomRowY) * ui::kScreenWidthPx, all.end());
+    };
+    for (const float x : {40.0f, ui::kWidth * 0.6f}) {  // MODE and AGC
+        for (float at = 8; at < ui::kWidth; at += 16) {
+            touch({x, line});
+            run_with_messages(500);
+            check(is_open(), "the strip does not open from the line");
+            take_sent();
+            const auto before = strip_picture();
+            for (const float y : {360.5f, 363.0f, 365.5f}) {
+                touch({at, y});
+                run_with_messages(100);
+            }
+            check(take_sent().empty() && before == strip_picture(), "a key under the strip answers at " + std::to_string(at));
+            close_any();
+            run_with_messages(500);
+        }
+    }
+    choose(radio_key_names_shown_subject, ui::KeyNamesShown::Press);
+    ssb_again();
+}
+
 // The task that sends it can come too late: see antenna_link.cpp in this folder
 void test_an_antenna_that_is_not_switched() {
     check(s_switching_allowed, "the antenna may not be switched in receive");
@@ -818,6 +847,7 @@ int main() {
     test_options_of_other_modes();
     test_antennas_of_the_server();
     test_an_antenna_that_is_not_switched();
+    test_the_keys_under_a_strip_do_not_answer();
     test_an_antenna_server_that_does_not_answer();
     test_antennas_of_the_radio();
     test_vfo_b_and_memory();
