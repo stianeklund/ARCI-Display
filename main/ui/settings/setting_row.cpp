@@ -1,6 +1,7 @@
 #include "settings/setting_row.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <functional>
 
@@ -201,11 +202,11 @@ void SettingRow::format_value(char *out, size_t size) const {
 
 Rect SettingRow::name_area() const { return {kContentX, middle_ - 26, control_.x - kContentX, 52}; }
 
-// The highest value is the widest one
+// The highest value is the widest one. Rounded up, so that the end of the track does not depend on parts of a pixel
 float SettingRow::slider_value_width() const {
     char widest[16];
     spec_->format(spec_->range.max, widest, sizeof widest);
-    return text_width(widest, kValueSize, Weight::Wide);
+    return std::ceil(text_width(widest, kValueSize, Weight::Wide));
 }
 
 Rect SettingRow::value_area() const {

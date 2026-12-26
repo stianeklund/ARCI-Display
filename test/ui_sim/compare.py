@@ -40,6 +40,7 @@ SHARE_LIMIT = 0.45      # part of the ink that may differ, which catches a wrong
 OWN_LAYOUT_HEIGHT = 368  # Above this the main screen has its own layout
 TYPED_IN = ("NAME", "CAT COMMANDS")     # Touch areas of the fields with a cursor. It stands after a word
 CURSOR_Y, CURSOR_H = 29, 26
+TRIANGLE_W, TRIANGLE_H = 11, 7  # It stands 4 to 8 units behind the word
 
 
 def load(path):
@@ -62,7 +63,7 @@ def is_main_screen(state):
 
 def word_box(text, scale, shape):
     """Pixels around a word, with room for commas, wider letters and overshoot"""
-    pad = 3 + min(3, text["w"] * 0.02)  # Less than there is to a triangle
+    pad = min(6, max(3, text["w"] * 0.02))  # Less than there is to a triangle
     x0, x1 = (text["x"] - pad) * scale, (text["x"] + text["w"] + pad) * scale
     below = 0.02 if set(text["str"]) <= set("0123456789.") else 0.32  # Nothing hangs below digits, not even a comma
     y0, y1 = (text["y"] - 2) * scale, (text["y"] + text["h"] * (1 + below) + 1) * scale
@@ -116,6 +117,23 @@ def mask_cursor(hits, words, ours, design, scale):
         found = [np.where((image[y0 + 1, x0:x1] == amber).all(axis=1))[0] for image in (ours, design)]
         if all(map(len, found)) and abs(found[0][0] - found[1][0]) <= SIDE_LIMIT * scale:
             words[y0:y1, x0 + min(f[0] for f in found):x0 + max(f[-1] for f in found) + 1] = True
+
+
+def mask_triangles(texts, words, ours, design, scale):
+    """A triangle behind a word may move as much as the word"""
+    for text in texts:
+        left, middle = text["x"] + text["w"] + 3, text["y"] + text["h"] / 2
+        y0, y1 = int((middle - TRIANGLE_H) * scale), int((middle + TRIANGLE_H) * scale)
+        x0, x1 = int(left * scale), int((left + TRIANGLE_W + 8) * scale)
+        if y0 < 0 or x1 > ours.shape[1]:
+            continue
+        a, b = (ink_edges(image[y0:y1, x0:x1], design[y0, x0])[0] for image in (design, ours))
+        if a is None or b is None:
+            continue
+        size = (a[1] - a[0] + 1) / scale, (a[3] - a[2] + 1) / scale
+        is_triangle = abs(size[0] - TRIANGLE_W) <= 1 and abs(size[1] - TRIANGLE_H) <= 1
+        if is_triangle and max(abs(p - q) for p, q in zip(a, b)) <= SIDE_LIMIT * scale:
+            words[y0:y1, x0:x1] = True
 
 
 def check_touch(hits, printed, only):
@@ -264,6 +282,7 @@ def check(render, size, state, only, out, approving):
         problems += check_texts(texts, letters)
         problems += check_approved(size, state, ours, run.stdout, out)
     mask_cursor(log["hits"], words, ours, design, scale)
+    mask_triangles(texts, words, ours, design, scale)
     difference = np.abs(ours - design).max(axis=2)
     different = difference > np.where(plain(design) & ~words, 0, EDGE_LIMIT)
     wrong = different & ~words & counts
