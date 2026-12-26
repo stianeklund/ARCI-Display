@@ -16,7 +16,7 @@
 {"str": "CW pitch", "x": 232, "y": 176.89, "w": 71.11328125, "h": 14.219999999999999, "size": 20},
 {"str": "Menu 40: also the tone of your keying", "x": 232, "y": 203.312, "w": 238.34375, "h": 11.376, "size": 16},
 {"str": "700 Hz", "x": 632.25, "y": 187.468, "w": 67.5, "h": 17.064, "size": 24},
-{"str": "Filter follows VFO in split", "x": 232, "y": 272.89, "w": 201.865234375, "h": 14.219999999999999, "size": 20},
+{"str": "Auto filter A/B", "x": 232, "y": 272.89, "w": 114.74609375, "h": 14.219999999999999, "size": 20},
 {"str": "CW split only: A on VFO A, B on VFO B", "x": 232, "y": 299.312, "w": 240.9609375, "h": 11.376, "size": 16},
 {"str": "OFF", "x": 591.9990234375, "y": 285.601, "w": 28.001953125, "h": 12.798, "size": 18},
 {"str": "ON", "x": 715.0576171875, "y": 285.601, "w": 21.884765625, "h": 12.798, "size": 18}
@@ -34,6 +34,6 @@
 {"name": "Sidetone volume +", "x": 722.64, "y": 72, "w": 61.36, "h": 56, "run": true},
 {"name": "CW pitch −", "x": 548, "y": 168, "w": 61.36, "h": 56, "run": true},
 {"name": "CW pitch +", "x": 722.64, "y": 168, "w": 61.36, "h": 56, "run": true},
-{"name": "Filter follows VFO in split OFF", "x": 548, "y": 264, "w": 116, "h": 56, "run": false},
-{"name": "Filter follows VFO in split ON", "x": 668, "y": 264, "w": 116, "h": 56, "run": false}
+{"name": "Auto filter A/B OFF", "x": 548, "y": 264, "w": 116, "h": 56, "run": false},
+{"name": "Auto filter A/B ON", "x": 668, "y": 264, "w": 116, "h": 56, "run": false}
 ]}

@@ -33,6 +33,8 @@ STRAY = 8               # of 255: one step of a 16-bit colour. One pixel at the 
 INK = 48                # of 255: more than this away from the background is ink
 SIDE_LIMIT = 1.5        # logical units a word may start or end away from the design,
 SIDE_SHARE = 0.015      # or this part of its width: over a long word the parts of a pixel add up
+# Of these words the browser rounds nearly every letter up at this size, and with it the end of the word
+ROUNDED_UP = {("800x480", "ANT button"): 2.0}
 VERTICAL_LIMIT = 1.0
 TOUCH_LIMIT = 1.0       # logical units an edge of a touch area may differ
 INK_COLOR_LIMIT = 20    # of 255: the strongest ink of a word. The greys of an idle and an unlit word are 55 apart
@@ -244,7 +246,7 @@ def check(render, size, state, only, out, approving):
                 problems.append(f"{where}: {'missing' if b is None else 'should not be there'}")
             continue
         moved = [(q - p) / scale for p, q in zip(a, b)]
-        side_limit = max(SIDE_LIMIT, SIDE_SHARE * (a[1] - a[0]) / scale)
+        side_limit = max(ROUNDED_UP.get((size, text["str"]), SIDE_LIMIT), SIDE_SHARE * (a[1] - a[0]) / scale)
         if max(map(abs, moved[:2])) > side_limit or max(map(abs, moved[2:])) > VERTICAL_LIMIT:
             problems.append(f"{where}: left, right, top, bottom moved " + ", ".join(f"{m:+.1f}" for m in moved))
         # The infinity sign is a shape, not a letter

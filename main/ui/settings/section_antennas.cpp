@@ -10,7 +10,7 @@ namespace {
 using namespace settings_layout;
 
 constexpr const char *kOffOn[] = {"OFF", "ON"};
-constexpr RowSpec kRow = {.label = "Use antenna switch", .options = kOffOn, .first_is_off = true};
+constexpr RowSpec kRows[] = {{.label = "Use antenna switch", .options = kOffOn, .first_is_off = true}};
 
 constexpr const char *kConnectors[] = {"ANT 1", "ANT 2"};
 constexpr int kColumns = 2;
@@ -31,6 +31,8 @@ Reason why_no_connector(const RadioAccess &radio) {
 }
 
 }  // namespace
+
+std::span<const RowSpec> antennas_specs() { return kRows; }
 
 std::array<RowValue, 1> antennas_rows(const AntennasValues &values) {
     return {{{.value = values.use_switch,
@@ -54,7 +56,7 @@ Message antennas_message(const AntennasValues &values) {
 void AntennasPage::create(lv_obj_t *screen, RowAction action) {
     action_ = action;
     create_part(screen, {kContentX, kHeaderHeight, kContentWidth, kHeight - kHeaderHeight});
-    row_.create(obj(), kRowY, kRowHeight, kRow, static_cast<int>(AntennasRow::UseSwitch), action);
+    row_.create(obj(), kRowY, kRowHeight, kRows[0], static_cast<int>(AntennasRow::UseSwitch), action);
 }
 
 void AntennasPage::create_keys(bool of_switch) {

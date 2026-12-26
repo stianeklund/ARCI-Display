@@ -162,11 +162,11 @@ void change_auto_information(ui::AutoInformation wanted) {
 }
 
 // One choice for two settings: only one of the two may add the offset
-Reason change_transverter(ui::TransverterFrequency wanted) {
+Reason change_transverter(ui::TransverterOffset wanted) {
     if (const Reason reason = why_no_change(radio_access()); reason != Reason::None) return reason;
-    const Reason refused = change(RadioSetting::TransverterByArci, wanted == ui::TransverterFrequency::AddedByArci);
+    const Reason refused = change(RadioSetting::TransverterByArci, wanted == ui::TransverterOffset::AddedByArci);
     if (refused != Reason::None) return refused;
-    const bool by_display = wanted == ui::TransverterFrequency::AddedByDisplay;
+    const bool by_display = wanted == ui::TransverterOffset::AddedByDisplay;
     if (settings_in_use().xvtr_offset_mix_enabled == by_display) return Reason::None;
     settings_in_use().xvtr_offset_mix_enabled = by_display;
     settings_in_use_save();
@@ -185,7 +185,7 @@ Reason change_cat(ui::CatRow row, int value) {
             settings_in_use_save();
             break;
         case ui::CatRow::ArciUpdates: return change(RadioSetting::UpdatesFromArci, value);
-        case ui::CatRow::Transverter: return change_transverter(static_cast<ui::TransverterFrequency>(value));
+        case ui::CatRow::Transverter: return change_transverter(static_cast<ui::TransverterOffset>(value));
     }
     return Reason::None;
 }

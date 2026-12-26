@@ -26,13 +26,13 @@ bool options_fit(const RowSpec &spec, float control_width, TextSize size) {
     return std::ranges::all_of(spec.options, [&](const char *option) { return text_width(option, size) <= room; });
 }
 
+}  // namespace
+
 float control_width(const RowSpec &spec) {
     const bool wide = spec.type == RowType::Slide ||
                       (spec.type == RowType::Keys && !options_fit(spec, kControlWidth, TextSize::k18));
     return wide ? kLongControlWidth : kControlWidth;
 }
-
-}  // namespace
 
 void SettingRow::create(lv_obj_t *parent, float y, float height, const RowSpec &spec, int index, RowAction action) {
     spec_ = &spec;

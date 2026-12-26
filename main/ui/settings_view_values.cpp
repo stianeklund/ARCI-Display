@@ -36,7 +36,7 @@ int value_of(RadioSetting setting) { return radio_settings().value(setting); }
 ui::MainScreenValues main_screen_values() {
     const user_settings_t &settings = settings_in_use();
     return {.second_vfo_shown = settings.second_vfo_shown,
-            .filled_filter = settings.solid_filter_graph_enabled,
+            .solid_filter = settings.solid_filter_graph_enabled,
             .antenna_touch = settings.antenna_touch,
             .meters_at_top = settings.meters_at_top,
             .key_names_shown = settings.key_names_shown};
@@ -106,12 +106,12 @@ std::optional<bool> arci_updates() {
     return on < 0 ? std::nullopt : std::optional(on != 0);
 }
 
-std::optional<ui::TransverterFrequency> transverter() {
+std::optional<ui::TransverterOffset> transverter() {
     const int by_arci = value_of(RadioSetting::TransverterByArci);
     if (by_arci < 0) return std::nullopt;
-    if (by_arci > 0) return ui::TransverterFrequency::AddedByArci;
-    return settings_in_use().xvtr_offset_mix_enabled ? ui::TransverterFrequency::AddedByDisplay
-                                                     : ui::TransverterFrequency::Off;
+    if (by_arci > 0) return ui::TransverterOffset::AddedByArci;
+    return settings_in_use().xvtr_offset_mix_enabled ? ui::TransverterOffset::AddedByDisplay
+                                                     : ui::TransverterOffset::Off;
 }
 
 ui::CatValues cat_values() {

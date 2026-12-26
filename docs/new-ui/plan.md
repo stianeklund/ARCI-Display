@@ -31,7 +31,7 @@ Not proven yet: speed and look of the new UI on the real panels, strips, icons a
 | Settings drawing | Removed. Main screen is six plain rows. |
 | Settings grounded in LVGL | Built from standard LVGL objects with one shared style set, see 4.3. |
 
-Defaults: second frequency only in split, three meters, F-key names on press, antenna show only, filled filter shape. If a board already has saved settings, its own filter shape is kept.
+Defaults: second frequency only in split, three meters, F-key labels on press, ANT button off, solid filter style. If a board already has saved settings, its own filter shape is kept.
 
 ### Corrected because the mockup was wrong
 - **S meter:** S9 sits at 48 %, as on your present scale, not 60 %. The radio sends 30 steps and S9 is about step 15.
@@ -55,7 +55,7 @@ Defaults: second frequency only in split, three meters, F-key names on press, an
 ### What changes from today
 - The second frequency is shown only while split is on, or always, as Settings > Main screen has it. You asked for the choice on 26 December. Until split is known it is hidden.
 - Settings > Macros, the antenna keys and the red key of a question ignore touch for 400 ms after something else came under the finger, as the strips do. Before, a double tap on an F-key gave it the macro that came under the finger.
-- What is refused on air (antenna, band, mode, DATA, SPLIT, XIT, frequency, macros, TUNE, transverter by ARCI) is also refused while it is not known whether the radio transmits: TX UNKNOWN. That is before the first answer after the start or a lost link, and as long as "Updates from ARCI" is OFF. Before, not known counted as receive. The display then asks IF; each second, and also with AI OFF, where nothing else tells the start of a transmission.
+- What is refused on air (antenna, band, mode, DATA, SPLIT, XIT, frequency, macros, TUNE, transverter by ARCI) is also refused while it is not known whether the radio transmits: TX UNKNOWN. That is before the first answer after the start or a lost link, and as long as "ARCI updates" is OFF. Before, not known counted as receive. The display then asks IF; each second, and also with AI OFF, where nothing else tells the start of a transmission.
 - While the antenna switch is on and answers, it chooses the antenna. When it is off or does not answer, the main screen and Settings > Antennas show and choose ANT 1 and ANT 2 of the radio (you asked for this on 26 December; before, a switch that did not answer left only dim names and NO LINK). When this changes while the strip or the page is open, touches are ignored for 400 ms. The strip of the mockup also has ANT 1 and ANT 2 beside the antennas of the switch; ours has not.
 - An antenna that is only shown (the default) does nothing when it is touched.
 - An antenna of the server is sent within one second of the touch and only in receive. If that fails the message line says NOT SWITCHED.
@@ -298,7 +298,7 @@ Every command is checked against the CAT command file in `spec/` when it is impl
 | AF and RF lines | Ask `AG0;` and `RG;` at start. Without that they show a false 50 %. ARCI sends no "being turned" message for these, so the large value opens when the number changes and closes after 2 s. | 3 |
 | Lock | Parse `LK`, ask at start. ARCI's lock does not stop commands from the display, so the display must refuse touch itself. | 3 |
 | ANT 1 / ANT 2 | Ask `AN;` at start. The touch key uses its own copy today and can send the wrong antenna. | 3 |
-| Link lost | Ask `UIDE;` every 10 s. ARCI answers it even when "Updates from ARCI" is off. No answer for 25 s means the ARCI cable is lost. | 3 |
+| Link lost | Ask `UIDE;` every 10 s. ARCI answers it even when "ARCI updates" is off. No answer for 25 s means the ARCI cable is lost. | 3 |
 | RIT and XIT in the large frequency | The mockup adds the offset. Check first on the radio whether the reported frequency already includes it, or it is counted twice. | 3 |
 | Mode, DATA, AGC, band, filter A/B, RIT, XIT, split, VOX, typed frequency | New set commands | 3, 4 |
 | NR and NB levels | Parse `RL` and `NL`. `RL` gives an error with NR off, and means level in NR1 but speed in NR2. | 4 |
@@ -421,7 +421,7 @@ Done with today's screens, results in section 5:
 
 **Memory on the 800 board with the new main screen:** 128 KB of internal RAM is free and the largest block is 106 KB. 75 s of log showed no fault.
 
-**Order changed on 25 December:** Settings (stage 6) and the choice "Meters at the top: One large / Three" come next, before stages 4 and 5. Reason: you want to judge both before deciding on the smallest text, which looked a little too small on the 800 board at first sight.
+**Order changed on 25 December:** Settings (stage 6) and the choice "Meter layout: 1 large / 3 small" come next, before stages 4 and 5. Reason: you want to judge both before deciding on the smallest text, which looked a little too small on the 800 board at first sight.
 
 ### Stage 4: The other strips
 - [x] Mode, AGC, NR, NB, band and typed frequency. The large frequency opens the bands, TYPE there opens the keys. Mode, band and typed frequency are refused on air, and close when a transmission starts.
@@ -460,7 +460,7 @@ Done with today's screens, results in section 5:
 ### Stage 7: Main screen choices
 - [x] Four more saved values and the full Main screen page.
 - [x] Antenna touch key with its strip: the eight antennas of the server, or ANT 1 and ANT 2 with the switch off or without its answer. Those that the server does not call available are dim and say why.
-- [x] F-key names off and press + hold. With press + hold the message and LOCK stand above SPLIT, RIT and XIT.
+- [x] F-key labels off and press + hold. With press + hold the message and LOCK stand above SPLIT, RIT and XIT.
 - [x] The large filter always opens by the filter knobs and by a tap on FILTER. The setting for it (off, tap, knob or tap) was there for a day and went on 26 December.
 - [x] The function words, SPLIT, RIT and XIT always answer touch. The setting that turned it off went on 26 December.
 - [x] F-KEYS strip that runs macros by touch. It exists only with one large meter and F-key names off. Every key answers when the finger is lifted from it, sends `MXE1;` to `MXE6;` and closes the strip. A key without a macro sends nothing, and a macro that changes under the finger is not run. What ARCI announces of a change at a PC is taken at once, but not every ARCI does that, so each opening asks it with `MXA;` and `MXRnn;` for F1 to F6. Until all is answered the keys are dim and run nothing. After one second the strip says NO ANSWER. When the link returns all macros are asked again.
@@ -505,7 +505,7 @@ The display cannot go around the rows about `FL`, `BU` and `FR`: it has no way t
 
 ## 11. Answers, 25 December
 1. **ARCI adjustment change:** yes, by a separate agent that follows ARCI's own rules.
-2. **Transverter frequency:** "DISPLAY + PC" is what you use today. ARCI converts the frequency for everything, logging software included. It stays unchanged. "DISPLAY" shows the converted frequency here while the PC gets the radio's own. It stays in the menu unless the old crash returns, see section 10.
+2. **Transverter offset:** "ARCI" is what you use today. ARCI converts the frequency for everything, logging software included. It stays unchanged. "DISPLAY" shows the converted frequency here while the PC gets the radio's own. It stays in the menu unless the old crash returns, see section 10.
 3. **1280 board:** it can be connected. See stage 0b.
 4. **CAT on the 1280 board:** not wired. Tests run over USB, see stage 0b.
 5. **Rotation on the 1280 board:** on, and needed. Turning the panel does not remove it.

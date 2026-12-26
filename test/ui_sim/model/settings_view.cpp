@@ -88,9 +88,10 @@ Point main_screen_option(ui::MainScreenRow row, Choice choice, int count = 2) {
 }
 Point plus(int row, int rows) { return {kRight - 20, row_y(row, rows)}; }
 Point minus(int row, int rows) { return {kRight - 2 * kUnit + 16, row_y(row, rows)}; }
-Point auto_information(int number) {
+// Three short options, which share the width of two. On a page with five rows
+Point short_option(int row, int number) {
     const float width = (2 * kUnit + 4 - 8) / 3;
-    return {kRight - 2 * kUnit - 4 + number * (width + 4) + width / 2, row_y(1, 5)};
+    return {kRight - 2 * kUnit - 4 + number * (width + 4) + width / 2, row_y(row, 5)};
 }
 Point antenna_key(int number, float height) {
     const float width = (kRight - 232 - 8) / 2;
@@ -327,11 +328,11 @@ void test_cat() {
     open_settings(Section::Cat);
     const cat_ai_mode_t kModes[] = {AI_MODE_OFF, AI_MODE_ON, AI_MODE_ON_BACKUP};
     for (const int number : {0, 2, 1}) {
-        tap(auto_information(number));
+        tap(short_option(1, number));
         CHECK(device.ai_mode == kModes[number] && saved.ai_mode == kModes[number], "AI option %d gives %d", number, device.ai_mode);
     }
     device.ai_can_be_sent = false;
-    tap(auto_information(0));
+    tap(short_option(1, 0));
     CHECK(saved.ai_mode == AI_MODE_ON, "a mode that was not sent is not saved");
     device.ai_can_be_sent = true;
     for (const bool on : {true, false}) {
@@ -346,7 +347,7 @@ void test_cat() {
 
     const auto check_offset = [&](int number, bool by_display, int by_arci) {
         device.frequency_questions = 0;
-        tap(option(4, 5, number, 3));
+        tap(short_option(4, number));
         run(1000);
         CHECK(device.offset_by_display == by_display && saved.xvtr_offset_mix_enabled == by_display &&
                   device.offset_by_arci == by_arci, "transverter option %d: display %d, ARCI %d", number,

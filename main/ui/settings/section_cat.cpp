@@ -5,16 +5,16 @@ namespace {
 
 constexpr const char *kOffOn[] = {"OFF", "ON"};
 constexpr const char *kAutoInformation[] = {"OFF", "AI2", "AI4"};
-constexpr const char *kTransverter[] = {"OFF", "DISPLAY", "DISPLAY + PC"};
+constexpr const char *kTransverter[] = {"OFF", "DISPLAY", "ARCI"};
 constexpr const char *kNoAnswerYet = "Not known yet";
 
 // In the order of CatRow
 constexpr RowSpec kRows[] = {
     {.label = "Radio link", .note = "Through ARCI", .type = RowType::Info},
-    {.label = "Auto information (AI)", .options = kAutoInformation, .first_is_off = true},
+    {.label = "AI mode", .options = kAutoInformation, .first_is_off = true},
     {.label = "CAT polling", .note = "Only needed if values stop updating", .options = kOffOn, .first_is_off = true},
-    {.label = "Updates from ARCI", .options = kOffOn, .first_is_off = true},
-    {.label = "Transverter frequency", .options = kTransverter, .first_is_off = true},
+    {.label = "ARCI updates", .options = kOffOn, .first_is_off = true},
+    {.label = "Transverter offset", .options = kTransverter, .first_is_off = true},
 };
 
 template <typename T>
@@ -34,12 +34,12 @@ const char *arci_updates_note(const std::optional<bool> &on) {
     return !on ? kNoAnswerYet : *on ? "OFF freezes the main screen" : "The main screen shows old values";
 }
 
-const char *transverter_note(const std::optional<TransverterFrequency> &now) {
+const char *transverter_note(const std::optional<TransverterOffset> &now) {
     if (!now) return kNoAnswerYet;
     switch (*now) {
-        case TransverterFrequency::Off: break;
-        case TransverterFrequency::AddedByDisplay: return "Offset added by this display";
-        case TransverterFrequency::AddedByArci: return "By ARCI, needs XVTR on";
+        case TransverterOffset::Off: break;
+        case TransverterOffset::AddedByDisplay: return "Only on this display, not for the PC";
+        case TransverterOffset::AddedByArci: return "The PC gets it too, needs XVTR on";
     }
     return "Shows the radio frequency";
 }

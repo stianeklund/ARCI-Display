@@ -46,6 +46,9 @@ struct RowValue {
     bool operator==(const RowValue &) const = default;
 };
 
+// Of the space that the control takes at the right. The name and the note have the rest
+float control_width(const RowSpec &spec);
+
 using RowAction = Callback<int, int>;  // Number of the row and the wanted value, which is 0 for a button
 
 class SettingRow final : public Part {

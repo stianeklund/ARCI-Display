@@ -14,7 +14,7 @@ enum class CatRow : uint8_t { RadioLink, AutoInformation, Polling, ArciUpdates, 
 enum class AutoInformation : uint8_t { Off, On, OnWithBackup };
 
 // The options of CatRow::Transverter. One choice for two settings, because only one of the two may add the offset
-enum class TransverterFrequency : uint8_t {
+enum class TransverterOffset : uint8_t {
     Off,
     AddedByDisplay,
     AddedByArci,  // So the PC gets it too
@@ -24,7 +24,7 @@ struct CatValues {
     std::optional<AutoInformation> auto_information;  // Empty: not known yet
     bool polling = false;
     std::optional<bool> arci_updates;
-    std::optional<TransverterFrequency> transverter;
+    std::optional<TransverterOffset> transverter;
     RadioAccess radio = {};
 };
 
