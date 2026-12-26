@@ -72,10 +72,10 @@ void show_settings(lv_obj_t *screen, const char *state) {
     frame.create(screen, {}, {[](void *) {}});
     if (is("Settings_display")) show_section(screen, Section::Display, display_specs(), display_rows({.brightness = 78}));
 
-    if (is("Settings_main_screen")) main_screen({.filled_filter = true});
+    if (is("Settings_main_screen")) main_screen({.solid_filter = true});
     if (is("Settings_main_screen_other_choices")) {
         main_screen({.second_vfo_shown = SecondVfoShown::Always,
-                     .filled_filter = true,
+                     .solid_filter = true,
                      .antenna_touch = AntennaTouch::TouchKey,
                      .meters_at_top = MetersAtTop::OneLarge,
                      .key_names_shown = KeyNamesShown::PressAndHold});
@@ -123,19 +123,19 @@ void show_settings(lv_obj_t *screen, const char *state) {
     }
 
     if (is("Settings_CAT_and_transverter")) {
-        cat({.auto_information = AutoInformation::On, .arci_updates = true, .transverter = TransverterFrequency::Off});
+        cat({.auto_information = AutoInformation::On, .arci_updates = true, .transverter = TransverterOffset::Off});
     }
     if (is("Settings_CAT_all_changed")) {
         cat({.auto_information = AutoInformation::Off,
              .polling = true,
              .arci_updates = false,
-             .transverter = TransverterFrequency::AddedByArci});
+             .transverter = TransverterOffset::AddedByArci});
     }
     if (is("Settings_CAT_without_link")) {
         frame.show_mark(StateMark::LinkLost);
         cat({.auto_information = AutoInformation::OnWithBackup,
              .arci_updates = true,
-             .transverter = TransverterFrequency::AddedByDisplay,
+             .transverter = TransverterOffset::AddedByDisplay,
              .radio = kNoLink});
     }
     if (is("Settings_CAT_not_known")) cat({});  // Not in the design

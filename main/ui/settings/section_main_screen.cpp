@@ -5,23 +5,24 @@ namespace {
 
 // The options stand in the order of the choices
 constexpr const char *kSecondVfo[] = {"SPLIT ONLY", "ALWAYS"};
-constexpr const char *kFilter[] = {"OUTLINE", "FILLED"};
-constexpr const char *kAntenna[] = {"SHOW ONLY", "TOUCH KEY"};
-constexpr const char *kMeters[] = {"ONE LARGE", "THREE"};
+constexpr const char *kFilter[] = {"OUTLINE", "SOLID"};
+constexpr const char *kAntennaKey[] = {"OFF", "ON"};
+constexpr const char *kMeters[] = {"1 LARGE", "3 SMALL"};
 constexpr const char *kKeyNames[] = {"OFF", "PRESS", "PRESS + HOLD"};
 
 constexpr const char *kSecondVfoNotes[] = {"Only while SPLIT is on", "Also with SPLIT off"};
+constexpr const char *kAntennaKeyNotes[] = {"ANT only shows the antenna", "Tap ANT to choose"};
 constexpr const char *kMetersNotes[] = {"ALC and SWR only on transmit", "ALC and SWR always in view"};
-constexpr const char *kKeyNamesNotes[] = {"Macro names above F1 to F6", "Macro names above F1 to F6",
+constexpr const char *kKeyNamesNotes[] = {"No names above F1 to F6", "Macro names above F1 to F6",
                                           "SPLIT, RIT and XIT move up"};
 
 // In the order of MainScreenRow
 constexpr RowSpec kRows[] = {
     {.label = "VFO B", .options = kSecondVfo},
-    {.label = "Filter", .options = kFilter},
-    {.label = "Antenna", .options = kAntenna, .first_is_off = true},
-    {.label = "Meters at the top", .options = kMeters},
-    {.label = "F-key names", .options = kKeyNames, .first_is_off = true},
+    {.label = "Filter style", .options = kFilter},
+    {.label = "ANT button", .options = kAntennaKey, .first_is_off = true},
+    {.label = "Meter layout", .options = kMeters},
+    {.label = "F-key labels", .options = kKeyNames, .first_is_off = true},
 };
 
 template <typename Choice, size_t kCount>
@@ -37,8 +38,8 @@ std::span<const RowSpec> main_screen_specs() { return kRows; }
 std::array<RowValue, 5> main_screen_rows(const MainScreenValues &values) {
     return {{
         with_note(values.second_vfo_shown, kSecondVfoNotes),
-        {.value = values.filled_filter},
-        {.value = static_cast<int>(values.antenna_touch)},
+        {.value = values.solid_filter},
+        with_note(values.antenna_touch, kAntennaKeyNotes),
         with_note(values.meters_at_top, kMetersNotes),
         with_note(values.key_names_shown, kKeyNamesNotes),
     }};

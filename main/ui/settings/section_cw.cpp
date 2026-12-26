@@ -20,7 +20,7 @@ constexpr RowSpec kRows[] = {
      .range = {0, 20, 1}, .format = format_volume},
     {.label = "CW pitch", .note = "Menu 40: also the tone of your keying", .type = RowType::Step,
      .range = {300, 1000, 50}, .format = format_hz},
-    {.label = "Filter follows VFO in split", .note = "CW split only: A on VFO A, B on VFO B", .options = kOffOn,
+    {.label = "Auto filter A/B", .note = "CW split only: A on VFO A, B on VFO B", .options = kOffOn,
      .first_is_off = true},
 };
 

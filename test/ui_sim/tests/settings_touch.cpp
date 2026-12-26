@@ -47,7 +47,7 @@ struct Report {
 constexpr AudioValues kAudio = {.usb_input = 5, .usb_output = 5, .acc2_input = 5, .acc2_output = 5, .fm_mic_gain = 2};
 constexpr CwValues kCw = {.sidetone = 5, .pitch_hz = 700, .filter_follows = true};
 constexpr CatValues kCat = {
-    .auto_information = AutoInformation::On, .arci_updates = true, .transverter = TransverterFrequency::Off};
+    .auto_information = AutoInformation::On, .arci_updates = true, .transverter = TransverterOffset::Off};
 
 // Stands in for the logic that owns the settings
 struct Owner {
@@ -121,7 +121,7 @@ struct Owner {
         }
         if (owner.section == Section::MainScreen) {
             if (row == 0) owner.main_screen.second_vfo_shown = static_cast<SecondVfoShown>(value);
-            if (row == 1) owner.main_screen.filled_filter = value != 0;
+            if (row == 1) owner.main_screen.solid_filter = value != 0;
             if (row == 2) owner.main_screen.antenna_touch = static_cast<AntennaTouch>(value);
             if (row == 3) owner.main_screen.meters_at_top = static_cast<MetersAtTop>(value);
             if (row == 4) owner.main_screen.key_names_shown = static_cast<KeyNamesShown>(value);
@@ -151,7 +151,7 @@ struct Owner {
             if (row == 1) owner.cat.auto_information = static_cast<AutoInformation>(value);
             if (row == 2) owner.cat.polling = value != 0;
             if (row == 3) owner.cat.arci_updates = value != 0;
-            if (row == 4) owner.cat.transverter = static_cast<TransverterFrequency>(value);
+            if (row == 4) owner.cat.transverter = static_cast<TransverterOffset>(value);
         }
         owner.show();
     }
@@ -267,7 +267,7 @@ static void check_audio_keys() {
 
 // Every option of the other rows with keys, each pressed while another one is chosen
 static void check_option_keys() {
-    const float two = kRight - 2 * kUnit - 4, three = kRight - 3 * kUnit - 8, ai = (2 * kUnit + 4 - 8) / 3;
+    const float two = kRight - 2 * kUnit - 4, three = kRight - 3 * kUnit - 8, of_three = (2 * kUnit + 4 - 8) / 3;
     const auto main_screen_y = [](int row) { return 66.0f + 84 * static_cast<float>(row); };
     const auto check = [](Section section, const Target &target, auto choose) {
         owner.open(section);
@@ -284,7 +284,7 @@ static void check_option_keys() {
         const float x = on ? kRight - kUnit : two;
         const auto key = [&](float y, int row) { return Target{on ? "ON" : "OFF", {x, y, kUnit, 56}, row, on}; };
         check(Section::MainScreen, key(main_screen_y(0), 0), [&] { owner.main_screen.second_vfo_shown = static_cast<SecondVfoShown>(!on); });
-        check(Section::MainScreen, key(main_screen_y(1), 1), [&] { owner.main_screen.filled_filter = !on; });
+        check(Section::MainScreen, key(main_screen_y(1), 1), [&] { owner.main_screen.solid_filter = !on; });
         check(Section::MainScreen, key(main_screen_y(2), 2), [&] { owner.main_screen.antenna_touch = static_cast<AntennaTouch>(!on); });
         check(Section::MainScreen, key(main_screen_y(3), 3), [&] { owner.main_screen.meters_at_top = static_cast<MetersAtTop>(!on); });
         check(Section::Meters, key(72, 0), [&] { owner.meters.smoothing = !on; });
@@ -296,12 +296,12 @@ static void check_option_keys() {
         check(Section::Antennas, key(408, 0), [&] { owner.antennas = {.use_switch = !on, .switch_answers = true}; });
     }
     for (int option = 0; option < 3; option++) {
-        const Target auto_information = {"AI", {two + option * (ai + 4), 66 + 84, ai, 56}, 1, option};
+        const Target auto_information = {"AI", {two + option * (of_three + 4), 66 + 84, of_three, 56}, 1, option};
         check(Section::Cat, auto_information, [&] { owner.cat.auto_information = static_cast<AutoInformation>((option + 1) % 3); });
-        const Target transverter = {"transverter", {three + option * (kUnit + 4), 66 + 4 * 84, kUnit, 56}, 4, option};
+        const Target transverter = {"transverter", {two + option * (of_three + 4), 66 + 4 * 84, of_three, 56}, 4, option};
         const Target names = {"names", {three + option * (kUnit + 4), main_screen_y(4), kUnit, 56}, 4, option};
         check(Section::MainScreen, names, [&] { owner.main_screen.key_names_shown = static_cast<KeyNamesShown>((option + 1) % 3); });
-        check(Section::Cat, transverter, [&] { owner.cat.transverter = static_cast<TransverterFrequency>((option + 1) % 3); });
+        check(Section::Cat, transverter, [&] { owner.cat.transverter = static_cast<TransverterOffset>((option + 1) % 3); });
     }
     owner.main_screen = {};
     owner.meters = {};
@@ -583,10 +583,10 @@ static void check_redraw() {
     });
     owner.audio = kAudio;
     check_cost("audio levels opened", pixels(kWidth * kHeight), [] { owner.open(Section::Audio); });
-    check_cost("USB input 5 to 6", pixels(4000), [] { owner.audio.usb_input = 6; owner.show(); });
+    check_cost("USB TX audio 5 to 6", pixels(4000), [] { owner.audio.usb_input = 6; owner.show(); });
     check_cost("locked", pixels(120000), [] { owner.audio.radio.locked = true; owner.show(); });
     check_cost("unlocked", pixels(120000), [] { owner.audio.radio.locked = false; owner.show(); });
-    check_cost("USB input 6 to 9, + gets dim", pixels(8000), [] { owner.audio.usb_input = 9; owner.show(); });
+    check_cost("USB TX audio 6 to 9, + gets dim", pixels(8000), [] { owner.audio.usb_input = 9; owner.show(); });
     check_cost("link lost", pixels(290000), [] {
         owner.audio.radio.link = false;
         owner.show();

@@ -18,11 +18,11 @@
 {"str": "A mark at the highest S or power", "x": 232, "y": 203.312, "w": 207.46875, "h": 11.376, "size": 16},
 {"str": "OFF", "x": 591.9990234375, "y": 189.601, "w": 28.001953125, "h": 12.798, "size": 18},
 {"str": "ON", "x": 715.0576171875, "y": 189.601, "w": 21.884765625, "h": 12.798, "size": 18},
-{"str": "PEP on transmit", "x": 232, "y": 272.89, "w": 128.37890625, "h": 14.219999999999999, "size": 20},
-{"str": "Only for the peak mark, not the bar", "x": 232, "y": 299.312, "w": 220.140625, "h": 11.376, "size": 16},
+{"str": "PEP peak", "x": 232, "y": 272.89, "w": 75.615234375, "h": 14.219999999999999, "size": 20},
+{"str": "Peak mark on transmit, not the bar", "x": 232, "y": 299.312, "w": 219.5546875, "h": 11.376, "size": 16},
 {"str": "OFF", "x": 591.9990234375, "y": 285.601, "w": 28.001953125, "h": 12.798, "size": 18},
 {"str": "ON", "x": 715.0576171875, "y": 285.601, "w": 21.884765625, "h": 12.798, "size": 18},
-{"str": "Peak fall time", "x": 232, "y": 368.89, "w": 110.64453125, "h": 14.219999999999999, "size": 20},
+{"str": "Peak decay", "x": 232, "y": 368.89, "w": 91.26953125, "h": 14.219999999999999, "size": 20},
 {"str": "From full scale to zero", "x": 232, "y": 395.312, "w": 141.4921875, "h": 11.376, "size": 16},
 {"str": "15.0 s", "x": 724.2109375, "y": 379.468, "w": 59.7890625, "h": 17.064, "size": 24}
 ], "hits": [
@@ -39,7 +39,7 @@
 {"name": "S-meter smoothing ON", "x": 668, "y": 72, "w": 116, "h": 56, "run": false},
 {"name": "Peak hold OFF", "x": 548, "y": 168, "w": 116, "h": 56, "run": false},
 {"name": "Peak hold ON", "x": 668, "y": 168, "w": 116, "h": 56, "run": false},
-{"name": "PEP on transmit OFF", "x": 548, "y": 264, "w": 116, "h": 56, "run": false},
-{"name": "PEP on transmit ON", "x": 668, "y": 264, "w": 116, "h": 56, "run": false},
-{"name": "Peak fall time", "x": 428, "y": 360, "w": 278.2109375, "h": 56, "drag": 1, "run": false}
+{"name": "PEP peak OFF", "x": 548, "y": 264, "w": 116, "h": 56, "run": false},
+{"name": "PEP peak ON", "x": 668, "y": 264, "w": 116, "h": 56, "run": false},
+{"name": "Peak decay", "x": 428, "y": 360, "w": 278.2109375, "h": 56, "drag": 1, "run": false}
 ]}

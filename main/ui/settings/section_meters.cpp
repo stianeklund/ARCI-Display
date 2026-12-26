@@ -16,8 +16,8 @@ void format_fall_time(int ms, char *out, size_t size) {
 constexpr RowSpec kRows[] = {
     {.label = "S-meter smoothing", .note = "Rises fast, falls slowly", .options = kOffOn, .first_is_off = true},
     {.label = "Peak hold", .note = "A mark at the highest S or power", .options = kOffOn, .first_is_off = true},
-    {.label = "PEP on transmit", .note = "Only for the peak mark, not the bar", .options = kOffOn, .first_is_off = true},
-    {.label = "Peak fall time", .note = "From full scale to zero", .type = RowType::Slide, .range = {10, 1000, 10},
+    {.label = "PEP peak", .note = "Peak mark on transmit, not the bar", .options = kOffOn, .first_is_off = true},
+    {.label = "Peak decay", .note = "From full scale to zero", .type = RowType::Slide, .range = {10, 1000, 10},
      .format = format_fall_time},
 };
 

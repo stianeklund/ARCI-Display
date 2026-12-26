@@ -342,24 +342,24 @@ Meter segments mean "this is a reading" and are never a control.
 
 | Section | Settings |
 |---|---|
-| Main screen | VFO B, Filter, Antenna, Meters at the top, F-key names |
-| Meters | S-meter smoothing, Peak hold, PEP on transmit, Peak fall time (0.3 to 30 s for the whole bar) |
+| Main screen | VFO B, Filter style, ANT button, Meter layout, F-key labels |
+| Meters | S-meter smoothing, Peak hold, PEP peak, Peak decay (0.3 to 30 s for the whole bar) |
 | Display | Brightness (5 to 100 %), Screen off after (5, 10, 15, 30 min, Never), Wake on transmit, Restart |
 | Antennas | The antennas, Use antenna switch |
-| CW | Sidetone volume (0 to 20), CW pitch (300 to 1000 Hz, steps of 50), Filter follows VFO in split |
-| Audio levels | Input and output of both audio connections (0 to 9), FM microphone gain (1 to 3) |
+| CW | Sidetone volume (0 to 20), CW pitch (300 to 1000 Hz, steps of 50), Auto filter A/B (in CW split: filter A on VFO A, B on VFO B) |
+| Audio levels | TX audio (into the radio) and RX audio (out of it) of both audio connections (0 to 9), FM microphone gain (1 to 3) |
 | Macros | See section 9 |
-| Radio link | Link state, automatic updates, polling, updates from the console, transverter frequency |
+| Radio link | Link state, AI mode, polling, console updates, transverter offset (off, added by the display, added by the console so that the PC gets it too) |
 
 ### Choices for the main screen
 
 | Setting | Choices, the default in bold |
 |---|---|
 | VFO B | **Split only**, always |
-| Filter | **Outline**, filled |
-| Antenna | **Show only**, touch key |
-| Meters at the top | One large, **three** |
-| F-key names | Off, **press**, press + hold |
+| Filter style | **Outline**, solid |
+| ANT button | **Off** (the antenna is only shown), on |
+| Meter layout | 1 large, **3 small** |
+| F-key labels | Off, **press**, press + hold |
 
 ## 9. Macros
 

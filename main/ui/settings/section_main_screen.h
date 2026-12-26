@@ -12,7 +12,7 @@ enum class MainScreenRow : uint8_t { SecondVfo, Filter, Antenna, MetersAtTop, Ke
 
 struct MainScreenValues {
     SecondVfoShown second_vfo_shown = SecondVfoShown::InSplit;
-    bool filled_filter = false;
+    bool solid_filter = false;
     AntennaTouch antenna_touch = AntennaTouch::ShowOnly;
     MetersAtTop meters_at_top = MetersAtTop::Three;
     KeyNamesShown key_names_shown = KeyNamesShown::Press;

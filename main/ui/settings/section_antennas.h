@@ -31,6 +31,7 @@ struct AntennasValues {
     bool switch_chooses() const { return use_switch && switch_answers; }
 };
 
+std::span<const RowSpec> antennas_specs();
 std::array<RowValue, 1> antennas_rows(const AntennasValues &values);
 Message antennas_message(const AntennasValues &values);
 
