@@ -51,7 +51,8 @@ void MacroKeys::draw(Painter &painter) const {
     painter.text("PRESS", cell_x(0) + 14, kTitleY, {.size = TextSize::k16, .color = color::kIdle});
     painter.text("HOLD", cell_x(1) + 14, kTitleY, {.size = TextSize::k16, .color = color::kIdle});
     for (int row = 0; row < kRows; row++) {
-        painter.text(place_name(row + 1), kContentX, row_y(row) + kCellHeight / 2, {.size = TextSize::k24, .color = color::kOn});
+        painter.text(place_name(row + 1), kContentX, row_y(row) + kCellHeight / 2,
+                     {.size = TextSize::k24, .color = color::kOn, .weight = Weight::Wide});
     }
 }
 

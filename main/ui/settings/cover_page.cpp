@@ -44,10 +44,10 @@ void CoverPage::Head::draw(Painter &painter) const {
     draw_state_mark(painter, mark_);
     const bool title = message_[0] == 0;
     const float x = mark_ == StateMark::None ? kLeft : kLeftOfMark, width = right_ - x;
-    const TextSize size = fitting_size(title ? title_ : message_, width, kSizes, std::size(kSizes));
+    const TextSize size = fitting_size(title ? title_ : message_, width, kSizes, std::size(kSizes), Weight::Wide);
     char text[sizeof title_ + 4];
-    fit_text(title ? title_ : message_, width, size, text, sizeof text);
-    painter.text(text, x, kTitleY, {.size = size, .color = title ? color::kValue : color::kOn});
+    fit_text(title ? title_ : message_, width, size, text, sizeof text, Weight::Wide);
+    painter.text(text, x, kTitleY, {.size = size, .color = title ? color::kValue : color::kOn, .weight = Weight::Wide});
 }
 
 }  // namespace ui

@@ -35,7 +35,7 @@ constexpr const SectionInfo &info(Section section) { return kSections[static_cas
 constexpr float kItemHeight = (kHeight - kHeaderHeight) / kSectionCount;
 constexpr float item_y(Section section) { return kHeaderHeight + static_cast<float>(section) * kItemHeight; }
 
-constexpr float kSymbolX = 30;  // Its centre
+constexpr float kSymbolX = 28, kNameX = 48;  // The centre of the symbol, the start of the name
 constexpr Rect kMark = {16, 13, 50, 30};
 constexpr Rect kMenuHead = {0, 0, kMenuWidth, kHeaderHeight};
 constexpr Rect kCloseKey = {kMenuWidth - 108, 6, 100, 44};
@@ -44,7 +44,7 @@ constexpr Rect kHeader = {kContentX, 0, kContentWidth, 50};
 constexpr float kRight = kContentX + kContentWidth;
 constexpr float kMessageGap = 20;
 
-constexpr Weight message_weight(MessageKind kind) { return kind == MessageKind::Toast ? Weight::Bold : Weight::Medium; }
+constexpr Weight message_weight(MessageKind kind) { return kind == MessageKind::Toast ? Weight::Wide : Weight::Medium; }
 
 constexpr lv_color_t message_color(MessageKind kind) {
     switch (kind) {
@@ -105,7 +105,7 @@ void SettingsFrame::MenuHead::show(StateMark mark) {
 void SettingsFrame::MenuHead::draw(Painter &painter) const {
     painter.rect(kMenuHead, color::kPanel);
     if (mark_ == StateMark::None) {
-        painter.text("Settings", kMark.x, kTitleY, {.size = TextSize::k20});
+        painter.text("Settings", kMark.x, kTitleY, {.size = TextSize::k20, .weight = Weight::Wide});
         return;
     }
     draw_state_mark(painter, mark_);
@@ -140,8 +140,8 @@ void SettingsFrame::MenuItem::draw(Painter &painter) const {
         painter.rect({16, y + kItemHeight - 1, kMenuWidth - 32, kLineHeight}, color::kLine);
     }
     painter.symbol(info(section_).symbol, kSymbolX, y + kItemHeight / 2, SymbolSize::k24, info(section_).symbol_color);
-    painter.text(info(section_).name, 54, y + kItemHeight / 2,
-                 {.size = TextSize::k20, .color = open_ ? color::kValue : color::kIdle});
+    painter.text(info(section_).name, kNameX, y + kItemHeight / 2,
+                 {.size = TextSize::k18, .color = open_ ? color::kValue : color::kIdle, .weight = Weight::Wide});
 }
 
 void SettingsFrame::Header::create(lv_obj_t *screen) { create_part(screen, kHeader); }
@@ -166,7 +166,7 @@ void SettingsFrame::Header::show(const Message &message) {
 // The size depends on what the title leaves free
 void SettingsFrame::Header::lay_out_message() {
     static constexpr TextSize kSizes[] = {TextSize::k20, TextSize::k18, TextSize::k16};
-    const float room = kContentWidth - text_width(info(section_).name, TextSize::k26) - kMessageGap;
+    const float room = kContentWidth - text_width(info(section_).name, TextSize::k26, Weight::Wide) - kMessageGap;
     const Weight weight = message_weight(kind_);
     for (const TextSize size : kSizes) {
         if (size == TextSize::k20 && kind_ != MessageKind::Toast) continue;
@@ -177,7 +177,7 @@ void SettingsFrame::Header::lay_out_message() {
 }
 
 void SettingsFrame::Header::draw(Painter &painter) const {
-    painter.text(info(section_).name, kContentX, kTitleY, {.size = TextSize::k26});
+    painter.text(info(section_).name, kContentX, kTitleY, {.size = TextSize::k26, .weight = Weight::Wide});
     painter.text(text_, kRight, kTitleY,
                  {.size = size_, .color = message_color(kind_), .align = Align::Right, .weight = message_weight(kind_)});
 }

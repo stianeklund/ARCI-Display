@@ -69,7 +69,7 @@ void later_tap(Point at) {
     tap(at);
 }
 
-constexpr float kRight = kWidth - 16, kUnit = ui::kWide ? 120 : 116;
+constexpr float kRight = kWidth - 16, kUnit = 127;
 constexpr int kSections = static_cast<int>(ui::kSectionCount);
 constexpr Point kClose = {150, 28};
 constexpr Point kYes = {kWidth / 2 + 160, 320}, kKeepIt = {kWidth / 2 - 160, 320};
@@ -592,7 +592,7 @@ int message_width() {
     return 0;
 }
 bool message_is(const char *text) {
-    const float width = ui::text_width(text, ui::TextSize::k20) * ui::kScale;
+    const float width = ui::text_width(text, ui::TextSize::k20, ui::Weight::Wide) * ui::kScale;
     return std::fabs(static_cast<float>(message_width()) - width) <= 3 * ui::kScale;
 }
 

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <functional>
 
 #include "settings/layout.h"
 
@@ -10,29 +11,44 @@ namespace {
 
 using namespace settings_layout;
 
-constexpr TextSize kValueSize = TextSize::k24, kInfoSize = TextSize::k22;
+constexpr TextSize kOptionSize = TextSize::k18, kValueSize = TextSize::k24, kInfoSize = TextSize::k22;
+constexpr float kOptionMargin = 16;  // Both sides together
 constexpr float kMaxKeyHeight = 56;
 constexpr float kSliderValueGap = 18;
 constexpr float kControlWidth = 2 * kUnit + kKeyGap;
 constexpr float kLongControlWidth = 3 * kUnit + 2 * kKeyGap;
 constexpr float kStepKeyWidth = std::clamp(kControlWidth * 0.26f, 56.0f, 72.0f);
 
-float key_width(float control_width, size_t count) {
-    return (control_width - kKeyGap * static_cast<float>(count - 1)) / static_cast<float>(count);
+float needed_width(const char *option) { return text_width(option, kOptionSize, Weight::Wide) + kOptionMargin; }
+
+// The keys share the control evenly, but a long text takes the room it needs from the others
+OptionWidths share_control(std::span<const char *const> options, float control_width) {
+    const auto count = static_cast<float>(options.size());
+    const float room = control_width - kKeyGap * (count - 1);
+    OptionWidths widths;
+    widths.fill(room / count);
+    const auto longest = std::ranges::max_element(options, {}, needed_width);
+    if (const float needed = needed_width(*longest); needed > room / count) {
+        widths.fill((room - needed) / (count - 1));
+        widths[longest - options.begin()] = needed;
+    }
+    return widths;
 }
 
-bool options_fit(const RowSpec &spec, float control_width, TextSize size) {
-    const float room = key_width(control_width, spec.options.size()) - Key::kTextMargin;
-    return std::ranges::all_of(spec.options, [&](const char *option) { return text_width(option, size) <= room; });
+bool options_fit(std::span<const char *const> options, float control_width) {
+    const OptionWidths widths = share_control(options, control_width);
+    return std::ranges::equal(options, std::span(widths).first(options.size()), std::ranges::less_equal(), needed_width);
 }
 
 }  // namespace
 
 float control_width(const RowSpec &spec) {
     const bool wide = spec.type == RowType::Slide ||
-                      (spec.type == RowType::Keys && !options_fit(spec, kControlWidth, TextSize::k18));
+                      (spec.type == RowType::Keys && !options_fit(spec.options, kControlWidth));
     return wide ? kLongControlWidth : kControlWidth;
 }
+
+OptionWidths option_widths(const RowSpec &spec) { return share_control(spec.options, control_width(spec)); }
 
 void SettingRow::create(lv_obj_t *parent, float y, float height, const RowSpec &spec, int index, RowAction action) {
     spec_ = &spec;
@@ -50,17 +66,19 @@ void SettingRow::create(lv_obj_t *parent, float y, float height, const RowSpec &
 
 void SettingRow::create_controls() {
     static constexpr void (*kOnKey[])(void *) = {on_key<0>, on_key<1>, on_key<2>};
+    static_assert(std::size(kOnKey) == kMostOptionKeys);
     const Rect &c = control_;
     switch (spec_->type) {
         case RowType::Keys: {
-            const size_t count = std::min(spec_->options.size(), std::size(kOnKey));
-            const float width = key_width(c.w, count);
-            const TextSize size = options_fit(*spec_, c.w, TextSize::k18) ? TextSize::k18 : TextSize::k16;
+            const size_t count = spec_->options.size();
+            const OptionWidths widths = option_widths(*spec_);
             keys_ = std::make_unique<Key[]>(count);
+            float x = c.x;
             for (size_t i = 0; i < count; i++) {
-                keys_[i].create(obj(), {c.x + static_cast<float>(i) * (width + kKeyGap), c.y, width, c.h});
-                keys_[i].set_text(spec_->options[i], size);
+                keys_[i].create(obj(), {x, c.y, widths[i], c.h});
+                keys_[i].set_text(spec_->options[i], kOptionSize);
                 keys_[i].set_action(Trigger::Press, {kOnKey[i], this});
+                x += widths[i] + kKeyGap;
             }
             break;
         }
@@ -187,7 +205,7 @@ Rect SettingRow::name_area() const { return {kContentX, middle_ - 26, control_.x
 float SettingRow::slider_value_width() const {
     char widest[16];
     spec_->format(spec_->range.max, widest, sizeof widest);
-    return text_width(widest, kValueSize);
+    return text_width(widest, kValueSize, Weight::Wide);
 }
 
 Rect SettingRow::value_area() const {
@@ -206,7 +224,7 @@ void SettingRow::draw(Painter &painter) const {
     if (index_ > 0) painter.rect({kContentX, top_ - 1, kContentWidth, kLineHeight}, color::kLine);
     const bool has_note = note()[0] != 0;
     painter.text(spec_->label, kContentX, middle_ - (has_note ? 12 : 0),
-                 {.size = TextSize::k20, .color = dead ? color::kOff : color::kValue});
+                 {.size = TextSize::k20, .color = dead ? color::kOff : color::kValue, .weight = Weight::Wide});
     const lv_color_t note_color = dead ? color::kOff : value_.alarm && !info ? color::kTransmit : color::kIdle;
     painter.text(note(), kContentX, middle_ + 13, {.size = TextSize::k16, .color = note_color, .weight = Weight::Medium});
 
@@ -218,15 +236,19 @@ void SettingRow::draw(Painter &painter) const {
         case RowType::Step:
             format_value(text, sizeof text);
             painter.text(text, control_.x + control_.w / 2, middle_,
-                         {.size = kValueSize, .color = value_color, .align = Align::Center});
+                         {.size = kValueSize, .color = value_color, .align = Align::Center, .weight = Weight::Wide});
             break;
         case RowType::Slide:
             format_value(text, sizeof text);
-            painter.text(text, right, middle_, {.size = kValueSize, .color = value_color, .align = Align::Right});
+            painter.text(text, right, middle_,
+                         {.size = kValueSize, .color = value_color, .align = Align::Right, .weight = Weight::Wide});
             break;
         case RowType::Info:
             painter.text(value_.text, right, middle_,
-                         {.size = kInfoSize, .color = value_.alarm ? color::kTransmit : value_color, .align = Align::Right});
+                         {.size = kInfoSize,
+                          .color = value_.alarm ? color::kTransmit : value_color,
+                          .align = Align::Right,
+                          .weight = Weight::Wide});
             break;
         case RowType::Keys:
         case RowType::Button: break;

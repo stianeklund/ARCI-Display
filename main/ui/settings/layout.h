@@ -14,7 +14,7 @@ inline constexpr float kRowsY = 52;
 inline constexpr float kLineHeight = 1.4f;  // One pixel on the Sunton, two on the 1280 board
 
 // All controls end at the right edge and share one grid: two units wide, or three for long texts
-inline constexpr float kUnit = kWide ? 120 : 116;
+inline constexpr float kUnit = 127;
 inline constexpr float kKeyGap = 4;
 
 }  // namespace ui::settings_layout

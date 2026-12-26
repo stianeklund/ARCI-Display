@@ -11,7 +11,6 @@
 #define UI_FONT_BOLD_20 ui_font_bold_30
 #define UI_FONT_BOLD_22 ui_font_bold_33
 #define UI_FONT_BOLD_24 ui_font_bold_36
-#define UI_FONT_BOLD_26 ui_font_bold_39
 #define UI_FONT_BOLD_28 ui_font_bold_42
 #define UI_FONT_BOLD_40 ui_font_bold_60
 #define UI_FONT_MEDIUM_16 ui_font_medium_24
@@ -35,7 +34,6 @@
 #define UI_FONT_BOLD_20 ui_font_bold_20
 #define UI_FONT_BOLD_22 ui_font_bold_22
 #define UI_FONT_BOLD_24 ui_font_bold_24
-#define UI_FONT_BOLD_26 ui_font_bold_26
 #define UI_FONT_BOLD_28 ui_font_bold_28
 #define UI_FONT_BOLD_40 ui_font_bold_40
 #define UI_FONT_MEDIUM_16 ui_font_medium_16
@@ -63,7 +61,6 @@ LV_FONT_DECLARE(UI_FONT_BOLD_18)
 LV_FONT_DECLARE(UI_FONT_BOLD_20)
 LV_FONT_DECLARE(UI_FONT_BOLD_22)
 LV_FONT_DECLARE(UI_FONT_BOLD_24)
-LV_FONT_DECLARE(UI_FONT_BOLD_26)
 LV_FONT_DECLARE(UI_FONT_BOLD_28)
 LV_FONT_DECLARE(UI_FONT_BOLD_40)
 LV_FONT_DECLARE(UI_FONT_MEDIUM_16)

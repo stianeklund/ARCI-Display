@@ -38,10 +38,10 @@ MENU_AND_LOCK = "0xE000,0xE011-0xE018"
 # Pixel sizes for each board. The design has the same sizes on both, at scale 1.0 and 1.5.
 # Each symbol size takes the font whose lines fall best on whole pixels.
 BOARDS = {
-    "800x480": {"names": (16, 18, 20, 22, 24, 26, 28), "bold": (40,), "medium": (16, 18),
+    "800x480": {"names": (16, 18, 20, 22, 24, 28), "bold": (40,), "medium": (16, 18),
                 "wide": (16, 18, 20, 22, 24, 26, 28), "digits": (62, 114),
                 "clock": 40, "symbols": ((24, BOLD, MENU_AND_LOCK), (28, DIGITS, GEAR), (32, BOLD, GEAR))},
-    "1280x720": {"names": (24, 27, 30, 33, 36, 39, 42), "bold": (60,), "medium": (24, 27),
+    "1280x720": {"names": (24, 27, 30, 33, 36, 42), "bold": (60,), "medium": (24, 27),
                  "wide": (24, 27, 30, 33, 36, 39, 42), "digits": (101, 187),
                  "clock": 60, "symbols": ((36, DIGITS, MENU_AND_LOCK), (42, DIGITS, GEAR), (48, BOLD, GEAR))},
 }
