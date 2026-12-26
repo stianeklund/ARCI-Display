@@ -63,6 +63,12 @@ void tap(Point at) {
     finger(false, at);
 }
 
+// After the time in which something new ignores touch
+void later_tap(Point at) {
+    run(420);
+    tap(at);
+}
+
 constexpr float kRight = kWidth - 16, kUnit = ui::kWide ? 120 : 116;
 constexpr int kSections = static_cast<int>(ui::kSectionCount);
 constexpr Point kClose = {150, 28};
@@ -519,16 +525,16 @@ void test_macros() {
     run(12'000);  // All 50 are asked, a few at a time
     CHECK(macro_library_store().find(2) != nullptr && macro_library_store().free_id() == 3, "the macros of ARCI are known");
 
-    tap(kAllMacros);
-    tap(kNew);
-    tap(kName);
+    later_tap(kAllMacros);
+    later_tap(kNew);
+    later_tap(kName);
     type("CQ DX");
-    tap(kCommand);
+    later_tap(kCommand);
     type("KY CQ DX;");
-    tap(kPlaceBox);
-    tap({kWidth * 88 / 905, 364});  // F1 hold
+    later_tap(kPlaceBox);
+    later_tap({kWidth * 88 / 905, 364});  // F1 hold
     take_sent();
-    tap(kSave);
+    later_tap(kSave);
     run(1000);
     const radio::Macro *made = device.macros.find(3);
     CHECK(made != nullptr && std::string(made->name) == "CQ DX" && std::string(made->command) == "KY CQ DX",
@@ -537,7 +543,7 @@ void test_macros() {
     CHECK(macro_library_store().find(3) != nullptr && macro_library_store().place_of(3) == 7, "the display has it too");
 
     // A change of the PC while the page is open
-    tap({260, 78});
+    later_tap({260, 78});
     run(200);
     const auto before = picture();
     device.set_macro(1, 0, "FT8 20M", "MD2");
@@ -545,30 +551,30 @@ void test_macros() {
     run(200);
     CHECK(before != picture(), "a change of the PC is shown");
 
-    tap(key_place(7));
-    tap(kEditMacro);
-    tap(kName);
+    later_tap(key_place(7));
+    later_tap(kEditMacro);
+    later_tap(kName);
     type("2");
-    tap(kSave);
+    later_tap(kSave);
     run(1000);
     CHECK(device.macros.find(3) != nullptr && std::string(device.macros.find(3)->name) == "CQ DX2", "the name is changed");
 
-    tap(key_place(7));
-    tap(kEditMacro);
-    tap(kDelete);
-    tap(kKeepIt);
+    later_tap(key_place(7));
+    later_tap(kEditMacro);
+    later_tap(kDelete);
+    later_tap(kKeepIt);
     CHECK(device.macros.find(3) != nullptr, "it is kept");
-    tap(kDelete);
+    later_tap(kDelete);
     device.queue_full = true;
-    tap(kYes);
+    later_tap(kYes);
     device.queue_full = false;
     run(12'000);
     CHECK(device.macros.find(3) != nullptr && macro_library_store().find(3) != nullptr &&
               macro_library_store().place_of(3) == 7, "ARCI was not told, so the macro is back");
-    tap(key_place(7));
-    tap(kEditMacro);
-    tap(kDelete);
-    tap(kYes);
+    later_tap(key_place(7));
+    later_tap(kEditMacro);
+    later_tap(kDelete);
+    later_tap(kYes);
     run(1000);
     CHECK(device.macros.find(3) == nullptr && macro_library_store().find(3) == nullptr, "it is deleted at both sides");
     close_settings();
@@ -653,21 +659,21 @@ void test_waking_touch_on_macros() {
     };
     open_settings(Section::Macros);
     run(12'000);
-    tap(key_place(1));
-    tap(kEditMacro);
+    later_tap(key_place(1));
+    later_tap(kEditMacro);
     const auto editor = picture();
-    tap(kDelete);
+    later_tap(kDelete);
     CHECK(editor != picture(), "the question is there");
     go_dark();
-    tap(kYes);
+    later_tap(kYes);
     CHECK(editor == picture(), "the question closes in the dark, the editor does not");
-    tap(kYes);
+    later_tap(kYes);
     run(1000);
     CHECK(device.macros.find(1) != nullptr, "a double tap to wake deletes a macro");
 
     // Deleted on the PC in the dark: the list for F1 comes in place of the editor
-    tap(kDelete);
-    tap(kKeepIt);
+    later_tap(kDelete);
+    later_tap(kKeepIt);
     go_dark();
     const radio::Macro lost = *device.macros.find(1);
     const int place = device.macros.place_of(1);
@@ -675,11 +681,11 @@ void test_waking_touch_on_macros() {
     macro_library_post_reply(radio::parse_macro_reply("MXD01", 103));
     run(12'000);  // The display asks for all of them again
     constexpr Point kFirstOfList = {330, 140};
-    tap(kFirstOfList);
+    later_tap(kFirstOfList);
     run(1000);
     CHECK(device.backlight != 0 && editor != picture(), "a touch shows the list");
     CHECK(device.macros.place_of(2) == 2, "the waking touch reaches a key that was made in the dark");
-    tap(kFirstOfList);
+    later_tap(kFirstOfList);
     run(1000);
     CHECK(device.macros.place_of(2) == 1, "the next touch does");
     device.set_macro(2, 2, "CQ CALL", "KY CQ CQ");

@@ -6,6 +6,7 @@
 
 #include "settings/radio_access.h"
 #include "settings/settings_frame.h"
+#include "widgets/touch_pause.h"
 
 namespace ui {
 
@@ -51,12 +52,10 @@ private:
 
     void draw(Painter &painter) const override;
     void create_keys(bool of_switch);
-    bool ignores_touch() const;
 
     RowAction action_;
     bool of_switch_ = false;
-    uint32_t changed_at_ = 0;  // When the keys became those of the switch or of the radio, under a finger perhaps
-    bool changed_ = false;
+    TouchPause pause_;  // From when the keys became those of the switch or of the radio
     std::unique_ptr<AntennaKey[]> keys_;
     SettingRow row_;
 };

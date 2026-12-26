@@ -3,6 +3,7 @@
 
 #include "settings/cover_page.h"
 #include "settings/text_lines.h"
+#include "widgets/touch_pause.h"
 
 namespace ui {
 
@@ -29,6 +30,8 @@ private:
 
     Words words_;
     Key cancel_, yes_;
+    Action yes_action_;
+    TouchPause pause_;  // The red key does not answer to the second touch of a double tap
 };
 
 }  // namespace ui
