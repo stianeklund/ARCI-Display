@@ -248,6 +248,13 @@ void test_refused_on_air() {
         TEST_ASSERT_EQUAL(refused, touch(key, tuning).kind == Kind::OnAir);
         tuning.transmitting = true;  // As it is while the tuner works
         TEST_ASSERT_EQUAL(refused, touch(key, tuning).kind == Kind::OnAir);
+
+        TouchState unknown = receiving();
+        unknown.transmit_known = false;
+        TEST_ASSERT_EQUAL(refused || key == Touch::Tune, touch(key, unknown).kind == Kind::TransmitUnknown);
+        TEST_ASSERT_EQUAL(refused || key == Touch::Tune, !choice_stays_open(key, unknown));
+        tuning.transmit_known = false;  // The tuner can always be stopped
+        TEST_ASSERT_EQUAL(refused, touch(key, tuning).kind == Kind::OnAir);
     }
 }
 
@@ -277,6 +284,7 @@ void test_only_tune_starts_the_tuner() {
 void test_refusals_have_a_text() {
     TEST_ASSERT_EQUAL_STRING("LOCKED", refusal_text(Kind::Locked));
     TEST_ASSERT_EQUAL_STRING("ON AIR", refusal_text(Kind::OnAir));
+    TEST_ASSERT_EQUAL_STRING("TX UNKNOWN", refusal_text(Kind::TransmitUnknown));
     TEST_ASSERT_EQUAL_STRING("LINK LOST", refusal_text(Kind::LinkLost));
     for (const Kind kind : {Kind::Nothing, Kind::Send, Kind::CloseCarrier, Kind::Open}) {
         TEST_ASSERT_EQUAL_STRING("", refusal_text(kind));

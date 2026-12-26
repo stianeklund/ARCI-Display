@@ -16,6 +16,7 @@
 #include "radio/mode_queries.h"
 #include "radio/radio_event.h"
 #include "radio/start_questions.h"
+#include "radio/transmit_watch.h"
 #include "radio/tx_tracker.h"
 #include "radio/vfo_view.h"
 
@@ -37,6 +38,8 @@ public:
     radio::MeterBallistics::Dots meter_dots() const { return meters_.dots(); }
     radio::MeterBallistics::Fractions meter_fractions() const { return meters_.fractions(); }
     const radio::TxTracker &transmit() const { return tx_; }
+    // False: transmit() says receive, but the radio could be transmitting. Part::Transmit tells when it changed
+    bool transmit_known() const;
     const radio::VfoView::Shown &vfo() const { return vfo_.shown(); }
     radio::LinkMonitor::State link() const { return link_.state(); }
     // Who answers a question of a screen. Also None while everything is asked, or soon will be: then no question is needed
@@ -79,6 +82,8 @@ private:
     void transmit_changed(bool changed);
     void check_link();
     void ask_while_transmitting();
+    void watch_transmit();
+    void show_transmit_known();
     void ask_for_mode();
     void show_vfo();
     void show_turned_value();
@@ -86,6 +91,7 @@ private:
 
     radio::MeterBallistics meters_;
     radio::TxTracker tx_;
+    radio::TransmitWatch transmit_watch_;
     radio::LinkMonitor link_{0};
     radio::StartQuestions start_questions_;
     radio::AdjustState adjust_;
@@ -102,6 +108,7 @@ private:
 
     int cat_mode_ = 0;
     bool transmitting_ = false;
+    bool shown_transmit_known_ = false;
     bool meters_asked_ = false;  // In this transmission
     uint32_t transmitting_since_ = 0;
     uint32_t state_asked_at_ = 0;

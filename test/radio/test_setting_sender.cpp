@@ -192,6 +192,8 @@ void expect_refusal(Setting setting, Refusal locked, Refusal on_air, Refusal rad
     TEST_ASSERT_TRUE(refusal(setting, kReceiving) == Refusal::None);
     TEST_ASSERT_TRUE(refusal(setting, kLocked) == locked);
     TEST_ASSERT_TRUE(refusal(setting, kOnAir) == on_air);
+    const Refusal unknown = on_air == Refusal::OnAir ? Refusal::TransmitUnknown : Refusal::None;
+    TEST_ASSERT_TRUE(refusal(setting, {.link = true, .power = true, .transmit_known = false}) == unknown);
     TEST_ASSERT_TRUE(refusal(setting, kRadioOff) == radio_off);
     TEST_ASSERT_TRUE(refusal(setting, kLinkLost) == Refusal::LinkLost);
 }

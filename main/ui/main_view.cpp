@@ -261,7 +261,7 @@ void MainView::on_link() {
 // It sends in another task, which cannot ask the model
 void MainView::tell_antenna_link() {
     const radio::TouchState state = touch_state(split());
-    antenna_link_allow_switching(state.link && !state.transmitting && !state.tuning);
+    antenna_link_allow_switching(state.link && state.transmit_known && !state.transmitting && !state.tuning);
 }
 
 void MainView::on_clock_tick() {
@@ -292,6 +292,7 @@ void MainView::on_touch(radio::Touch touch) {
         case Kind::Open: open_strip(touch); return;
         case Kind::Locked:
         case Kind::OnAir:
+        case Kind::TransmitUnknown:
         case Kind::LinkLost: screen_.show_message(radio::refusal_text(result.kind)); return;
         case Kind::CloseCarrier: radio_model().close_turned_value(); return;
         case Kind::Send: break;

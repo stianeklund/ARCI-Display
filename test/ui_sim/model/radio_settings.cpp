@@ -46,6 +46,11 @@ void run_with_messages(uint32_t seconds) {
     }
 }
 
+void tell(radio::RadioEvent::Kind kind) {
+    *static_cast<radio::RadioEvent *>(const_cast<void *>(lv_subject_get_pointer(&radio_event_subject))) = {kind, 0};
+    lv_subject_notify(&radio_event_subject);
+}
+
 RadioSettings &settings() { return radio_settings(); }
 
 void test_not_known_before_the_answer() {
@@ -119,16 +124,12 @@ void test_refusals() {
     lv_subject_set_int(&radio_lock_subject, 0);
     lv_subject_set_int(&radio_transverter_enabled_subject, 0);
     s_sent.clear();
-    *static_cast<radio::RadioEvent *>(const_cast<void *>(lv_subject_get_pointer(&radio_event_subject))) = {
-        radio::RadioEvent::Kind::Tx, 0};
-    lv_subject_notify(&radio_event_subject);
+    tell(radio::RadioEvent::Kind::Tx);
     check(settings().change(Setting::TransverterByArci, 1) == Refusal::OnAir, "on air");
     check(settings().change(Setting::Sidetone, 4) == Refusal::None, "a level of the menu also works on air");
     sim_run(100);
     expect_sent("EX006000004;", "and is sent");
-    *static_cast<radio::RadioEvent *>(const_cast<void *>(lv_subject_get_pointer(&radio_event_subject))) = {
-        radio::RadioEvent::Kind::Rx, 0};
-    lv_subject_notify(&radio_event_subject);
+    tell(radio::RadioEvent::Kind::Rx);
     s_power = CatPowerReport::Off;
     run_with_messages(2);
     check(settings().change(Setting::Sidetone, 5) == Refusal::RadioOff, "radio off");
@@ -145,6 +146,7 @@ void test_questions_again_with_the_updates() {
     lv_subject_set_int(&radio_updates_from_arci_subject, 0);
     run_with_messages(2);
     expect_sent("", "ARCI would not answer");
+    check(settings().change(Setting::AntennaConnector, 1) == Refusal::TransmitUnknown, "it could be transmitting");
     s_asks = 0;
     lv_subject_set_int(&radio_updates_from_arci_subject, 1);
     s_power = CatPowerReport::On;
@@ -171,10 +173,15 @@ void test_questions_again_with_the_updates() {
 
 esp_err_t uart_write_message(const char *message) {
     if (std::string_view(message) == "PS;" || std::string_view(message) == "UIDE;") return ESP_OK;  // Of RadioModel
+    if (std::string_view(message) == "IF;") {
+        tell(radio::RadioEvent::Kind::If);
+        return ESP_OK;
+    }
     if (s_queue_full) return ESP_FAIL;
     s_sent += message;
     return ESP_OK;
 }
+cat_ai_mode_t cat_polling_get_ai_mode(void) { return AI_MODE_ON; }
 void cat_polling_ask_everything(void) { s_asks++; }
 void cat_polling_stop_asking(void) {}
 bool cat_polling_is_asking(void) { return s_asking; }

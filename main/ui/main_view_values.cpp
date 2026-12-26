@@ -76,6 +76,7 @@ radio::TouchState touch_state(std::optional<bool> split) {
     radio::TouchState state = {
         .link = model.link() == radio::LinkMonitor::State::Connected,
         .transmitting = model.transmit().transmitting(),
+        .transmit_known = model.transmit_known(),
         .tuning = model.transmit().tuner_active(),
         .locked = value_of(radio_lock_subject) > 0,
         .cat_mode = value_of(radio_mode_subject),

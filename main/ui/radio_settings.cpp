@@ -38,6 +38,7 @@ radio::RadioAvailability RadioSettings::availability() {
     return {.link = link == Link::Connected || link == Link::RadioOff,
             .power = link == Link::Connected,
             .transmitting = transmit.transmitting() || transmit.tuner_active(),
+            .transmit_known = radio_model().transmit_known(),
             .locked = lv_subject_get_int(&radio_lock_subject) > 0,
             .updates = lv_subject_get_int(&radio_updates_from_arci_subject) != 0};
 }

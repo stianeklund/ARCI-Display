@@ -8,7 +8,8 @@ Reason why_locked(const RadioAccess &radio) {
 
 Reason why_no_change(const RadioAccess &radio) {
     const Reason locked = why_locked(radio);
-    return locked == Reason::None && radio.transmitting ? Reason::OnAir : locked;
+    if (locked != Reason::None) return locked;
+    return radio.transmitting ? Reason::OnAir : radio.transmit_known ? Reason::None : Reason::TransmitUnknown;
 }
 
 RowValue level_row(int value, const RadioAccess &radio) {

@@ -48,6 +48,7 @@ Refusal refusal(RadioSetting setting, const RadioAvailability &now) {
     if (now.locked && !command.keeps_working_when_locked) return Refusal::Locked;
     if (!now.link) return Refusal::LinkLost;
     if (now.transmitting && command.only_on_receive) return Refusal::OnAir;
+    if (!now.transmit_known && command.only_on_receive) return Refusal::TransmitUnknown;
     if (!now.power && command.needs_radio) return Refusal::RadioOff;
     return Refusal::None;
 }

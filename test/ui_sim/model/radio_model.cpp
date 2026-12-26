@@ -23,6 +23,9 @@ std::string s_sent;
 bool s_message = false;
 bool s_arci_answers = true;  // False: the cable is lost
 int s_link_questions = 0;   // UIDE;
+bool s_tells_state = true;  // Answers IF;
+int s_state_questions = 0;  // IF; on receive
+cat_ai_mode_t s_ai_mode = AI_MODE_ON;
 CatPowerReport s_power = CatPowerReport::None;
 radio::ConsoleMessage s_console;
 int s_asks = 0;         // For all values of the radio
@@ -296,6 +299,51 @@ void test_updates_off() {
     switch_on();
 }
 
+// Whether it transmits is not known: nothing may be switched
+void test_transmit_not_known() {
+    run_with_messages(2);
+    check(model().transmit_known(), "the state is known");
+    s_state_questions = 0;
+    run_with_messages(60);
+    check(s_state_questions == 0, "with automatic updates it is not asked again");
+
+    lv_subject_set_int(&radio_updates_from_arci_subject, 0);
+    check(!model().transmit_known(), "with the updates off a transmission is not told");
+    take_notified(Part::Transmit);
+    s_tells_state = false;
+    lv_subject_set_int(&radio_updates_from_arci_subject, 1);
+    run_with_messages(5);
+    check(!model().transmit_known() && s_state_questions >= 4, "IF; is asked until it is answered");
+    event(Kind::Tx);
+    check(model().transmit_known() && model().transmit().transmitting(), "a start of a transmission is an answer");
+    run_with_messages(40);
+    check(!model().transmit().transmitting() && !model().transmit_known(), "after a lost end nothing is known");
+    s_tells_state = true;
+    run_with_messages(2);
+    check(model().transmit_known(), "known again");
+
+    s_ai_mode = AI_MODE_OFF;
+    s_state_questions = 0;
+    run_with_messages(10);
+    check(model().transmit_known() && s_state_questions >= 9, "without automatic updates it is asked each second");
+    s_tells_state = false;
+    take_notified(Part::Transmit);
+    run_with_messages(6);
+    check(!model().transmit_known() && take_notified(Part::Transmit) == 1, "an old answer does not count");
+    s_ai_mode = AI_MODE_ON;
+    s_tells_state = true;
+    run_with_messages(2);
+
+    s_arci_answers = false;
+    sim_run(40'000);
+    check(!model().transmit_known(), "not known without a link");
+    s_arci_answers = true;
+    run_with_messages(3);
+    check(model().transmit_known(), "and known when it is back");
+    switch_on();
+    take_sent();
+}
+
 radio::VfoState on_vfo() { return {.a_hz = 14'195'000, .b_hz = 14'210'000, .memory_hz = 0}; }
 
 radio::VfoState on_channel(int channel) {
@@ -447,9 +495,15 @@ esp_err_t uart_write_message(const char *message) {
         s_message = s_message || s_arci_answers;
         return ESP_OK;
     }
+    if (std::string_view(message) == "IF;" && !model().transmit().transmitting()) {
+        s_state_questions++;
+        if (s_tells_state) event(Kind::If, 0);
+        return ESP_OK;
+    }
     s_sent += message;
     return ESP_OK;
 }
+cat_ai_mode_t cat_polling_get_ai_mode(void) { return s_ai_mode; }
 void cat_request_transverter_display_refresh(void) { s_sent += "FA;FB;"; }
 void cat_polling_ask_everything(void) {
     s_asks++;
@@ -487,6 +541,7 @@ int main() {
     test_link_lost_while_transmitting();
     test_radio_switched_off();
     test_updates_off();
+    test_transmit_not_known();
     test_memory_channel();
     test_split();
     test_turned_value();

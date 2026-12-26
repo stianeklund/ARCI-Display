@@ -36,6 +36,7 @@ Reason change(RadioSetting setting, int value) {
         case radio::Refusal::Locked: return Reason::Locked;
         case radio::Refusal::LinkLost: return Reason::LinkLost;
         case radio::Refusal::OnAir: return Reason::OnAir;
+        case radio::Refusal::TransmitUnknown: return Reason::TransmitUnknown;
         case radio::Refusal::RadioOff: return Reason::RadioOff;
     }
     return Reason::None;
