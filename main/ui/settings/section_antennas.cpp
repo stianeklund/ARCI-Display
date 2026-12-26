@@ -17,6 +17,7 @@ constexpr int kColumns = 2;
 constexpr float kGap = 8;
 constexpr float kKeyWidth = (kContentWidth - kGap) / kColumns;
 constexpr float kSwitchKeyHeight = 74, kConnectorHeight = 96;
+constexpr uint32_t kIgnoreMs = 400;  // As a strip of the main screen
 constexpr float kLineY = 392, kRowY = 396, kRowHeight = 80;
 
 KeyLook look(bool chosen, bool available, Reason reason) {
@@ -42,7 +43,7 @@ std::array<RowValue, 1> antennas_rows(const AntennasValues &values) {
 }
 
 Message antennas_message(const AntennasValues &values) {
-    const Reason reason = values.use_switch ? why_no_change(values.radio) : why_no_connector(values.radio);
+    const Reason reason = values.switch_chooses() ? why_no_change(values.radio) : why_no_connector(values.radio);
     const RowValue refused = {.reason = reason};
     if (reason != Reason::None) return message_for({&refused, 1});
     if (!values.use_switch) return {"The two connectors on the radio"};
@@ -58,6 +59,8 @@ void AntennasPage::create(lv_obj_t *screen, RowAction action) {
 }
 
 void AntennasPage::create_keys(bool of_switch) {
+    changed_ = keys_ != nullptr;
+    changed_at_ = lv_tick_get();
     keys_.reset();  // First, so that both kinds never need memory at the same time
     of_switch_ = of_switch;
     const int count = of_switch ? kSwitchAntennas : static_cast<int>(std::size(kConnectors));
@@ -75,13 +78,13 @@ void AntennasPage::create_keys(bool of_switch) {
 }
 
 void AntennasPage::show(const AntennasValues &values) {
-    if (keys_ == nullptr || of_switch_ != values.use_switch) create_keys(values.use_switch);
+    if (const bool of_switch = values.switch_chooses(); keys_ == nullptr || of_switch_ != of_switch) create_keys(of_switch);
     row_.show(antennas_rows(values)[0]);
-    if (values.use_switch) {
+    if (of_switch_) {
         const Reason reason = why_no_change(values.radio);
         for (int i = 0; i < kSwitchAntennas; i++) {
-            const bool available = values.switch_answers && values.available[i];
-            keys_[i].chosen = values.switch_answers && values.switch_antenna == i + 1;
+            const bool available = values.available[i];
+            keys_[i].chosen = values.switch_antenna == i + 1;
             keys_[i].key.set_text(values.names[i] != nullptr ? values.names[i] : "");
             keys_[i].key.set_look(look(keys_[i].chosen, available, reason), keys_[i].chosen || available);
         }
@@ -96,10 +99,12 @@ void AntennasPage::show(const AntennasValues &values) {
 
 void AntennasPage::AntennaKey::on_press(void *context) {
     const AntennaKey &pressed = *static_cast<AntennaKey *>(context);
-    if (pressed.chosen) return;
+    if (pressed.chosen || pressed.page->ignores_touch()) return;
     const AntennasRow row = pressed.page->of_switch_ ? AntennasRow::SwitchAntenna : AntennasRow::RadioAntenna;
     pressed.page->action_(static_cast<int>(row), pressed.number);
 }
+
+bool AntennasPage::ignores_touch() const { return changed_ && lv_tick_elaps(changed_at_) < kIgnoreMs; }
 
 void AntennasPage::draw(Painter &painter) const {
     painter.rect({kContentX, kLineY, kContentWidth, kLineHeight}, color::kLine);

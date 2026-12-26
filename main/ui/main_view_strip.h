@@ -24,7 +24,7 @@ public:
     void note_frequency(const radio::VfoState &vfo);
     // In every update. True once after its keys began to do something else: the tuner started or stopped, so TUNE means
     // the other thing, or an F-key got another macro,
-    // or may be used now that ARCI has told its macro
+    // or may be used now that ARCI has told its macro, or the antennas are now those of the server or of the radio
     bool take_new_meaning(const radio::ChoiceState &state);
 
     radio::Pick pick(int option, radio::ChoiceState state);
@@ -37,6 +37,7 @@ private:
     struct Meaning {
         bool tuning = false;
         radio::FKeys f_keys = {};
+        bool antenna_server = false;
 
         bool operator==(const Meaning &) const = default;
     };

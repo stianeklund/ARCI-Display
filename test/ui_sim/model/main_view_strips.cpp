@@ -258,17 +258,29 @@ void test_an_antenna_that_is_not_switched() {
 }
 
 void test_an_antenna_server_that_does_not_answer() {
+    set(radio_antenna_select_subject, 1);
     open(key("ANTENNA"));
-    s_switch_connected = false;
-    run_with_messages(1000);
-    check_picture("Choose_antenna_without_an_answer", "the server is gone while the strip is open");
     s_switch_asked = 0;
-    for (int i = 0; i < 8; i++) touch_option(i);
-    check(s_switch_asked == 0 && is_open() && take_sent().empty(), "a server that is gone is asked for an antenna");
+    take_sent();
+    s_switch_connected = false;
+    touch_option(0);  // The strip still shows the antennas of the server
+    check(s_switch_asked == 0 && is_open() && take_sent().empty(), "a touch on an antenna of the server does something else");
+    run_with_messages(1000);
+    check_picture("Choose_ANT_1_or_2", "the server is gone while the strip is open");
     s_switch_connected = true;
+    touch_option(0);  // And now the two of the radio
+    check(s_switch_asked == 0 && is_open() && take_sent().empty(), "a touch on ANT 1 does something else");
     run_with_messages(2000);
     check_picture("Choose_antenna", "the server is back");
+    s_switch_connected = false;
+    run_with_messages(2000);
     close_any();
+    set(radio_antenna_select_subject, 0);
+    run_with_messages(500);
+    check_options({{"ANTENNA", 0, "AN099;AN;", true}, {"ANTENNA", 1, "AN199;AN;", true}}, ssb_receive);
+    check(s_switch_asked == 0, "a server that is gone is asked for an antenna");
+    s_switch_connected = true;
+    run_with_messages(2000);
     ssb_again();
 }
 

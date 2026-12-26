@@ -18,7 +18,7 @@ StripData filter_strip(int chosen);           // A B. Without the large filter
 StripData band_strip(int chosen);             // 160 80 60 40 30 20 17 15 12 10 6. TYPE is StripData::kExtra
 
 StripData connector_strip(int chosen);        // ANT 1 ANT 2
-StripData antenna_strip(std::span<const char *const> names, int chosen, bool answers);  // Those of the antenna server
+StripData antenna_strip(std::span<const char *const> names, int chosen);  // Those of the antenna server
 
 struct FKeyMacro {
     const char *name = nullptr;  // Null: the key has no macro

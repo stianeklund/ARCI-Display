@@ -23,6 +23,7 @@ void show_key_names(ui::MainScreen &screen);
 struct AntennaSwitch {
     bool in_use = false;
     bool connected = false;
+    bool chooses() const { return in_use && connected; }  // As radio::AntennaServer
     bool operator==(const AntennaSwitch &) const = default;
 };
 AntennaSwitch antenna_switch();

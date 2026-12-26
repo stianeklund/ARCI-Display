@@ -33,11 +33,11 @@ ui::StripData tuner_strip(int tuner) {
 }
 
 ui::StripData antenna_strip(int chosen, const radio::AntennaServer &server) {
-    if (!server.in_use) return ui::connector_strip(chosen);
+    if (!server.chooses()) return ui::connector_strip(chosen);
     const auto &state = *static_cast<const antenna_system_state_t *>(lv_subject_get_pointer(&radio_antenna_state_subject));
     std::array<const char *, radio::kServerAntennas> names;
     for (size_t i = 0; i < names.size(); i++) names[i] = state.antennas[i].name;
-    return ui::antenna_strip(names, chosen, server.connected);
+    return ui::antenna_strip(names, chosen);
 }
 
 ui::StripData f_keys_strip(radio::FKeyCheck::Answers answers) {
@@ -100,6 +100,7 @@ void MainViewStrip::note_frequency(const radio::VfoState &vfo) {
 MainViewStrip::Meaning MainViewStrip::meaning_in(const ChoiceState &state) const {
     if (key_ == Touch::Tuner) return {.tuning = state.touch.tuning};
     if (key_ == Touch::Macros) return {.f_keys = state.f_keys};
+    if (key_ == Touch::Antenna) return {.antenna_server = state.antenna_server.chooses()};
     return {};
 }
 

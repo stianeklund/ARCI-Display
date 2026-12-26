@@ -15,12 +15,14 @@ namespace radio {
 
 inline constexpr int kExtraOption = 13;  // The number of the option that stands apart, as in ui::StripData
 
-// When it is in use it chooses the antenna, not the radio
 struct AntennaServer {
     bool in_use = false;
     bool connected = false;
     int active = 0;         // 1 to 8, 0: none, or not known yet
     uint8_t available = 0;  // Bit 0 is antenna 1
+
+    // Whether it chooses the antenna. Else ANT 1 and ANT 2 of the radio do, also when it is in use but does not answer
+    bool chooses() const { return in_use && connected; }
 };
 
 struct FKeys {

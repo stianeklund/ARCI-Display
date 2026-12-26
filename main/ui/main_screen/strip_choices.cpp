@@ -38,9 +38,7 @@ StripData filter_strip(int chosen) {
 
 StripData connector_strip(int chosen) { return strip("ANTENNA", kConnectors, chosen); }
 
-StripData antenna_strip(std::span<const char *const> names, int chosen, bool answers) {
-    return strip(answers ? "ANTENNA" : "NO LINK", names, chosen);
-}
+StripData antenna_strip(std::span<const char *const> names, int chosen) { return strip("ANTENNA", names, chosen); }
 
 StripData f_keys_strip(std::span<const FKeyMacro, kFKeys> macros, bool answers) {
     StripData data = {.name = answers ? "F-KEYS" : "NO ANSWER"};
