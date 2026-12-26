@@ -55,6 +55,7 @@ Defaults: three meters, F-key names on press, antenna show only, large filter by
 - The second frequency is always shown, not only in split.
 - With the antenna switch on, ANT 1 / ANT 2 is chosen from Settings > Antennas after setting the switch to OFF. Before, a tap on ANT on the main screen did it. The strip of the mockup also has ANT 1 and ANT 2 beside the antennas of the switch; ours has not.
 - An antenna that is only shown (the default) does nothing when it is touched.
+- An antenna of the server is sent within one second of the touch and only in receive. If that fails the message line says NOT SWITCHED.
 - In CW, PROC becomes CARR and a tap opens the carrier level. Today it is a hold.
 - The two refresh buttons in Settings go. The values are read when CW, Audio levels or Macros opens.
 

@@ -394,6 +394,15 @@ void test_antennas() {
     for (const int number : {1, 2, 5}) tap(antenna_key(number, kSwitchHeight));
     CHECK(device.switch_wanted == 0, "not available or in use, antenna %d is asked for", device.switch_wanted);
 
+    run(3000);
+    const auto before = picture();
+    lv_subject_set_int(&radio_antenna_not_switched_subject, 1);
+    run(100);
+    CHECK(before != picture(), "nothing tells that the antenna is not switched");
+    sim_save_png("settings_view_not_switched.png");
+    run(3000);
+    CHECK(before == picture(), "that message ends");
+
     device.event(Kind::Tx);
     run(100);
     tap(antenna_key(0, kSwitchHeight));

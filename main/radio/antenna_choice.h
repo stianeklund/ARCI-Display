@@ -8,6 +8,7 @@
 namespace radio {
 
 inline constexpr int kServerAntennas = 8;
+inline constexpr char kNotSwitched[] = "NOT SWITCHED";  // The server did not get the antenna that was asked for
 
 int antenna_in_use(const ChoiceState &state);               // The place in the strip, -1: none, or not known
 uint32_t antennas_not_available(const ChoiceState &state);  // As Choice::unavailable

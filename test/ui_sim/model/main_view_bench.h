@@ -54,6 +54,7 @@ int s_asks = 0;  // For all values of the radio
 user_settings_t s_settings = {};
 bool s_switch_connected = true;
 int s_switch_asked = 0;  // For this antenna
+bool s_switching_allowed = false;
 int s_settings_opened = 0;
 uint8_t s_backlight = 200, s_last_backlight = 200;
 
@@ -385,6 +386,7 @@ bool radio_subject_set_pointer_async(lv_subject_t *subject, const void *data, si
 user_settings_t &settings_in_use(void) { return s_settings; }
 bool websocket_client_is_connected(void) { return s_switch_connected; }
 void antenna_link_select(uint8_t antenna) { s_switch_asked = antenna; }
+void antenna_link_allow_switching(bool allowed) { s_switching_allowed = allowed; }
 void ui_show_settings(void) { s_settings_opened++; }
 void lcd_set_backlight_level(uint8_t level) {
     s_backlight = level;

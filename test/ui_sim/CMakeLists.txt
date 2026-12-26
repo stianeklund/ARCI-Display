@@ -54,7 +54,9 @@ add_executable(radio_settings model/radio_settings.cpp ${UI}/radio_settings.cpp 
 add_executable(settings_storage model/settings_storage.cpp ${MAIN}/settings_storage.cpp)
 add_executable(screensaver model/screensaver.cpp ${MAIN}/screensaver.cpp ${MAIN}/radio/radio_subjects.cpp sim/sim.c)
 add_executable(antenna_control model/antenna_control.cpp ${MAIN}/antenna_control.cpp ${MAIN}/radio/radio_subjects.cpp)
-foreach(name radio_model radio_settings settings_storage screensaver antenna_control)
+add_executable(antenna_link model/antenna_link.cpp ${MAIN}/antenna_link.cpp ${MAIN}/radio/antenna_request.cpp)
+target_compile_definitions(antenna_link PRIVATE CONFIG_ANTENNA_APP_HEARTBEAT_ENABLE CONFIG_ANTENNA_APP_HEARTBEAT_INTERVAL=30)
+foreach(name radio_model radio_settings settings_storage screensaver antenna_control antenna_link)
   target_include_directories(${name} PRIVATE model/esp sim ${MAIN} ${UI})
   target_link_libraries(${name} PRIVATE lvgl)
   # As the firmware, which also uses the older functions for subjects

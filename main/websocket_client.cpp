@@ -33,8 +33,9 @@ static TickType_t g_last_status_request_time = 0;
 // Forward declarations
 static void websocket_event_handler(void *handler_args, esp_event_base_t base, int32_t event_id, void *event_data);
 static esp_err_t build_websocket_uri(char *uri_buf, size_t uri_buf_len);
-static esp_err_t send_websocket_message(const char *message);
-static esp_err_t send_cjson_message(cJSON *message);
+static constexpr uint32_t SEND_TIMEOUT_MS = 5000;
+static esp_err_t send_websocket_message(const char *message, uint32_t timeout_ms);
+static esp_err_t send_cjson_message(cJSON *message, uint32_t timeout_ms = SEND_TIMEOUT_MS);
 static void process_websocket_message(const char *message, size_t len);
 static uint32_t generate_request_id(void);
 static const char *ws_error_type_str(int error_type);
@@ -137,7 +138,7 @@ esp_err_t websocket_client_cleanup(void)
     return ESP_OK;
 }
 
-esp_err_t websocket_client_select_antenna(const char *radio, uint8_t antenna_id)
+esp_err_t websocket_client_select_antenna(const char *radio, uint8_t antenna_id, uint32_t timeout_ms)
 {
     if (!websocket_client_is_connected()) {
         ESP_LOGW(TAG, "WebSocket not connected, cannot select antenna");
@@ -164,7 +165,8 @@ esp_err_t websocket_client_select_antenna(const char *radio, uint8_t antenna_id)
     cJSON_AddNumberToObject(data, "antenna", antenna_id);
     cJSON_AddItemToObject(message, "data", data);
 
-    esp_err_t ret = send_cjson_message(message);
+    // The websocket component can wait this long three times: for its two locks and for the network
+    esp_err_t ret = send_cjson_message(message, timeout_ms / 3);
 
     cJSON_Delete(message);
     return ret;
@@ -586,16 +588,15 @@ static void process_websocket_message(const char *message, size_t len)
     cJSON_Delete(json);
 }
 
-static esp_err_t send_websocket_message(const char *message)
+static esp_err_t send_websocket_message(const char *message, uint32_t timeout_ms)
 {
     if (!g_ws_client || g_client_state != WS_CLIENT_STATE_CONNECTED) {
         ESP_LOGW(TAG, "Cannot send message - WebSocket not connected");
         return ESP_ERR_INVALID_STATE;
     }
 
-    // **CRITICAL FIX**: Replace portMAX_DELAY with 5-second timeout to prevent display freezes
-    // portMAX_DELAY was causing infinite blocking when antenna controller unreachable
-    const TickType_t ws_send_timeout = pdMS_TO_TICKS(5000); // 5 second timeout
+    // Never portMAX_DELAY: it waits for ever when the antenna controller is unreachable
+    const TickType_t ws_send_timeout = pdMS_TO_TICKS(timeout_ms);
     uint32_t send_start_time = esp_timer_get_time() / 1000;
     
     int ret = esp_websocket_client_send_text(g_ws_client, message, strlen(message), ws_send_timeout);
@@ -603,8 +604,8 @@ static esp_err_t send_websocket_message(const char *message)
     uint32_t send_duration = (esp_timer_get_time() / 1000) - send_start_time;
     
     if (ret < 0) {
-        if (send_duration >= 4500) { // Close to 5s timeout
-            ESP_LOGE(TAG, "WebSocket send TIMEOUT after %lums - this was preventing display freezes", send_duration);
+        if (send_duration >= timeout_ms / 10 * 9) { // Close to the timeout
+            ESP_LOGE(TAG, "WebSocket send TIMEOUT after %lums", send_duration);
             // Report timeout to hardware health monitoring
             hardware_health_report_ws_timeout();
         } else {
@@ -621,7 +622,7 @@ static esp_err_t send_websocket_message(const char *message)
     return ESP_OK;
 }
 
-static esp_err_t send_cjson_message(cJSON *message)
+static esp_err_t send_cjson_message(cJSON *message, uint32_t timeout_ms)
 {
     if (!message) {
         return ESP_ERR_INVALID_ARG;
@@ -629,7 +630,7 @@ static esp_err_t send_cjson_message(cJSON *message)
 
     char stack_buffer[256];
     if (cJSON_PrintPreallocated(message, stack_buffer, sizeof(stack_buffer), false)) {
-        return send_websocket_message(stack_buffer);
+        return send_websocket_message(stack_buffer, timeout_ms);
     }
 
     char *heap_buffer = cJSON_PrintUnformatted(message);
@@ -637,7 +638,7 @@ static esp_err_t send_cjson_message(cJSON *message)
         return ESP_ERR_NO_MEM;
     }
 
-    esp_err_t ret = send_websocket_message(heap_buffer);
+    esp_err_t ret = send_websocket_message(heap_buffer, timeout_ms);
     free(heap_buffer);
     return ret;
 }
@@ -687,9 +688,9 @@ esp_err_t websocket_client_trigger_reconnection(void)
 }
 
 // Defaults to radio "A"
-esp_err_t websocket_client_select_antenna_default(uint8_t antenna_id)
+esp_err_t websocket_client_select_antenna_default(uint8_t antenna_id, uint32_t timeout_ms)
 {
-    return websocket_client_select_antenna("A", antenna_id);
+    return websocket_client_select_antenna("A", antenna_id, timeout_ms);
 }
 
 // Map error type to readable string for logging clarity
