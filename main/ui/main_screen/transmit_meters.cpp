@@ -40,9 +40,9 @@ TransmitMeters::Mode TransmitMeters::beside(TurnedValue::Judge judge) {
 }
 
 void TransmitMeters::create(lv_obj_t *parent) {
-    alc_.create(parent, name("ALC"), whole(half::kTopY), kSegments, kAlcBlue);
-    short_alc_.create(parent, name("ALC"), first(half::kTopY, kMeterNameWidth), kShortSegments, kAlcBlue);
-    compression_.create(parent, name("COMP", kLongNameWidth), second(half::kTopY, kLongNameWidth), kShortSegments, kCompressionBlue);
+    alc_.create(parent, name("ALC"), whole(half::kUpperMeterY), kSegments, kAlcBlue);
+    short_alc_.create(parent, name("ALC"), first(half::kUpperMeterY, kMeterNameWidth), kShortSegments, kAlcBlue);
+    compression_.create(parent, name("COMP", kLongNameWidth), second(half::kUpperMeterY, kLongNameWidth), kShortSegments, kCompressionBlue);
     lower_alc_.create(parent, name("ALC"), first(half::kMeterY, kMeterNameWidth), kShortSegments, kAlcBlue);
     lower_compression_.create(parent, name("COMP", kLongNameWidth), first(half::kMeterY, kLongNameWidth), kShortSegments, kCompressionBlue);
     swr_.create(parent, name("SWR"), whole(half::kMeterY), kSegments, kSwrBlue);
