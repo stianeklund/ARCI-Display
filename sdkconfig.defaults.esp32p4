@@ -1,4 +1,4 @@
-# ESP32-P4 specific configuration (Guition JC-ESP32P4-M3 + 5" DSI 720x1280)
+# ESP32-P4 specific configuration (Waveshare ESP32-P4-WIFI6 + 5-DSI-TOUCH-A, 720x1280)
 
 CONFIG_IDF_TARGET="esp32p4"
 
@@ -9,7 +9,7 @@ CONFIG_ESP32P4_REV_MIN_100=y
 # CPU frequency: 360MHz (the highest on chip revision 1.x)
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_360=y
 
-# SPIRAM: 32MB PSRAM on Guition board
+# SPIRAM: 32MB PSRAM
 CONFIG_SPIRAM_SPEED_200M=y
 CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
 CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=16384
@@ -25,6 +25,6 @@ CONFIG_BOOTLOADER_COMPILER_OPTIMIZATION_SIZE=y
 # I2C ISR IRAM-safe
 CONFIG_I2C_ISR_IRAM_SAFE=y
 
-# CAT UART: GPIO1 (TX) / GPIO2 (RX) on Guition Expand IO header (JP1 pins 7/9)
+# CAT UART. GPIO1 is not on the header of the ESP32-P4-WIFI6: choose another free pin for TX before wiring CAT
 CONFIG_CAT_UART_TX_PIN=1
 CONFIG_CAT_UART_RX_PIN=2

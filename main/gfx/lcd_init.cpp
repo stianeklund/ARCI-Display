@@ -51,7 +51,7 @@ static_assert(FRAME_BUFFER_BURST_OFFSET % CONFIG_ESP32S3_DATA_CACHE_LINE_SIZE ==
               "frame buffer must start on a data cache line");
 
 #elif CONFIG_IDF_TARGET_ESP32P4
-// P4 Guition: backlight controlled via I2C IC at address 0x45, register 0x96
+// Waveshare 5-DSI-TOUCH-A: backlight controlled via I2C IC at address 0x45, register 0x96
 // The HX8394 driver sets full brightness during panel init; we take over after touch_init()
 #define BACKLIGHT_I2C_ADDR 0x45
 #define BACKLIGHT_I2C_REG  0x96
