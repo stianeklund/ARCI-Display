@@ -81,7 +81,7 @@
 
 #elif CONFIG_IDF_TARGET_ESP32P4
 // ============================================================
-// ESP32-P4: Guition JC-ESP32P4-M3 + 5" HX8394 DSI (720x1280)
+// ESP32-P4: Waveshare ESP32-P4-WIFI6 + 5-DSI-TOUCH-A (HX8394, 720x1280)
 // ============================================================
 
 // Touch I2C (GT911, same as S3 but different pins)
@@ -109,7 +109,7 @@
 #define DSI_PHY_LDO_CHAN 3
 #define DSI_PHY_LDO_VOLTAGE_MV 2500
 
-// LCD reset: not needed on Guition board (handled via DSI commands)
+// LCD reset: not needed on this display (handled via DSI commands)
 // GPIO26 drives backlight boost converter (LCD_PWM); GPIO27 goes to RS485
 #define LCD_RST_PIN GPIO_NUM_NC
 
