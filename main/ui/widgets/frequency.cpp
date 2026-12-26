@@ -20,8 +20,7 @@ constexpr int full_width(DigitFont font) { return 8 * cells(font).digit + 2 * ce
 
 constexpr float kCaretGap = 4;
 constexpr float kCaretWidth = 5;
-constexpr float kStepGap = 7;
-constexpr float kStepHeight = 4;
+constexpr float kBelowDigits = 3;  // Round digits go a little below the line
 
 void format(uint32_t hz, char (&out)[Frequency::kMaxLength + 1]) {
     int length = 9;  // 0.000.000
@@ -45,7 +44,7 @@ void Frequency::create(lv_obj_t *parent, DigitFont font, float left, float top) 
     left_px_ = floor_px((left + frequency_width(font) / 2) * kScale - full_width(font) / 2.0f + 0.5f);
     const float digit = digit_em(font) * kDigitEm;  // Room for a ninth digit, and for ten typed ones and the caret
     create_part(parent, {left - digit - 1, top, digit * 11 + kCaretGap + kCaretWidth + 2,
-                         digit_height(font) + kStepGap + kStepHeight});
+                         digit_height(font) + kBelowDigits});
 }
 
 void Frequency::show(uint32_t hz, lv_color_t color) {
@@ -55,14 +54,6 @@ void Frequency::show(uint32_t hz, lv_color_t color) {
 }
 
 void Frequency::show_typed(const char *text, lv_color_t color) { change(text, true, color); }
-
-void Frequency::show_step(int digit, lv_color_t color) {
-    if (digit == step_digit_ && lv_color_eq(color, step_color_)) return;
-    if (step_digit_ >= 0) redraw(step_line(step_digit_));
-    if (digit >= 0) redraw(step_line(digit));
-    step_digit_ = digit;
-    step_color_ = color;
-}
 
 void Frequency::change(const char *text, bool typed, lv_color_t color) {
     if (typed != typed_ || !lv_color_eq(color, color_)) {
@@ -130,13 +121,6 @@ float Frequency::caret_x(const char *text) const {
     return left_ + digit_em(font_) * ems + kCaretGap - shift;
 }
 
-Rect Frequency::step_line(int digit) const {
-    const float cell = digit_em(font_) * kDigitEm;
-    const float point = digit_em(font_) * kPointEm;
-    const float x = left_ + frequency_width(font_) - cell * (digit + 1) - point * (digit / 3);
-    return {x + cell * 0.06f, top_ + digit_height(font_) + kStepGap, cell * 0.88f, kStepHeight};
-}
-
 void Frequency::draw(Painter &painter) const {
     const lv_font_t *face = digit_font(font_);
     const float height = digit_height(font_);
@@ -146,11 +130,7 @@ void Frequency::draw(Painter &painter) const {
         painter.digit(*at, x / kScale, lv_font_get_glyph_width(face, *at, 0) / kScale, top_ + height, font_, color_);
         x += advance(*at);
     }
-    if (typed_) {
-        painter.rect({caret_x(text_), top_, kCaretWidth, height}, color::kOn);
-    } else if (step_digit_ >= 0) {
-        painter.rect(step_line(step_digit_), step_color_);
-    }
+    if (typed_) painter.rect({caret_x(text_), top_, kCaretWidth, height}, color::kOn);
 }
 
 }  // namespace ui

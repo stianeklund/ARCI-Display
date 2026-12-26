@@ -93,7 +93,7 @@ static bool boot_seq_done = false;
 // ARCI and the radio tell these only when they change, and the menu (EX) not even then. Asking them again
 // corrects the display after a lost message. One each time, so each of them once a minute
 #define ASK_AGAIN_INTERVAL_MS 10000
-static const char *const asked_again[] = {"UIXD;", "EX0560000;", "FR;", "FT;", "LK;", "FS;"};
+static const char *const asked_again[] = {"UIXD;", "EX0560000;", "FR;", "FT;", "LK;"};
 static const size_t asked_again_len = sizeof(asked_again) / sizeof(asked_again[0]);
 static size_t asked_again_index = 0;
 

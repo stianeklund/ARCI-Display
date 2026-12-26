@@ -56,7 +56,6 @@ lv_subject_t radio_at_status_subject;
 lv_subject_t radio_af_gain_subject;
 lv_subject_t radio_rf_gain_subject;
 lv_subject_t radio_lock_subject;
-lv_subject_t radio_fine_step_subject;
 lv_subject_t radio_filter_subject;
 
 // ============================================================================
@@ -166,7 +165,6 @@ esp_err_t radio_subjects_init(void)
     lv_subject_init_int(&radio_af_gain_subject, -1);
     lv_subject_init_int(&radio_rf_gain_subject, -1);
     lv_subject_init_int(&radio_lock_subject, 0);
-    lv_subject_init_int(&radio_fine_step_subject, 0);
     lv_subject_init_int(&radio_filter_subject, 0);
 
     // VFO/Frequency subjects

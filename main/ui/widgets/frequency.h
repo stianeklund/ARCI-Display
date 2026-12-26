@@ -30,8 +30,6 @@ public:
     // Starts at the left, with a caret after the last character. The text has digits and points only.
     // A ninth digit pushes the others to the left
     void show_typed(const char *text, lv_color_t color);
-    // The line under the digit that one step of the knob changes: 0 for 1 Hz, 1 for 10 Hz. -1: no line
-    void show_step(int digit, lv_color_t color);
 
 private:
     void change(const char *text, bool typed, lv_color_t color);
@@ -41,7 +39,6 @@ private:
     int width(const char *text, size_t length) const;
     int typed_left(const char *text) const;
     float caret_x(const char *text) const;
-    Rect step_line(int digit) const;
     void draw(Painter &painter) const override;
 
     DigitFont font_ = DigitFont::Main;
@@ -50,8 +47,6 @@ private:
     char text_[kMaxLength + 1] = {};
     bool typed_ = false;
     lv_color_t color_ = {};
-    int step_digit_ = -1;
-    lv_color_t step_color_ = {};
 };
 
 }  // namespace ui

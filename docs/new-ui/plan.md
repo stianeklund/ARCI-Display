@@ -48,6 +48,7 @@ Defaults: three meters, F-key names on press, antenna show only, large filter by
 - **60 m** has no band command, so that key sends a frequency.
 - **MULTI in menus and choices:** ARCI cannot send that, so version one is touch only there. See section 9 for notch, NR and NB.
 - **Notch with "Large filter graph" off:** the notch strip opens anyway. Otherwise the notch could not be set by touch.
+- **No line under a digit of the frequency.** In the mockup it marks what one step of the dial changes, and it is red on transmit. ARCI chooses the step by the speed of the dial, and does not report it, so the line would mark the wrong digit. You had it removed on 26 December.
 - **MUTE** is shown when AF is 0, because ARCI does not report mute itself.
 - **Macro editor:** the "." key is drawn at size 28, not 36, to save a font.
 

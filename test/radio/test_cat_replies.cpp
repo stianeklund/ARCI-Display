@@ -171,7 +171,6 @@ void expect_switch(std::optional<bool> (*parse_text)(std::string_view), std::str
 
 void test_reads_switches() {
     expect_switch(radio::parse_lock, "LK00", "LK10");
-    expect_switch(radio::parse_fine_step, "FS0", "FS1");
     expect_switch(radio::parse_transverter_enabled, "UIXD0", "UIXD1");
     expect_switch(radio::parse_filter_follows_vfo, "UIFF0", "UIFF1");
     expect_switch(radio::parse_updates_from_arci, "UIDE0", "UIDE1");
@@ -185,9 +184,8 @@ void test_refuses_bad_lock() {
 
 // The question itself says nothing about the state
 void test_refuses_bad_switches() {
-    for (const char *text : {"", "FS", "FS;", "FS2", "FS01", "FS10", "FS1;;", "UIXD", "UIXD;", "UIXD2", "UIXD-1", "UIXD10", "UIFF", "UIFF;",
+    for (const char *text : {"", "UIXD", "UIXD;", "UIXD2", "UIXD-1", "UIXD10", "UIFF", "UIFF;",
                              "UIFF2", "UIFF10", "UIDE", "UIDE;", "UIDE2", "UIDE01"}) {
-        TEST_ASSERT_FALSE_MESSAGE(radio::parse_fine_step(text).has_value(), text);
         TEST_ASSERT_FALSE_MESSAGE(radio::parse_transverter_enabled(text).has_value(), text);
         TEST_ASSERT_FALSE_MESSAGE(radio::parse_filter_follows_vfo(text).has_value(), text);
         TEST_ASSERT_FALSE_MESSAGE(radio::parse_updates_from_arci(text).has_value(), text);

@@ -15,7 +15,7 @@ inline constexpr const char *kAllQuestions[] = {
     // The state of the radio
     "AI;", "IF;", "TS;", "TP;", "PR;", "FR;", "FT;", "MD;", "ML;", "FA;", "FB;",
     "FL;", "GC;", "NT;", "XT;", "MC;", "RT;", "SH;", "SL;", "SP;", "SQ0;", "TO;", "PC;",
-    "NR;", "NB;", "PA;", "RA;", "AC;", "VX;", "AG0;", "RG;", "LK;", "AN;", "FS;",
+    "NR;", "NB;", "PA;", "RA;", "AC;", "VX;", "AG0;", "RG;", "LK;", "AN;",
     // SSB and SSB-DATA: whether SH and SL are the two cuts, or width and shift
     "EX0280000;", "EX0290000;",
     // The other menus

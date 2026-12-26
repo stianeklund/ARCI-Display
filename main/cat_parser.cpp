@@ -2184,9 +2184,6 @@ void parse_cat_command(const char *response) {
         case ((uint16_t) 'L' << 8) | 'K': // LK - panel lock
             post_switch(&radio_lock_subject, radio::parse_lock(response), response);
             break;
-        case ((uint16_t) 'F' << 8) | 'S': // FS - fine tuning
-            post_switch(&radio_fine_step_subject, radio::parse_fine_step(response), response);
-            break;
         case ((uint16_t) 'A' << 8) | 'G': // AG
             parse_af_gain(response);
             break;

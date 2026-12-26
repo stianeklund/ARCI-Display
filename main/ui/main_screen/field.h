@@ -25,7 +25,6 @@ struct FieldData {
     char main_vfo = 'A';
     char second_vfo = 'B';
     bool second_shown = true;
-    int step_digit = 1;           // The digit one step of the knob changes: 0 for 1 Hz, 1 for 10 Hz. -1: none
 
     int memory_channel = -1;      // -1: no memory channel. Else its name stands in place of the second frequency
     const char *memory_name = "";

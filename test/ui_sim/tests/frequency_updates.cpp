@@ -92,8 +92,6 @@ int main() {
     step(field, "second frequency, one digit", data, kSecondCell, 1);
     data.second_hz = 14195010;
     step(field, "second frequency, three digits", data, 3 * kSecondCell, 2);
-    data.step_digit = 0;
-    step(field, "step mark to the next digit", data, kMainCell / 5, 2);
 
     data.radio = RadioState::Transmit;
     step(field, "transmit", data, kMainCell * 2, 2);
