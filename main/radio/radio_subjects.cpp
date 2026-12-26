@@ -108,6 +108,7 @@ lv_subject_t radio_transverter_ex056_subject;
 // ============================================================================
 
 lv_subject_t radio_antenna_state_subject;
+lv_subject_t radio_antenna_not_switched_subject;
 lv_subject_t radio_antenna_select_subject;
 
 // ============================================================================
@@ -199,6 +200,7 @@ esp_err_t radio_subjects_init(void)
 
     // Antenna subjects
     lv_subject_init_pointer(&radio_antenna_state_subject, &s_antenna_state_buffer);
+    lv_subject_init_int(&radio_antenna_not_switched_subject, 0);
     lv_subject_init_int(&radio_antenna_select_subject, -1);
 
     // UI settings subjects

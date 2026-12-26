@@ -1,10 +1,12 @@
 #include "settings_view.h"
 
 #include <memory>
+#include <utility>
 
 #include "esp_log.h"
 #include "esp_system.h"
 #include "macro_library.h"
+#include "radio/antenna_choice.h"
 #include "radio/radio_subjects.h"
 #include "radio/section_questions.h"
 #include "radio_settings.h"
@@ -54,6 +56,7 @@ private:
     ui::SettingsScreen screen_;
     Section section_ = Section::MainScreen;
     lv_timer_t *timer_ = nullptr;
+    int antennas_not_switched_ = lv_subject_get_int(&radio_antenna_not_switched_subject);
     bool restarting_ = false;
     bool closed_ = false;
 };
@@ -171,6 +174,8 @@ void SettingsView::close() {
 
 void SettingsView::tick() {
     if (restarting_) restart_when_saved();
+    const int not_switched = lv_subject_get_int(&radio_antenna_not_switched_subject);
+    if (std::exchange(antennas_not_switched_, not_switched) != not_switched) screen_.show_toast(radio::kNotSwitched);
     show();
 }
 }  // namespace

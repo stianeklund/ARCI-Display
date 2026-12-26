@@ -12,6 +12,7 @@
 #include "main_view_parts.h"
 #include "main_view_strip.h"
 #include "main_view_values.h"
+#include "radio/antenna_choice.h"
 #include "radio/choices.h"
 #include "radio/radio_subjects.h"
 #include "radio_model.h"
@@ -103,6 +104,7 @@ private:
     void end_strip();
     void check_strip();
     void on_link();
+    void tell_antenna_link();
     void strip_changed();
     bool filter_may_change();
 
@@ -182,6 +184,13 @@ void MainView::observe(lv_obj_t *screen) {
         screen);
     observe<kField | kBottom>(Part::Vfo, screen);
     observe<kAllParts>(Part::Transmit, screen);
+    radio_model().observe(Part::Transmit, [](lv_observer_t *, lv_subject_t *) { main_view().tell_antenna_link(); }, screen);
+    lv_subject_add_observer_obj(
+        &radio_antenna_not_switched_subject,
+        [](lv_observer_t *, lv_subject_t *times) {
+            if (lv_subject_get_int(times) > 0) main_view().screen_.show_message(radio::kNotSwitched);
+        },
+        screen, nullptr);
     radio_model().observe(Part::Link, [](lv_observer_t *, lv_subject_t *) { main_view().on_link(); }, screen);
 }
 
@@ -245,7 +254,14 @@ void MainView::on_link() {
     using State = radio::LinkMonitor::State;
     const State before = std::exchange(link_, radio_model().link());
     if (before == State::Lost && link_ != State::Lost) macro_library_ask_later();
+    tell_antenna_link();
     changed(kAllParts);
+}
+
+// It sends in another task, which cannot ask the model
+void MainView::tell_antenna_link() {
+    const radio::TouchState state = touch_state(split());
+    antenna_link_allow_switching(state.link && !state.transmitting && !state.tuning);
 }
 
 void MainView::on_clock_tick() {

@@ -1,5 +1,6 @@
 #include "antenna_link.h"
 #include "websocket_client.h"
+#include "radio/antenna_request.h"
 #include "radio/radio_subjects.h"
 #include "radio/radio_subject_updater.h"
 #include "esp_heap_caps.h"
@@ -26,7 +27,7 @@ static constexpr TickType_t IDLE_TICKS = portMAX_DELAY;  // The server pushes ev
 // the task is waiting on the network ends in the last state asked for.
 static std::atomic<bool> s_enabled{false};
 static std::atomic<bool> s_network_up{false};
-static std::atomic<uint8_t> s_requested_antenna{0};  // 0 = none
+static radio::AntennaRequest s_request;
 
 static TaskHandle_t s_task = nullptr;
 
@@ -50,20 +51,37 @@ static esp_err_t start_client(void)
     return ret;
 }
 
-static void send_selection(uint8_t antenna_id)
+static uint32_t now_ms(void)
 {
-    if (websocket_client_is_connected() &&
-        websocket_client_select_antenna_default(antenna_id) == ESP_OK) {
+    return pdTICKS_TO_MS(xTaskGetTickCount());
+}
+
+static void tell_not_switched(void)
+{
+    static int32_t times = 0;
+    ESP_LOGW(TAG, "The antenna was not selected");
+    radio_subject_set_int_async(&radio_antenna_not_switched_subject, ++times);
+}
+
+static void send_selection(bool running)
+{
+    const radio::AntennaRequest::Taken request = s_request.take(now_ms());
+    if (request.antenna == 0) {
+        return;
+    }
+    const bool connected = running && websocket_client_is_connected();
+    if (connected && request.time_left_ms > 0 &&
+        websocket_client_select_antenna_default(request.antenna, request.time_left_ms) == ESP_OK) {
         return;
     }
 
-    ESP_LOGW(TAG, "Antenna %u not selected", antenna_id);
-    radio_subject_notify_async(&radio_antenna_state_subject);
-
-    if (!websocket_client_is_connected()) {
+    tell_not_switched();
+    if (running && !websocket_client_is_connected()) {
         websocket_client_trigger_reconnection();
         // Taps made while that was waiting would only abort the new attempt
-        s_requested_antenna.store(0);
+        if (s_request.take(now_ms()).antenna != 0) {
+            tell_not_switched();
+        }
     }
 }
 
@@ -81,14 +99,11 @@ static void antenna_link_task(void *arg)
             running = false;
         }
 
-        const uint8_t antenna_id = s_requested_antenna.exchange(0);
-        if (antenna_id != 0 && running) {
-            send_selection(antenna_id);
-        }
+        send_selection(running);
 
         const TickType_t wait = (wanted && !running) ? START_RETRY_TICKS : IDLE_TICKS;
         const bool woken = ulTaskNotifyTake(pdTRUE, wait) != 0;
-        if (!woken && websocket_client_is_connected()) {
+        if (!woken && running && websocket_client_is_connected()) {
             websocket_client_get_status();
         }
     }
@@ -121,6 +136,11 @@ void antenna_link_set_network_up(bool up)
 
 void antenna_link_select(uint8_t antenna_id)
 {
-    s_requested_antenna.store(antenna_id);
+    s_request.ask(antenna_id, now_ms());
     wake_task();
+}
+
+void antenna_link_allow_switching(bool allowed)
+{
+    s_request.allow(allowed);
 }

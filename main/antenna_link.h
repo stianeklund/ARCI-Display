@@ -17,8 +17,11 @@ void antenna_link_set_enabled(bool enabled);
 void antenna_link_set_network_up(bool up);
 
 /**
- * Select an antenna (1-8). When it cannot be sent, the last state known from the server is
- * published again so the UI drops its selection, and a reconnection is started if needed.
- * The selection is not kept for later: switching long after the tap could hit a transmission.
+ * Select an antenna (1-8). It is sent within a second or not at all, and not while switching is
+ * not allowed: long after the tap it could hit a transmission. When it is not sent,
+ * radio_antenna_not_switched_subject changes, and a reconnection is started if needed.
  */
 void antenna_link_select(uint8_t antenna_id);
+
+/** Whether the radio is known not to transmit. Asked again just before an antenna is sent. */
+void antenna_link_allow_switching(bool allowed);

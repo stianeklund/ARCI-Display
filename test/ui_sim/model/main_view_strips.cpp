@@ -227,6 +227,36 @@ void test_antennas_of_the_server() {
     ssb_again();
 }
 
+// The task that sends it can come too late: see antenna_link.cpp in this folder
+void test_an_antenna_that_is_not_switched() {
+    check(s_switching_allowed, "the antenna may not be switched in receive");
+    open(key("ANTENNA"));
+    touch_option(2);
+    event(Kind::Tx);
+    check(!s_switching_allowed, "the antenna may be switched right after the radio starts to transmit");
+    event(Kind::Rx);
+    run_with_messages(300);
+    check(s_switching_allowed, "the antenna may not be switched after a transmission");
+    event(Kind::Tuner, 1);
+    check(!s_switching_allowed, "the antenna may be switched while the tuner works");
+    event(Kind::Tuner, 0);
+    check(s_switching_allowed, "the antenna may not be switched after the tuner has worked");
+    s_arci_answers = s_message = false;
+    sim_run(40'000);
+    check(!s_switching_allowed, "the antenna may be switched while nobody knows whether the radio transmits");
+    s_arci_answers = true;
+    run_with_messages(20'000);
+    check(s_switching_allowed, "the antenna may not be switched when the link is back");
+    ssb_again();
+    set(radio_antenna_not_switched_subject, 1);
+    check_picture("SSB_receive", "an antenna that is not switched is told, and the old one is shown", "NOT SWITCHED");
+    run_with_messages(2000);
+    check_picture("SSB_receive", "the message ends");
+    set(radio_antenna_not_switched_subject, 2);
+    check_picture("SSB_receive", "it is told again", "NOT SWITCHED");
+    ssb_again();
+}
+
 void test_an_antenna_server_that_does_not_answer() {
     open(key("ANTENNA"));
     s_switch_connected = false;
@@ -757,6 +787,7 @@ int main() {
     test_every_option_in_ssb();
     test_options_of_other_modes();
     test_antennas_of_the_server();
+    test_an_antenna_that_is_not_switched();
     test_an_antenna_server_that_does_not_answer();
     test_antennas_of_the_radio();
     test_vfo_b_and_memory();
