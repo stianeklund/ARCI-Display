@@ -221,7 +221,7 @@ AntennaText antenna_text(bool with_ant) {
     const char *name = !server.connected ? "\u2013"
                        : !state.reported ? kUnknown
                        : active == 0     ? "NONE"
-                                         : antenna_get_name(static_cast<uint8_t>(active));
+                                         : state.antennas[active - 1].name;
     // The server is on ANT 1, so ANT 2 has to be told
     std::snprintf(text.data(), text.size(), "%s%s", port == 1 ? "2 " : "", name);
     return text;

@@ -76,7 +76,6 @@ constexpr Source kSources[] = {
     {&radio_function_touch_subject, kField | kFunctions | kBottom},
     {&radio_antenna_select_subject, kBottom | kStrip},
     {&radio_antenna_state_subject, kBottom | kStrip},
-    {&radio_antenna_names_subject, kBottom | kStrip},
 };
 
 class MainView {

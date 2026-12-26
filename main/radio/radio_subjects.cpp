@@ -130,12 +130,6 @@ lv_subject_t radio_auto_filter_b_split_cw_subject;
 lv_subject_t radio_updates_from_arci_subject;
 
 // ============================================================================
-// Subject Definitions - Notifications
-// ============================================================================
-
-lv_subject_t radio_antenna_names_subject;
-
-// ============================================================================
 // Initialization
 // ============================================================================
 
@@ -222,9 +216,6 @@ esp_err_t radio_subjects_init(void)
     lv_subject_init_int(&radio_transverter_enabled_subject, -1);
     lv_subject_init_int(&radio_auto_filter_b_split_cw_subject, 0);  // OFF by default
     lv_subject_init_int(&radio_updates_from_arci_subject, -1);
-
-    // Notification subjects (counter-based)
-    lv_subject_init_int(&radio_antenna_names_subject, 0);
 
     s_initialized = true;
     ESP_LOGI(TAG, "Radio subjects initialized successfully");

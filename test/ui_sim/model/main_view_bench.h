@@ -54,7 +54,6 @@ int s_asks = 0;  // For all values of the radio
 user_settings_t s_settings = {};
 bool s_switch_connected = true;
 int s_switch_asked = 0;  // For this antenna
-int s_bottom_fills = 0;  // The name of the antenna is read once each time the bottom row is filled
 int s_settings_opened = 0;
 uint8_t s_backlight = 200, s_last_backlight = 200;
 
@@ -138,8 +137,13 @@ void frequencies(uint32_t a, uint32_t b, bool split = false) {
 constexpr int kNotAvailable[] = {4, 6};  // Antennas of the switch
 
 void antenna(int active) {
+    constexpr const char *kNames[] = {"Triband", "Inverted V", "Fan Dipole", "Vertical",
+                                      "DXC", "Inverted L", "Long wire to the north", "Kortb\u00f8lge \u00d8stfold"};
     antenna_system_state_t state = {};
-    for (int i = 1; i <= MAX_ANTENNA_RELAYS; i++) state.antennas[i - 1].available = i != kNotAvailable[0] && i != kNotAvailable[1];
+    for (int i = 1; i <= MAX_ANTENNA_RELAYS; i++) {
+        state.antennas[i - 1].available = i != kNotAvailable[0] && i != kNotAvailable[1];
+        std::snprintf(state.antennas[i - 1].name, ANTENNA_NAME_MAX_LENGTH, "%s", kNames[i - 1]);
+    }
     state.active_antenna = static_cast<uint8_t>(active);
     state.reported = true;
     post(radio_antenna_state_subject, state);
@@ -380,12 +384,6 @@ bool radio_subject_set_pointer_async(lv_subject_t *subject, const void *data, si
 }
 user_settings_t &settings_in_use(void) { return s_settings; }
 bool websocket_client_is_connected(void) { return s_switch_connected; }
-const char *antenna_get_name(uint8_t id) {
-    s_bottom_fills++;
-    constexpr const char *kNames[] = {"Triband", "Inverted V", "Fan Dipole", "Vertical",
-                                      "DXC", "Inverted L", "Long wire to the north", "Kortb\u00f8lge \u00d8stfold"};
-    return kNames[id - 1];
-}
 void antenna_link_select(uint8_t antenna) { s_switch_asked = antenna; }
 void ui_show_settings(void) { s_settings_opened++; }
 void lcd_set_backlight_level(uint8_t level) {

@@ -56,7 +56,7 @@ void test_equal_data() {
     s_redrawn = 0;
     ssb_receive();
     for (lv_subject_t *subject : {&radio_vox_subject, &radio_mode_subject, &radio_sh_filter_subject, &radio_af_gain_subject,
-                                  &radio_antenna_names_subject, macro_library_changed_subject()}) {
+                                  &radio_antenna_state_subject, macro_library_changed_subject()}) {
         lv_subject_notify(subject);
     }
     sim_run(100);
@@ -65,22 +65,24 @@ void test_equal_data() {
 
 void test_one_update_for_many_values() {
     sim_run(100);
-    s_bottom_fills = 0;
+    s_redrawn_below = 0;
     for (int i = 0; i < 50; i++) {
         frequencies(14'195'000 + i, 14'200'000);
         set(radio_agc_subject, i % 3);
         set(radio_antenna_select_subject, i % 2);
     }
     sim_run(50);
-    check(s_bottom_fills == 1 || s_bottom_fills == 2, "150 changes at once fill the bottom row " + std::to_string(s_bottom_fills) + " times");
+    // In the end only the antenna is another one
+    check(s_redrawn_below == 1, "150 changes at once draw " + std::to_string(s_redrawn_below) + " areas in the bottom row");
 
-    s_bottom_fills = 0;
+    s_redrawn_below = 0;
     sim_reset_stats();
     for (int i = 0; i < 200; i++) {  // For 1 s
         frequencies(14'195'000 + 10 * i, 14'200'000);
+        set(radio_agc_subject, i % 2);
         sim_run(5);
     }
-    check(s_bottom_fills <= 31, "a turning knob fills the bottom row " + std::to_string(s_bottom_fills) + " times in 1 s");
+    check(s_redrawn_below <= 31, "a turning knob draws the bottom row " + std::to_string(s_redrawn_below) + " times in 1 s");
     std::printf("A turning knob draws %u pixels in a frame\n", static_cast<unsigned>(sim_stats.pixels / 30));
     ssb_again();
     check_picture("SSB_receive", "receive after many changes");
@@ -313,13 +315,13 @@ void test_tuner_strip_stays_and_closes() {
     run_with_messages(2500);
     check_picture("Choose_tuner", "a transmission leaves the strip open");
 
-    s_bottom_fills = 0;
+    s_redrawn_below = 0;
     set(radio_agc_subject, 3);
     frequencies(14'195'000, 14'200'000);
     run_with_messages(300);
-    check(s_bottom_fills == 0, "the row behind the strip is filled");
+    check(s_redrawn_below == 0, "the row behind the strip is filled");
     tap(kClose.x, kClose.y);
-    check(s_bottom_fills > 0, "the row is not filled when the strip closes");
+    check(s_redrawn_below > 0, "the row is not filled when the strip closes");
     ssb_again();
     check(take_sent().empty(), "CLOSE sends something");
     check_picture("SSB_receive", "CLOSE closes the strip");

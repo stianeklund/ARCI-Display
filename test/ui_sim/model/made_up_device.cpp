@@ -130,7 +130,12 @@ void MadeUpDevice::event(radio::RadioEvent::Kind kind, int value) {
 void MadeUpDevice::switch_state(int active) {
     antenna_system_state_t state = {};
     state.active_antenna = static_cast<uint8_t>(active);
-    for (int i = 0; i < 4; i++) state.antennas[i].available = i != 1;
+    state.reported = true;
+    constexpr const char *kNames[] = {"Triband", "Inverted V", "Fan Dipole", "Vertical", "DXC", "Relay 6", "Relay 7", "Relay 8"};
+    for (int i = 0; i < MAX_ANTENNA_RELAYS; i++) {
+        state.antennas[i].available = i < 4 && i != 1;
+        std::snprintf(state.antennas[i].name, ANTENNA_NAME_MAX_LENGTH, "%s", kNames[i]);
+    }
     post(radio_antenna_state_subject, state);
 }
 
@@ -199,7 +204,3 @@ bool settings_save_pending(void) { return device.save_pending; }
 void antenna_link_set_enabled(bool enabled) { device.switch_used = enabled; }
 void antenna_link_select(uint8_t antenna) { device.switch_wanted = antenna; }
 bool websocket_client_is_connected(void) { return device.switch_used && device.switch_answers; }
-const char *antenna_get_name(uint8_t antenna) {
-    constexpr const char *kNames[] = {"Triband", "Inverted V", "Fan Dipole", "Vertical", "DXC", "Relay 6", "Relay 7", "Relay 8"};
-    return antenna >= 1 && antenna <= 8 ? kNames[antenna - 1] : "";
-}

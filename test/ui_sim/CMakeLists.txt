@@ -53,7 +53,8 @@ add_executable(radio_model model/radio_model.cpp ${UI}/radio_model.cpp ${RADIO_U
 add_executable(radio_settings model/radio_settings.cpp ${UI}/radio_settings.cpp ${UI}/radio_model.cpp ${RADIO_UNITS} sim/sim.c)
 add_executable(settings_storage model/settings_storage.cpp ${MAIN}/settings_storage.cpp)
 add_executable(screensaver model/screensaver.cpp ${MAIN}/screensaver.cpp ${MAIN}/radio/radio_subjects.cpp sim/sim.c)
-foreach(name radio_model radio_settings settings_storage screensaver)
+add_executable(antenna_control model/antenna_control.cpp ${MAIN}/antenna_control.cpp ${MAIN}/radio/radio_subjects.cpp)
+foreach(name radio_model radio_settings settings_storage screensaver antenna_control)
   target_include_directories(${name} PRIVATE model/esp sim ${MAIN} ${UI})
   target_link_libraries(${name} PRIVATE lvgl)
   # As the firmware, which also uses the older functions for subjects

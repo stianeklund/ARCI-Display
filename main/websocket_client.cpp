@@ -15,13 +15,14 @@
 #include "freertos/task.h"
 #include "freertos/event_groups.h"
 #include "lvgl.h"
+#include <atomic>
 #include <stdlib.h>
 #include <string.h>
 
 static const char *TAG = "WS_CLIENT";
 
 static esp_websocket_client_handle_t g_ws_client = NULL;
-static ws_client_state_t g_client_state = WS_CLIENT_STATE_DISCONNECTED;
+static std::atomic<ws_client_state_t> g_client_state{WS_CLIENT_STATE_DISCONNECTED};  // Every task may ask for it
 static char g_server_uri[128] = {0};
 
 // Cache to avoid redundant status requests
@@ -504,8 +505,7 @@ static void process_websocket_message(const char *message, size_t len)
                     // Save the updated names to NVS for persistence
                     antenna_save_names_to_nvs();
 
-                    // Notify UI via LVGL 9 native observer
-                    radio_subject_notify_async(&radio_antenna_names_subject);
+                    antenna_publish_names();
 
                     ESP_LOGI(TAG, "Antenna names updated and cached to NVS");
                 }
@@ -651,7 +651,7 @@ static uint32_t generate_request_id(void)
 
 bool websocket_client_is_connected(void)
 {
-    return g_client_state == WS_CLIENT_STATE_CONNECTED && g_ws_client != NULL;
+    return g_client_state == WS_CLIENT_STATE_CONNECTED;
 }
 
 esp_err_t websocket_client_trigger_reconnection(void)

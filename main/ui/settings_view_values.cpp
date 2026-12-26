@@ -70,8 +70,8 @@ ui::AntennasValues antennas_values() {
                                  .radio_antenna = value_of(RadioSetting::AntennaConnector),
                                  .radio = radio_access()};
     for (int i = 0; i < ui::kSwitchAntennas; i++) {
-        values.names[i] = antenna_get_name(static_cast<uint8_t>(i + 1));
-        values.available[i] = state.antennas[i].available;
+        values.names[i] = state.antennas[i].name;
+        values.available[i] = state.reported && state.antennas[i].available;
     }
     return values;
 }

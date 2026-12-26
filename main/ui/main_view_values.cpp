@@ -58,7 +58,7 @@ radio::AntennaServer antenna_server() {
                                    .connected = websocket_client_is_connected(),
                                    .active = state.reported ? state.active_antenna : 0};
     static_assert(MAX_ANTENNA_RELAYS == radio::kServerAntennas);
-    for (int i = 0; i < radio::kServerAntennas; i++) server.available |= state.antennas[i].available << i;
+    for (int i = 0; i < radio::kServerAntennas; i++) server.available |= (state.reported && state.antennas[i].available) << i;
     return server;
 }
 
