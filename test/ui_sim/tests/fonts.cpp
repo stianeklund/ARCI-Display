@@ -34,6 +34,9 @@ static constexpr TextFont kTextFonts[] = {
     {TextSize::k22, Weight::Bold, true}, {TextSize::k24, Weight::Bold, true},    {TextSize::k26, Weight::Bold, true},
     {TextSize::k28, Weight::Bold, true}, {TextSize::k40, Weight::Bold, false}, {TextSize::k16, Weight::Medium, false},
     {TextSize::k18, Weight::Medium, false},
+    {TextSize::k16, Weight::Wide, true}, {TextSize::k18, Weight::Wide, true}, {TextSize::k20, Weight::Wide, true},
+    {TextSize::k22, Weight::Wide, true}, {TextSize::k24, Weight::Wide, true}, {TextSize::k26, Weight::Wide, true},
+    {TextSize::k28, Weight::Wide, true},
 };
 
 static constexpr char kDesignText[] =
