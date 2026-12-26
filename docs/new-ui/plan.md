@@ -331,7 +331,7 @@ These were found by reading the code. Each gets a test that fails first where th
 Each stage ends with firmware that works on the Sunton, and with your review.
 
 ### Before stage 1
-- [ ] You decide about the open passband changes in this folder. The new small filter follows the mockup's own formulas and does not use those files, so nothing waits for this.
+- [x] You decide about the open passband changes in this folder: they go with the old graph (26 December).
 
 ### Stage 0: Baseline
 - [ ] Fresh build for both boards with LVGL 9.6.1. This folder still holds 9.5.0 from March.
@@ -416,7 +416,7 @@ Done with today's screens, results in section 5:
 - [x] Every touch that exists today: PRE, ATT, PROC/CARR, NR, NB, DATA, split on and off.
 - [x] Give the old Settings screen, the clock, `ui.cpp` and the parser new links. They all use the old main screen today.
 - [x] Delete `ui_Screen1.cpp`, `ui_events.cpp` and `ui_power_popup.cpp`.
-- [ ] Delete the old passband widget, `ui_passband_scope`. Nothing uses it, but it has changes that are not committed.
+- [x] Delete the old passband widget, `ui_passband_scope`.
 
 **Done when:** all main states match on the PC, meters and tuning are within section 5 on the board, no touch function from today is missing, and you have used it on the radio.
 
@@ -450,7 +450,7 @@ Done with today's screens, results in section 5:
 - [x] Frame and menu; Meters, Display, Antennas, CW, Audio levels, CAT & transverter.
 - [x] Macros: list, 12 key places, editor, delete question.
 - [x] Main screen page with the filter shape and the meters at the top (one large or three), saved with the other settings.
-- [x] Delete `ui_Screen2.cpp` and the old fonts. `ui_scale.h` and one font stay as long as `ui_passband_scope.cpp` uses them.
+- [x] Delete `ui_Screen2.cpp`, `ui_scale.h` and the old fonts.
 
 - [x] One large meter at the top in every state, also with the AT strip open, split and a value being turned. It has its own layout since the top panel became higher (section 3.4).
 - [x] A touch that wakes the display reaches no key of the settings. Open questions (restart, delete) close when the display goes dark, and the brightness row cannot make it dark.
