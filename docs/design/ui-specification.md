@@ -55,18 +55,20 @@ One layout in logical units, always **480 high**.
 
 | Role | Typeface | Sizes |
 |---|---|---|
-| Words on keys and lamps, their values, titles, names of settings | Vernier Wide, bold | 16 18 20 22 24 26 28 |
-| Meters and the rest of the top panel, names of macros, questions | Vernier Text, bold. It is narrower than Vernier Wide | 16 18 20 22 24 28 40 |
+| Keys of a strip | Vernier Keys, bold. It is Vernier Wide made 8 % narrower, with equally thick strokes | 32 |
+| Words on keys and lamps, their values, titles, names of settings, names of macros, the name of the filter | Vernier Wide, bold | 16 18 20 22 24 26 28 |
+| Meters and the rest of the top panel, questions, long names | Vernier Text, bold. It is narrower than Vernier Wide | 16 18 20 22 24 28 40 |
 | Notes and the messages in settings | Vernier, bold. It is a little lighter than Vernier Text | 16 18 |
 | Main frequency | Vernier, bold | 88 / 96 high |
 | Second frequency | The same | 48 / 52 high |
 | Clock | The same. Only the size 40 | 40 |
 | Symbols: gear, lock, settings menu | The one of the two that is sharpest at that size | 24 28 32 |
 
-- The font is Vernier, version 2.000, under the SIL Open Font License. Its letters and digits are based on the font Milford by Roger White, 1994, who declared it public domain. The font files, the licence and `ORIGIN.md` are in `assets/fonts`.
+- The font is Vernier, version 2.100, under the SIL Open Font License. Its letters and digits are based on the font Milford by Roger White, 1994, who declared it public domain. The font files, the licence and `ORIGIN.md` are in `assets/fonts`.
 - No place depends on the exact width of a letter: there is room for wide letters that are 3% wider.
-- **Wide letters are the normal ones** for the words a finger can press and for their values. Narrow letters are for the places without room (the meters and values of the top panel) and for the names of macros, which can be long. The keys of one row never mix them.
-- Digits of the frequency have equal width: 0.5 of the em. A point takes 0.33. The em is the height in the table divided by 0.77.
+- **Wide letters are the normal ones** for the words a finger can press and for their values. Narrow letters are for the places without room: the meters and values of the top panel. Apart from the names of macros, the keys of one row never mix them.
+- **Names of macros and function words** are wide in the first size of their place. If that does not fit, the narrow letters take its place, first in the same size and then in the smaller ones. So a name gets narrow before it gets small, and small before it is cut.
+- Digits of the frequency have equal width: 0.528 of the em. A point takes 0.33. The em is the height in the table divided by 0.77.
 - Capitals and digits are 0.74 of the em high. So a frequency is a little lower than its height in the table, and stands on the lower edge of it.
 - Text is centred on its **capital letters**, not on its line box.
 - Text that does not fit first tries the smaller sizes allowed at that place. Then it is cut and ends in "…".
@@ -131,7 +133,7 @@ Peak hold, when it is on, leaves one lit segment at the highest S or power. It f
 | With speech processor on transmit | ALC and COMP share the second row, 15 segments each, COMP in size 20 |
 | Filter | x 360 / 370, width 160 / 200, height 34 / 38, foot y 100 / 100.67 |
 | Right column | from x 546 / 596 to the margin |
-| Receive mark, clock, gear | centre y 20; the clock size 40, the gear 28 |
+| Receive mark, clock, gear | centre y 20; the clock size 40, 52 from the left side of the mark; the gear 28. There is at least 9 between them |
 | AF and RF gain | centre y 68 and 109 |
 
 - On receive the first row is S, on transmit PWR.
@@ -149,7 +151,7 @@ The panel has two halves with a thin line between them, at x 391 / 432.67.
 | S or PWR | top y 92, height **22**, pitch 12 / 13.33. Its name and figures stand above it, centre y 79 |
 | ALC, SWR (transmit only) | tops y 9 and 92, height 22, pitch 11 / 11.33 |
 | ALC beside COMP | 15 segments each, pitch 8 / 8.67 |
-| Receive mark, clock, gear | x 16, x 71, and a gear of 32 at x 344 / 384 |
+| Receive mark, clock, gear | x 16, x 68, and a gear of 32 at x 344 / 384 |
 | Filter (receive) | width 180 / 200, height 38, foot y 94 |
 | AF and RF gain (receive) | centre y 42 and 87 |
 
@@ -201,7 +203,7 @@ When a knob on the console turns a value, that value takes the place of AF and R
 
 - In CW, VOX reads `BK-IN` and PROC reads `CARR`. NR and NB show which kind is on, and an automatic notch reads `A.NOTCH`.
 - AT, NOTCH, NR and NB open a choice, and have a small triangle when they can be touched.
-- **A word stays within its bar, with its triangle.** The gap before the triangle is 4. The size is 20; NOTCH is 18 on the small screen, and A.NOTCH has narrow letters of 16 / 18.
+- **A word stays with its bar, with its triangle.** The gap before the triangle is 4. The size is 20. A.NOTCH has narrow letters of 18, and may reach 1 past each end of its bar.
 - The room for the triangle also counts while it is hidden, so the letters keep their size when transmission starts.
 - There is no TUNING label. The red lamp says it.
 
@@ -212,9 +214,9 @@ When a knob on the console turns a value, that value takes the place of AF and R
 | Main digits, top y | 188 / 181 | 194 / 180 |
 | Second digits, top y | 300 / 303 | 306 / 302 |
 
-- The main digits begin at x 97 / 99 and end at x 629.6 / 680. The last digit of both frequencies stands at the same x and never moves.
+- The main digits begin at x 84 / 85 and end at x 642.2 / 693.9. The last digit of both frequencies stands at the same x and never moves.
 - **Main:** the VFO in use, white. **Second:** the other VFO, in Idle, only while split is on or always, as the operator chose. Without it its place stays empty and nothing moves. The lamp SPLIT and the second frequency change together, also on a tap that the radio has not confirmed yet. RIT is added to the frequency on receive and XIT on transmit.
-- **The square,** 56 x 56 at x 648 / 698, holds A or B, or M and the channel number in memory mode. It is blue on receive and red on transmit.
+- **The square,** 56 x 56 at x 660.2 / 711.9, holds A or B, or M and the channel number in memory mode. It is blue on receive and red on transmit.
 - The letter of the second VFO stands under the square. **In split** it has a red frame of 44 x 44 on receive, because that VFO will transmit.
 - In memory mode the name of the channel takes the place of the second frequency.
 - Left of the second frequency is **the message line**, amber, size 20. A message stays for 1.4 seconds. While the console is locked, a lock and `LOCK` stand there.
@@ -244,8 +246,8 @@ The names of the macros stand above the keys of the console, six cells centred a
 | Setting | Bottom of the screen |
 |---|---|
 | Off | No names. The bottom row begins at y 390. With one large meter, a key `F-KEYS` beside the gear opens the macros |
-| Press (default) | One line, y 442-480, size 18 |
-| Press + hold | Two lines from y 414, size 22 to 18 and 16. The bottom row becomes one line, and SPLIT, RIT and XIT move up beside the second frequency |
+| Press (default) | One line, y 442-480, size 18 or 16 |
+| Press + hold | Two lines from y 414, the pressed key in size 22 to 16, the held one in 16. The bottom row becomes one line, and SPLIT, RIT and XIT move up beside the second frequency |
 
 ### 5.10 Antennas
 
@@ -266,7 +268,7 @@ The names of the macros stand above the keys of the console, six cells centred a
 
 - An amber line of 3 on top. At the right, 112 wide, the name of the strip in amber above `CLOSE`. All of that area closes the strip.
 - Up to 4 options stand in one row of keys 68 high. More stand in two rows of keys 46 high, with 4, 6 or 7 columns. The gap is 6.
-- All labels of a strip have the same size: the largest of 26 to 18 that fits the longest.
+- All labels of a strip have the same size: the largest of 32 to 18 that fits the longest. The names of macros are 20 to 16, each for itself. TYPE and DATA are 24.
 - An extra option that is no part of the choice (DATA, TYPE) stands apart at the right, behind a line.
 - An option that transmits has a red frame of 3 and stands 18 away from the others.
 - A strip closes when something is chosen. NR, NB and NOTCH stay open when the choice has a level, so that it can be turned, and FILTER stays open for its edges.

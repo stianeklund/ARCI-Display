@@ -5,7 +5,7 @@ Branch `new-ui`. Work started on 25 December; finished steps are ticked in secti
 **Reference:** the page "combined 6", which is "combined 5" with your comments worked in and a few values corrected to what the radio really sends.
 Reference images for both sizes: 68 states with your defaults, and 71 with the other main-screen choices. Those that the simulator uses are in `test/ui_sim/reference`. The pages are not in the repository.
 
-**The design as it is built:** [design specification](../design/ui-specification.md). This plan tells how it came about. The page "combined 5" is now the same design to click through, made equal to the firmware of commit aec5a2e.
+**The design as it is built:** [design specification](../design/ui-specification.md). This plan tells how it came about. The page "combined 5" is now the same design to click through, made equal to the firmware of 26 December 2026.
 
 ## 1. Can it be done?
 
@@ -83,22 +83,23 @@ Pixel edges are `round(v * scale)`, and a width is the difference between two ro
 LVGL cuts the low bits for 16-bit colour, which turns the blue-grey panel plain grey. The palette is rounded to the nearest 16-bit colour at compile time.
 
 ### 3.3 Fonts
-The font is Vernier 2.000, based on the public domain font Milford by Roger White (`assets/fonts/ORIGIN.md`): Vernier Wide for the words on keys and lamps, Vernier Text for the places with less room, and Vernier for the frequency, the clock and the notes. `tools/make_ui_fonts.py` names the font files. 4 bits per pixel.
+The font is Vernier 2.100, based on the public domain font Milford by Roger White (`assets/fonts/ORIGIN.md`): Vernier Wide for the words on keys and lamps, Vernier Keys for the large keys of a strip, Vernier Text for the places with less room, and Vernier for the frequency, the clock and the notes. `tools/make_ui_fonts.py` names the font files. 4 bits per pixel.
 
 | Role | 800 px | 1280 px |
 |---|---|---|
 | Wide | 16 18 20 22 24 26 28 | 24 27 30 33 36 39 42 |
+| Keys | 32 | 48 |
 | Bold (narrow) | 16 18 20 22 24 28 40 | 24 27 30 33 36 42 60 |
 | Vernier for notes (grey notes 16, messages 18) | 16 18 | 24 27 |
 | Frequency, main / second | 114 / 62 | 187 / 101 |
 | Clock, in the digits of the frequency | 40 | 60 |
 | Symbols: menu and lock, gear | 24, 28 and 32 | 36, 42 and 48 |
-| Flash | 303 KB | 596 KB |
+| Flash | 349 KB | 689 KB |
 
 - The fonts of the old screen used about 523 KB on the 800 board, so flash use falls.
 - `python tools/make_ui_fonts.py` makes every font file again, byte for byte.
 - The generated `.c` files are committed, so a build never needs npm.
-- The converter's normal hinting is sharpest for text and the clock: it puts the top and foot of the letters on whole pixels. The digits of the frequency are made without hinting, because that would make the largest ones a pixel lower.
+- All fonts are made without the converter's automatic hinting. It gives sharper edges, but it made words 3 to 8 % too wide or too tall, by another amount in each size. `tools/test_ui_fonts.py` compares every font file with the proportions of its source.
 - One helper centres text on its capital letters. `LV_ALIGN_CENTER` centres the line box and sits wrong.
 - The gear, the lock and the symbols of the settings menu are glyphs of Vernier. Their small fonts only have the symbols in use, from the cut (Vernier or Vernier Text) whose lines fall best on whole pixels.
 - Arrows, triangles, the infinity sign, + and − are drawn.
