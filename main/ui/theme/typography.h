@@ -12,7 +12,7 @@ enum class TextSize : uint8_t { k16 = 16, k18 = 18, k20 = 20, k22 = 22, k24 = 24
 enum class Weight : uint8_t { Bold, Medium };  // Medium exists only in 16 and 18, for notes in the settings
 enum class DigitFont : uint8_t { Main, Second };
 
-inline constexpr float kCapitalHeight = 0.711f;  // Share of the text size
+inline constexpr float kCapitalHeight = 0.74f;  // Share of the text size
 
 const lv_font_t *font(TextSize size, Weight weight = Weight::Bold);
 const lv_font_t *digit_font(DigitFont which);

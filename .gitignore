@@ -47,5 +47,5 @@ nul
 *.swp
 *.un~
 
-# Licence not known, see tools/make_ui_fonts.py
+# An earlier frequency font, licence not known
 /assets/fonts/bdp_fox.ttf

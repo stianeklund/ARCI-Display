@@ -55,12 +55,14 @@ One layout in logical units, always **480 high**.
 
 | Role | Typeface | Sizes |
 |---|---|---|
-| Text | Condensed sans serif, bold | 16 18 20 22 24 26 28 40 |
-| Notes and the messages in settings | The same, medium | 16 18 |
-| Main frequency | Bold condensed display digits | 88 / 96 high |
+| Text | Vernier Text, bold | 16 18 20 22 24 26 28 40 |
+| Notes and the messages in settings | Vernier, bold. It is a little lighter than Vernier Text | 16 18 |
+| Main frequency | Vernier, bold | 88 / 96 high |
 | Second frequency | The same | 48 / 52 high |
 
-- Digits have equal width: 0.5 of the em. A point takes 0.33. The em is the digit height divided by 0.77.
+- The font is Vernier, version 1.900, under the SIL Open Font License. The font files and the licence are in `assets/fonts`.
+- Digits of the frequency have equal width: 0.5 of the em. A point takes 0.33. The em is the height in the table divided by 0.77.
+- Capitals and digits are 0.74 of the em high. So a frequency is a little lower than its height in the table, and stands on the lower edge of it.
 - Text is centred on its **capital letters**, not on its line box.
 - Text that does not fit first tries the smaller sizes allowed at that place. Then it is cut and ends in "…".
 - Negative numbers use the true minus sign (U+2212).
