@@ -9,11 +9,16 @@ inline constexpr float kMargin = 16;
 inline constexpr float kTopPanelHeight = 168;
 inline constexpr float kBottomRowY = 368;   // Also the top of every strip
 inline constexpr float kKeyNamesY = 442;    // Names of F1 to F6
+inline constexpr float kLowBottomRowY = 390;  // Without these names
+inline constexpr float kTwoLineNamesY = 414;  // Pressed and held. Above them the bottom line instead of the row
+inline constexpr float kBottomLineY = kBottomRowY + 23;  // Centre of its text
 inline constexpr float kFirstLineY = 20;    // Centre of the first line of text in the top panel
 
 // Touch areas are higher than what is seen
 inline constexpr float kWordsTouchY = kTopPanelHeight - 43, kWordsTouchHeight = 54;  // Function words. The frequency starts below them
-inline constexpr float kBottomTouchY = kBottomRowY - 2;
+inline constexpr float kBottomTouchAbove = 2;
+inline constexpr float kBottomTouchY = kBottomRowY - kBottomTouchAbove;
+inline constexpr float kLineTouchBefore = 8, kLineTouchHeight = 52;  // Of the bottom line, left of and above its text
 
 // Nine columns shared by the function words and the bottom row, with a gap after the sixth
 inline constexpr int kColumns = 9;

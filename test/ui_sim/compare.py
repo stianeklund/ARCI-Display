@@ -47,6 +47,12 @@ FILTER_TEXTS = ["FILTER A", "2.6k"]
 STILL_ANSWERS = {("800x480", "Set_notch_in_CW"): [(87.0, 371.0, 74.0, 55.0)], ("1280x720", "Set_notch_in_CW"): [(87.3, 371.3, 74.0, 54.0)]}
 # What FM does not have is dim but says why, as plan.md has it. The design has an AGC in FM, and a NOTCH without touch
 REFUSED_IN_FM = {"FM_receive", "Memory_channel"}
+# The choices of the user before the name of a state, see states/main_screen.cpp
+CHOICES = ("Large_", "Antenna_key_", "Names_off_", "Names_held_")
+# With names of the held F-keys the design has a lock without its word, in a place that our clock needs
+ALSO_SHOWN = {"Names_held_Locked": ["LOCK"], "Names_held_Everything_on": ["LOCK"]}
+# After the longest name the triangle stands a third of a pixel to the right: the parts of a pixel add up. Its x and width
+AFTER_LONG_NAME = {("1280x720", "Antenna_key_Names_held_Long_names"): (795, 16)}
 TYPED_IN = ("NAME", "CAT COMMANDS")     # Touch areas of the fields with a cursor. It stands after a word
 CURSOR_Y, CURSOR_H = 29, 26
 
@@ -65,6 +71,12 @@ def screen_colors(image):
     return out
 
 
+def without_choices(state):
+    for choice in CHOICES:
+        state = state.removeprefix(choice)
+    return state
+
+
 def is_main_screen(state):
     return not state.startswith(("Settings", "Edit", "New", "Confirm"))
 
@@ -77,7 +89,7 @@ def with_our_unlit(design):
 
 def word_box(text, scale, shape):
     """Pixels around a word, with room for commas, wider letters and overshoot"""
-    pad = 3 + text["w"] * 0.02
+    pad = 3 + min(3, text["w"] * 0.02)  # Less than there is to a triangle
     x0, x1 = (text["x"] - pad) * scale, (text["x"] + text["w"] + pad) * scale
     below = 0.02 if set(text["str"]) <= set("0123456789.") else 0.32  # Nothing hangs below digits, but the step mark is there
     y0, y1 = (text["y"] - 2) * scale, (text["y"] + text["h"] * (1 + below) + 1) * scale
@@ -164,6 +176,7 @@ def check_texts(state, texts, letters):
         lines[-1].append((y, x, chr(int(code))))
     lines = ["".join(letter for _, _, letter in sorted(line, key=lambda i: i[1])) for line in lines]
     wanted = [t["str"] for t in texts if t["y"] < OWN_LAYOUT_HEIGHT] + (FILTER_TEXTS if state in FILTER_STAYS else [])
+    wanted += ALSO_SHOWN.get(state, [])
     problems = []
     for text in sorted(wanted, key=len, reverse=True):
         plain_text = text.replace(" ", "").replace("\u221e", "")  # The infinity sign is a shape, not a letter
@@ -208,7 +221,7 @@ def check_approved(size, state, ours, printed, out):
                         f"{xs.max() / SIZES[size]:.0f}, y {ys.min() / SIZES[size]:.0f} to {ys.max() / SIZES[size]:.0f}")
         picture = np.vstack([mine, approved, np.where(different[..., None], [255, 0, 0], mine // 4)])
         Image.fromarray(picture.astype(np.uint8)).save(out / f"{state}_{size}_approved.png")
-    if path.with_suffix(".txt").read_text().splitlines() != touch_areas(printed):
+    if sorted(path.with_suffix(".txt").read_text().splitlines()) != sorted(touch_areas(printed)):
         problems.append("the touch areas differ from the approved ones")
     return problems
 
@@ -243,7 +256,7 @@ def check(render, size, state, only, out, approving):
     if main_screen:
         design = with_our_unlit(design)
         counts[:round(OWN_LAYOUT_HEIGHT * scale)] = False
-    if state in REFUSED_IN_FM:
+    if without_choices(state) in REFUSED_IN_FM:
         agc = next(h for h in log["hits"] if h["name"] == "AGC")
         counts[:, round(agc["x"] * scale):round((agc["x"] + agc["w"]) * scale)] = False
         usual = json.loads((reference / "SSB_receive.json").read_text(encoding="utf8"))
@@ -287,6 +300,9 @@ def check(render, size, state, only, out, approving):
         problems += check_own_touch(log["hits"] + own_hits, run.stdout)
         problems += check_texts(state, texts, letters)
         problems += check_approved(size, state, ours, run.stdout, out)
+    if (size, state) in AFTER_LONG_NAME:
+        x, w = AFTER_LONG_NAME[size, state]
+        counts[:, round(x * scale):round((x + w) * scale)] = False
     mask_cursor(log["hits"], words, ours, design, scale)
     difference = np.abs(ours - design).max(axis=2)
     different = difference > np.where(plain(design) & ~words, 0, EDGE_LIMIT)

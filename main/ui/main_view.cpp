@@ -70,6 +70,7 @@ constexpr Source kSources[] = {
     {&radio_xit_status_subject, kField | kBottom},
     {&radio_agc_subject, kBottom | kStrip},
     {&radio_antenna_touch_subject, kBottom},
+    {&radio_key_names_shown_subject, kField | kBottom | kKeyNames},
     {&radio_antenna_select_subject, kBottom | kStrip},
     {&radio_antenna_state_subject, kBottom | kStrip},
     {&radio_antenna_names_subject, kBottom | kStrip},
@@ -208,6 +209,7 @@ void MainView::changed(Parts parts) {
 }
 
 void MainView::update() {
+    screen_.arrange(key_names_shown());
     end_touched_split();
     check_strip();
     filter_.update(strip_.key());

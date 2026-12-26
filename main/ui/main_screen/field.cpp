@@ -18,30 +18,24 @@ constexpr float kMarkSize = 56;
 constexpr float kMarkGap = 18;
 constexpr float kLineGap = kWide ? 26 : 24;
 constexpr float kFrameSize = 44;
+constexpr float kAboveStrip = 4;  // At least, when a strip opens over a low bottom row
 
 constexpr float kLeft =
     floor_px((kWidth - frequency_width(DigitFont::Main) - kMarkGap - kMarkSize) / 2 + 0.5f);
 constexpr float kDigitsRight = kLeft + frequency_width(DigitFont::Main);
-constexpr float kMainY =
-    floor_px((kTopPanelHeight + kBottomRowY - kMainHeight - kLineGap - kSecondHeight) / 2 + 0.5f);
 constexpr float kSecondLeft = kDigitsRight - frequency_width(DigitFont::Second);
-constexpr float kSecondY = kMainY + kMainHeight + kLineGap;
-constexpr float kSecondCentre = kSecondY + kSecondHeight / 2;
+constexpr float kMarkX = kDigitsRight + kMarkGap;
+constexpr float kMarkCentre = kMarkX + kMarkSize / 2;
 
-constexpr Rect kMark = {kDigitsRight + kMarkGap, kMainY + (kMainHeight - kMarkSize) / 2, kMarkSize, kMarkSize};
-constexpr float kMarkCentre = kMark.x + kMarkSize / 2;
-constexpr Rect kFrame = {kMarkCentre - kFrameSize / 2, kSecondCentre - kFrameSize / 2, kFrameSize, kFrameSize};
-
-constexpr float kMessageX = kLeft + 8;
-constexpr float kMessageWidth = kSecondLeft - kMessageX - 10;
+constexpr float kLineX = kLeft + 8;
+constexpr float kAboveWords = 28;  // The line, when SPLIT, RIT and XIT have its place
 constexpr float kNameWidth = kDigitsRight - kMargin - 150;
 constexpr float kLockSize = 24;
-constexpr float kLockTextX = kMessageX + 31;
+constexpr float kLockTextX = 31;  // After the lock
 constexpr char kLockText[] = "LOCK";
 
 constexpr float kTouchY = kWordsTouchY + kWordsTouchHeight;
 constexpr float kTouchBelow = 24;  // Makes the area as high as in the mockup, although the panel is higher
-constexpr Rect kTouch = {kLeft, kTouchY, kWidth - 2 * kLeft, kMainY + kMainHeight + kTouchBelow - kTouchY};
 static_assert(kTouchBelow <= kLineGap);  // The second frequency does not answer
 
 constexpr TextStyle kNameStyle = {TextSize::k40, color::kIdle, Align::Right};
@@ -55,14 +49,28 @@ constexpr Rect line_around(float x, float y, float width, TextSize size) {
 
 }  // namespace
 
-void Field::create(lv_obj_t *parent, Action open_bands) {
-    main_.create(parent, DigitFont::Main, kLeft, kMainY);
-    second_.create(parent, DigitFont::Second, kSecondLeft, kSecondY);
-    create_part(parent, {0, kTopPanelHeight, kWidth, kBottomRowY - kTopPanelHeight});
-    touch_.create(parent, kTouch);
-    touch_.set_action(Trigger::Press, open_bands);
-    make_icon(lock_, Icon::Lock, kMessageX, kSecondCentre - kLockSize / 2, kLockSize);
+void Field::create(lv_obj_t *parent, KeyNamesShown names, const Actions &actions) {
+    has_words_ = names == KeyNamesShown::PressAndHold;
+    bottom_ = names == KeyNamesShown::Off ? kLowBottomRowY : kBottomRowY;
+    constexpr float kTogether = kMainHeight + kLineGap + kSecondHeight;
+    const float centred = floor_px((kTopPanelHeight + bottom_ - kTogether) / 2 + 0.5f);
+    main_y_ = std::min(centred, kBottomRowY - kAboveStrip - kTogether);
+    line_x_ = has_words_ ? kMargin : kLineX;
+    line_y_ = second_centre() - (has_words_ ? kAboveWords : 0);
+
+    main_.create(parent, DigitFont::Main, kLeft, main_y_);
+    second_.create(parent, DigitFont::Second, kSecondLeft, main_y_ + kMainHeight + kLineGap);
+    create_part(parent, {0, kTopPanelHeight, kWidth, bottom_ - kTopPanelHeight});
+    const float touch_below = names == KeyNamesShown::Off ? kLineGap : kTouchBelow;
+    touch_.create(parent, {kLeft, kTouchY, kWidth - 2 * kLeft, main_y_ + kMainHeight + touch_below - kTouchY});
+    touch_.set_action(Trigger::Press, actions.open_bands);
+    if (has_words_) words_.create(parent, second_centre(), kSecondLeft, actions.shift_key);
+    make_icon(lock_, Icon::Lock, line_x_, line_y_ - kLockSize / 2, kLockSize);
 }
+
+float Field::second_centre() const { return main_y_ + kMainHeight + kLineGap + kSecondHeight / 2; }
+Rect Field::mark() const { return {kMarkX, main_y_ + (kMainHeight - kMarkSize) / 2, kMarkSize, kMarkSize}; }
+Rect Field::frame() const { return {kMarkCentre - kFrameSize / 2, second_centre() - kFrameSize / 2, kFrameSize, kFrameSize}; }
 
 void Field::show(const FieldData &data) {
     const bool on = data.radio != RadioState::Off, link_lost = data.radio == RadioState::NoLink;
@@ -71,6 +79,7 @@ void Field::show(const FieldData &data) {
     lv_obj_set_hidden(second_.obj(), !on || !second_shown);
     // Not hidden: LVGL would draw all of its area again
     lv_obj_set_clickable(touch_.obj(), on && !link_lost && !data.strip_open && data.typed == nullptr);
+    if (has_words_) lv_obj_set_hidden(words_.obj(), !on);
     if (on != radio_on_) {
         radio_on_ = on;
         redraw();
@@ -88,6 +97,7 @@ void Field::show(const FieldData &data) {
     show_mark(data);
     show_second_letter(data, second_shown);
     show_name(data.memory_channel < 0 ? "" : data.memory_name);
+    if (has_words_) words_.show(data.shifts, data.radio, !data.strip_open);
     show_left_line(message_, data.locked);
 }
 
@@ -104,18 +114,18 @@ void Field::show_mark(const FieldData &data) {
     if (strcmp(text, mark_) == 0 && lv_color_eq(color, mark_color_)) return;
     memcpy(mark_, text, sizeof mark_);
     mark_color_ = color;
-    redraw(kMark);
+    redraw(mark());
 }
 
 void Field::show_second_letter(const FieldData &data, bool shown) {
     const char letter = shown ? data.second_vfo : '\0';
     const lv_color_t color = data.radio == RadioState::NoLink ? color::kOff : color::kValue;
-    const bool framed = shown && data.split && data.radio == RadioState::Receive;
+    const bool framed = shown && data.shifts.split.value_or(false) && data.radio == RadioState::Receive;
     if (letter == second_letter_[0] && framed == framed_ && lv_color_eq(color, second_letter_color_)) return;
     second_letter_[0] = letter;
     second_letter_color_ = color;
     framed_ = framed;
-    redraw(kFrame);
+    redraw(frame());
 }
 
 void Field::show_name(const char *name) {
@@ -124,12 +134,12 @@ void Field::show_name(const char *name) {
     if (strcmp(text, name_) == 0) return;
     const float width = std::max(text_width(text, kNameStyle.size), text_width(name_, kNameStyle.size));
     memcpy(name_, text, sizeof name_);
-    redraw(line_around(kDigitsRight - width, kSecondCentre, width, kNameStyle.size));
+    redraw(line_around(kDigitsRight - width, second_centre(), width, kNameStyle.size));
 }
 
 void Field::show_message(const char *message) {
     char text[sizeof message_];
-    fit_text(message, kMessageWidth, kMessageStyle.size, text, sizeof text);
+    fit_text(message, kSecondLeft - line_x_ - 10, kMessageStyle.size, text, sizeof text);
     show_left_line(text, locked_);
 }
 
@@ -139,28 +149,28 @@ void Field::show_left_line(const char *text, bool locked) {
     locked_ = locked;
     if (same_text && has_sign == had_sign) return;
     float width = std::max(text_width(text, kMessageStyle.size), text_width(message_, kMessageStyle.size));
-    if (has_sign || had_sign) width = std::max(width, kLockTextX - kMessageX + text_width(kLockText, kMessageStyle.size));
+    if (has_sign || had_sign) width = std::max(width, kLockTextX + text_width(kLockText, kMessageStyle.size));
     if (!same_text) strcpy(message_, text);
-    redraw(line_around(kMessageX, kSecondCentre, width, kMessageStyle.size));
+    redraw(line_around(line_x_, line_y_, width, kMessageStyle.size));
 }
 
 void Field::draw(Painter &painter) const {
     if (!radio_on_) {
-        painter.text("RADIO OFF", kWidth / 2, (kTopPanelHeight + kBottomRowY) / 2,
+        painter.text("RADIO OFF", kWidth / 2, (kTopPanelHeight + bottom_) / 2,
                      {TextSize::k40, color::kIdle, Align::Center});
         return;
     }
-    painter.rect(kMark, mark_color_);
-    painter.text(mark_, kMarkCentre, kMark.y + kMarkSize / 2,
+    painter.rect(mark(), mark_color_);
+    painter.text(mark_, kMarkCentre, main_y_ + kMainHeight / 2,
                  {mark_[0] == 'M' ? TextSize::k24 : TextSize::k40, color::kValue, Align::Center});
-    if (framed_) painter.frame(kFrame, color::kTransmit, 3);
-    painter.text(second_letter_, kMarkCentre, kSecondCentre, {TextSize::k28, second_letter_color_, Align::Center});
-    painter.text(name_, kDigitsRight, kSecondCentre, kNameStyle);
+    if (framed_) painter.frame(frame(), color::kTransmit, 3);
+    painter.text(second_letter_, kMarkCentre, second_centre(), {TextSize::k28, second_letter_color_, Align::Center});
+    painter.text(name_, kDigitsRight, second_centre(), kNameStyle);
     if (locked_ && message_[0] == 0) {
         painter.mask(lock_, color::kOn);
-        painter.text(kLockText, kLockTextX, kSecondCentre, kMessageStyle);
+        painter.text(kLockText, line_x_ + kLockTextX, line_y_, kMessageStyle);
     }
-    painter.text(message_, kMessageX, kSecondCentre, kMessageStyle);
+    painter.text(message_, line_x_, line_y_, kMessageStyle);
 }
 
 }  // namespace ui

@@ -36,7 +36,7 @@ void check(bool good, const std::string &step, const char *what) {
 
 struct Data {
     ui::FunctionRowValues functions;
-    ui::BottomRowValues bottom;
+    ui::BottomValues bottom;
     ui::KeyNamesValues names;
 
     void radio(RadioState state) { functions.radio = bottom.radio = names.radio = state; }
@@ -54,11 +54,11 @@ struct Rows {
                                       static_cast<std::string *>(context)->append("word " + std::to_string(int(key)) + ";");
                                   },
                                   &pressed});
-        bottom.create(screen, {[](void *context, BottomKey key) {
-                                   static_cast<std::string *>(context)->append("field " + std::to_string(int(key)) + ";");
-                               },
-                               &pressed});
-        names.create(screen);
+        bottom.create(screen, true, {[](void *context, BottomKey key) {
+                                         static_cast<std::string *>(context)->append("field " + std::to_string(int(key)) + ";");
+                                     },
+                                     &pressed});
+        names.create(screen, ui::KeyNamesShown::Press);
     }
     ~Rows() { lv_obj_delete(screen); }
 
@@ -76,8 +76,8 @@ Data receiving() {
     data.functions[FunctionKey::NoiseReduction] = {LampState::On, "NR1"};
     data.functions[FunctionKey::NoiseBlanker] = {LampState::On, "NB1"};
     data.bottom = {.mode = "USB", .band = "20 m", .agc = "SLOW", .antenna = "Triband", .data_available = true,
-                   .data = false, .split = false, .rit = false, .xit = false};
-    data.names.names = {"20M FT8", "10M FT8", "30M CW", "CQ CALL", "TNX 73", nullptr};
+                   .data = false, .shifts = {.split = false, .rit = false, .xit = false}};
+    data.names.pressed = {"20M FT8", "10M FT8", "30M CW", "CQ CALL", "TNX 73", nullptr};
     data.radio(RadioState::Receive);
     return data;
 }
@@ -153,25 +153,25 @@ void check_updates(Rows &rows) {
     step(rows, "Back to the start", start, {kEverything});
 
     data = start;
-    data.bottom.split.reset();
-    data.bottom.xit.reset();
+    data.bottom.shifts.split.reset();
+    data.bottom.shifts.xit.reset();
     step(rows, "SPLIT and XIT are not known", data, {field_column(6), field_column(8)});
-    data.bottom.split = false;
+    data.bottom.shifts.split = false;
     step(rows, "SPLIT is known", data, {field_column(6)});
     step(rows, "XIT is known", start, {field_column(8)});
 
     data = start;
-    data.bottom.offset = "+0.12";
+    data.bottom.shifts.offset = "+0.12";
     step(rows, "Offset changes while RIT and XIT are off", data, {});
-    data.bottom.rit = true;
+    data.bottom.shifts.rit = true;
     step(rows, "RIT on", data, {field_column(7)});
     const Rect rit = field_column(7);
     for (const char *offset : {"+0.13", "0", "\u22120.01", "\u22129.99"}) {
-        data.bottom.offset = offset;
+        data.bottom.shifts.offset = offset;
         step(rows, std::string("RIT ") + offset, data, {{rit.x, rit.y + 6, rit.w, rit.h - 6}});
     }
-    data.bottom.split = true;
-    data.bottom.split_offset = "\u221235.9M";
+    data.bottom.shifts.split = true;
+    data.bottom.shifts.split_offset = "\u221235.9M";
     // The widest value reaches half a unit into the space beside its column
     step(rows, "Split, widest value", data, {{field_column(6).x - 2, kBottomRowY, kColumnPitch + 4, 74}});
     data.bottom.data = true;
@@ -219,9 +219,9 @@ void check_updates(Rows &rows) {
     step(rows, "Another antenna on the touch key", data, {field_column(4, 2)});
     data = start;
     step(rows, "The antenna is only shown again", data, {antenna});
-    data.names.names[2] = "CQ CONTEST WWWWW";
+    data.names.pressed[2] = "CQ CONTEST WWWWW";
     step(rows, "Long name of F3", data, {field_column(4, 2), name_cell(2)});
-    data.names.names[0] = "";
+    data.names.pressed[0] = "";
     step(rows, "F1 without a macro", data, {name_cell(0)});
 
     data.radio(RadioState::NoLink);

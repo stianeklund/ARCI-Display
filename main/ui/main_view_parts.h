@@ -8,6 +8,7 @@
 #include "main_view_filter.h"
 
 ui::RadioState radio_state();
+ui::KeyNamesShown key_names_shown();
 
 // strip_open: with a choice in the strip
 void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_open);

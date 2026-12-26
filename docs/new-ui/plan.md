@@ -457,7 +457,7 @@ Done with today's screens, results in section 5:
 ### Stage 7: Main screen choices
 - [x] Four more saved values and the full Main screen page.
 - [x] Antenna touch key with its strip: the eight antennas of the server, or ANT 1 and ANT 2 with the switch off. Those that the server does not call available are dim and say why.
-- [ ] F-key names off and press + hold.
+- [x] F-key names off and press + hold. With press + hold the message and LOCK stand above SPLIT, RIT and XIT.
 - [ ] Large filter off and tap only.
 - [ ] Functions show only.
 - [ ] F-KEYS strip that runs macros by touch. It exists only with one large meter and F-key names off.

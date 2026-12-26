@@ -2,6 +2,10 @@
 // It knows nothing about the radio.
 #pragma once
 
+#include <optional>
+#include <variant>
+
+#include "main_screen/bottom_line.h"
 #include "main_screen/bottom_row.h"
 #include "main_screen/field.h"
 #include "main_screen/function_row.h"
@@ -33,12 +37,15 @@ public:
     // Returns the LVGL screen, which is not shown yet. It looks as with the radio off until each part has its data
     lv_obj_t *create(const Actions &actions);
 
+    // Another choice makes the field and what is below it new. They need their data again then
+    void arrange(KeyNamesShown names);
+
     // Texts are copied. Equal data redraws nothing. Every part needs the same RadioState
     void show_top(const TopPanelData &data) { top_.set(data); }
-    void show_field(const FieldData &data) { field_.show(data); }
+    void show_field(const FieldData &data) { lower_->field.show(data); }
     void show_functions(const FunctionRowValues &values) { functions_.show(values); }
-    void show_bottom(const BottomRowValues &values) { bottom_.show(values); }
-    void show_key_names(const KeyNamesValues &values) { key_names_.show(values); }
+    void show_bottom(const BottomValues &values);
+    void show_key_names(const KeyNamesValues &values) { if (names_ != KeyNamesShown::Off) lower_->key_names.show(values); }
     void show_strip(const StripData &data) { strip_.show(data); }  // The others need the same strip_open
     void ignore_strip_touch() { strip_.ignore_touch(); }
     void show_large_filter(const LargeFilterData &data) { large_filter_.show(data); }  // After the strip it lies in
@@ -48,13 +55,22 @@ public:
     void show_message(const char *text);
 
 private:
+    // All below the top panel. The names of the F-keys decide how it is arranged
+    struct Lower {
+        Field field;
+        std::variant<std::monostate, BottomRow, BottomLine> bottom;
+        KeyNames key_names;
+    };
+    void make_lower();
+
     lv_obj_t *screen_ = nullptr;
+    lv_obj_t *lower_area_ = nullptr;
+    KeyNamesShown names_ = KeyNamesShown::Press;
+    std::optional<Lower> lower_;
+    Actions actions_;
     lv_timer_t *message_end_ = nullptr;  // Paused while there is no message
     TopPanel top_;
-    Field field_;
     FunctionRow functions_;
-    BottomRow bottom_;
-    KeyNames key_names_;
     Strip strip_;
     LargeFilter large_filter_;
 };
