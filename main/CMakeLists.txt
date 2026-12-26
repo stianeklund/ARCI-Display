@@ -26,7 +26,6 @@ set(SOURCES
     "settings_storage.cpp"
     "settings_boot.cpp"
     "macro_library.cpp"
-    "gps_client.cpp"
     "antenna_control.cpp"
     "antenna_link.cpp"
     "websocket_client.cpp"

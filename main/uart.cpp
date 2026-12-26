@@ -7,7 +7,6 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "cat_parser.h"
-#include "gps_client.h"
 #include "log_over_cat.h"
 #include "lvgl.h"
 #include "task_handles.h" // For task handle getter declarations
