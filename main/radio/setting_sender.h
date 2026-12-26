@@ -17,7 +17,7 @@ enum class RadioSetting : uint8_t {
     UsbOutput,
     Acc2Input,
     Acc2Output,
-    FilterFollowsVfo,    // UIFF. ARCI forgets it when it starts again
+    FilterFollowsVfo,    // UIFF. The display keeps it, see filter_choice_keeper.h
     TransverterByArci,   // UIXD
     UpdatesFromArci,     // UIDE
     AntennaConnector,    // AN: 0 is ANT 1, 1 is ANT 2

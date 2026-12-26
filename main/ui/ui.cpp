@@ -2,6 +2,7 @@
 
 #include "esp_log.h"
 #include "esp_lvgl_port.h"
+#include "filter_choice.h"
 #include "macro_library.h"
 #include "main_view.h"
 #include "memory_monitor.h"
@@ -28,6 +29,7 @@ void ui_init(void)
     if (const esp_err_t error = radio_model().start(); error != ESP_OK) {
         ESP_LOGE(kTag, "The state of the radio is not followed: %s", esp_err_to_name(error));
     }
+    filter_choice_keep();
 
     log_heap_status("Before main screen");
     s_main_screen = main_view_create();
