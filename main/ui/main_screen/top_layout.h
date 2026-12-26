@@ -50,9 +50,11 @@ inline constexpr float kLeftWidth = kLargePitch * kSegments;
 inline constexpr float kWidth = kMeterNameWidth + kPitch * kSegments;  // Of the right half
 inline constexpr float kRightX = kRightEdge - kWidth;
 inline constexpr float kMiddleX = (kMargin + kLeftWidth + kRightX) / 2;  // The line between them
-inline constexpr float kMeterY = 76, kMeterHeight = 38;
-inline constexpr float kTopY = 6, kFootY = kMeterY + kMeterHeight;  // Of all that is in the panel
-inline constexpr float kScaleY = 63;                     // Above the meters
+inline constexpr float kTopY = 6, kFootY = 114;  // Of all that is in the panel
+inline constexpr float kMeterHeight = 24;
+inline constexpr float kMeterY = kFootY - kMeterHeight;
+inline constexpr float kUpperMeterY = main_layout::kFirstLineY - kMeterHeight / 2;  // ALC, on the line of the clock
+inline constexpr float kScaleY = kMeterY - 13;  // Centre of the figures above the meters
 inline constexpr float kClockX = kMargin + 55;
 inline constexpr float kGearSize = 32;
 inline constexpr float kGearX = kMargin + kLeftWidth - kGearSize;

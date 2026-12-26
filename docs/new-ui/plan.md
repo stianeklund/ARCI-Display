@@ -40,7 +40,7 @@ Defaults: three meters, F-key names on press, antenna show only, large filter by
 
 ### Where the firmware must differ from the mockup
 - **Top panel:** 168 high instead of 140, and the frequencies are 14 lower. Each meter has 30 segments, one for each dot the radio reports, and its bars, names and figures are larger. So are the clock and the gear. The filter picture keeps its shape. You chose this from several versions. Section 3.4 has the measurements.
-- **One large meter at the top:** the same panel height, segments, text sizes and colours. The S and PWR bar is 38 high instead of 18 and fills the left half, with its name on the line of the scale figures. ALC, COMP and SWR are as high. A filter knob opens the large filter, as with three meters and as in the mockup (you decided this on 26 December). Only while another strip is open, or when a knob must not open the large filter, is the turned place a text at the top right: the small filter stays as it is and the value replaces AF and RF. The mockup stretches the filter over the whole half then.
+- **One large meter at the top:** the same panel height, segments, text sizes and colours. The S and PWR bar is 24 high instead of 18 and fills the left half, with its name on the line of the scale figures. ALC, COMP and SWR are as high. It was 38 until 26 December, which looked far too heavy to you. A filter knob opens the large filter, as with three meters and as in the mockup (you decided this on 26 December). Only while another strip is open, or when a knob must not open the large filter, is the turned place a text at the top right: the small filter stays as it is and the value replaces AF and RF. The mockup stretches the filter over the whole half then.
 - **Notch in a narrow filter:** the drawn notch takes at most a third of the filter. In the mockup it hides a CW filter of 100 Hz completely.
 - **SSB in width/shift mode** (radio menus 28 and 29): the filter strip needs handles for width and shift instead of low and high cut.
 - **Antennas:** the mockup invents which antenna covers which band, and picks one by itself. The firmware uses only the "available" flag from your antenna server.
@@ -112,8 +112,8 @@ The drawing code in the mockup is the full source, except for the top panel and 
 | State, clock, AF, RF | from x 546 / 596, centre y 20, 20, 68, 109, clock size 40, gear 28 |
 | Value being turned | label size 20 and value size 28, centre y 68, track y 106. Without a track centre y 88.5 |
 | One large meter: halves | left x 16-376 / 16-416, line x 391 / 432.67, right from x 406 / 449.33, all between y 6 and 114 |
-| One large meter: S, PWR | tops y 76, height 38, 30 segments, pitch 12 / 13.33 (20 px), name and figures size 22 centre y 63 |
-| One large meter: ALC, SWR | tops y 6 and 76, height 38, bar 330 / 340 after a name of 48, pitch 11 / 11.33 (17 px). ALC and COMP beside each other: 15 segments, pitch 8 / 8.67 (13 px) |
+| One large meter: S, PWR | tops y 90, height 24, 30 segments, pitch 12 / 13.33 (20 px), name and figures size 22 centre y 77 |
+| One large meter: ALC, SWR | tops y 8 (on the line of the clock) and 90, height 24, bar 330 / 340 after a name of 48, pitch 11 / 11.33 (17 px). ALC and COMP beside each other: 15 segments, pitch 8 / 8.67 (13 px) |
 | One large meter: state, clock, gear | state x 16, clock x 71 size 40, gear 32 at x 344 / 384 with a touch area of 55 x 54 |
 | One large meter: filter, AF, RF | shape w 180 / 200, h 38, foot y 94, figures size 20; AF and RF centre y 42 and 87 |
 | One large meter: value being turned | label size 22 and value size 28, track 10 thick with a marker of 34, scale figures size 20 |
@@ -212,29 +212,29 @@ Sunton cost, from logs of your board: 0.35-0.63 µs per pixel. A full screen tak
 
 | Update | Three meters | One large meter |
 |---|---|---|
-| Speech, most in one picture | 7,392 / 17,259 | 16,796 / 41,439 |
-| S meter, one segment | 154 / 363 | 380 / 969 |
-| S meter, full swing | 5,896 / 13,761 | 13,604 / 34,029 |
-| All meters full swing at once | 17,688 / 41,283 | 38,532 / 91,827 |
-| Receive to transmit, first picture, once | 29,287 / 71,190 | 76,821 / 181,706 |
+| Speech, most in one picture | 7,392 / 17,259 | 10,608 / 26,172 |
+| S meter, one segment | 154 / 363 | 240 / 612 |
+| S meter, full swing | 5,896 / 13,761 | 8,592 / 21,492 |
+| All meters full swing at once | 17,688 / 41,283 | 24,336 / 57,996 |
+| Receive to transmit, first picture, once | 29,287 / 71,190 | 71,781 / 169,106 |
 | Value being turned, one step | 2,492 / 5,559 | 2,992 / 6,642 |
 
 **The filter on the real main screen, most in one picture (800 / 1280), while all meters swing from end to end, on receive and on transmit:**
 
 | Update | Three meters | One large meter |
 |---|---|---|
-| Finger on the low cut | 11,879 / 27,597 | 14,089 / 32,949 |
-| Finger on the high cut | 14,686 / 34,059 | 16,971 / 39,411 |
-| Finger on the notch | 9,210 / 21,687 | 11,608 / 27,039 |
-| Knob for the low or the high cut, each step | 17,549 / 41,407 | 19,947 / 46,759 |
-| From one knob to the other, once | 20,242 / 46,692 | 22,527 / 52,044 |
+| Finger on the low cut | 11,879 / 27,597 | 12,773 / 29,652 |
+| Finger on the high cut | 14,686 / 34,059 | 15,655 / 36,114 |
+| Finger on the notch | 9,210 / 21,687 | 10,292 / 23,742 |
+| Knob for the low or the high cut, each step | 17,549 / 41,407 | 18,631 / 43,462 |
+| From one knob to the other, once | 20,242 / 46,692 | 21,211 / 48,747 |
 | First step of a knob, once | 95,629 / 232,467 | 92,292 / 221,183 |
-| End of it, once | 91,395 / 220,329 | 93,172 / 223,989 |
+| End of it, once | 91,395 / 220,329 | 91,856 / 220,692 |
 | Any strip opens or closes, once | 99,740 / 239,430 | |
 
 The large filter leaves less room for the meters. While it is turned or pulled, all bars together move at most 8 dots in one tick instead of 40. Without that, the high cut with one large meter took 24,723 pixels on the Sunton. It was 12 dots until a knob opened the large filter beside one large meter too: a jump of the low cut over its whole range then took 21,701. A bar that swings from end to end takes four ticks, 0.13 s.
 
-With one large meter, all meters at full swing in the same picture is more than rule 1 allows. Speech after a pause, or into a poor match, would do that. So all bars together move at most 40 dots in one tick of 33 ms (`meter_ballistics`). A bar that would pass that waits, and goes first in the next tick. When all four swing fully, the last one waits three ticks. The red SWR name does not wait. With every meter at full scale, speech and Morse code then stay under 17,000 / 42,000. The start of a transmission changes the whole panel once.
+With one large meter, all meters at full swing in the same picture is more than rule 1 allows. Speech after a pause, or into a poor match, would do that. So all bars together move at most 40 dots in one tick of 33 ms (`meter_ballistics`). A bar that would pass that waits, and goes first in the next tick. When all four swing fully, the last one waits three ticks. The red SWR name does not wait. With every meter at full scale, speech and Morse code then stay under 11,000 / 27,000. The start of a transmission changes the whole panel once.
 
 The measured times below are from before the meters got larger (three meters were 12,500 pixels then).
 
