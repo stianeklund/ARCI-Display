@@ -7,11 +7,14 @@ namespace {
 
 constexpr float kFrameWidth = 3;
 constexpr float kTextMargin = 8;  // Both sides together
+constexpr float kFKeyX = 12, kMacroX = 48, kMacroMargin = 58;
+constexpr TextSize kMacroSize = TextSize::k20;
 
 bool equal(const Rect &a, const Rect &b) { return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h; }
 
 template <size_t Size>
 bool copy_text(char (&to)[Size], const char *text, float width, TextSize size) {
+    static_assert(Size > sizeof "…", "fit_text needs room for the dots");
     char copy[Size];
     fit_text(text, width, size, copy, Size);
     if (std::strcmp(copy, to) == 0) return false;
@@ -27,7 +30,7 @@ void StripCell::create(lv_obj_t *strip, int number, Callback<int> on_touch) {
     create_part(strip, {});
 }
 
-void StripCell::show(const StripOption &option, const Place &place) {
+bool StripCell::show(const StripOption &option, const Place &place) {
     if (!equal(place.touch, place_.touch)) ui::place(obj(), place.touch);
     bool changed = !equal(place.key, place_.key) || place.size != place_.size || option.chosen != chosen_ ||
                    option.transmits != transmits_ || option.available != available_;
@@ -35,15 +38,18 @@ void StripCell::show(const StripOption &option, const Place &place) {
     chosen_ = option.chosen;
     transmits_ = option.transmits;
     available_ = option.available;
-    const float text_width = place.key.w - kTextMargin;
-    changed |= copy_text(label_, option.label, text_width, place.size);
+    const bool f_key = option.f_key[0] != 0;
+    const float text_width = place.key.w - (f_key ? kMacroMargin : kTextMargin);
+    changed |= copy_text(label_, option.label, text_width, f_key ? kMacroSize : place.size);
     changed |= copy_text(note_, option.note, text_width, TextSize::k16);
-    set_action(transmits_ ? Trigger::Release : Trigger::Press, {[](void *context) {
+    changed |= copy_text(f_key_, option.f_key, kMacroX, TextSize::k18);
+    set_action(transmits_ || f_key ? Trigger::Release : Trigger::Press, {[](void *context) {
                                                                     const auto &cell = *static_cast<StripCell *>(context);
                                                                     cell.on_touch_(cell.number_);
                                                                 },
                                                                 this});
     if (changed) redraw(place_.key);
+    return changed && f_key;
 }
 
 void StripCell::draw(Painter &painter) const {
@@ -52,6 +58,11 @@ void StripCell::draw(Painter &painter) const {
     painter.rect(key, chosen_ ? color::kOn : color::kKey);
     if (transmits_) painter.frame(key, color::kTransmit, kFrameWidth);
     const float x = key.x + key.w / 2, y = key.y + key.h / 2;
+    if (f_key_[0] != 0) {
+        painter.text(f_key_, key.x + kFKeyX, y, {.size = TextSize::k18, .color = color::kOn});
+        painter.text(label_, key.x + kMacroX, y, {.size = kMacroSize});
+        return;
+    }
     const bool noted = note_[0] != 0;
     painter.text(label_, x, noted ? y - 10 : y,
                  {.size = place_.size,

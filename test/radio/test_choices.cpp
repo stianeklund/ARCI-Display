@@ -13,7 +13,8 @@ namespace {
 constexpr int kLsb = 1, kUsb = 2, kCw = 3, kFm = 4, kAm = 5, kFsk = 6, kCwR = 7, kFskR = 9;
 constexpr int kModes[] = {kLsb, kUsb, kCw, kCwR, kFsk, kFskR, kAm, kFm};  // As they stand in the strip
 constexpr Touch kKeys[] = {Touch::Mode, Touch::Agc,    Touch::NoiseReduction, Touch::NoiseBlanker,
-                           Touch::Band, Touch::Filter, Touch::Notch,          Touch::Antenna};
+                           Touch::Band, Touch::Filter, Touch::Notch,          Touch::Antenna,
+                           Touch::Macros};
 
 ChoiceState receiving(int cat_mode = kUsb) {
     return {.touch = {.link = true,
@@ -21,7 +22,8 @@ ChoiceState receiving(int cat_mode = kUsb) {
                       .values = {.processor = 0, .notch = 0, .noise_reduction = 0, .noise_blanker = 0, .data = 0,
                                  .filter = 1}},
             .vfo = {.a_hz = 14'195'000, .b_hz = 7'100'000, .split_known = true},
-            .agc = 1};
+            .agc = 1,
+            .f_keys_with_macro = 0b111111};
 }
 
 struct Expected {
@@ -216,6 +218,29 @@ void test_antenna() {
     TEST_ASSERT_EQUAL_INT(0, pick(Touch::Antenna, 0, state).server_antenna);
 }
 
+void test_macros() {
+    ChoiceState state = receiving();
+    expect_options(Touch::Macros, state,
+                   {{"MXE1;", true}, {"MXE2;", true}, {"MXE3;", true}, {"MXE4;", true}, {"MXE5;", true}, {"MXE6;", true}});
+    TEST_ASSERT_EQUAL_INT(-1, choice(Touch::Macros, state).chosen);
+
+    state.f_keys_with_macro = 0b100101;
+    for (int key = 0; key < 6; key++) {
+        const bool empty = key == 1 || key == 3 || key == 4;
+        const Pick result = pick(Touch::Macros, key, state);
+        TEST_ASSERT_EQUAL_INT(static_cast<int>(empty ? Kind::Nothing : Kind::Send), static_cast<int>(result.kind));
+        TEST_ASSERT_EQUAL(empty, result.commands[0] == 0);
+        TEST_ASSERT_EQUAL(empty, !result.closes);
+        TEST_ASSERT_EQUAL_STRING("", result.message);
+    }
+
+    state.touch.transmitting = true;
+    expect_refused(Kind::OnAir, "ON AIR", pick(Touch::Macros, 0, state));
+    state.touch.transmitting = false;
+    state.touch.tuning = true;
+    expect_refused(Kind::OnAir, "ON AIR", pick(Touch::Macros, 0, state));
+}
+
 void test_locked_and_without_a_link_all_is_refused() {
     for (const Touch key : kKeys) {
         ChoiceState state = receiving();
@@ -276,6 +301,7 @@ int main() {
     RUN_TEST(test_filter_asks_for_its_edges_and_stays_open);
     RUN_TEST(test_band);
     RUN_TEST(test_antenna);
+    RUN_TEST(test_macros);
     RUN_TEST(test_on_the_air_mode_data_and_band_are_refused);
     RUN_TEST(test_locked_and_without_a_link_all_is_refused);
     RUN_TEST(test_nothing_here_transmits_or_is_cut);

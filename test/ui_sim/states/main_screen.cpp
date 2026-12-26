@@ -46,6 +46,10 @@ constexpr const char *kStates[] = {
     "Functions_shown_SSB_receive", "Functions_shown_SSB_transmit", "Functions_shown_CW_with_RIT", "Functions_shown_Everything_on",
     "Functions_shown_Memory_channel", "Functions_shown_Link_lost", "Functions_shown_Choose_tuner", "Large_Functions_shown_SSB_receive",
     "Antenna_key_Names_off_Functions_shown_Largest_offsets", "Names_held_Functions_shown_Largest_offsets",
+
+    "Large_Names_off_SSB_receive", "Large_Names_off_SSB_transmit", "Large_Names_off_Turn_AF_gain", "Large_Names_off_Link_lost",
+    "Large_Names_off_Radio_off", "Large_Names_off_Choose_F_key", "Large_Names_off_Choose_F_key_refused_when_locked",
+    "Large_Antenna_key_Names_off_Choose_F_key_with_long_names", "Large_Antenna_key_Names_off_Largest_offsets",
 };
 
 constexpr const char *kMessages[][2] = {
@@ -55,6 +59,7 @@ constexpr const char *kMessages[][2] = {
     {"Choose_tuner_refused_when_locked", "LOCKED"},
     {"Choose_mode_refused_when_locked", "LOCKED"},
     {"Choose_band_refused_on_air", "ON AIR"},
+    {"Choose_F_key_refused_when_locked", "LOCKED"},
     {"Type_a_frequency_not_valid", "OUT OF RANGE"},
     {"Choose_tuner_refused_on_air", "ON AIR"},
 };
@@ -108,6 +113,7 @@ MainScreenState main_screen_state(const char *state) {
                               .strip = strip_state(state),
                               .large_filter = large_filter_state(state)};
     result.top.meters_at_top = choices.meters_at_top;
+    result.top.macros_key = choices.key_names_shown == ui::KeyNamesShown::Off;
     result.bottom.antenna_touch = choices.antenna_touch;
     result.functions.touch = result.bottom.shifts.touch = choices.function_touch;
     result.field.shifts = result.bottom.shifts;

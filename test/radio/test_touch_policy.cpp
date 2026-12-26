@@ -15,7 +15,7 @@ constexpr Touch kAll[] = {Touch::Vox,        Touch::Xvtr,  Touch::Tuner,        
                           Touch::Attenuator, Touch::Notch, Touch::NoiseReduction, Touch::NoiseBlanker, Touch::Mode,
                           Touch::Data,       Touch::Band,  Touch::Agc,            Touch::Split,        Touch::Rit,
                           Touch::Xit,        Touch::Antenna, Touch::Filter,       Touch::Frequency,    Touch::TunerOut,
-                          Touch::TunerIn,    Touch::Tune};
+                          Touch::TunerIn,    Touch::Tune,           Touch::Macros};
 
 TouchState receiving(int cat_mode = kUsb) {
     return {.link = true,
@@ -120,7 +120,8 @@ void test_a_choice_that_does_not_exist_yet_sends_nothing() { expect_no_commands(
 
 void test_keys_that_open_a_choice() {
     constexpr Touch kOpen[] = {Touch::Tuner, Touch::Notch, Touch::NoiseReduction, Touch::NoiseBlanker, Touch::Mode,
-                               Touch::Band,  Touch::Agc,   Touch::Antenna,        Touch::Filter,       Touch::Frequency};
+                               Touch::Band,  Touch::Agc,   Touch::Antenna,        Touch::Filter,       Touch::Frequency,
+                               Touch::Macros};
     for (const Touch key : kOpen) {
         for (int mode = 0; mode <= 9; mode++) expect_no_commands(Kind::Open, receiving(mode), key);
         TouchState state = receiving();
@@ -237,7 +238,7 @@ void test_refused_on_air() {
     for (const Touch key : kAll) {
         bool refused = false;
         for (const Touch other : {Touch::Band, Touch::Mode, Touch::Data, Touch::Antenna, Touch::Split, Touch::Xit,
-                                  Touch::Frequency}) {
+                                  Touch::Frequency, Touch::Macros}) {
             refused |= key == other;
         }
         TouchState transmitting = receiving(), tuning = receiving();

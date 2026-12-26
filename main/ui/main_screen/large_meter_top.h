@@ -4,6 +4,7 @@
 
 #include "main_screen/filter_box.h"
 #include "main_screen/gain_pair.h"
+#include "main_screen/macros_key.h"
 #include "main_screen/meter_scale.h"
 #include "main_screen/radio_mark.h"
 #include "main_screen/top_panel_data.h"
@@ -14,7 +15,7 @@ namespace ui {
 
 class LargeMeterTop {
 public:
-    void create(lv_obj_t *parent, const Action &open_filter);
+    void create(lv_obj_t *parent, const Action &open_filter, const Action &open_macros);
     void set(const TopPanelData &data);  // Not for a radio that is off
 
 private:
@@ -23,6 +24,7 @@ private:
 
     RadioMark mark_;
     TextPart clock_;
+    MacrosKey macros_;
     SegmentMeter signal_, power_;
     MeterScale signal_scale_, power_scale_;
 

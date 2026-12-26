@@ -15,9 +15,11 @@ constexpr Rect kRow = {kMargin, half::kMeterY, half::kLeftWidth, half::kMeterHei
 constexpr Rect kMiddleLine = {half::kMiddleX, half::kTopY, 1, half::kFootY - half::kTopY};
 }  // namespace
 
-void LargeMeterTop::create(lv_obj_t *parent, const Action &open_filter) {
+void LargeMeterTop::create(lv_obj_t *parent, const Action &open_filter, const Action &open_macros) {
     clock_.create(parent, half::kClockX, kFirstLineY, kClockWidth, {.size = kClockSize});
     mark_.create(parent, kMargin);
+    macros_.create(parent, half::kMacrosRight);
+    macros_.set_action(Trigger::Press, open_macros);
     signal_.create(parent, {}, kRow, kSegments, kSignalBlue);
     power_.create(parent, {}, kRow, kSegments, kPowerBlue);
     signal_scale_.create(parent, kNamedSignal, std::size(kNamedSignal), kMargin, half::kScaleY, half::kLeftWidth, fraction(kSignalBlue));
@@ -47,6 +49,8 @@ void LargeMeterTop::set_left(const TopPanelData &data) {
     mark_.set(data.radio);
     lv_obj_set_hidden(clock_.obj(), lost);  // The mark needs its place
     clock_.set(data.clock);
+    lv_obj_set_hidden(macros_.obj(), !data.macros_key);
+    macros_.show(data.radio == RadioState::Receive, !lost && !data.strip_open);
     lv_obj_set_hidden(signal_.obj(), transmit);
     lv_obj_set_hidden(signal_scale_.obj(), transmit);
     lv_obj_set_hidden(power_.obj(), !transmit);

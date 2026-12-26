@@ -460,7 +460,7 @@ Done with today's screens, results in section 5:
 - [x] F-key names off and press + hold. With press + hold the message and LOCK stand above SPLIT, RIT and XIT.
 - [x] Large filter off and tap only. A knob then shows a text at the top right, and without the large filter FILTER opens a strip with A and B.
 - [x] Functions show only: no triangle and no touch, also on SPLIT, RIT and XIT. AT keeps both, as in the mockup.
-- [ ] F-KEYS strip that runs macros by touch. It exists only with one large meter and F-key names off.
+- [x] F-KEYS strip that runs macros by touch. It exists only with one large meter and F-key names off. Every key answers when the finger is lifted from it, sends `MXE1;` to `MXE6;` and closes the strip. A key without a macro sends nothing, and a macro that changes under the finger is not run.
 
 **Done when:** each choice matches its images, alone and in the two tightest combinations.
 

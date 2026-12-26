@@ -16,7 +16,7 @@ MainScreen::~MainScreen() {
 lv_obj_t *MainScreen::create(const Actions &actions) {
     actions_ = actions;
     screen_ = create_screen();
-    top_.create(screen_, {.open_filter = actions.open_filter, .open_settings = actions.open_settings});
+    top_.create(screen_, {.open_filter = actions.open_filter, .open_settings = actions.open_settings, .open_macros = actions.open_macros});
     lower_area_ = create_panel(screen_, {0, kTop, kWidth, kHeight - kTop}, color::kBackground);
     make_lower();
     functions_.create(screen_, actions.function_key);  // On top of the panel and the field: its touch areas reach into both

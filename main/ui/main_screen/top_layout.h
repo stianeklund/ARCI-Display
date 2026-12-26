@@ -56,6 +56,7 @@ inline constexpr float kScaleY = 63;                     // Above the meters
 inline constexpr float kClockX = kMargin + 55;
 inline constexpr float kGearSize = 32;
 inline constexpr float kGearX = kMargin + kLeftWidth - kGearSize;
+inline constexpr float kMacrosRight = kGearX - 26;  // The end of F-KEYS
 inline constexpr float kFilterWidth = kWide ? 200 : 180;
 inline constexpr float kFilterHeight = 38;
 inline constexpr float kFilterY = kFootY - 20 - kFilterHeight;  // Its figures end at the foot of the meter

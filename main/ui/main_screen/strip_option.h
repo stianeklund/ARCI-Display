@@ -12,6 +12,7 @@ struct StripOption {
     bool transmits = false;       // Red frame, apart from the others, and it answers when the finger is lifted
     bool available = true;        // False: grey. It still answers, so that the caller can say why
     bool wide = false;            // Takes two columns
+    const char *f_key = "";       // F1 to F6, in front of the name of its macro. It answers when the finger is lifted
 };
 
 class StripCell : public Part {
@@ -23,7 +24,8 @@ public:
     };
 
     void create(lv_obj_t *strip, int number, Callback<int> on_touch);
-    void show(const StripOption &option, const Place &place);  // Texts are copied, and cut when they are too long
+    // Texts are copied, and cut when they are too long. True: an F-key has another macro than before
+    bool show(const StripOption &option, const Place &place);
 
 private:
     void draw(Painter &painter) const override;
@@ -33,6 +35,7 @@ private:
     Place place_ = {{}, {}, TextSize::k26};
     char label_[32] = "";
     char note_[16] = "";
+    char f_key_[8] = "";
     bool chosen_ = false;
     bool transmits_ = false;
     bool available_ = true;
