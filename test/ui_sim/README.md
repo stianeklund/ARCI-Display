@@ -45,12 +45,15 @@ key, `Names_off_` and `Names_held_` the names of the F-keys, `Functions_shown_` 
 | `model/` | `RadioModel`, the state of the radio behind the screens: transmissions, lost link, memory channels, turned values. The parser and the sending of commands are replaced, `esp/` holds small stand-ins for ESP-IDF headers |
 | `model/main_view.cpp` | The main screen on top of that, with the real screensaver: messages of the radio in, touches out as CAT commands. Each result must be the same picture as its state in `states/`, which is saved as `main_view_*.png` |
 | `model/main_view_strips.cpp` | Every strip on the same main screen: each option with its exact commands, every reason to close, what is refused, a typed frequency, memory after opening 50 times |
-| `model/main_view_choices.cpp` | The choices of the main screen changed while it works: the pictures, what each touch then sends, memory |
-| `model/main_view_macros.cpp` | The strip that runs the macros of F1 to F6: when it exists, that only a finger lifted from its key sends, empty keys, every refusal, macros that change under the finger |
+| `model/main_view_choices.cpp` | The choices of the main screen changed while it works: the pictures, what each touch then sends, the room between the second frequency and a strip, memory |
+| `model/main_view_macros.cpp` | The strip that runs the macros of F1 to F6: when it exists, that only a finger lifted from its key sends, empty keys, every refusal, macros that change under the finger, the questions to ARCI when it opens and when the link returns, and answers that come late or not at all |
 | `model/main_view_filter.cpp` | The receive filter on it: fingers on the large filter, what ends a pull, the notch that ARCI has open, what a drag draws while all meters move |
 | `model/main_view_knobs.cpp` | The filter knobs of the console on it, with three meters and with one large: when the ruler opens and closes, and which changes are not a knob |
 | `model/main_view_filter_bench.h` | What these two share: the places of the handles, turning a knob, the answers of ARCI |
-| `model/main_view_bench.h` | What all of these share: the messages of the radio, the finger, what was sent, and the comparison with a state |
+| `model/antenna_control.cpp` | The state and names of the antennas: the screens only see complete copies that arrive in the LVGL task |
+| `model/antenna_link.cpp` | The task that sends the antenna to the server, with a slow network: nothing is sent on air or later than a second after the touch, and the screen is told |
+| `model/arci_macros.h` | What ARCI answers when it is asked for its macros |
+| `model/main_view_bench.h` | What all of these share: the messages of the radio, the macros of ARCI, the finger, what was sent, and the comparison with a state |
 | `model/large_filter.cpp` | The large filter on top of its rules: what one step draws, each change against a complete redraw, and no text on another one |
 | `model/large_filter_touch.cpp` | The same with fingers: every line can be taken and every step reached, and the commands for the radio are compared |
 | `model/screensaver.cpp` | The screensaver: requests of the console, touches, the time without touch, the brightness of the settings |

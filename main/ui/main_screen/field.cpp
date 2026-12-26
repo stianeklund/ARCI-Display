@@ -18,7 +18,7 @@ constexpr float kMarkSize = 56;
 constexpr float kMarkGap = 18;
 constexpr float kLineGap = kWide ? 26 : 24;
 constexpr float kFrameSize = 44;
-constexpr float kAboveStrip = 4;  // At least, when a strip opens over a low bottom row
+constexpr float kAboveStrip = 14;  // A strip opens over a low bottom row. It must not touch the frequencies
 
 constexpr float kLeft =
     floor_px((kWidth - frequency_width(DigitFont::Main) - kMarkGap - kMarkSize) / 2 + 0.5f);
@@ -35,8 +35,10 @@ constexpr float kLockTextX = 31;  // After the lock
 constexpr char kLockText[] = "LOCK";
 
 constexpr float kTouchY = kWordsTouchY + kWordsTouchHeight;
-constexpr float kTouchBelow = 24;  // Makes the area as high as in the mockup, although the panel is higher
-static_assert(kTouchBelow <= kLineGap);  // The second frequency does not answer
+// Both make the area as high as in the mockup, although the panel is higher
+constexpr float kTouchBelow = 24;
+static_assert(kTouchBelow <= kLineGap);        // The second frequency does not answer
+constexpr float kTouchHeightWithoutNames = 133;  // Here its upper edge does
 
 constexpr TextStyle kNameStyle = {TextSize::k40, color::kIdle, Align::Right};
 constexpr TextStyle kMessageStyle = {TextSize::k20, color::kOn};
@@ -50,19 +52,20 @@ constexpr Rect line_around(float x, float y, float width, TextSize size) {
 }  // namespace
 
 void Field::create(lv_obj_t *parent, KeyNamesShown names, const Actions &actions) {
+    const bool low_row = names == KeyNamesShown::Off;
     has_words_ = names == KeyNamesShown::PressAndHold;
-    bottom_ = names == KeyNamesShown::Off ? kLowBottomRowY : kBottomRowY;
+    bottom_ = low_row ? kLowBottomRowY : kBottomRowY;
     constexpr float kTogether = kMainHeight + kLineGap + kSecondHeight;
     const float centred = floor_px((kTopPanelHeight + bottom_ - kTogether) / 2 + 0.5f);
-    main_y_ = std::min(centred, kBottomRowY - kAboveStrip - kTogether);
+    main_y_ = low_row ? std::min(centred, kBottomRowY - kAboveStrip - kTogether) : centred;
     line_x_ = has_words_ ? kMargin : kLineX;
     line_y_ = second_centre() - (has_words_ ? kAboveWords : 0);
 
     main_.create(parent, DigitFont::Main, kLeft, main_y_);
     second_.create(parent, DigitFont::Second, kSecondLeft, main_y_ + kMainHeight + kLineGap);
     create_part(parent, {0, kTopPanelHeight, kWidth, bottom_ - kTopPanelHeight});
-    const float touch_below = names == KeyNamesShown::Off ? kLineGap : kTouchBelow;
-    touch_.create(parent, {kLeft, kTouchY, kWidth - 2 * kLeft, main_y_ + kMainHeight + touch_below - kTouchY});
+    const float touch_height = low_row ? kTouchHeightWithoutNames : main_y_ + kMainHeight + kTouchBelow - kTouchY;
+    touch_.create(parent, {kLeft, kTouchY, kWidth - 2 * kLeft, touch_height});
     touch_.set_action(Trigger::Press, actions.open_bands);
     if (has_words_) words_.create(parent, second_centre(), kSecondLeft, actions.shift_key);
     make_icon(lock_, Icon::Lock, line_x_, line_y_ - kLockSize / 2, kLockSize);

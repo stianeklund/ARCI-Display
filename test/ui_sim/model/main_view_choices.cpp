@@ -53,6 +53,29 @@ void test_key_names(KeyNamesShown names, const std::string &what) {
     ssb_again();
 }
 
+// The field with the frequencies, from below the function row to the line of a strip
+std::vector<uint16_t> field_picture() {
+    const auto all = picture();
+    const auto row = [&](float y) { return all.begin() + px(y) * ui::kScreenWidthPx; };
+    return {row(ui::main_layout::kTopPanelHeight + 12), row(ui::main_layout::kBottomRowY)};
+}
+
+void test_strips_have_room_below_the_frequencies() {
+    choose(radio_key_names_shown_subject, KeyNamesShown::Off);
+    run_with_messages(200);
+    const auto without_strip = field_picture();
+    tap(BottomKey::Mode);
+    run_with_messages(500);
+    const auto field = field_picture();
+    check(field == without_strip, "the frequencies move when a strip opens");
+    const auto last_lit = std::find_if(field.rbegin(), field.rend(), [](uint16_t pixel) { return pixel != 0; });
+    const int room = static_cast<int>(last_lit - field.rbegin()) / ui::kScreenWidthPx;
+    check(room >= (ui::kWide ? 18 : 12), "the strip is " + std::to_string(room) + " pixels below the frequencies");
+    tap(kClose.x, kClose.y);
+    choose(radio_key_names_shown_subject, KeyNamesShown::Press);
+    run_with_messages(200);
+}
+
 void test_key_names_behind_a_strip() {
     choose(radio_key_names_shown_subject, KeyNamesShown::Press);
     run_with_messages(200);
@@ -254,6 +277,7 @@ int main() {
     test_key_names(KeyNamesShown::PressAndHold, "press + hold");
     test_key_names(KeyNamesShown::Off, "names off");
     test_key_names(KeyNamesShown::Press, "press");
+    test_strips_have_room_below_the_frequencies();
     test_key_names_behind_a_strip();
     choose(radio_key_names_shown_subject, KeyNamesShown::Press);
     test_large_filter();
