@@ -40,7 +40,7 @@ key, `Second_always_` the second frequency also without split, `Names_off_` and 
 | `tests/main_screen.cpp` | The whole main screen: every state after every other one, equal data, short messages, and taps all over it |
 | `tests/strip.cpp` | The strip, with three meters and with one large meter: what opening, changing and closing draw, the 400 ms without touch, and that TUNE only answers to a finger put down and lifted on it |
 | `tests/strip_choices.cpp` | The strips with choices and the keys to type a frequency: every key pressed, held and slid onto, the 400 ms, keys that are not available, what is drawn |
-| `tests/word_places.cpp` | The ink of the function words and the bottom row: every word with its triangle above its own bar, and room between the widest values |
+| `tests/word_places.cpp` | The ink of the function words and the bottom row: every word with its triangle at its own bar, and room between the widest values |
 | `tests/meter_dots.cpp` | Every meter of both arrangements with 0 to 30 dots: the segments that are lit and their colour, and the room between the figures of the scales |
 | `tests/settings_touch.cpp` | The same for the settings pages: every key, holding, sliding |
 | `model/` | `RadioModel`, the state of the radio behind the screens: transmissions, lost link, memory channels, turned values. The parser and the sending of commands are replaced, `esp/` holds small stand-ins for ESP-IDF headers |

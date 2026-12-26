@@ -1,6 +1,7 @@
 # Where the fonts come from
 
-Vernier 2.000 in three cuts: `Vernier-Bold.otf`, `VernierText-Bold.otf` and `VernierWide-Bold.otf`.
+Vernier 2.100 in four cuts: `Vernier-Bold.otf`, `VernierText-Bold.otf`, `VernierWide-Bold.otf` and
+`VernierKeys-Bold.otf`.
 
 - **Outlines.** The letters, digits and most signs are based on the font **Milford by Roger White** (1994), cleaned and
   changed for this use. He declared his fonts public domain and asked that the source is acknowledged. Thank you,
