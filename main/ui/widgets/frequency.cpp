@@ -7,14 +7,14 @@ namespace ui {
 namespace {
 
 // Cell widths in whole pixels, so that equal digits always have equal space between them. The design has
-// 57.1 and 37.7, 31.2 and 20.6, 93.5 and 61.7, 50.7 and 33.4. These numbers keep the digits closest to it:
+// 60.3 and 37.7, 32.9 and 20.6, 98.7 and 61.7, 53.5 and 33.4. These numbers keep the digits closest to it:
 // on average within half a pixel.
 struct Cells {
     int digit, point;
 };
 constexpr Cells cells(DigitFont font) {
-    if (font == DigitFont::Main) return kWide ? Cells{93, 63} : Cells{57, 38};
-    return kWide ? Cells{51, 33} : Cells{31, 21};
+    if (font == DigitFont::Main) return kWide ? Cells{99, 61} : Cells{60, 39};
+    return kWide ? Cells{53, 35} : Cells{33, 20};
 }
 constexpr int full_width(DigitFont font) { return 8 * cells(font).digit + 2 * cells(font).point; }
 

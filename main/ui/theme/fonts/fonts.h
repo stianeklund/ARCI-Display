@@ -22,6 +22,7 @@
 #define UI_FONT_WIDE_24 ui_font_wide_36
 #define UI_FONT_WIDE_26 ui_font_wide_39
 #define UI_FONT_WIDE_28 ui_font_wide_42
+#define UI_FONT_KEYS_32 ui_font_keys_48
 #define UI_FONT_CLOCK ui_font_clock_60
 #define UI_FONT_SYMBOLS_24 ui_font_symbols_36
 #define UI_FONT_SYMBOLS_28 ui_font_symbols_42
@@ -45,6 +46,7 @@
 #define UI_FONT_WIDE_24 ui_font_wide_24
 #define UI_FONT_WIDE_26 ui_font_wide_26
 #define UI_FONT_WIDE_28 ui_font_wide_28
+#define UI_FONT_KEYS_32 ui_font_keys_32
 #define UI_FONT_CLOCK ui_font_clock_40
 #define UI_FONT_SYMBOLS_24 ui_font_symbols_24
 #define UI_FONT_SYMBOLS_28 ui_font_symbols_28
@@ -72,6 +74,7 @@ LV_FONT_DECLARE(UI_FONT_WIDE_22)
 LV_FONT_DECLARE(UI_FONT_WIDE_24)
 LV_FONT_DECLARE(UI_FONT_WIDE_26)
 LV_FONT_DECLARE(UI_FONT_WIDE_28)
+LV_FONT_DECLARE(UI_FONT_KEYS_32)
 LV_FONT_DECLARE(UI_FONT_CLOCK)
 LV_FONT_DECLARE(UI_FONT_SYMBOLS_24)
 LV_FONT_DECLARE(UI_FONT_SYMBOLS_28)

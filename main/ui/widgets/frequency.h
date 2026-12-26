@@ -13,7 +13,7 @@ constexpr float digit_height(DigitFont font) {
     return kWide ? 52 : 48;
 }
 constexpr float digit_em(DigitFont font) { return digit_height(font) / 0.77f; }
-inline constexpr float kDigitEm = 0.5f;
+inline constexpr float kDigitEm = 0.528f;
 inline constexpr float kPointEm = 0.33f;
 // Width of 88.888.888
 constexpr float frequency_width(DigitFont font) { return digit_em(font) * (8 * kDigitEm + 2 * kPointEm); }

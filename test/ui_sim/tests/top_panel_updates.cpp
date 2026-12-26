@@ -157,7 +157,7 @@ void measure_large_meter() {
     measure("a value opens", data, kWholeHalf);
     value.text = "90 W";
     value.fraction = 85 / 95.0f;
-    measure("value, one step", data, 3000);
+    measure("value, one step", data, 3100);  // All of the value, and the place of the marker
     data.turned = nullptr;
     measure("a value closes", data, kWholeHalf);
 
