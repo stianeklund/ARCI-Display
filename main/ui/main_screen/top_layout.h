@@ -21,7 +21,7 @@ inline constexpr float kFilterHeight = kWide ? 38 : 34;  // In proportion to its
 inline constexpr int kSegments = 30;
 inline constexpr float kMeterNameWidth = 48;
 
-// The three meters
+// The three meters. One large meter is as high
 inline constexpr float kSegmentPitch = kWide ? 28 / 3.0f : 9;
 inline constexpr float kMeterBarWidth = kSegmentPitch * kSegments;
 inline constexpr float kMeterBarHeight = 22;
@@ -51,9 +51,8 @@ inline constexpr float kWidth = kMeterNameWidth + kPitch * kSegments;  // Of the
 inline constexpr float kRightX = kRightEdge - kWidth;
 inline constexpr float kMiddleX = (kMargin + kLeftWidth + kRightX) / 2;  // The line between them
 inline constexpr float kTopY = 6, kFootY = 114;  // Of all that is in the panel
-inline constexpr float kMeterHeight = 24;
-inline constexpr float kMeterY = kFootY - kMeterHeight;
-inline constexpr float kUpperMeterY = main_layout::kFirstLineY - kMeterHeight / 2;  // ALC, on the line of the clock
+inline constexpr float kMeterY = kFootY - kMeterBarHeight;
+inline constexpr float kUpperMeterY = main_layout::kFirstLineY - kMeterBarHeight / 2;  // ALC, on the line of the clock
 inline constexpr float kScaleY = kMeterY - 13;  // Centre of the figures above the meters
 inline constexpr float kClockX = kMargin + 55;
 inline constexpr float kGearSize = 32;

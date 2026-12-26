@@ -32,7 +32,7 @@ struct Bar {
 
 // The middle of each row of the three meters, and of the two beside the large one
 constexpr float row_y(int row) { return kFirstMeterY + kMeterPitch * row + kMeterBarHeight / 2; }
-constexpr float kLargeUpperY = half::kTopY + half::kMeterHeight / 2, kLargeLowerY = half::kMeterY + half::kMeterHeight / 2;
+constexpr float kLargeUpperY = half::kTopY + kMeterBarHeight / 2, kLargeLowerY = half::kMeterY + kMeterBarHeight / 2;
 
 // Counts the segments between two places
 Bar read_bar(float middle, float from, float to) {

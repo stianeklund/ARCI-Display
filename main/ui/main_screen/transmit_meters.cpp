@@ -15,12 +15,12 @@ constexpr float kLongNameWidth = 60;  // As COMP needs
 constexpr float kShortBarWidth = half::kShortPitch * kShortSegments;
 
 constexpr SegmentMeter::Name name(const char *text, float width = kMeterNameWidth) { return {text, width, kNameSize}; }
-constexpr Rect whole(float y) { return {half::kRightX, y, half::kWidth, half::kMeterHeight}; }
+constexpr Rect whole(float y) { return {half::kRightX, y, half::kWidth, kMeterBarHeight}; }
 // Two beside each other, at both ends of the half
-constexpr Rect first(float y, float name_width) { return {half::kRightX, y, name_width + kShortBarWidth, half::kMeterHeight}; }
+constexpr Rect first(float y, float name_width) { return {half::kRightX, y, name_width + kShortBarWidth, kMeterBarHeight}; }
 constexpr Rect second(float y, float name_width) {
     const float width = name_width + kShortBarWidth;
-    return {kRightEdge - width, y, width, half::kMeterHeight};
+    return {kRightEdge - width, y, width, kMeterBarHeight};
 }
 
 // A meter that is not shown gets its values when it is needed

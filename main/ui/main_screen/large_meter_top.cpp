@@ -11,7 +11,7 @@ using namespace top_layout;
 using main_layout::kFirstLineY;
 using namespace meter_marks;
 
-constexpr Rect kRow = {kMargin, half::kMeterY, half::kLeftWidth, half::kMeterHeight};  // The name is on the line of the figures
+constexpr Rect kRow = {kMargin, half::kMeterY, half::kLeftWidth, kMeterBarHeight};  // The name is on the line of the figures
 constexpr Rect kMiddleLine = {half::kMiddleX, half::kTopY, 1, half::kFootY - half::kTopY};
 }  // namespace
 
