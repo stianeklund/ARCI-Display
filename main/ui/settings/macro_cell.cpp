@@ -13,7 +13,7 @@ constexpr float kLinePitch = 22;
 
 bool same(const CellLine &a, const CellLine &b) {
     return std::strcmp(a.text, b.text) == 0 && a.x == b.x && a.y == b.y && a.style.size == b.style.size &&
-           lv_color_eq(a.style.color, b.style.color) && a.style.align == b.style.align;
+           lv_color_eq(a.style.color, b.style.color) && a.style.align == b.style.align && a.style.weight == b.style.weight;
 }
 
 bool same(const CellContent &a, const CellContent &b) {
@@ -36,15 +36,16 @@ void CellContent::add(const char *text, float x, float y, const TextStyle &style
 void add_macro_name(CellContent &content, const char *name, bool transmits, const MacroNameStyle &style) {
     static constexpr TextSize kSizes[] = {TextSize::k20, TextSize::k18, TextSize::k16};
     if (transmits) {
-        const TextSize size = fitting_size(name, style.width, kSizes, std::size(kSizes));
+        const Letters letters = fitting_letters(name, style.width, kSizes);
         char text[sizeof(CellLine::text)];
-        fit_text(name, style.width, size, text, sizeof text);
-        content.add(text, style.x, style.y - 11, {.size = size, .color = style.ink});
+        fit_text(name, style.width, letters.size, text, sizeof text, letters.weight);
+        content.add(text, style.x, style.y - 11, {.size = letters.size, .color = style.ink, .weight = letters.weight});
         content.add("TRANSMITS", style.x, style.y + 13, {.size = TextSize::k16, .color = style.warning});
         return;
     }
-    if (text_width(name, TextSize::k20) <= style.width) {
-        content.add(name, style.x, style.y, {.size = TextSize::k20, .color = style.ink});
+    const Letters letters = fitting_letters(name, style.width, std::span(kSizes).first(1));
+    if (text_width(name, letters.size, letters.weight) <= style.width) {
+        content.add(name, style.x, style.y, {.size = letters.size, .color = style.ink, .weight = letters.weight});
         return;
     }
     const TextLines lines = split_lines(name, style.width, TextSize::k18);

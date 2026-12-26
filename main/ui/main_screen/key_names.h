@@ -27,7 +27,7 @@ private:
     struct Name {
         char text[64] = "";
         float x = 0;
-        TextSize size = TextSize::k18;
+        Letters letters = {TextSize::k18, Weight::Wide};
         bool dim = false;
         bool operator==(const Name &other) const;
     };

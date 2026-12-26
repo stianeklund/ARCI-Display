@@ -53,6 +53,7 @@ struct LargeFilterLayout {
         TextSize size = TextSize::k20;
         Ink ink = Ink::Value;
         Align align = Align::Left;
+        Weight weight = Weight::Bold;
 
         Rect area() const;
         bool operator==(const Label &) const = default;

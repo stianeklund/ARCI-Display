@@ -37,7 +37,7 @@ StripCell::Place filter_key(int number) {
     const float x = kMargin + number * (kKeyWidth + kKeyGap), touch_x = number == 0 ? 0 : x - kKeyGap / 2;
     return {{x, kBottomRowY + 44, kKeyWidth, 56},
             {touch_x, kBottomRowY + 40, x + kKeyWidth + kKeyGap / 2 - touch_x, kHeight - kBottomRowY - 40},
-            TextSize::k26};
+            TextSize::k32};
 }
 
 // Two rows of two
@@ -245,7 +245,7 @@ void LargeFilter::draw(Painter &painter) const {
         painter.mask(grips_[i], color);
     }
     for (const Layout::Label &label : at.labels) {
-        painter.text(label.text.data(), label.x, label.y, {.size = label.size, .color = color_of(label.ink), .align = label.align});
+        painter.text(label.text.data(), label.x, label.y, {.size = label.size, .color = color_of(label.ink), .align = label.align, .weight = label.weight});
     }
 }
 

@@ -110,7 +110,7 @@ void separate(std::span<Zone> zones, float from, float to) {
 Rect LargeFilterLayout::Label::area() const {
     if (text[0] == 0) return {};
     constexpr float kMore = 2, kLineHeight = 1.2f;  // Letters may reach a little outside their width
-    const float width = text_width(text.data(), size), height = static_cast<float>(size) * kLineHeight;
+    const float width = text_width(text.data(), size, weight), height = static_cast<float>(size) * kLineHeight;
     const float from = align == Align::Left ? x : align == Align::Right ? x - width : x - width / 2;
     return {from - kMore, y - height / 2, width + 2 * kMore, height};
 }
@@ -257,6 +257,7 @@ void LargeFilterLayout::place_name(const LargeFilterData &data) {
         name = data.active == FilterHandle::Width ? "WIDTH" : data.filter == 0 ? "FILTER A" : data.filter == 1 ? "FILTER B" : "FILTER";
     }
     labels[kName] = label(name, kMargin, kFigureY, TextSize::k20, Ink::On, Align::Left);
+    labels[kName].weight = Weight::Wide;  // As in the small filter
     labels[kValue] = label(own.data(), kMargin, kFigureY + 36, TextSize::k28, Ink::Value, Align::Left);
 }
 

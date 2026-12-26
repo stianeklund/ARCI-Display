@@ -1,7 +1,6 @@
 #include "main_screen/key_names.h"
 
 #include <cstring>
-#include <iterator>
 
 #include "main_screen/layout.h"
 
@@ -12,11 +11,12 @@ using namespace main_layout;
 
 constexpr const char *kKeyWords[] = {"F1", "F2", "F3", "F4", "F5", "F6"};
 constexpr float kCellWidth = kWidth * 148 / 905;  // The keys of the console, seen from the screen
-constexpr float kNameWidth = kCellWidth - 14, kHeldWidth = kCellWidth - 18;
+constexpr float kNameWidth = kCellWidth - 12;
 constexpr float kOnlyY = kKeyNamesY + 19;
 constexpr float kPressedY = kTwoLineNamesY + 22, kHeldY = kTwoLineNamesY + 48;
-constexpr TextSize kOnlySize = TextSize::k18, kHeldSize = TextSize::k16;
-constexpr TextSize kPressedSizes[] = {TextSize::k22, TextSize::k20, TextSize::k18};
+// The larger ones when two lines are shown, where the names of the other line are 16
+constexpr TextSize kOnlySizes[] = {TextSize::k18, TextSize::k16}, kHeldSizes[] = {TextSize::k16};
+constexpr TextSize kPressedSizes[] = {TextSize::k22, TextSize::k20, TextSize::k18, TextSize::k16};
 
 constexpr float centre_x(int key) { return kWidth * (88 + 148 * key) / 905; }
 // Room for the ring on Å and for what hangs below Ç
@@ -25,7 +25,7 @@ constexpr Rect area_of(int key, float y) { return {centre_x(key) - kNameWidth / 
 }  // namespace
 
 bool KeyNames::Name::operator==(const Name &other) const {
-    return std::strcmp(text, other.text) == 0 && size == other.size && dim == other.dim;
+    return std::strcmp(text, other.text) == 0 && letters == other.letters && dim == other.dim;
 }
 
 void KeyNames::create(lv_obj_t *parent, KeyNamesShown shown) {
@@ -52,20 +52,21 @@ void KeyNames::show(const KeyNamesValues &values) {
 void KeyNames::show_pressed(int key, const char *name) {
     const bool named = name != nullptr && name[0] != 0;
     if (!named) name = kKeyWords[key];
-    Name next = {.size = two_lines_ ? fitting_size(name, kNameWidth, kPressedSizes, std::size(kPressedSizes)) : kOnlySize,
-                 .dim = link_lost_ || !named};
-    fit_text(name, kNameWidth, next.size, next.text, sizeof next.text);
+    const std::span<const TextSize> sizes = two_lines_ ? std::span<const TextSize>(kPressedSizes) : kOnlySizes;
+    Name next = {.letters = fitting_letters(name, kNameWidth, sizes), .dim = link_lost_ || !named};
+    fit_text(name, kNameWidth, next.letters.size, next.text, sizeof next.text, next.letters.weight);
     if (next == pressed_[key]) return;
-    next.x = centre_x(key) - text_width(next.text, next.size) / 2;
+    next.x = centre_x(key) - text_width(next.text, next.letters.size, next.letters.weight) / 2;
     pressed_[key] = next;
     redraw(area_of(key, two_lines_ ? kPressedY : kOnlyY));
 }
 
 void KeyNames::show_held(int key, const char *name) {
-    Name next = {.size = kHeldSize, .dim = link_lost_};
-    if (name != nullptr) fit_text(name, kHeldWidth, next.size, next.text, sizeof next.text);
+    if (name == nullptr) name = "";
+    Name next = {.letters = fitting_letters(name, kNameWidth, kHeldSizes), .dim = link_lost_};
+    fit_text(name, kNameWidth, next.letters.size, next.text, sizeof next.text, next.letters.weight);
     if (next == held_[key]) return;
-    next.x = centre_x(key) - text_width(next.text, next.size) / 2;
+    next.x = centre_x(key) - text_width(next.text, next.letters.size, next.letters.weight) / 2;
     held_[key] = next;
     redraw(area_of(key, kHeldY));
 }
@@ -82,10 +83,10 @@ void KeyNames::draw(Painter &painter) const {
         }
         const Name &pressed = pressed_[i], &held = held_[i];
         if (painter.visible(to_px(area_of(i, pressed_y)))) {
-            painter.text(pressed.text, pressed.x, pressed_y, {.size = pressed.size, .color = pressed.dim ? color::kOff : color::kValue});
+            painter.text(pressed.text, pressed.x, pressed_y, {.size = pressed.letters.size, .color = pressed.dim ? color::kOff : color::kValue, .weight = pressed.letters.weight});
         }
         if (two_lines_ && painter.visible(to_px(area_of(i, kHeldY)))) {
-            painter.text(held.text, held.x, kHeldY, {.size = held.size, .color = held.dim ? color::kOff : color::kIdle});
+            painter.text(held.text, held.x, kHeldY, {.size = held.letters.size, .color = held.dim ? color::kOff : color::kIdle, .weight = held.letters.weight});
         }
     }
 }

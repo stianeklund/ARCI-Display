@@ -140,6 +140,11 @@ TextSize fitting_size(const char *text, float width, const TextSize *sizes, size
     return sizes[count - 1];
 }
 
+Letters fitting_letters(const char *text, float width, std::span<const TextSize> sizes) {
+    if (text_width(text, sizes.front(), Weight::Wide) <= width) return {sizes.front(), Weight::Wide};
+    return {fitting_size(text, width, sizes.data(), sizes.size()), Weight::Bold};
+}
+
 void fit_text(const char *text, float width, TextSize size, char *out, size_t out_size, Weight weight) {
     static constexpr char kEllipsis[] = "\xE2\x80\xA6";
     if (out_size < sizeof kEllipsis + 1) return;

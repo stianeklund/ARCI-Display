@@ -20,7 +20,7 @@ public:
     struct Place {
         Rect key;
         Rect touch;
-        TextSize size;  // Of the label
+        TextSize size;  // Of the label, except for the name of a macro
     };
 
     void create(lv_obj_t *strip, int number, Callback<int> on_touch);
@@ -34,6 +34,7 @@ private:
     int number_ = 0;
     Place place_ = {{}, {}, TextSize::k26};
     char label_[32] = "";
+    Letters letters_ = {TextSize::k26, Weight::Wide};  // Of the label
     char note_[16] = "";
     char f_key_[8] = "";
     bool chosen_ = false;

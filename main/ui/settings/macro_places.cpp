@@ -17,6 +17,7 @@ constexpr float kPitch = kWidth * 148 / 905, kCellWidth = kPitch - 13, kCellHeig
 constexpr float kPaneY = 200;
 constexpr float kRowsY[] = {204, 306};
 constexpr const char *kRowNames[] = {"PRESS", "HOLD"};
+constexpr TextSize kNameSizes[] = {TextSize::k18, TextSize::k16};
 constexpr float kHintY = 445, kHintWidth = kWidth - 2 * kMargin - 160;
 constexpr Rect kNoneKey = {kWidth - kMargin - 136, 418, 136, 54};
 
@@ -94,11 +95,14 @@ void MacroPlaces::show(const MacrosData &data, const MacroDraft &draft, const Ma
                      .align = Align::Center,
                      .weight = Weight::Wide});
         if (name[0] != 0) {
-            const TextSize size = text_width(name, TextSize::k18) <= cell.w - 10 ? TextSize::k18 : TextSize::k16;
-            const TextLines lines = split_lines(name, cell.w - 6, size);
+            const Letters letters = fitting_letters(name, cell.w - 10, kNameSizes);
+            const TextLines lines = split_lines(name, cell.w - 6, letters.size, letters.weight);
             for (int line = 0; line < lines.count; line++) {
                 content.add(lines.text[line], x, y + (static_cast<float>(line) - (lines.count - 1) / 2.0f) * 19,
-                            {.size = size, .color = chosen ? color::kOnInk : color::kValue, .align = Align::Center});
+                            {.size = letters.size,
+                             .color = chosen ? color::kOnInk : color::kValue,
+                             .align = Align::Center,
+                             .weight = letters.weight});
             }
         } else {
             content.add("empty", x, y, {.size = TextSize::k16, .color = color::kIdle, .align = Align::Center});
