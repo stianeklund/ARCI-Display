@@ -325,7 +325,7 @@ void check_room_before_value() {
     }
 }
 
-int s_filter_opened = 0, s_settings_opened = 0;
+int s_filter_opened = 0, s_settings_opened = 0, s_macros_opened = 0;
 
 // The finger goes down in logical units. Returns after the press only, or after the release too
 void press(float x, float y, bool release) {
@@ -408,6 +408,42 @@ void check_touch_with_large_meter() {
     press(ui::top_layout::kFilterX + 20, 50, true);
     check(s_filter_opened == 3 && s_settings_opened == 3, "back with three meters the old places answer");
 }
+
+// The word F-KEYS stands between the clock and the gear
+void check_touch_of_the_macros() {
+    constexpr float kRight = half::kGearX - 11, kClockEnd = half::kClockX + ui::top_layout::kClockWidth;
+    TopPanelData data = receive();
+    data.meters_at_top = ui::MetersAtTop::OneLarge;
+    s_macros_opened = s_settings_opened = 0;
+    const auto tap_word = [&] { press((kClockEnd + kRight) / 2, 30, true); };
+    s_panel.set(data);
+    tap_word();
+    check(s_macros_opened == 0, "F-KEYS that is not there");
+    data.macros_key = true;
+    s_panel.set(data);
+    tap_word();
+    press(kClockEnd - 2, 30, true);
+    check(s_macros_opened == 1 && s_settings_opened == 0, "F-KEYS, and not the clock");
+    press(kRight + 2, 30, true);
+    check(s_macros_opened == 1 && s_settings_opened == 1, "the gear beside F-KEYS");
+    data.radio = Radio::Transmit;
+    s_panel.set(data);
+    tap_word();
+    check(s_macros_opened == 2, "on transmit F-KEYS answers: it can say why it does not open");
+    data.radio = Radio::NoLink;
+    s_panel.set(data);
+    tap_word();
+    data.radio = Radio::Receive;
+    data.strip_open = true;
+    s_panel.set(data);
+    tap_word();
+    check(s_macros_opened == 2, "F-KEYS without the link or behind a strip");
+    data.strip_open = false;
+    data.meters_at_top = ui::MetersAtTop::Three;
+    s_panel.set(data);
+    tap_word();
+    check(s_macros_opened == 2, "F-KEYS beside three meters");
+}
 }  // namespace
 
 int main() {
@@ -415,7 +451,8 @@ int main() {
     lv_obj_t *screen = ui::create_screen();
     lv_screen_load(screen);
     s_panel.create(screen, {.open_filter = {[](void *) { s_filter_opened++; }, nullptr},
-                            .open_settings = {[](void *) { s_settings_opened++; }, nullptr}});
+                            .open_settings = {[](void *) { s_settings_opened++; }, nullptr},
+                            .open_macros = {[](void *) { s_macros_opened++; }, nullptr}});
     sim_refresh_us();
     measure_updates();
     measure_large_meter();
@@ -429,6 +466,7 @@ int main() {
     check_room_before_value();
     check_touch();
     check_touch_with_large_meter();
+    check_touch_of_the_macros();
     std::printf("%zu bytes for the panel, %d failures\n", sizeof s_panel, s_failures);
     return s_failures == 0 ? 0 : 1;
 }

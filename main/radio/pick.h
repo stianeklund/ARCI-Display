@@ -29,6 +29,7 @@ struct ChoiceState {
     TransverterOffset offset = {};
     uint32_t last_60m_hz = 0;  // Where the receive frequency was last in that band, 0: nowhere yet
     AntennaServer antenna_server = {};
+    uint8_t f_keys_with_macro = 0;  // Bit 0 is F1
 };
 
 struct Pick {

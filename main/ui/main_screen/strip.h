@@ -28,7 +28,7 @@ public:
     void ignore_touch();
 
 private:
-    bool lay_out(const StripData &data);  // True: other keys stand there than before
+    bool lay_out(const StripData &data);  // True: a touch would do something else than before
     void on_touch(int option);
     bool ignores_touch() const { return lv_obj_is_clickable(guard_.obj()); }
     void draw(Painter &painter) const override;

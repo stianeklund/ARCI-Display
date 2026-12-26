@@ -257,6 +257,7 @@ void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_o
         .gains = gains(),
         .turned = turned.text ? &turned.value : nullptr,
         .large_filter_open = filter.large(),
+        .macros_key = key_names_shown() == ui::KeyNamesShown::Off,
         .strip_open = strip_open,
     });
 }

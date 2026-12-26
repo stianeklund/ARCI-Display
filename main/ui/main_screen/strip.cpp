@@ -29,6 +29,7 @@ constexpr Rows kOneRow = {1, kBottomRowY + 23, 68}, kTwoRows = {2, kBottomRowY +
 constexpr Rect divider(float x) { return {x, kBottomRowY + 14, 1, 88}; }
 constexpr Rect kExtraDivider = divider(kExtraX - kExtraGap / 2);
 
+constexpr int kFKeyColumns = 3;
 constexpr int columns_for(int options) { return options > 12 ? 7 : options > 8 ? 6 : options > 4 ? 4 : options; }
 
 StripCell::Place place_of(const Rect &key, float touch_y, float touch_height, TextSize size) {
@@ -97,27 +98,31 @@ void Strip::on_touch(int option) {
 bool Strip::lay_out(const StripData &data) {
     const auto exists = [](const StripOption &option) { return option.label != nullptr; };
     const int count = static_cast<int>(std::count_if(data.options.begin(), data.options.end(), exists));
-    const int columns = columns_for(count);
+    const bool f_keys = data.options[0].f_key[0] != 0;
+    const int columns = f_keys ? kFKeyColumns : columns_for(count);
     const Rows rows = count > columns ? kTwoRows : kOneRow;
     const bool extra = exists(data.extra);
-    const bool transmits = std::any_of(data.options.begin(), data.options.end(), [](const StripOption &o) { return o.transmits; });
+    // F1 to F6 stand as on the console, whatever their macros do
+    const bool apart = !f_keys && std::any_of(data.options.begin(), data.options.end(), [](const StripOption &o) { return o.transmits; });
+    const float transmit_gap = apart ? kTransmitGap : 0;
     const float right = extra ? kExtraX - kExtraGap : kOptionsRight;
-    const float width = (right - kMargin - (transmits ? kTransmitGap : 0) - kGap * (columns - 1)) / columns;
+    const float width = (right - kMargin - transmit_gap - kGap * (columns - 1)) / columns;
 
     TextSize size = kLabelSizes[0];
     for (const StripOption &option : data.options) {
         if (exists(option)) size = std::min(size, fitting_size(option.label, width - kLabelMargin, kLabelSizes, std::size(kLabelSizes)));
     }
+    bool moved = false;
     int place = 0;
     for (size_t i = 0; i < data.options.size(); i++) {
         const StripOption &option = data.options[i];
         lv_obj_set_hidden(cells_[i].obj(), !exists(option));
         if (!exists(option)) continue;
         const int column = place % columns, row = place / columns;
-        const Rect key = {kMargin + column * (width + kGap) + (option.transmits ? kTransmitGap : 0),
+        const Rect key = {kMargin + column * (width + kGap) + (option.transmits ? transmit_gap : 0),
                           rows.y + row * (rows.height + kGap), option.wide ? 2 * width + kGap : width, rows.height};
         const float touch_height = kTouchHeight / rows.count;
-        cells_[i].show(option, place_of(key, kTouchY + row * touch_height, touch_height, size));
+        moved |= cells_[i].show(option, place_of(key, kTouchY + row * touch_height, touch_height, size));
         place++;
     }
     StripCell &extra_cell = cells_[StripData::kExtra];
@@ -128,7 +133,7 @@ bool Strip::lay_out(const StripData &data) {
     }
 
     if (extra != extra_) redraw(kExtraDivider);
-    const bool moved = count != count_ || extra != extra_;
+    moved |= count != count_ || extra != extra_;
     count_ = count;
     extra_ = extra;
     return moved;

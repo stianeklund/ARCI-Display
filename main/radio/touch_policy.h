@@ -30,10 +30,11 @@ enum class Touch : uint8_t {
     Antenna,
     Filter,
     Frequency,
+    Macros,
     // What the choice behind Tuner offers
     TunerOut,
     TunerIn,
-    Tune,  // Transmits. The only one that does. Refused on air, but stops the tuner while it works
+    Tune,  // Transmits. The only one that does it itself: a macro can too. Refused on air, but stops the tuner while it works
 };
 
 // As the CAT commands and the subjects have them: 0 off and 1 on, where nothing else is said.

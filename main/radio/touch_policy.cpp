@@ -33,7 +33,8 @@ bool refused_on_air(Touch touch, const TouchState &state) {
         case Touch::Antenna:
         case Touch::Split:
         case Touch::Xit:
-        case Touch::Frequency: return true;
+        case Touch::Frequency:
+        case Touch::Macros: return true;
         default: return false;
     }
 }
@@ -147,7 +148,8 @@ TouchResult touch(Touch touch, const TouchState &state) {
         case Touch::Agc:
         case Touch::Antenna:
         case Touch::Filter:
-        case Touch::Frequency: return {.kind = Kind::Open, .values = values};
+        case Touch::Frequency:
+        case Touch::Macros: return {.kind = Kind::Open, .values = values};
         case Touch::TunerOut: return set_tuner(values, false, "AC000;AC;");
         case Touch::TunerIn: return set_tuner(values, true, "AC010;AC;");
         case Touch::Tune: return set_tuner(values, true, state.tuning ? "AC010;AC;" : "AC111;AC;");

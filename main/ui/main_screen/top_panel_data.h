@@ -20,6 +20,7 @@ struct TopPanelData {
     GainPair::Values gains;
     const TurnedValue *turned = nullptr;  // The value for the hand, unless the large filter shows it
     bool large_filter_open = false;
+    bool macros_key = false;  // The word F-KEYS. Only beside one large meter
     bool strip_open = false;  // A choice is open below: the panel does not react to touch
 };
 

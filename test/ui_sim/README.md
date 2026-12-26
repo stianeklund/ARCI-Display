@@ -46,6 +46,7 @@ key, `Names_off_` and `Names_held_` the names of the F-keys, `Functions_shown_` 
 | `model/main_view.cpp` | The main screen on top of that, with the real screensaver: messages of the radio in, touches out as CAT commands. Each result must be the same picture as its state in `states/`, which is saved as `main_view_*.png` |
 | `model/main_view_strips.cpp` | Every strip on the same main screen: each option with its exact commands, every reason to close, what is refused, a typed frequency, memory after opening 50 times |
 | `model/main_view_choices.cpp` | The choices of the main screen changed while it works: the pictures, what each touch then sends, memory |
+| `model/main_view_macros.cpp` | The strip that runs the macros of F1 to F6: when it exists, that only a finger lifted from its key sends, empty keys, every refusal, macros that change under the finger |
 | `model/main_view_filter.cpp` | The receive filter on it: fingers on the large filter, what ends a pull, the notch that ARCI has open, what a drag draws while all meters move |
 | `model/main_view_knobs.cpp` | The filter knobs of the console on it, with three meters and with one large: when the ruler opens and closes, and which changes are not a knob |
 | `model/main_view_filter_bench.h` | What these two share: the places of the handles, turning a knob, the answers of ARCI |

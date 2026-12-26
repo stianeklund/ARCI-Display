@@ -16,6 +16,7 @@ public:
     struct Actions {
         Action open_filter;
         Action open_settings;
+        Action open_macros;
     };
 
     void create(lv_obj_t *parent, const Actions &actions);
@@ -26,7 +27,7 @@ private:
     MetersAtTop arranged() const;
     void arrange(MetersAtTop meters);
 
-    Action open_filter_;
+    Action open_filter_, open_macros_;
     lv_obj_t *powered_ = nullptr;  // Everything that is only there while the radio is on
     lv_obj_t *values_ = nullptr;   // The arranged part of it
     lv_obj_t *turned_line_ = nullptr;

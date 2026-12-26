@@ -1,4 +1,5 @@
-// What the strips offer and what each option sends: MODE, AGC, NR, NB, BAND, FILTER, NOTCH and ANTENNA.
+// What the strips offer and what each option sends: MODE, AGC, NR, NB, BAND, FILTER, NOTCH, ANTENNA and
+// F-KEYS.
 //   Mode            LSB USB CW CW-R FSK FSK-R AM FM, extra: DATA
 //   Agc             SLOW FAST OFF
 //   NoiseReduction  OFF NR1 NR2
@@ -7,6 +8,7 @@
 //   Filter          A B
 //   Band            as kBands, extra: TYPE
 //   Antenna         1 to 8 of the antenna server, or ANT 1 and ANT 2 without it
+//   Macros          F1 to F6. ARCI runs the macro of the key
 #pragma once
 
 #include <cstdint>

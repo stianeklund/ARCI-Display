@@ -71,7 +71,7 @@ constexpr Source kSources[] = {
     {&radio_xit_status_subject, kField | kBottom},
     {&radio_agc_subject, kBottom | kStrip},
     {&radio_antenna_touch_subject, kBottom},
-    {&radio_key_names_shown_subject, kField | kBottom | kKeyNames},
+    {&radio_key_names_shown_subject, kTop | kField | kBottom | kKeyNames},
     {&radio_function_touch_subject, kField | kFunctions | kBottom},
     {&radio_antenna_select_subject, kBottom | kStrip},
     {&radio_antenna_state_subject, kBottom | kStrip},
@@ -165,7 +165,7 @@ void MainView::observe(lv_obj_t *screen) {
             screen, const_cast<Source *>(&source));
     }
     lv_subject_add_observer_obj(
-        macro_library_changed_subject(), [](lv_observer_t *, lv_subject_t *) { main_view().changed(kKeyNames); }, screen,
+        macro_library_changed_subject(), [](lv_observer_t *, lv_subject_t *) { main_view().changed(kKeyNames | kStrip); }, screen,
         nullptr);
     // The next touch could be meant to wake the display, so TUNE must not wait for it
     lv_subject_add_observer_obj(
@@ -192,6 +192,7 @@ ui::MainScreen::Actions MainView::actions() {
         .open_filter = {[](void *view) { of(view).on_touch(Touch::Filter); }, this},
         .open_settings = {[](void *view) { of(view).open_settings(); }, this},
         .open_bands = {[](void *view) { of(view).on_touch(Touch::Band); }, this},
+        .open_macros = {[](void *view) { of(view).on_touch(Touch::Macros); }, this},
         .choose = {[](void *view, int option) { of(view).on_option(option); }, this},
         .close_strip = {[](void *view) { of(view).close_strip(); }, this},
         .large_filter = {

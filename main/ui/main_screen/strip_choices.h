@@ -20,6 +20,13 @@ StripData band_strip(int chosen);             // 160 80 60 40 30 20 17 15 12 10 
 StripData connector_strip(int chosen);        // ANT 1 ANT 2
 StripData antenna_strip(std::span<const char *const> names, int chosen, bool answers);  // Those of the antenna server
 
+struct FKeyMacro {
+    const char *name = nullptr;  // Null: the key has no macro
+    bool transmits = false;
+};
+inline constexpr int kFKeys = 6;
+StripData f_keys_strip(std::span<const FKeyMacro, kFKeys> macros);
+
 // The keys to type a frequency. What is typed stands in FieldData::typed
 StripData frequency_strip();
 inline constexpr int kDeleteKey = 11, kSetKey = 12;

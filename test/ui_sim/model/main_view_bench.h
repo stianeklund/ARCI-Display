@@ -263,8 +263,10 @@ void start() {
     constexpr const char *kNames[] = {"20M FT8", "10M FT8", "30M CW", "CQ CALL", "TNX 73", nullptr, "40M FT8", nullptr, "20M CW", "CQ CONTEST"};
     for (uint8_t i = 0; i < std::size(kNames); i++) {
         if (kNames[i] == nullptr) continue;
+        const bool calls = i == 3 || i == 4 || i == 9;
         radio::Macro macro = {.id = static_cast<uint8_t>(i + 1)};
         std::snprintf(macro.name, sizeof macro.name, "%s", kNames[i]);
+        std::snprintf(macro.command, sizeof macro.command, "%s", calls ? "MD3|KY CQ CQ DE" : "FA00014074000|MD2|DA1");
         s_macros.set(macro);
         s_macros.set_place(i + 1, macro.id);
     }

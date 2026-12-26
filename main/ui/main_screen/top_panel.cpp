@@ -15,6 +15,7 @@ constexpr Rect turned_line(MetersAtTop meters) {
 
 void TopPanel::create(lv_obj_t *parent, const Actions &actions) {
     open_filter_ = actions.open_filter;
+    open_macros_ = actions.open_macros;
     lv_obj_t *panel = create_panel(parent, {0, 0, kWidth, kTopPanelHeight}, color::kPanel);
     clock_when_off_.create(panel, kMargin, kFirstLineY, kClockWidth, {.size = kClockSize, .color = color::kIdle});
 
@@ -36,7 +37,7 @@ void TopPanel::arrange(MetersAtTop meters) {
     if (!std::holds_alternative<std::monostate>(arrangement_) && arranged() == meters) return;
     lv_obj_clean(values_);  // The parts notice that their objects are gone
     if (meters == MetersAtTop::OneLarge) {
-        arrangement_.emplace<LargeMeterTop>().create(values_, open_filter_);
+        arrangement_.emplace<LargeMeterTop>().create(values_, open_filter_, open_macros_);
     } else {
         arrangement_.emplace<ThreeMetersTop>().create(values_, open_filter_);
     }

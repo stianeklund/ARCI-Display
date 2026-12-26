@@ -24,6 +24,7 @@ public:
         Action open_filter;
         Action open_settings;
         Action open_bands;
+        Action open_macros;
         Callback<int> choose;  // An option of the strip
         Action close_strip;
         LargeFilter::Actions large_filter;  // Without ignore_touch

@@ -1,6 +1,8 @@
 #include "main_view_values.h"
 
 #include "lvgl.h"
+#include "macro_library.h"
+#include "main_screen/strip_choices.h"
 #include "radio/antenna_choice.h"
 #include "radio/radio_subjects.h"
 #include "radio_model.h"
@@ -59,6 +61,12 @@ radio::AntennaServer antenna_server() {
     for (int i = 0; i < radio::kServerAntennas; i++) server.available |= state.antennas[i].available << i;
     return server;
 }
+
+uint8_t f_keys_with_macro() {
+    uint8_t keys = 0;
+    for (int key = 0; key < ui::kFKeys; key++) keys |= (macro_library_store().on_place(key + 1) != nullptr) << key;
+    return keys;
+}
 }  // namespace
 
 radio::TouchState touch_state(std::optional<bool> split) {
@@ -83,7 +91,8 @@ radio::ChoiceState choice_state(std::optional<bool> split) {
             .vfo = data_of<radio::VfoState>(radio_vfo_consolidated_subject),
             .agc = value_of(radio_agc_subject),
             .offset = offset_in_use(),
-            .antenna_server = antenna_server()};
+            .antenna_server = antenna_server(),
+            .f_keys_with_macro = f_keys_with_macro()};
 }
 
 radio::FilterReadings filter_readings() {

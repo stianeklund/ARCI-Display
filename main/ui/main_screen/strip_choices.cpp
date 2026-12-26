@@ -9,6 +9,7 @@ constexpr const char *kNoiseReduction[] = {"OFF", "NR1", "NR2"};
 constexpr const char *kNoiseBlanker[] = {"OFF", "NB1", "NB2", "NB3"};
 constexpr const char *kBands[] = {"160", "80", "60", "40", "30", "20", "17", "15", "12", "10", "6"};
 constexpr const char *kConnectors[] = {"ANT 1", "ANT 2"};
+constexpr const char *kFKeyNames[kFKeys] = {"F1", "F2", "F3", "F4", "F5", "F6"};
 constexpr const char *kFrequencyKeys[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ".", "DEL", "SET"};
 
 StripData strip(const char *name, std::span<const char *const> labels, int chosen) {
@@ -39,6 +40,15 @@ StripData connector_strip(int chosen) { return strip("ANTENNA", kConnectors, cho
 
 StripData antenna_strip(std::span<const char *const> names, int chosen, bool answers) {
     return strip(answers ? "ANTENNA" : "NO LINK", names, chosen);
+}
+
+StripData f_keys_strip(std::span<const FKeyMacro, kFKeys> macros) {
+    StripData data = {.name = "F-KEYS"};
+    for (int i = 0; i < kFKeys; i++) {
+        const auto &[name, transmits] = macros[i];
+        data.options[i] = {.label = name != nullptr ? name : "\u2014", .transmits = transmits, .f_key = kFKeyNames[i]};
+    }
+    return data;
 }
 
 StripData band_strip(int chosen) {

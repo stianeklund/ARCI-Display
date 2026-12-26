@@ -41,6 +41,18 @@ ui::StripData antennas(bool answers) {
     return data;
 }
 
+ui::StripData f_keys() {
+    return ui::f_keys_strip(std::array<ui::FKeyMacro, ui::kFKeys>{{{"20M FT8"}, {"10M FT8"}, {"30M CW"}, {"CQ CALL", true}, {"TNX 73", true}, {}}});
+}
+ui::StripData f_keys_with_long_names() {
+    return ui::f_keys_strip(std::array<ui::FKeyMacro, ui::kFKeys>{{{"CQ CONTEST LONG ONE", true},
+                                                                  {"ANTENNA TUNING AND 40M FT8 DATA"},
+                                                                  {"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"},
+                                                                  {"MEMORY KEYER FOUR", true},
+                                                                  {},
+                                                                  {"SPLIT UP FIVE"}}});
+}
+
 ui::StripData band(const char *metres) {
     ui::StripData data = ui::band_strip(-1);
     for (ui::StripOption &option : data.options) option.chosen = option.label != nullptr && std::strcmp(option.label, metres) == 0;
@@ -73,6 +85,9 @@ ui::StripData strip_state(const char *state) {
         {"Choose_antenna", antennas(true)},
         {"Choose_antenna_without_an_answer", antennas(false)},
         {"Choose_ANT_1_or_2", ui::connector_strip(1)},
+        {"Choose_F_key", f_keys()},
+        {"Choose_F_key_refused_when_locked", f_keys()},
+        {"Choose_F_key_with_long_names", f_keys_with_long_names()},
         {"Choose_band", band("20")},
         {"Choose_band_refused_on_air", band("20")},
     };
