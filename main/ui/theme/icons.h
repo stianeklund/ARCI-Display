@@ -1,4 +1,4 @@
-// The small drawings of the design. Positions and sizes are the ones the mockup uses.
+// The small drawings of the design that follow the text beside them. The symbols are in the font.
 #pragma once
 
 #include <cstdint>
@@ -7,11 +7,6 @@
 #include "theme/typography.h"
 
 namespace ui {
-
-enum class Icon : uint8_t { Gear, Lock, MainScreen, Meters, Display, Antennas, Cw, Audio, Macros, Cat };
-
-// x and y are the top left corner of a square
-void make_icon(ShapeMask &mask, Icon icon, float x, float y, float size);
 
 // The triangle after a word that opens something: 11 wide, y is the centre of the capitals beside it
 void make_down_triangle(ShapeMask &mask, float x, float y);

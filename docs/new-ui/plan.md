@@ -83,20 +83,23 @@ Pixel edges are `round(v * scale)`, and a width is the difference between two ro
 LVGL cuts the low bits for 16-bit colour, which turns the blue-grey panel plain grey. The palette is rounded to the nearest 16-bit colour at compile time.
 
 ### 3.3 Fonts
-The font is Vernier 1.900: Vernier Text for the labels, and Vernier for the frequency and the notes. `tools/make_ui_fonts.py` names the font files. 4 bits per pixel.
+The font is Vernier 1.900: Vernier Text for the labels, and Vernier for the frequency, the clock and the notes. `tools/make_ui_fonts.py` names the font files. 4 bits per pixel.
 
 | Role | 800 px | 1280 px |
 |---|---|---|
 | Bold | 16 18 20 22 24 26 28 40 | 24 27 30 33 36 39 42 60 |
 | Vernier for notes (grey notes 16, settings menu 18) | 16 18 | 24 27 |
 | Frequency, main / second | 114 / 62 | 187 / 101 |
-| Flash | 185 KB | 366 KB |
+| Clock, in the digits of the frequency | 40 | 60 |
+| Symbols: menu and lock, gear | 24, 28 and 32 | 36, 42 and 48 |
+| Flash | 187 KB | 375 KB |
 
 - The present fonts use about 523 KB on the 800 board, so flash use falls.
 - `python tools/make_ui_fonts.py` makes every font file again, byte for byte.
 - The generated `.c` files are committed, so a build never needs npm.
 - One helper centres text on its capital letters. `LV_ALIGN_CENTER` centres the line box and sits wrong.
-- Icons, arrows, + and − are drawn, so no icon font is needed.
+- The gear, the lock and the symbols of the settings menu are glyphs of Vernier. Their small fonts only have the symbols in use, from the cut (Vernier or Vernier Text) whose lines fall best on whole pixels.
+- Arrows, triangles, the infinity sign, + and − are drawn.
 - Antenna names can contain æøå, so the sizes that show them also get Latin-1. ARCI drops those letters in memory and macro names, so the macro keyboard stays plain ASCII.
 - Long names are cut in our own code and end in "…".
 

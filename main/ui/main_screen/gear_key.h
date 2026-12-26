@@ -7,14 +7,14 @@ namespace ui {
 
 class GearKey final : public Part {
 public:
-    void create(lv_obj_t *parent, float x, float size);
-    void set_place(float x, float size);  // x is the left side of the gear
+    void create(lv_obj_t *parent, float x, SymbolSize size);
+    void set_place(float x, SymbolSize size);  // x is the left side of the gear
 
 private:
     void draw(Painter &painter) const override;
 
     float x_ = 0;
-    ShapeMask gear_;
+    SymbolSize size_ = SymbolSize::k28;
 };
 
 }  // namespace ui

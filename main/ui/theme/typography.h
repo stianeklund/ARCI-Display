@@ -13,10 +13,27 @@ enum class TextSize : uint8_t { k16 = 16, k18 = 18, k20 = 20, k22 = 22, k24 = 24
 enum class Weight : uint8_t { Bold, Medium };
 enum class DigitFont : uint8_t { Main, Second };
 
+// The values are the codes in the font. The gear exists only in 28 and 32, all others only in 24
+enum class Symbol : uint16_t {
+    Lock = 0xE000,
+    Gear = 0xE010,
+    MainScreen,
+    Meters,
+    Display,
+    Antennas,
+    Cw,
+    Audio,
+    Macros,
+    Cat,
+};
+enum class SymbolSize : uint8_t { k24 = 24, k28 = 28, k32 = 32 };
+
 inline constexpr float kCapitalHeight = 0.74f;  // Share of the text size
+inline constexpr float kSymbolCentre = 0.365f;  // Above the baseline, share of the symbol size
 
 const lv_font_t *font(TextSize size, Weight weight = Weight::Bold);
 const lv_font_t *digit_font(DigitFont which);
+const lv_font_t *symbol_font(SymbolSize size);
 
 // Reads one UTF-8 character and moves text past it. Returns 0 at the end.
 uint32_t next_character(const char *&text);

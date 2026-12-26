@@ -13,21 +13,21 @@ using namespace settings_layout;
 
 struct SectionInfo {
     const char *name;
-    Icon icon;
-    lv_color_t icon_color;
+    Symbol symbol;
+    lv_color_t symbol_color;
     bool line_above = false;
 };
 
 // In the order of Section
 constexpr SectionInfo kSections[kSectionCount] = {
-    {"Main screen", Icon::MainScreen, color::kValue},
-    {"Meters", Icon::Meters, color::kMeasure},
-    {"Display", Icon::Display, color::kMeasure},
-    {"Antennas", Icon::Antennas, color::kFilter, true},
-    {"CW", Icon::Cw, color::kReceive},
-    {"Audio levels", Icon::Audio, color::kReceive},
-    {"Macros", Icon::Macros, color::kOn, true},
-    {"CAT & transverter", Icon::Cat, color::kReceive},
+    {"Main screen", Symbol::MainScreen, color::kValue},
+    {"Meters", Symbol::Meters, color::kMeasure},
+    {"Display", Symbol::Display, color::kMeasure},
+    {"Antennas", Symbol::Antennas, color::kFilter, true},
+    {"CW", Symbol::Cw, color::kReceive},
+    {"Audio levels", Symbol::Audio, color::kReceive},
+    {"Macros", Symbol::Macros, color::kOn, true},
+    {"CAT & transverter", Symbol::Cat, color::kReceive},
 };
 
 constexpr const SectionInfo &info(Section section) { return kSections[static_cast<size_t>(section)]; }
@@ -35,7 +35,7 @@ constexpr const SectionInfo &info(Section section) { return kSections[static_cas
 constexpr float kItemHeight = (kHeight - kHeaderHeight) / kSectionCount;
 constexpr float item_y(Section section) { return kHeaderHeight + static_cast<float>(section) * kItemHeight; }
 
-constexpr float kIconSize = 24;
+constexpr float kSymbolX = 30;  // Its centre
 constexpr Rect kMark = {16, 13, 50, 30};
 constexpr Rect kMenuHead = {0, 0, kMenuWidth, kHeaderHeight};
 constexpr Rect kCloseKey = {kMenuWidth - 108, 6, 100, 44};
@@ -114,10 +114,8 @@ void SettingsFrame::MenuHead::draw(Painter &painter) const {
 void SettingsFrame::MenuItem::create(lv_obj_t *screen, Section section, const Callback<Section> &open) {
     section_ = section;
     action_ = &open;
-    const float y = item_y(section);
-    create_part(screen, {0, y, kMenuWidth, kItemHeight});
+    create_part(screen, {0, item_y(section), kMenuWidth, kItemHeight});
     set_action(Trigger::Press, {on_press, this});
-    make_icon(icon_, info(section).icon, 18, y + (kItemHeight - kIconSize) / 2, kIconSize);
 }
 
 void SettingsFrame::MenuItem::on_press(void *context) {
@@ -141,7 +139,7 @@ void SettingsFrame::MenuItem::draw(Painter &painter) const {
     if (next < kSectionCount && kSections[next].line_above) {
         painter.rect({16, y + kItemHeight - 1, kMenuWidth - 32, kLineHeight}, color::kLine);
     }
-    painter.mask(icon_, info(section_).icon_color);
+    painter.symbol(info(section_).symbol, kSymbolX, y + kItemHeight / 2, SymbolSize::k24, info(section_).symbol_color);
     painter.text(info(section_).name, 54, y + kItemHeight / 2,
                  {.size = TextSize::k20, .color = open_ ? color::kValue : color::kIdle});
 }

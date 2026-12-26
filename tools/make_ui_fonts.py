@@ -7,7 +7,8 @@ Needs Node.js: the converter lv_font_conv is fetched with npx. A firmware build 
 because the generated files are in the project.
 
 The fonts are Vernier 1.900, under the SIL Open Font License (assets/fonts/OFL.txt): Vernier Text for the labels, and
-Vernier for the frequency, the clock and as the lighter weight of the notes. Its project makes the .otf files.
+Vernier for the frequency, the clock and as the lighter weight of the notes. The symbols are in both. Its project makes
+the .otf files.
 """
 
 import re
@@ -30,13 +31,16 @@ TEXT = "0x20-0x7E,0xB0,0x2013,0x2014,0x2026,0x2212,0x221E"
 # Letters such as æøå, for antenna names. Not in size 40: memory names only have ASCII.
 LATIN_1 = "0xC0-0xD6,0xD8-0xF6,0xF8-0xFF"
 CLOCK = "0x2D,0x30-0x3A"  # Dashes stand in it until the time is known
+GEAR = "0xE010"
+MENU_AND_LOCK = "0xE000,0xE011-0xE018"
 
 # Pixel sizes for each board. The design has the same sizes on both, at scale 1.0 and 1.5.
+# Each symbol size takes the font whose lines fall best on whole pixels.
 BOARDS = {
     "800x480": {"names": (16, 18, 20, 22, 24, 26, 28), "bold": (40,), "medium": (16, 18), "digits": (62, 114),
-                "clock": 40},
+                "clock": 40, "symbols": ((24, BOLD, MENU_AND_LOCK), (28, DIGITS, GEAR), (32, BOLD, GEAR))},
     "1280x720": {"names": (24, 27, 30, 33, 36, 39, 42), "bold": (60,), "medium": (24, 27), "digits": (101, 187),
-                 "clock": 60},
+                 "clock": 60, "symbols": ((36, DIGITS, MENU_AND_LOCK), (42, DIGITS, GEAR), (48, BOLD, GEAR))},
 }
 
 
@@ -82,6 +86,8 @@ def make_all() -> None:
             convert(DIGITS, size, "0x2E,0x30-0x39", ["--autohint-off", "--no-kerning"],
                     f"{folder}/ui_font_freq_{size}.c")
         convert(DIGITS, sizes["clock"], CLOCK, ["--no-kerning"], f"{folder}/ui_font_clock_{sizes['clock']}.c")
+        for size, font, characters in sizes["symbols"]:
+            convert(font, size, characters, ["--autohint-off", "--no-kerning"], f"{folder}/ui_font_symbols_{size}.c")
         print(f"{board}: done")
 
 

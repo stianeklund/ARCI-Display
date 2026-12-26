@@ -59,6 +59,8 @@ One layout in logical units, always **480 high**.
 | Notes and the messages in settings | Vernier, bold. It is a little lighter than Vernier Text | 16 18 |
 | Main frequency | Vernier, bold | 88 / 96 high |
 | Second frequency | The same | 48 / 52 high |
+| Clock | The same. Only the size 40 | 40 |
+| Symbols: gear, lock, settings menu | The one of the two that is sharpest at that size | 24 28 32 |
 
 - The font is Vernier, version 1.900, under the SIL Open Font License. The font files and the licence are in `assets/fonts`.
 - Digits of the frequency have equal width: 0.5 of the em. A point takes 0.33. The em is the height in the table divided by 0.77.
@@ -66,7 +68,9 @@ One layout in logical units, always **480 high**.
 - Text is centred on its **capital letters**, not on its line box.
 - Text that does not fit first tries the smaller sizes allowed at that place. Then it is cut and ends in "…".
 - Negative numbers use the true minus sign (U+2212).
-- Icons, arrows, triangles, + and − are drawn, not letters.
+- The clock always has the same width, so the seconds do not move it.
+- Symbols are in the font too, at the codes U+E000 (lock) and U+E010 to U+E018 (gear, then the eight items of the settings menu in their order). A symbol is centred in a square of its size; the middle of it is 0.365 of the size above the baseline.
+- Arrows, triangles, the infinity sign, + and − are drawn, not letters.
 
 ## 5. Main screen
 
@@ -324,7 +328,7 @@ The whole screen. The settings are a list, not an overview with pages behind it.
 
 | Part | Place |
 |---|---|
-| Menu | width 212, eight items of 53 each, icon of 24, name in size 20 |
+| Menu | width 212, eight items of 53 each, symbol of 24, name in size 20 |
 | Open item | Key background with an amber bar of 5 at the left |
 | Header | 56 high, title in size 26, messages at the right |
 | Rows | from y 52; 96 high for up to four rows, 84 for five, 70 for six |
