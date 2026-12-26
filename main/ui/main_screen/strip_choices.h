@@ -14,7 +14,6 @@ StripData mode_strip(int chosen, std::optional<bool> data);  // LSB USB CW CW-R 
 StripData agc_strip(int chosen);              // SLOW FAST OFF
 StripData noise_reduction_strip(int chosen);  // OFF NR1 NR2
 StripData noise_blanker_strip(int chosen);    // OFF NB1 NB2 NB3
-StripData filter_strip(int chosen);           // A B. Without the large filter
 StripData band_strip(int chosen);             // 160 80 60 40 30 20 17 15 12 10 6. TYPE is StripData::kExtra
 
 StripData connector_strip(int chosen);        // ANT 1 ANT 2

@@ -57,7 +57,7 @@ void check_older_settings(const user_settings_t &s) {
 
 void check_default_choices(const user_settings_t &s, const char *what) {
     check(s.meters_at_top == ui::MetersAtTop::Three && s.antenna_touch == ui::AntennaTouch::ShowOnly &&
-              s.key_names_shown == ui::KeyNamesShown::Press && s.large_filter_opens == ui::LargeFilterOpens::ByKnobOrTap &&
+              s.key_names_shown == ui::KeyNamesShown::Press &&
               s.function_touch == ui::FunctionTouch::TouchKeys, what);
 }
 
@@ -93,23 +93,31 @@ void test_choices_are_kept() {
     settings.antenna_touch = ui::AntennaTouch::TouchKey;
     settings.function_touch = ui::FunctionTouch::ShowOnly;
     for (const auto names : {ui::KeyNamesShown::Off, ui::KeyNamesShown::PressAndHold}) {
-        for (const auto filter : {ui::LargeFilterOpens::Never, ui::LargeFilterOpens::ByTap}) {
-            settings.key_names_shown = names;
-            settings.large_filter_opens = filter;
-            check(settings_save(&settings) == ESP_OK, "saving");
-            const user_settings_t again = load();
-            check(again.meters_at_top == ui::MetersAtTop::OneLarge && again.antenna_touch == ui::AntennaTouch::TouchKey &&
-                      again.key_names_shown == names && again.large_filter_opens == filter &&
-                      again.function_touch == ui::FunctionTouch::ShowOnly, "the choices are kept");
-            check_older_settings(again);
-        }
+        settings.key_names_shown = names;
+        check(settings_save(&settings) == ESP_OK, "saving");
+        const user_settings_t again = load();
+        check(again.meters_at_top == ui::MetersAtTop::OneLarge && again.antenna_touch == ui::AntennaTouch::TouchKey &&
+                  again.key_names_shown == names && again.function_touch == ui::FunctionTouch::ShowOnly, "the choices are kept");
+        check_older_settings(again);
     }
     for (const auto &[key, value] : s_flash) check(key.size() <= 15, "a key of NVS has at most 15 characters");
 }
 
+// Displays that had a choice for the large filter still have its number
+void test_a_key_without_a_use() {
+    for (const uint8_t number : {0, 1, 2, 255}) {
+        store_older_settings();
+        store<uint8_t>("large_filter", number);
+        const user_settings_t settings = load();
+        check_older_settings(settings);
+        check_default_choices(settings, "a key of an older version");
+        check(settings_save(&settings) == ESP_OK, "saving beside a key of an older version");
+        check(s_flash["large_filter"] == std::string(1, static_cast<char>(number)), "a key of an older version is left alone");
+    }
+}
+
 void test_damaged_choices() {
-    const char *const keys[] = {KEY_METERS_AT_TOP, KEY_ANTENNA_TOUCH, KEY_KEY_NAMES_SHOWN, KEY_LARGE_FILTER_OPENS,
-                                KEY_FUNCTION_TOUCH};
+    const char *const keys[] = {KEY_METERS_AT_TOP, KEY_ANTENNA_TOUCH, KEY_KEY_NAMES_SHOWN, KEY_FUNCTION_TOUCH};
     for (const uint8_t number : {3, 9, 255}) {
         store_older_settings();
         for (const char *key : keys) store<uint8_t>(key, number);
@@ -155,6 +163,7 @@ int main() {
     test_older_settings();
     test_only_the_meters_were_saved();
     test_choices_are_kept();
+    test_a_key_without_a_use();
     test_damaged_choices();
     test_pending();
     if (s_failures == 0) std::printf("settings storage: good\n");

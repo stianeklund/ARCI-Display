@@ -193,7 +193,7 @@ int main() {
         for (const char *state : {"SSB_receive", "SSB_transmit", "CW_with_RIT", "FT8_receive", "Everything_on", "Memory_channel",
                                   "Refused_on_air", "Choose_tuner", "Choose_tuner_refused_when_locked", "Choose_mode", "Choose_mode_in_CW",
                                   "Choose_mode_with_some_not_available", "Choose_AGC", "Choose_NR", "Choose_NB", "Choose_band",
-                                  "Choose_filter", "Type_a_frequency", "Link_lost", "Radio_off",
+                                  "Type_a_frequency", "Link_lost", "Radio_off",
                                   "Large_SSB_receive", "Large_Turn_AF_gain", "Large_SSB_transmit", "Large_Choose_tuner",
                                   "Large_Link_lost", "Large_Radio_off", "Antenna_key_SSB_receive", "Antenna_key_Choose_antenna",
                                   "Antenna_key_Choose_ANT_1_or_2", "Antenna_key_Link_lost"}) {

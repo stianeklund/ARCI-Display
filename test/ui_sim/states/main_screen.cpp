@@ -12,7 +12,7 @@ constexpr const char *kStates[] = {
     "Locked", "Refused_when_locked", "Refused_on_air", "Refused_without_link", "Link_lost", "Radio_off",
     "Choose_mode", "Choose_mode_in_CW", "Choose_mode_with_DATA_on", "Choose_mode_refused_when_locked",
     "Choose_mode_with_some_not_available", "Choose_AGC", "Choose_AGC_on_transmit", "Choose_NR", "Choose_NR_off", "Choose_NB",
-    "Choose_filter", "Filter_by_touch", "Filter_by_touch_in_CW", "Filter_by_touch_with_notch", "Choose_notch",
+    "Filter_by_touch", "Filter_by_touch_in_CW", "Filter_by_touch_with_notch", "Choose_notch",
     "Set_notch_by_touch", "Set_wide_notch_near_an_edge", "Set_notch_in_CW", "Turn_low_cut", "Turn_high_cut_on_transmit",
     "Turn_CW_width", "Choose_longest_names", "Choose_band", "Choose_band_160", "Choose_band_6", "Choose_band_refused_on_air",
     "Type_a_frequency", "Type_a_frequency_empty", "Type_a_frequency_complete", "Type_a_frequency_not_valid",
@@ -40,8 +40,6 @@ constexpr const char *kStates[] = {
     "Names_off_SSB_transmit", "Names_off_Everything_on", "Antenna_key_Names_off_Largest_offsets", "Names_off_Memory_channel",
     "Names_off_Link_lost", "Names_off_Radio_off", "Names_off_Refused_on_air", "Antenna_key_Names_off_SSB_receive",
     "Names_off_Choose_mode",
-
-    "Turn_low_cut_as_text", "Turn_notch_as_text", "Large_Turn_low_cut_as_text", "Large_Turn_notch_as_text", "Large_Choose_filter",
 
     "Functions_shown_SSB_receive", "Functions_shown_SSB_transmit", "Functions_shown_CW_with_RIT", "Functions_shown_Everything_on",
     "Functions_shown_Memory_channel", "Functions_shown_Link_lost", "Functions_shown_Choose_tuner", "Large_Functions_shown_SSB_receive",

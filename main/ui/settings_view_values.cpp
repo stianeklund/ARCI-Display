@@ -39,7 +39,6 @@ ui::MainScreenValues main_screen_values() {
             .antenna_touch = settings.antenna_touch,
             .meters_at_top = settings.meters_at_top,
             .key_names_shown = settings.key_names_shown,
-            .large_filter_opens = settings.large_filter_opens,
             .function_touch = settings.function_touch};
 }
 

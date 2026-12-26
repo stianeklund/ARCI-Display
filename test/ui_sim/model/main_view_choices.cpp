@@ -6,10 +6,7 @@ namespace {
 
 using ui::FunctionTouch;
 using ui::KeyNamesShown;
-using ui::LargeFilterOpens;
 using ui::MetersAtTop;
-
-constexpr unsigned kMostInOnePicture = ui::kWide ? 55'000 : 20'000;
 
 template <typename Key>
 void check_sends(Key key, const std::string &wanted, const std::string &what) {
@@ -87,128 +84,6 @@ void test_key_names_behind_a_strip() {
     check_picture("SSB_receive", "what the strip covered is new too");
 }
 
-// ---- Large filter
-
-// Without the large filter the turned value is a text, on receive and beside every arrangement of the meters
-void test_knobs_are_a_text(const std::string &what) {
-    turn(radio_sl_filter_subject, 3);
-    check_picture("Turn_low_cut_as_text", what + ": a knob for the low cut");
-    run_with_messages(2200);
-    check_picture("SSB_receive", what + ": the text goes away");
-
-    set(radio_notch_subject, 2);
-    set(radio_notch_freq_subject, 20);
-    run_with_messages(1500);
-    take_sent();
-    console("UINF040;");
-    check_picture("Turn_notch_as_text", what + ": the notch that ARCI announces");
-    console("UIMN0;");
-    check(take_sent().empty(), what + ": a knob makes the display send something");
-    ssb_again();
-
-    turn(radio_sl_filter_subject, 1);  // The first step also makes the text, once
-    unsigned most = 0;
-    for (int i = 0; i < 30; i++) {
-        set(radio_sl_filter_subject, i % 8);
-        most = std::max(most, largest_picture(100));
-    }
-    std::printf("%s: a step of a knob draws at most %u pixels in a picture\n", what.c_str(), most);
-    check(most <= kMostInOnePicture, what + ": a step of a knob draws " + std::to_string(most) + " pixels");
-    ssb_again();
-}
-
-void test_notch_strip(const std::string &what) {
-    open_notch();
-    check_picture("Choose_notch", what + ": NOTCH opens its strip");
-    touch(kManual);
-    check(take_sent().starts_with("NT20;NT;BP;"), what + ": MAN");
-    set(radio_notch_freq_subject, 40);
-    run_with_messages(200);
-    take_sent();
-    touch(kPlus);
-    run_with_messages(300);
-    const std::string sent = take_sent();
-    check(sent.starts_with("BP041;"), what + ": + sends " + sent);
-    close_strip();
-    ssb_again();
-}
-
-void test_large_filter_by_tap() {
-    choose(radio_large_filter_opens_subject, LargeFilterOpens::ByTap);
-    test_knobs_are_a_text("tap only");
-    test_notch_strip("tap only");
-    open_filter();
-    check_picture("Filter_by_touch", "tap only: a tap opens the large filter");
-    turn(radio_sl_filter_subject, 3);
-    check_picture("Filter_by_touch", "tap only: a knob in the open filter marks its edge", "", filter_is(200, 2800, "2.6k", FilterHandle::LowCut));
-    close_strip();
-    ssb_again();
-}
-
-void test_no_large_filter() {
-    choose(radio_large_filter_opens_subject, LargeFilterOpens::Never);
-    test_knobs_are_a_text("no large filter");
-    test_notch_strip("no large filter");
-
-    constexpr ui::Point kB = {ui::kWidth / 2, 425}, kA = {100, 425};
-    const auto open = [] {
-        touch({large_meter() ? ui::top_layout::half::kRightX + 40 : ui::top_layout::kFilterX + 40, 50});
-        run_with_messages(500);
-    };
-    open();
-    check(take_sent().empty(), "the strip with A and B sends something when it opens");
-    check_picture("Choose_filter", "no large filter: a tap opens a strip with A and B");
-    touch(kB);
-    std::string sent = take_sent();
-    check(sent == "FL2;FL;SH;SL;", "B sends " + sent);
-    check(!strip_open(), "B closes the strip");
-    open();
-    touch(kA);
-    sent = take_sent();
-    check(sent == "FL1;FL;SH;SL;", "A sends " + sent);
-    check(!strip_open(), "A closes the strip");
-    ssb_again();
-
-    // The console goes on with its value behind this strip, and the notch it has open is not the one of the strip
-    open();
-    set(radio_notch_subject, 2);
-    set(radio_notch_freq_subject, 40);
-    run_with_messages(300);
-    console("UINF040;");
-    take_sent();
-    touch(kClose);
-    check(take_sent().empty(), "CLOSE takes the notch from the console");
-    console("UIMN0;");
-    ssb_again();
-
-    set(radio_lock_subject, 1);
-    open();
-    touch(kB);
-    check(take_sent().empty() && (!strip_open() || lv_subject_get_int(&radio_filter_subject) == 1), "locked, B is sent");
-    close_strip();
-    ssb_again();
-}
-
-void test_large_filter() {
-    for (const MetersAtTop meters : {MetersAtTop::Three, MetersAtTop::OneLarge}) {
-        choose(radio_meters_at_top_subject, meters);
-        ssb_again();
-        test_large_filter_by_tap();
-        test_no_large_filter();
-    }
-    choose(radio_meters_at_top_subject, MetersAtTop::Three);
-
-    // Another choice while it is open
-    choose(radio_large_filter_opens_subject, LargeFilterOpens::ByKnobOrTap);
-    turn(radio_sl_filter_subject, 3);
-    check_picture("Turn_low_cut", "knob or tap: a knob opens it");
-    choose(radio_large_filter_opens_subject, LargeFilterOpens::ByTap);
-    check_picture("Turn_low_cut_as_text", "another choice while a knob has it open");
-    choose(radio_large_filter_opens_subject, LargeFilterOpens::ByKnobOrTap);
-    ssb_again();
-    check_picture("SSB_receive", "all choices are back");
-}
-
 // ---- Functions
 
 void test_functions_are_only_shown(const std::string &what) {
@@ -279,8 +154,6 @@ int main() {
     test_key_names(KeyNamesShown::Press, "press");
     test_strips_have_room_below_the_frequencies();
     test_key_names_behind_a_strip();
-    choose(radio_key_names_shown_subject, KeyNamesShown::Press);
-    test_large_filter();
     test_functions();
     test_nothing_grows();
     return result();

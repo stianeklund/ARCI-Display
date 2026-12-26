@@ -87,7 +87,6 @@ ui::StripData strip_state(const char *state) {
         {"Choose_NR", ui::noise_reduction_strip(1)},
         {"Choose_NR_off", ui::noise_reduction_strip(0)},
         {"Choose_NB", ui::noise_blanker_strip(1)},
-        {"Choose_filter", ui::filter_strip(0)},
         {"Choose_longest_names", longest_names()},
         {"Choose_antenna", antennas()},
         {"Choose_ANT_1_or_2", ui::connector_strip(1)},
