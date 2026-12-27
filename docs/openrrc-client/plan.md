@@ -1,0 +1,132 @@
+# OpenRRC client on the Waveshare display: implementation plan
+
+Branch `openrrc-client`. Started on 27 December 2026. Finished steps are ticked in section 6.
+
+**Goal:** the ESP32-P4 display also does the job of the RRC-1258 control unit. It calls the radio unit over WiFi and carries audio, PTT, CAT and CW (paddle, straight key, WinKeyer) with a local sidetone. The box then needs no RRC-1258 of its own.
+
+**Given:**
+- The radio unit runs OpenRRC in program mode 20, "Kenwood CAT controller". It passes CAT through unchanged by default.
+- It must work both over the home network and over the internet. The main radio is at another place.
+- The microphone on the display board is used for now. The hand microphone is chosen later.
+
+**Not a goal:** the radio side, the Sunton display (ESP32-S3), other radios than the TS-590, and stock RemoteRig firmware in the radio unit.
+
+## 1. Approach
+
+Use OpenRRC's protocol files unchanged, and write a new, small ESP-IDF client around them.
+
+Not chosen:
+- **Port all of OpenRRC.** It would need stand-ins for the old board's Ethernet chip, SPI flash, codec and UART registers. It also brings a web server, telnet and a second settings store.
+- **Rewrite the protocol.** RRC units have their own SIP dialect, and OpenRRC's tests cover it. A rewrite throws that away.
+
+## 2. Components
+
+| Component | Contents | May know about |
+|---|---|---|
+| `openrrc_core` | OpenRRC as a git submodule at a fixed commit, and a `CMakeLists.txt` with the files of section 3. No ESP-IDF calls | nothing |
+| `rrc_client` | New C++: call, sockets, settings in NVS, keying and PTT inputs, CAT. Its header shows no OpenRRC types | `openrrc_core`, `board_audio` |
+| `board_audio` | ES8311 and I2S, from the audio trial | ESP-IDF |
+| `main` | The display. Starts the client and shows its status | the header of `rrc_client` |
+
+`rrc_client` never includes LVGL or anything from `main`.
+
+### CAT
+ARCI sits between the display and the radio. Its radio side gets a serial port of its own on the P4, which the client connects to the call. The display's CAT port and `uart.cpp` stay as they are.
+
+### Tasks
+Starting values, to be measured. Drawing and the display's CAT input stay on core 1. lwIP has priority 18.
+
+| Task | Core | Priority | Work |
+|---|---|---|---|
+| `rrc_engine` | 0 | 17 | Woken every 1 ms. The only owner of SIP, radio control and keyers. Sockets that never wait |
+| `rrc_audio` | 0 | 16 | I2S blocks, mixer and sidetone |
+| slow work | any | 2 to 5 | DNS, NVS, logs |
+
+### Rules that come from how OpenRRC works
+- **One keyer tick for every millisecond that passed**, also after a delay. OpenRRC's own loop only keeps a flag and loses the time (`src/app/scheduler.c`).
+- **Paddle keyer and WinKeyer share one clock** (`src/app/app_keyer.c`).
+- **The audio lock must be real.** OpenRRC blocks an interrupt there. Here the two sides are tasks, so it must be a lock that can nest (`src/rtp/rtp.h`, `audio_lock`).
+- **No waiting in the engine.** `src/app/app_sip.c` waits for DNS and between SIP messages. The client uses states for this.
+- **PTT and key are released** when the call ends, the network goes away or a task stalls. The radio unit releases a stuck key after 1 s by itself, but that is only the last resort.
+
+### Sidetone
+Made on the board, never from the network. Goal: less than 10 ms from key to sound. The audio trial has 40 ms of sound waiting, so `board_audio` needs blocks of 2 to 3 ms. The 20 ms network packets are put together separately.
+
+## 3. Files from OpenRRC
+
+First commit to use: `11dbf84ba23bfd1485e4f8738050850804e59c0b`. 32 files, 15,824 lines.
+
+| Folder in `src` | Files |
+|---|---|
+| `util` | `fmt` `fw_atoi` `ipv4` `log_line` `md5` |
+| `sip` | `call_history` `sip_build` `sip_digest` `sip_parse` `sip_prepare` `sip_session` `sip_tables` `sip_text` `sip_transport` |
+| `rtp` | `rtp` |
+| `audio` | `adpcm` `audio_coding` `audio_dsp` `audio_mixer` `tone_voice` |
+| `radio` | `modes_a` `modes_b` `modes_c` `modes_d` `peer_announce` `program_modes` `radio_modes` `radioctrl` `rtp_ptt_off` |
+| `keyer`, `winkeyer`, `io` | `cw_keyer`, `winkeyer`, `ptt_marker` |
+
+The files for other radios (`modes_a` to `modes_c`, about 37 KB) are not used, but `radio_modes.c` refers to them. Leaving them out would mean changing OpenRRC.
+
+Written new, about 1,500 to 2,500 lines (estimate): what `app_sip.c`, `app_keyer.c` and parts of `app_main.c` do in OpenRRC. This is the riskiest part, because the order of events lives there.
+
+`src/net/stun.c` probably comes in addition, because the client sits behind a home router when the radio is at another place. It finds the address and ports that the radio unit sees. Checked before step 7: whether it is needed, or whether forwarded ports in the router do the job.
+
+## 4. Staying in sync
+
+**With the display**
+- One repository, merged into `main` in small steps. No long-lived branch.
+- `CONFIG_RRC_CLIENT`, off by default, only on the ESP32-P4.
+- Component requirements must not depend on `CONFIG_` options, only on `IDF_TARGET`. `CONFIG_RRC_CLIENT` therefore chooses source files, not requirements. `main/CMakeLists.txt` now uses `CONFIG_IDF_TARGET_ESP32P4` for this and has to change.
+- Each chip has its own lock file: `dependencies.lock.esp32s3` and `dependencies.lock.esp32p4`.
+
+**With OpenRRC**
+- Corrections go into OpenRRC first. Then the submodule moves to the new commit. No local changes.
+- Each move: OpenRRC's own tests, a P4 build and one real call.
+
+**Checked automatically on every push**
+- Builds: ESP32-S3, ESP32-P4 without the client, ESP32-P4 with it.
+- Tests on the PC: the display's, OpenRRC's for the files above, and the new client against OpenRRC playing the radio unit in memory.
+
+## 5. What is known, and what is not
+
+Measured with the audio trial (branch `p4-audio-trial`), normal screen and radio data, 58 minutes:
+
+| | |
+|---|---|
+| Processor | about 5 % per core |
+| Internal RAM free | 235 KB, lowest 170 KB |
+| Packets lost | none of about 173,650 |
+| Packets too late for the 60 ms buffer | 35, about 0.7 s of sound in 13 short moments |
+| Longest round trip | 193 ms |
+
+Risks, largest first:
+1. **The new client gets the order of events wrong**, for example at PTT release. The test against OpenRRC in memory is there for this.
+2. **CW over WiFi.** Key events carry a time stamp, and the radio unit plays them after a set delay of up to 250 ms. Shorter WiFi pauses should not be heard, but each event is sent only once.
+3. **Sidetone delay**, or uneven keying while the screen draws.
+4. **WiFi pauses.** To try: a 100 ms buffer, new firmware for the WiFi chip (it reports version 0.0.0, 3.1.0 is expected), or the 5 GHz board.
+5. **Internet delay** comes on top of the WiFi pauses, so the buffer must be adjustable. How much delay there is has not been measured.
+6. **The radio is at another place.** A mistake at PTT cannot be stopped by hand there. See step 8.
+7. **Pins.** Two serial ports, paddle, straight key and PTT need free pins on the header. The CAT TX pin in the code, GPIO1, is not on it.
+
+If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of its own. `openrrc_core` and most of `rrc_client` can move with it.
+
+## 6. Steps
+
+- [x] 1. A lock file for each chip. Both boards build, and neither build changes the other file
+- [ ] 2. Automatic builds and PC tests on GitHub
+- [ ] 3. `openrrc_core` builds and links for the P4; the Sunton build stays the same
+- [ ] 4. `board_audio` from the trial, with short blocks
+- [ ] 5. **Bench test, no network:** paddle to sidetone, below 10 ms and even, while the screen is busy
+- [ ] 6. `rrc_client` calls OpenRRC in memory on the PC
+- [ ] 7. **First real call, receive only:** 30 minutes with sound, correct answers to `ID;` and `IF;`, clean end and new call. Nothing is transmitted. Over the home network if a radio unit is there, then over the internet
+- [ ] 8. PTT, onboard microphone, paddle, straight key and WinKeyer **into a dummy load**, also with the WiFi cut off while transmitting. First with a radio unit within reach. With the main radio only when somebody is there, or it can be switched off from here in another way
+- [ ] 9. Settings and call status on the screen
+- [ ] 10. The audio board in the ARCI box
+
+Steps 5 and 7 decide whether the approach holds. Steps 4 and 5 do not depend on 6 and 7.
+
+## 7. Open questions
+
+- Is there a radio unit at home to test with, or only the one at the main radio? Needed for steps 7 and 8.
+- How does the present client reach the main radio: forwarded ports, STUN or a VPN? Needed for step 7.
+- Is the hand microphone dynamic or electret? Needed for step 10. Its type or model name is enough to find out.
