@@ -1,0 +1,3 @@
+[submodule "openrrc"]
+	path = components/openrrc_core/openrrc
+	url = https://github.com/stianeklund/OpenRRC.git

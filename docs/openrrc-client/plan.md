@@ -7,6 +7,8 @@ Branch `openrrc-client`. Started on 27 December 2026. Finished steps are ticked 
 **Given:**
 - The radio unit runs OpenRRC in program mode 20, "Kenwood CAT controller". It passes CAT through unchanged by default.
 - It must work both over the home network and over the internet. The main radio is at another place.
+- For testing there is a second radio unit at home, with a TS-480 instead of a TS-590. It runs OpenRRC build `c6b8e32` as radio unit, in program mode 20, wired to the TS-480's COM port. By the code, mode 20 passes any CAT command through unless its filter is on, so it should work with a TS-480 too; not tried.
+- The present client probably reaches the main radio with STUN and forwarded ports (to be checked in its settings).
 - The microphone on the display board is used for now. The hand microphone is chosen later.
 
 **Not a goal:** the radio side, the Sunton display (ESP32-S3), other radios than the TS-590, and stock RemoteRig firmware in the radio unit.
@@ -83,7 +85,7 @@ Written new, about 1,500 to 2,500 lines (estimate): what `app_sip.c`, `app_keyer
 - Corrections go into OpenRRC first. Then the submodule moves to the new commit. No local changes.
 - Each move: OpenRRC's own tests, a P4 build and one real call.
 
-**Checked automatically on every push**
+**Checked on the PC before a commit**, with `tools/check_builds.ps1` for the builds. The same checks can run on GitHub when the work is ready to go there; nothing is pushed until then.
 - Builds: ESP32-S3, ESP32-P4 without the client, ESP32-P4 with it.
 - Tests on the PC: the display's, OpenRRC's for the files above, and the new client against OpenRRC playing the radio unit in memory.
 
@@ -113,13 +115,13 @@ If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of 
 ## 6. Steps
 
 - [x] 1. A lock file for each chip. Both boards build, and neither build changes the other file
-- [ ] 2. Automatic builds and PC tests on GitHub
-- [ ] 3. `openrrc_core` builds and links for the P4; the Sunton build stays the same
+- [x] 2. A script that builds both boards. PC tests are added with step 6
+- [x] 3. `openrrc_core` builds and links for the P4: 32 files, 221 functions, 121 KB, no global variables. The Sunton build has the same size as before. Nothing of it has run on the board yet
 - [ ] 4. `board_audio` from the trial, with short blocks
 - [ ] 5. **Bench test, no network:** paddle to sidetone, below 10 ms and even, while the screen is busy
 - [ ] 6. `rrc_client` calls OpenRRC in memory on the PC
-- [ ] 7. **First real call, receive only:** 30 minutes with sound, correct answers to `ID;` and `IF;`, clean end and new call. Nothing is transmitted. Over the home network if a radio unit is there, then over the internet
-- [ ] 8. PTT, onboard microphone, paddle, straight key and WinKeyer **into a dummy load**, also with the WiFi cut off while transmitting. First with a radio unit within reach. With the main radio only when somebody is there, or it can be switched off from here in another way
+- [ ] 7. **First real call, receive only:** 30 minutes with sound, correct answers to `ID;` and `IF;`, clean end and new call. Nothing is transmitted. With the radio unit at home first, then over the internet
+- [ ] 8. PTT, onboard microphone, paddle, straight key and WinKeyer **into a dummy load**, also with the WiFi cut off while transmitting. First with the radio unit at home. With the main radio only when somebody is there, or it can be switched off from here in another way
 - [ ] 9. Settings and call status on the screen
 - [ ] 10. The audio board in the ARCI box
 
@@ -127,6 +129,6 @@ Steps 5 and 7 decide whether the approach holds. Steps 4 and 5 do not depend on 
 
 ## 7. Open questions
 
-- Is there a radio unit at home to test with, or only the one at the main radio? Needed for steps 7 and 8.
-- How does the present client reach the main radio: forwarded ports, STUN or a VPN? Needed for step 7.
+- The display and ARCI are made for the TS-590SG. Which of their commands does a TS-480 not know? The first call needs only `ID;`, `FA;` and `IF;`. The full CAT test needs the TS-590.
+- Is STUN switched on in the present client, and which ports does the home router forward to it? Needed for the internet part of step 7.
 - Is the hand microphone dynamic or electret? Needed for step 10. Its type or model name is enough to find out.
