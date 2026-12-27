@@ -1,0 +1,65 @@
+#include "key_inputs.h"
+
+#include "esp_check.h"
+#include "esp_timer.h"
+
+namespace rrc {
+namespace {
+
+constexpr const char *TAG = "RRC_KEYS";
+
+}  // namespace
+
+// No GPIO glitch filter: the P4's flex filter got stuck on bouncing contacts and then gave the wrong level.
+esp_err_t KeyInputs::init(KeyLatch &latch, TaskHandle_t engine) {
+    gpio_config_t config = {};
+    config.pin_bit_mask =
+        (1ULL << kDotPin) | (1ULL << kDashPin) | (1ULL << kStraightKeyPin) | (1ULL << kPttPin);
+    config.mode = GPIO_MODE_INPUT;
+    config.pull_up_en = GPIO_PULLUP_ENABLE;
+    ESP_RETURN_ON_ERROR(gpio_config(&config), TAG, "Key pins");
+
+    // Shared with other drivers, which may have installed it already
+    const esp_err_t ret = gpio_install_isr_service(0);
+    ESP_RETURN_ON_FALSE(ret == ESP_OK || ret == ESP_ERR_INVALID_STATE, ret, TAG, "GPIO interrupt service");
+
+    for (size_t i = 0; i < kKeyLines; ++i) {
+        Line &line = lines_[i];
+        line.latch = &latch;
+        line.engine = engine;
+        line.line = static_cast<KeyLine>(i);
+        const gpio_num_t pin = line_pin(line.line);
+
+        ESP_RETURN_ON_ERROR(gpio_isr_handler_add(pin, on_edge, &line), TAG, "Interrupt of GPIO%d", pin);
+    }
+    return ESP_OK;
+}
+
+// One interrupt, then none until the engine arms the line again: bounce and noise cannot flood the CPU. The type is
+// set to disabled, because gpio_intr_disable() would let a later edge stay pending and fire on enable.
+// A spike is over by the time the pin is read here, a press is not. So only a pin that reads closed is latched; any
+// other edge just wakes the engine, which reads the pins itself.
+void KeyInputs::on_edge(void *context) {
+    Line &line = *static_cast<Line *>(context);
+    const gpio_num_t pin = line_pin(line.line);
+    gpio_set_intr_type(pin, GPIO_INTR_DISABLE);
+    line.latch->record(line.line, static_cast<uint32_t>(esp_timer_get_time()), gpio_get_level(pin) == 0);
+    BaseType_t woken = pdFALSE;
+    vTaskNotifyGiveFromISR(line.engine, &woken);
+    portYIELD_FROM_ISR(woken);
+}
+
+Contacts KeyInputs::read() {
+    return {
+        .dot = gpio_get_level(kDotPin) == 0,
+        .dash = gpio_get_level(kDashPin) == 0,
+        .straight = gpio_get_level(kStraightKeyPin) == 0,
+        .ptt = gpio_get_level(kPttPin) == 0,
+    };
+}
+
+void KeyInputs::arm(KeyLine line) {
+    gpio_set_intr_type(line_pin(line), GPIO_INTR_ANYEDGE);
+}
+
+}  // namespace rrc

@@ -27,6 +27,9 @@
 #include "freertos/semphr.h" // For SemaphoreHandle_t and mutex functions
 #include "sdkconfig.h"
 #include "gfx/lcd_config.h"
+#if CONFIG_RRC_CLIENT
+#include "rrc_client.h"
+#endif
 
 static const char *TAG = "MAIN";
 
@@ -374,6 +377,14 @@ extern "C" void app_main(void) {
             ESP_LOGI(TAG, "stack_monitor task created with %dKB stack in PSRAM", STACK_MONITOR_TASK_STACK_SIZE / 1024);
         }
     }
+#if CONFIG_RRC_CLIENT
+    // After the UI is up. The audio codec is on the touch controller's I2C bus.
+    ret = rrc_client_start(touch_get_i2c_bus());
+    if (ret != ESP_OK) {
+        ESP_LOGW(TAG, "Failed to start the OpenRRC client: %s", esp_err_to_name(ret));
+    }
+#endif
+
     log_heap_status("After task creation");
     // Returning ends the main task and frees its 3.5 KB stack in internal RAM
 }

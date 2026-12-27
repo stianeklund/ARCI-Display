@@ -72,10 +72,11 @@ set(COMPONENT_REQUIRES
     "esp_hal_mspi"
 )
 
-# Target-specific dependencies
-if(CONFIG_IDF_TARGET_ESP32P4)
+# Target-specific dependencies. IDF_TARGET, not CONFIG_: requirements are read before the configuration.
+if(IDF_TARGET STREQUAL "esp32p4")
     list(APPEND COMPONENT_REQUIRES
         "waveshare__esp_lcd_hx8394"
+        "rrc_client"  # Only started with CONFIG_RRC_CLIENT
     )
 endif()
 

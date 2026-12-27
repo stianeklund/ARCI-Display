@@ -1,0 +1,69 @@
+#pragma once
+
+#include <atomic>
+
+#include "esp_err.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "key_inputs.h"
+#include "key_latch.h"
+#include "keyer.h"
+#include "keyer_runner.h"
+#include "keying_probe.h"
+#include "sidetone.h"
+
+namespace rrc {
+
+// The engine task: the only user of the keyer. It sleeps until a key edge, and while somebody keys a 1 ms timer
+// wakes it for each tick.
+class Engine final : private KeyerOutput {
+public:
+    Engine(Sidetone &sidetone, KeyingProbe &probe) : sidetone_(sidetone), probe_(probe) {}
+    Engine(const Engine &) = delete;
+    Engine &operator=(const Engine &) = delete;
+
+    // Sets up the key pins. The engine then runs for good
+    esp_err_t start(const KeyerSettings &settings);
+
+    TaskHandle_t task() const { return task_; }
+    uint32_t dropped_ticks() const { return dropped_ticks_.load(std::memory_order_relaxed); }
+    // Times the task woke up
+    uint32_t wakes() const { return wakes_.load(std::memory_order_relaxed); }
+    // Sidetone elements started
+    uint32_t elements() const { return elements_.load(std::memory_order_relaxed); }
+    // Key events for the radio site. Nothing sends them yet
+    uint32_t key_events() const { return key_events_.load(std::memory_order_relaxed); }
+
+private:
+    static constexpr uint32_t kStackBytes = 4096;
+
+    static void task_entry(void *engine);
+    static void on_timer(void *engine);
+    void run();
+    void report_closures(const KeyLatch::Edges &edges);
+    void after_ticks(const TickSchedule::Due &due);
+    void set_timer(bool on);
+
+    void tone_start(uint16_t hz, uint8_t db, uint16_t duration_ms) override;
+    void tone_release(uint16_t release_ms) override;
+    void key_event(bool down, uint32_t tick_ms) override;
+
+    Sidetone &sidetone_;
+    KeyingProbe &probe_;
+    KeyLatch latch_;
+    KeyInputs inputs_;
+    Keyer keyer_;
+    KeyerRunner runner_{keyer_, inputs_};
+    esp_timer_handle_t timer_ = nullptr;
+    bool timer_on_ = false;
+    TaskHandle_t task_ = nullptr;
+    std::atomic<uint32_t> dropped_ticks_{0};
+    std::atomic<uint32_t> wakes_{0};
+    std::atomic<uint32_t> elements_{0};
+    std::atomic<uint32_t> key_events_{0};
+    StaticTask_t task_memory_{};
+    StackType_t stack_[kStackBytes]{};
+};
+
+}  // namespace rrc

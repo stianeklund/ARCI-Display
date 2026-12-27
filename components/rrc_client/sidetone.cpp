@@ -1,0 +1,70 @@
+#include "sidetone.h"
+
+#include <new>
+
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+
+extern "C" {
+#include "audio/tone_voice.h"
+}
+
+namespace rrc {
+namespace {
+
+static_assert(board_audio::kSampleRateHz == TONE_DEFAULT_RATE_KHZ * 1000);
+
+// A mutex has priority inheritance, unlike a binary semaphore
+class Lock {
+public:
+    explicit Lock(SemaphoreHandle_t mutex) : mutex_(mutex) { xSemaphoreTake(mutex_, portMAX_DELAY); }
+    ~Lock() { xSemaphoreGive(mutex_); }
+    Lock(const Lock &) = delete;
+    Lock &operator=(const Lock &) = delete;
+
+private:
+    SemaphoreHandle_t mutex_;
+};
+
+}  // namespace
+
+struct Sidetone::State {
+    tone_voices voices;
+    StaticSemaphore_t mutex_memory;
+    SemaphoreHandle_t mutex;
+};
+
+Sidetone::Sidetone() = default;
+Sidetone::~Sidetone() = default;
+
+bool Sidetone::init() {
+    state_.reset(new (std::nothrow) State);
+    if (!state_) {
+        return false;
+    }
+    tone_voices_init(&state_->voices);
+    state_->mutex = xSemaphoreCreateMutexStatic(&state_->mutex_memory);
+    return true;
+}
+
+void Sidetone::start(uint16_t hz, uint8_t db, uint16_t duration_ms) {
+    const audio_tone_note note = {.freq_hz = hz, .level_db = db, .duration_ms = duration_ms};
+    const Lock lock(state_->mutex);
+    tone_voices_start(&state_->voices, TONE_SLOT_LOCAL, &note, 1);
+}
+
+void Sidetone::release(uint16_t release_ms) {
+    const Lock lock(state_->mutex);
+    tone_voices_release(&state_->voices, TONE_SLOT_LOCAL, release_ms);
+}
+
+void Sidetone::render(board_audio::Block &block) {
+    const Lock lock(state_->mutex);
+    for (int16_t &sample : block) {
+        audio_tone_mix mix = {};
+        tone_voices_step(&state_->voices, &mix);
+        sample = static_cast<int16_t>(mix.local >> 16);  // From Q31
+    }
+}
+
+}  // namespace rrc

@@ -1,0 +1,220 @@
+// OpenRRC's keyer through the wrapper, in simulated milliseconds, at 20 wpm: a dot is 60 ms
+#include <string>
+#include <vector>
+
+#include "keyer.h"
+#include "unity.h"
+
+using rrc::Contacts;
+using rrc::Keyer;
+
+namespace {
+
+constexpr uint32_t kDot = 60;
+constexpr uint32_t kDash = 180;
+
+struct Element {
+    uint32_t start = 0;
+    uint32_t end = 0;
+};
+
+class Recorder : public rrc::KeyerOutput {
+public:
+    explicit Recorder(const Keyer &keyer) : keyer_(keyer) {}
+
+    void tone_start(uint16_t hz, uint8_t db, uint16_t) override {
+        TEST_ASSERT_EQUAL_UINT16(700, hz);
+        TEST_ASSERT_EQUAL_UINT8(12, db);
+        elements.push_back({keyer_.now_ms(), 0});
+    }
+    void tone_release(uint16_t release_ms) override {
+        TEST_ASSERT_EQUAL_UINT16(5, release_ms);  // The fade-out of the tone
+        elements.back().end = keyer_.now_ms();
+    }
+    void key_event(bool down, uint32_t) override { down ? ++downs : ++ups; }
+
+    std::string code() const {
+        std::string text;
+        for (const Element &element : elements) {
+            text += element.end - element.start == kDot ? '.' : element.end - element.start == kDash ? '-' : '?';
+        }
+        return text;
+    }
+
+    std::vector<Element> elements;
+    uint32_t downs = 0;
+    uint32_t ups = 0;
+
+private:
+    const Keyer &keyer_;
+};
+
+struct Bench {
+    Keyer keyer;
+    Recorder out{keyer};
+
+    // Starts with one millisecond of open contacts, without which a closed one does not count
+    explicit Bench(const rrc::KeyerSettings &settings = {}) {
+        TEST_ASSERT_TRUE(keyer.init(settings, out));
+        keyer.tick({}, ++now_ms);
+    }
+
+    void run(uint32_t ms, const Contacts &contacts = {}) {
+        for (uint32_t i = 0; i < ms; ++i) {
+            keyer.tick(contacts, ++now_ms);
+        }
+    }
+
+    uint32_t now_ms = 0;
+};
+
+constexpr Contacts kDotPaddle{.dot = true};
+constexpr Contacts kDashPaddle{.dash = true};
+constexpr Contacts kSqueeze{.dot = true, .dash = true};
+constexpr Contacts kStraight{.straight = true};
+
+void assert_gaps(const Recorder &out, uint32_t gap) {
+    for (size_t i = 1; i < out.elements.size(); ++i) {
+        TEST_ASSERT_EQUAL_UINT32(gap, out.elements[i].start - out.elements[i - 1].end);
+    }
+}
+
+}  // namespace
+
+void setUp() {}
+void tearDown() {}
+
+static void held_dot_paddle_gives_dots_of_60_ms() {
+    Bench bench;
+    bench.run(10);
+    bench.run(500, kDotPaddle);
+    bench.run(300);
+    TEST_ASSERT_EQUAL_STRING("...", bench.out.code().substr(0, 3).c_str());
+    TEST_ASSERT_EQUAL_UINT32(12, bench.out.elements[0].start);  // In the tick that saw the contact
+    assert_gaps(bench.out, kDot);
+    TEST_ASSERT_EQUAL_UINT32(bench.out.elements.size(), bench.out.downs);
+    TEST_ASSERT_EQUAL_UINT32(bench.out.downs, bench.out.ups);
+}
+
+static void held_dash_paddle_gives_dashes_of_180_ms() {
+    Bench bench;
+    bench.run(600, kDashPaddle);
+    bench.run(400);
+    TEST_ASSERT_EQUAL_STRING("---", bench.out.code().c_str());
+    assert_gaps(bench.out, kDot);
+}
+
+static void a_tap_gives_one_whole_element() {
+    Bench bench;
+    bench.run(3, kDotPaddle);
+    bench.run(500);
+    TEST_ASSERT_EQUAL_STRING(".", bench.out.code().c_str());
+}
+
+static void squeeze_alternates_and_mode_b_completes() {
+    Bench bench;
+    // Released during the second element, a dot
+    bench.run(kDash + kDot + 30, kSqueeze);
+    bench.run(1000);
+    TEST_ASSERT_EQUAL_STRING("-.-", bench.out.code().c_str());
+    assert_gaps(bench.out, kDot);
+}
+
+static void squeeze_released_during_a_dash_adds_a_dot() {
+    Bench bench;
+    bench.run(90, kSqueeze);
+    bench.run(1000);
+    TEST_ASSERT_EQUAL_STRING("-.", bench.out.code().c_str());
+}
+
+static void dot_pressed_during_a_dash_is_remembered() {
+    Bench bench;
+    bench.run(50, kDashPaddle);
+    bench.run(30, kSqueeze);
+    bench.run(1000);
+    TEST_ASSERT_EQUAL_STRING("-.", bench.out.code().c_str());
+}
+
+// The timing the self test uses: released 9.5 dots after the dot paddle closed, in the second dash
+static void squeeze_released_in_the_second_dash_gives_five_elements() {
+    Bench bench;
+    bench.run(kDot / 3, kDotPaddle);
+    bench.run(kDot * 19 / 2 - kDot / 3, kSqueeze);
+    bench.run(1000);
+    TEST_ASSERT_EQUAL_STRING(".-.-.", bench.out.code().c_str());
+}
+
+// Also the self test's: released in the middle of the last element
+static void held_paddles_give_the_expected_number_of_elements() {
+    Bench dots;
+    dots.run(24 * 2 * kDot + kDot / 2, kDotPaddle);
+    dots.run(1000);
+    TEST_ASSERT_EQUAL_size_t(25, dots.out.elements.size());
+    Bench dashes;
+    dashes.run(12 * 4 * kDot + 3 * kDot / 2, kDashPaddle);
+    dashes.run(1000);
+    TEST_ASSERT_EQUAL_size_t(13, dashes.out.elements.size());
+}
+
+static void at_rest_only_after_the_tail() {
+    Bench bench;
+    TEST_ASSERT_TRUE(bench.keyer.at_rest());
+    bench.run(3, kDotPaddle);
+    bench.run(kDot + 2 * kDot);  // Element and gap done, the tail still counts
+    TEST_ASSERT_FALSE(bench.keyer.at_rest());
+    bench.run(2 * kDot);
+    TEST_ASSERT_TRUE(bench.keyer.at_rest());
+}
+
+static void paddles_can_be_swapped() {
+    Bench bench({.paddle_reverse = true});
+    bench.run(3, kDotPaddle);
+    bench.run(500);
+    TEST_ASSERT_EQUAL_STRING("-", bench.out.code().c_str());
+}
+
+static void straight_key_follows_the_contact() {
+    Bench bench;
+    bench.run(10);
+    bench.run(37, kStraight);
+    bench.run(100);
+    TEST_ASSERT_EQUAL_size_t(1, bench.out.elements.size());
+    TEST_ASSERT_EQUAL_UINT32(12, bench.out.elements[0].start);
+    TEST_ASSERT_EQUAL_UINT32(37, bench.out.elements[0].end - bench.out.elements[0].start);
+}
+
+// Bounce longer than ContactDebounce::kHoldMs is not caught
+static void bounce_of_a_straight_key_is_one_element() {
+    Bench bench;
+    for (int i = 0; i < 2; ++i) {
+        bench.run(1, kStraight);
+        bench.run(1);
+    }
+    bench.run(100, kStraight);
+    bench.run(100);
+    TEST_ASSERT_EQUAL_size_t(1, bench.out.elements.size());
+}
+
+static void ptt_does_nothing_yet() {
+    Bench bench;
+    bench.run(100, {.ptt = true});
+    TEST_ASSERT_EQUAL_size_t(0, bench.out.elements.size());
+}
+
+int main() {
+    UNITY_BEGIN();
+    RUN_TEST(held_dot_paddle_gives_dots_of_60_ms);
+    RUN_TEST(held_dash_paddle_gives_dashes_of_180_ms);
+    RUN_TEST(a_tap_gives_one_whole_element);
+    RUN_TEST(squeeze_alternates_and_mode_b_completes);
+    RUN_TEST(squeeze_released_during_a_dash_adds_a_dot);
+    RUN_TEST(dot_pressed_during_a_dash_is_remembered);
+    RUN_TEST(squeeze_released_in_the_second_dash_gives_five_elements);
+    RUN_TEST(held_paddles_give_the_expected_number_of_elements);
+    RUN_TEST(at_rest_only_after_the_tail);
+    RUN_TEST(paddles_can_be_swapped);
+    RUN_TEST(straight_key_follows_the_contact);
+    RUN_TEST(bounce_of_a_straight_key_is_one_element);
+    RUN_TEST(ptt_does_nothing_yet);
+    return UNITY_END();
+}

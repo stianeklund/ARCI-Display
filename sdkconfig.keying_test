@@ -1,0 +1,10 @@
+# Bench test of local keying on the Waveshare ESP32-P4-WIFI6: paddle or straight key to sidetone, no network,
+# nothing sent to a radio. Use a build folder of its own:
+#   idf.py -B build_keying -DIDF_TARGET=esp32p4 -DSDKCONFIG=build_keying/sdkconfig
+#          -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.usb_cat;sdkconfig.keying_test" build
+CONFIG_RRC_CLIENT=y
+CONFIG_RRC_KEYING_TEST=y
+# Keys by itself over the internal pull-ups, so nothing need be wired
+CONFIG_RRC_KEYING_SELF_TEST=y
+# Loud enough for the board's microphone to hear a single dot
+CONFIG_RRC_SPEAKER_VOLUME=75

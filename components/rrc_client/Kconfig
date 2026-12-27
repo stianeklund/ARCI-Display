@@ -1,0 +1,49 @@
+menu "OpenRRC client"
+
+    config RRC_CLIENT
+        bool "OpenRRC client"
+        depends on IDF_TARGET_ESP32P4
+        default n
+        help
+            The display also does the job of the RRC control unit. So far: a paddle or a straight key
+            on the header gives a local sidetone. Nothing is sent to a radio.
+
+    config RRC_KEYING_TEST
+        bool "Measure the keying"
+        depends on RRC_CLIENT
+        default n
+        help
+            Logs contact-to-sound delay (measured with the board's microphone) and evenness, tag KEYING.
+
+    config RRC_KEYING_SELF_TEST
+        bool "Let the keying test key by itself"
+        depends on RRC_KEYING_TEST
+        default n
+        help
+            A task closes the contacts in turn by switching the pin's pull-up to a pull-down, so that paddle
+            and key are not needed. Nothing may be connected that drives the key pins.
+
+    config RRC_KEYER_SPEED_WPM
+        int "Keyer speed (wpm)"
+        depends on RRC_CLIENT
+        range 10 40
+        default 20
+
+    config RRC_SIDETONE_HZ
+        int "Sidetone pitch (Hz)"
+        depends on RRC_CLIENT
+        range 300 1200
+        default 700
+
+    config RRC_SPEAKER_VOLUME
+        int "Speaker volume (percent)"
+        depends on RRC_CLIENT
+        range 0 100
+        default 60
+
+    config RRC_PADDLE_REVERSE
+        bool "Swap dot and dash paddles"
+        depends on RRC_CLIENT
+        default n
+
+endmenu
