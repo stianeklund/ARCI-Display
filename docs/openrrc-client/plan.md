@@ -40,9 +40,16 @@ Starting values, to be measured. Drawing and the display's CAT input stay on cor
 
 | Task | Core | Priority | Work |
 |---|---|---|---|
-| `rrc_engine` | 0 | 17 | Woken every 1 ms. The only owner of SIP, radio control and keyers. Sockets that never wait |
+| `rrc_engine` | 0 | 17 | Woken by an event: a key contact, a packet, or the 1 ms timer while somebody keys. The only owner of SIP, radio control and keyers. Sockets that never wait |
 | `rrc_audio` | 0 | 16 | I2S blocks, mixer and sidetone |
 | slow work | any | 2 to 5 | DNS, NVS, logs |
+
+### Wake for an event, never to check
+A task sleeps until there is a key contact, a packet, a block of sound or a deadline. The code for pins, timers, tasks, sound, network and settings is written for ESP-IDF. Protocol and keyer logic stay OpenRRC's own files.
+
+- **Key contacts** come in by interrupt. The first keyer tick runs at once, and a 1 ms timer runs until the keyer is at rest. OpenRRC's keyer does nothing at rest but count its clock, so that clock is set again at each wake-up.
+- **No GPIO glitch filter of the chip.** The flex filter (750 ns window and threshold) got stuck on bouncing contacts: the input went dead, or keyed by itself. The interrupt reads the pin instead, and the contact is held for 5 ms after each change.
+- **Writing to flash stops the tasks**, so a saved setting can disturb keying and sound. To be measured. First choice: save only when nobody is keying or in a call. Otherwise: run the program from PSRAM.
 
 ### Rules that come from how OpenRRC works
 - **One keyer tick for every millisecond that passed**, also after a delay. OpenRRC's own loop only keeps a flag and loses the time (`src/app/scheduler.c`).
@@ -51,8 +58,20 @@ Starting values, to be measured. Drawing and the display's CAT input stay on cor
 - **No waiting in the engine.** `src/app/app_sip.c` waits for DNS and between SIP messages. The client uses states for this.
 - **PTT and key are released** when the call ends, the network goes away or a task stalls. The radio unit releases a stuck key after 1 s by itself, but that is only the last resort.
 
+### Pins for keying
+On the header, between two GND pins, in the same place on the 5 GHz board. Each input is closed to GND, with the pull-up of the chip.
+
+| Pin | Use |
+|---|---|
+| GPIO28 | paddle, dot |
+| GPIO29 | paddle, dash |
+| GPIO30 | straight key |
+| GPIO31 | PTT |
+
+GPIO4 and GPIO5 are kept for ARCI's radio side. GPIO46 to 48 are avoided, because the chip feeds them from the supply for the SD card, which may be off.
+
 ### Sidetone
-Made on the board, never from the network. Goal: less than 10 ms from key to sound. The audio trial has 40 ms of sound waiting, so `board_audio` needs blocks of 2 to 3 ms. The 20 ms network packets are put together separately.
+Made on the board, never from the network. Goal: less than 10 ms from key to sound. The audio trial had 40 ms of sound waiting. `board_audio` has blocks of 2 ms and two of them waiting. The 20 ms network packets are put together separately.
 
 ## 3. Files from OpenRRC
 
@@ -101,6 +120,18 @@ Measured with the audio trial (branch `p4-audio-trial`), normal screen and radio
 | Packets too late for the 60 ms buffer | 35, about 0.7 s of sound in 13 short moments |
 | Longest round trip | 193 ms |
 
+Measured with the keying test (`sdkconfig.keying_test`). The board closes its own contacts by switching the pull resistors, and listens with its microphone. One round of 74 s with radio data on the screen:
+
+| | |
+|---|---|
+| Contact to sound at the microphone | 9.3 ms on average, 8.9 to 10.9 ms, 98 presses |
+| Start of an element against the keyer's time | 0.04 ms off at most |
+| Elements, also with bouncing and very short presses | all as expected |
+| Wake-ups of the engine at rest | 0 in 10 s |
+| Gaps in the sound | 0 |
+
+Not tried: a real paddle and its cable.
+
 Risks, largest first:
 1. **The new client gets the order of events wrong**, for example at PTT release. The test against OpenRRC in memory is there for this.
 2. **CW over WiFi.** Key events carry a time stamp, and the radio unit plays them after a set delay of up to 250 ms. Shorter WiFi pauses should not be heard, but each event is sent only once.
@@ -117,8 +148,8 @@ If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of 
 - [x] 1. A lock file for each chip. Both boards build, and neither build changes the other file
 - [x] 2. A script that builds both boards. PC tests are added with step 6
 - [x] 3. `openrrc_core` builds and links for the P4: 32 files, 221 functions, 121 KB, no global variables. The Sunton build has the same size as before. Nothing of it has run on the board yet
-- [ ] 4. `board_audio` from the trial, with short blocks
-- [ ] 5. **Bench test, no network:** paddle to sidetone, below 10 ms and even, while the screen is busy
+- [x] 4. `board_audio` from the trial, with blocks of 2 ms
+- [ ] 5. **Bench test, no network:** paddle to sidetone, below 10 ms and even, while the screen is busy. Passed with simulated contacts, 9.3 ms on average. Open: a real paddle, and the effect of writing to flash
 - [ ] 6. `rrc_client` calls OpenRRC in memory on the PC
 - [ ] 7. **First real call, receive only:** 30 minutes with sound, correct answers to `ID;` and `IF;`, clean end and new call. Nothing is transmitted. With the radio unit at home first, then over the internet
 - [ ] 8. PTT, onboard microphone, paddle, straight key and WinKeyer **into a dummy load**, also with the WiFi cut off while transmitting. First with the radio unit at home. With the main radio only when somebody is there, or it can be switched off from here in another way

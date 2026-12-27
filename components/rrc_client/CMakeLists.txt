@@ -1,0 +1,27 @@
+# OpenRRC client of the ESP32-P4 display. For other chips this component is empty.
+if(NOT IDF_TARGET STREQUAL "esp32p4")
+    idf_component_register()
+    return()
+endif()
+
+# CONFIG_ options choose source files only. The requirements must not depend on them.
+set(SRCS)
+if(CONFIG_RRC_CLIENT)
+    list(APPEND SRCS "rrc_client.cpp" "engine.cpp" "keyer_runner.cpp" "audio_loop.cpp" "key_inputs.cpp" "keyer.cpp"
+         "sidetone.cpp")
+    if(CONFIG_RRC_KEYING_TEST)
+        list(APPEND SRCS "keying_probe.cpp" "delay_meter.cpp")
+    else()
+        list(APPEND SRCS "keying_probe_off.cpp")
+    endif()
+    if(CONFIG_RRC_KEYING_SELF_TEST)
+        list(APPEND SRCS "keying_self_test.cpp")
+    else()
+        list(APPEND SRCS "keying_self_test_off.cpp")
+    endif()
+endif()
+
+idf_component_register(SRCS ${SRCS}
+                       INCLUDE_DIRS "include"
+                       REQUIRES esp_driver_i2c
+                       PRIV_REQUIRES board_audio openrrc_core esp_driver_gpio esp_timer esp_rom heap)
