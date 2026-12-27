@@ -83,7 +83,7 @@ idf.py flash monitor
 
 # ESP32-P4
 idf.py set-target esp32p4
-python patches/apply_patches.py   # fixes the HX8394 driver for ESP-IDF 6.x
+python patches/apply_patches.py   # fixes the display driver for ESP-IDF 6.x and WiFi reception
 idf.py build
 idf.py flash monitor
 ```

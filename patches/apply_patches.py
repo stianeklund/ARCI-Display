@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply ESP-IDF 6.x compatibility patches to managed components.
+"""Apply our patches to managed components.
 
 Run after `idf.py set-target` or a fresh clone. ESP32-P4 does not compile without
 these patches; ESP32-S3 does not need them. Checked against ESP-IDF 6.1.1.
@@ -52,11 +52,28 @@ HX8394_REPLACEMENTS = [
     ),
 ]
 
+# ── espressif/esp_hosted v3.1.0 ─────────────────────────────────────────────
+# The factory firmware of the board's ESP32-C6 does not report its SDIO mode. The driver then expects one packet per
+# read, but that firmware sends several at once, and the first burst stops all reception for good. Unknown counts as
+# streaming with an unknown size, for which the driver has buffers that grow.
+ESP_HOSTED_REPLACEMENTS = [
+    (
+        "host/mcu/eh_host_mcu_transport/src/eh_host_mcu_transport_init_event.c",
+        "if (s_slave_sdio_streaming_mode && !slave_tx_q_size &&",
+        "if ((s_slave_sdio_streaming_mode || !saw_sdio_mode_tlv) && !slave_tx_q_size &&",
+    ),
+]
+
 PATCHES = [
     (
         "waveshare__esp_lcd_hx8394",
         HX8394_REPLACEMENTS,
         "IDF 6.0: color_space -> rgb_ele_order",
+    ),
+    (
+        "espressif__esp_hosted",
+        ESP_HOSTED_REPLACEMENTS,
+        "receive bursts from co-processor firmware that does not report its SDIO mode",
     ),
 ]
 
