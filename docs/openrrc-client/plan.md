@@ -220,7 +220,7 @@ Risks, largest first:
 4. **WiFi pauses.** To try: a 100 ms buffer, new firmware for the WiFi chip (it reports version 0.0.0, 3.1.0 is expected), or the 5 GHz board.
 5. **Internet delay** comes on top of the WiFi pauses, so the buffer must be adjustable. How much delay there is has not been measured.
 6. **The radio is at another place.** A mistake at PTT cannot be stopped by hand there. See step 8.
-7. **Transmitting by CAT.** Solved in the client: `TX;` and `TX0;` from the display never go to the radio. They count as PTT, with the same release rules and time limit as the contact, and `RX;` ends them. The other commands that transmit (`TX1;`, `TX2;` for tune, `KY`, `PB`, `CA` and so on) are blocked until each has its own solution. Tried in memory only, not yet with ARCI. **Still open:** a key or paddle that is stuck while the link works is not limited by the client, only by the radio's own time-out timer.
+7. **Transmitting by CAT.** Solved in the client: `TX;` and `TX0;` from the display never go to the radio. They count as PTT, with the same release rules and time limit as the contact, and `RX;` ends them. The other commands that transmit (`TX1;`, `TX2;` for tune, `KY`, `PB`, `CA` and so on) are blocked until each has its own solution. Tried in memory only, not yet with ARCI. A key or paddle that is stuck while the link works is not limited by the client, as with a key connected to the radio itself. If the link is lost, the radio unit ends a key-down after 1 s.
 8. **USB audio disturbs WiFi, screen or sidetone.** Estimated at 1 to 3 % of one core and 15 to 25 KB of RAM. Nothing of it has been tried.
 9. **Pins.** Two serial ports, paddle, straight key and PTT need free pins on the header. The CAT TX pin in the code, GPIO1, is not on it.
 
@@ -240,8 +240,9 @@ If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of 
   - [x] a. `TX;` by CAT ends safely when the connection is lost (risk 7), in memory
   - [x] b. **PTT and onboard microphone, at home** (`sdkconfig.transmit_test`, BOOT button as PTT). Every press keyed the TS-480 and every release ended it. The voice was good in the TX monitor, which comes back through the display's speaker if the radio unit's "RTP Tx mode" is Continuous. The monitor must be low, or it howls. Network cable of the radio unit out while transmitting: the TS-480 went to receive, the display released PTT after 5 s. Cable in after about 11 s with the button still held: same call, no transmitting until the button was released and pressed again
   - [ ] c. PTT by CAT from ARCI, and the time limit, on the real radio unit
-  - [ ] d. Paddle, straight key and WinKeyer. First a limit for a stuck key (risk 7)
+  - [ ] d. **CW** (`sdkconfig.cw_test`: each press of BOOT sends "VVV TEST" by the paddle keyer and "TEST" as straight key, through simulated contacts on the real pins). Passed on the display in a call with the radio unit at home: 48 of 48 key events sent, timing error 1 ms at most, a second press stops it. **Open: that the TS-480 keys.** It needs a 3.5 mm stereo cable from the PAD jack of the radio unit (tip, OUT2 mode = Keyer) to the KEY jack of the TS-480, and break-in (VOX in CW) on at the radio
   - [ ] e. A short cut towards the radio unit only: the display still hears it, so a held PTT transmits again when the link is back. In memory only
+  - [ ] f. A real paddle and key, and WinKeyer
 - [ ] 9. Settings and call status on the screen, with speaker volume, sidetone volume, pitch and the CW key delay
 - [ ] 10. The audio board in the ARCI box
 - [ ] 11. **USB audio.** Low priority: only when the steps above are done
@@ -256,5 +257,7 @@ Steps 5 and 7 decide whether the approach holds. Steps 4 and 5 do not depend on 
 
 - The display and ARCI are made for the TS-590SG. Which of their commands does a TS-480 not know? The first call needs only `ID;`, `FA;` and `IF;`. The full CAT test needs the TS-590.
 - What should happen to a call that is lost while the radio unit still holds it? See "When something goes wrong".
-- `CONFIG_LWIP_UDP_RECVMBOX_SIZE=16` is only in `sdkconfig.call_test` and `sdkconfig.transmit_test`. It has to go where every build with the client gets it.
+- **CW over a link that loses packets.** OpenRRC sends each key event once. In memory, with 2 % loss about half of the sequences of 24 elements lost at least one. At home nothing is expected to be lost; over the internet this has to be measured.
+- **Break-in from the display.** The CAT guard blocks `VX1;` but passes `VX0;`, so VOX on the screen can turn break-in off in CW, but not on.
+- `CONFIG_LWIP_UDP_RECVMBOX_SIZE=16` is only in the `sdkconfig` files of the tests. It has to go where every build with the client gets it.
 - Is the hand microphone dynamic or electret? Needed for step 10. Its type or model name is enough to find out.

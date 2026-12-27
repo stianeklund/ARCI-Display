@@ -48,7 +48,7 @@ public:
     // The debounced PTT contact, at each change and once at the start
     void ptt_contact(bool closed, uint32_t now_ms);
     // From KeyerOutput::key_event, so also from inside calls of this class
-    void key_event(bool down, const KeyEventWire &wire, uint32_t now_ms);
+    bool key_event(bool down, const KeyEventWire &wire, uint32_t now_ms);
     void audio_ready(uint32_t now_ms);  // audio_block() returned true
     void timer(uint32_t now_ms);
     // Whether timer() is to be called: while a connection is wanted or still ending. Changes only in the calls above

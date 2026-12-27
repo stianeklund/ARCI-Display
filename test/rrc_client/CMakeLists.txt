@@ -42,7 +42,7 @@ set(TEST_WARNINGS -fno-exceptions -fno-rtti -Wall -Wextra -Werror)
 add_library(client_rig STATIC
   ${UNIT_DIR}/session.cpp ${UNIT_DIR}/call.cpp ${UNIT_DIR}/radio_link.cpp ${UNIT_DIR}/voice.cpp ${UNIT_DIR}/keyer.cpp
   ${UNIT_DIR}/mute_memory.cpp ${UNIT_DIR}/stream_meter.cpp ${UNIT_DIR}/cat_guard.cpp ${UNIT_DIR}/rate_converter.cpp
-  client_rig.cpp sim_network.cpp radio_unit.c)
+  ${UNIT_DIR}/cw_sequence.cpp client_rig.cpp sim_network.cpp radio_unit.c)
 target_include_directories(client_rig PUBLIC ${CMAKE_SOURCE_DIR} ${UNIT_DIR} ${UNIT_DIR}/include
   ${COMPONENTS_DIR}/board_audio/include)
 target_link_libraries(client_rig PUBLIC openrrc unity)

@@ -124,6 +124,22 @@ menu "OpenRRC client"
         range 1 120
         default 15
 
+    config RRC_CW_TEST
+        bool "CW test"
+        depends on RRC_TRANSMIT && !RRC_CALL_TEST && !RRC_TRANSMIT_TEST && !RRC_KEYING_SELF_TEST
+        default n
+        help
+            Calls the radio unit at start. Each press of the BOOT button (GPIO35) sends a short CW
+            sequence by closing the key contacts itself, a press meanwhile stops it; nothing else keys
+            by itself. BOOT is not the PTT contact then. Tag RRC_CW. Hangs up for good after the set
+            minutes.
+
+    config RRC_CW_TEST_MINUTES
+        int "CW test: minutes"
+        depends on RRC_CW_TEST
+        range 1 120
+        default 15
+
     config RRC_KEYING_TEST
         bool "Measure the keying"
         depends on RRC_CLIENT

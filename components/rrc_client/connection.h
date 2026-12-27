@@ -11,6 +11,7 @@
 #include "cat_probe.h"
 #include "client_ports.h"
 #include "client_settings.h"
+#include "contact_input.h"
 #include "esp_err.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -18,7 +19,6 @@
 #include "freertos/task.h"
 #include "keyer.h"
 #include "network_port.h"
-#include "ptt_input.h"
 #include "session.h"
 #include "sidetone.h"
 #include "status_relay.h"
@@ -74,7 +74,7 @@ public:
 
     // Engine task: does one of the things that `pending` (engine_event bits) names, and returns what is left
     uint32_t step(uint32_t pending);
-    void key_event(bool down, const KeyEventWire &wire);
+    bool key_event(bool down, const KeyEventWire &wire);  // True if it went to the radio link
 
     // Audio task, a block of each
     void audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker);
@@ -113,7 +113,7 @@ private:
     NetworkPort network_;
     CatPort cat_;
     WifiWatch wifi_;
-    PttInput ptt_;
+    ContactInput ptt_;
     Session session_;
     CatProbe probe_;
 

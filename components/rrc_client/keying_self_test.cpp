@@ -1,5 +1,4 @@
-// Contacts are closed by switching a pin's pull-up to a pull-down and back, so the real pin, interrupt and
-// engine are used. The pins stay inputs.
+// The contacts are closed by the pins' pulls (simulated_contact.h), so the real pin, interrupt and engine are used.
 #include <algorithm>
 #include <cinttypes>
 
@@ -10,6 +9,7 @@
 #include "key_inputs.h"
 #include "keying_self_test.h"
 #include "sdkconfig.h"
+#include "simulated_contact.h"
 
 namespace rrc {
 namespace {
@@ -35,10 +35,6 @@ constexpr UBaseType_t kPriority = 2;
 constexpr BaseType_t kCore = 0;
 
 constexpr gpio_num_t kKeyingPins[] = {kDotPin, kDashPin, kStraightKeyPin};
-
-void set_contact(gpio_num_t pin, bool closed) {
-    ESP_ERROR_CHECK_WITHOUT_ABORT(gpio_set_pull_mode(pin, closed ? GPIO_PULLDOWN_ONLY : GPIO_PULLUP_ONLY));
-}
 
 void wait_ms(uint32_t ms) {
     vTaskDelay(pdMS_TO_TICKS(ms));

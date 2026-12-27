@@ -1,0 +1,18 @@
+# CW into a dummy load, on the radio unit at home, with no paddle or key wired. No secrets in this file: WiFi, the radio
+# unit's address and its password go into the build folder's own sdkconfig, with menuconfig. Build:
+#   idf.py -B build_cw -DIDF_TARGET=esp32p4 -DSDKCONFIG=build_cw/sdkconfig
+#          -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.cw_test" reconfigure
+#   python patches/apply_patches.py
+#   idf.py -B build_cw menuconfig build
+# Each press of the BOOT button (GPIO35) sends "VVV TEST" from the paddle keyer and "TEST" as straight key; a press
+# meanwhile stops it. BOOT is a strapping pin: held down while the board starts, the chip waits for a download.
+# PTT stays on its own pin (31), where nothing is connected.
+CONFIG_RRC_CLIENT=y
+CONFIG_RRC_TRANSMIT=y
+CONFIG_RRC_CW_TEST=y
+CONFIG_RRC_PTT_PIN=31
+CONFIG_RRC_TX_LIMIT_S=30
+CONFIG_RRC_KEYER_SPEED_WPM=20
+CONFIG_RRC_SPEAKER_VOLUME=30
+# lwIP keeps only 4 datagrams of a socket by default. Audio that comes in a burst after a pause would be lost
+CONFIG_LWIP_UDP_RECVMBOX_SIZE=16

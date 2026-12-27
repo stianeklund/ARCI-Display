@@ -41,6 +41,10 @@ void Engine::run_with(Connection *connection) {
     notify_engine(task_, engine_event::kStart);
 }
 
+void Engine::stop_keying() {
+    notify_engine(task_, engine_event::kKeyStop);
+}
+
 void Engine::task_entry(void *engine) {
     static_cast<Engine *>(engine)->run();
 }
@@ -65,7 +69,10 @@ void Engine::run() {
             pending |= wait_for_events(0);
         }
         // The keyer first, then one other thing: a tick waits for one datagram at most
-        if ((pending & engine_event::kKey) != 0) {
+        if ((pending & engine_event::kKeyStop) != 0) {
+            pending &= ~engine_event::kKeyStop;
+            keyer_.release();
+        } else if ((pending & engine_event::kKey) != 0) {
             pending &= ~engine_event::kKey;
             tick_keyer();
         } else {
@@ -121,11 +128,11 @@ void Engine::tone_release(uint16_t release_ms) {
     sidetone_.release(release_ms);
 }
 
-void Engine::key_event(bool down, uint32_t, const KeyEventWire &wire) {
-    key_events_.fetch_add(1, std::memory_order_relaxed);
-    if (connection_ != nullptr) {
-        connection_->key_event(down, wire);
-    }
+void Engine::key_event(bool down, uint32_t tick_ms, const KeyEventWire &wire) {
+    const bool sent = connection_ != nullptr && connection_->key_event(down, wire);
+    const uint32_t index = key_events_.load(std::memory_order_relaxed);  // Only this task counts
+    key_records_[index % kKeyRecords] = {.tick_ms = tick_ms, .down = down, .sent = sent};
+    key_events_.store(index + 1, std::memory_order_release);
 }
 
 }  // namespace rrc

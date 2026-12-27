@@ -1,7 +1,9 @@
 #include "connection.h"
 
+#include "contact_debounce.h"
 #include "engine_events.h"
 #include "esp_check.h"
+#include "key_inputs.h"
 
 namespace rrc {
 namespace {
@@ -42,7 +44,12 @@ esp_err_t Connection::start(const Config &config, Keyer &keyer, TaskHandle_t eng
     ESP_RETURN_ON_ERROR(cat_.start(config.cat, engine), TAG, "CAT port");
     ESP_RETURN_ON_ERROR(wifi_.start(engine), TAG, "WiFi events");
     if (transmit_) {
-        ESP_RETURN_ON_ERROR(ptt_.init(engine), TAG, "PTT input");
+        // The pin is set up with the key pins (KeyInputs::init)
+        ESP_RETURN_ON_ERROR(ptt_.init({.pin = kPttPin,
+                                       .task = engine,
+                                       .wake_bits = engine_event::kPtt,
+                                       .hold_ms = ContactDebounce::kHoldMs}),
+                            TAG, "PTT input");
     }
     return ESP_OK;
 }
@@ -191,10 +198,8 @@ void Connection::on_protocol_timer(void *connection) {
 }
 
 // Without transmit the keyer only makes the sidetone
-void Connection::key_event(bool down, const KeyEventWire &wire) {
-    if (transmit_) {
-        session_.key_event(down, wire, now_ms());
-    }
+bool Connection::key_event(bool down, const KeyEventWire &wire) {
+    return transmit_ && session_.key_event(down, wire, now_ms());
 }
 
 void Connection::audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker) {

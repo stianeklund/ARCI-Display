@@ -47,6 +47,8 @@ void radio_unit_set_continuous_audio(struct radio_unit *u, bool on);
 /* TX commands, in any case of letters, that the TS-480 ever received */
 unsigned radio_unit_tx_commands(const struct radio_unit *u);
 
+/* The unit's "Keyer operates PTT" setting. The unit restarts for it */
+void radio_unit_set_keyer_ptt(struct radio_unit *u, bool on);
 bool radio_unit_ptt(const struct radio_unit *u); /* PTT output towards the radio */
 bool radio_unit_key(const struct radio_unit *u); /* Key output */
 int radio_unit_call_state(const struct radio_unit *u);

@@ -504,18 +504,20 @@ void Session::ptt_contact(bool closed, uint32_t now_ms) {
     state.finish();
 }
 
-void Session::key_event(bool down, const KeyEventWire &wire, uint32_t now_ms) {
+bool Session::key_event(bool down, const KeyEventWire &wire, uint32_t now_ms) {
     State &state = *state_;
     if (!state.settings.transmit) {
-        return;
+        return false;
     }
     // A key that goes down after a stall is stale, and one with nothing heard is blind. Up always goes out
     if (down && (state.audio_lost || state.clock.stalled_at(now_ms))) {
-        return;
+        return false;
     }
-    if (state.in_call() && state.network_up) {
-        state.radio.send_key_event(wire);
+    if (!state.in_call() || !state.network_up) {
+        return false;
     }
+    state.radio.send_key_event(wire);
+    return true;
 }
 
 void Session::audio_ready(uint32_t now_ms) {

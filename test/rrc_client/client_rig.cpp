@@ -70,7 +70,7 @@ Rig::Rig(const Options &options)
     settings.transmit = options.transmit;
     settings.tx_limit_s = options.tx_limit_s;
     settings.mute_on_transmit = options.mute_on_transmit;
-    if (!keyer.init({.speed_wpm = 25, .key_delay_ms = options.key_delay_ms}, *this) ||
+    if (!keyer.init({.speed_wpm = options.keyer_wpm, .key_delay_ms = options.key_delay_ms}, *this) ||
         !session.init(settings, {*this, *this, *this, *this, *this, keyer})) {
         fail("init");
     }
