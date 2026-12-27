@@ -29,6 +29,7 @@ struct radio_unit {
     uint8_t fifo[FIFO_MAX];
     size_t fifo_first, fifo_count;
     size_t arrived; /* Of those in the FIFO, the ones that are through the serial line */
+    unsigned tx_commands;
     char cat_log[CAT_LOG_MAX];
     char cat_taken[CAT_LOG_MAX];
 
@@ -52,6 +53,8 @@ static void radio_command(struct radio_unit *u)
     const char *c = u->command;
 
     (void)strncat(u->cat_log, c, CAT_LOG_MAX - strlen(u->cat_log) - 1);
+    if ((c[0] == 'T' || c[0] == 't') && (c[1] == 'X' || c[1] == 'x'))
+        ++u->tx_commands;
     if (strcmp(c, "PS1;") == 0)
         u->powered = true;
     else if (strcmp(c, "PS0;") == 0)
@@ -421,6 +424,16 @@ void radio_unit_heard(const struct radio_unit *u, int16_t *out, size_t count)
     for (size_t i = 0; i < count; ++i, at = (at + 1) % RADIO_UNIT_HEARD_MAX)
         out[i] = u->heard[at];
 }
+
+void radio_unit_set_continuous_audio(struct radio_unit *u, bool on)
+{
+    const enum rtp_tx_mode mode = on ? RTP_TX_CONTINUOUS : RTP_TX_NORMAL;
+
+    settings_set_number(&u->app.settings, SETTING_RTP_TX_MODE, (uint32_t)mode);
+    u->app.rtp_env.tx_mode = mode;
+}
+
+unsigned radio_unit_tx_commands(const struct radio_unit *u) { return u->tx_commands; }
 
 bool radio_unit_ptt(const struct radio_unit *u) { return u->pin_level[RC_PIN_RADIO_PTT]; }
 bool radio_unit_key(const struct radio_unit *u) { return u->pin_level[RC_PIN_OUT0]; }

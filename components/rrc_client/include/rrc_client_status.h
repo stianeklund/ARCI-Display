@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-// The state of the connection to the radio unit, for whoever shows it
+// The state of the connection to the radio unit and of our PTT, for whoever shows them
 
 namespace rrc {
 
@@ -18,6 +18,16 @@ enum class ClientReason : uint8_t {
     kNetworkDown,
     kAudioLost,         // In a call: nothing heard from the radio unit, PTT released
     kStalled,           // The engine did not run for a while, PTT released
+    kTxLimit,           // PTT was held for as long as it may be, and is released
+};
+
+// Who holds PTT: the contact, or the display with TX; over CAT
+struct PttState {
+    bool contact = false;
+    bool cat = false;
+
+    bool on() const { return contact || cat; }
+    bool operator==(const PttState &) const = default;
 };
 
 struct ConnectionStatus {
@@ -61,8 +71,17 @@ constexpr const char *to_text(ClientReason reason) {
         return "nothing heard";
     case ClientReason::kStalled:
         return "engine stalled";
+    case ClientReason::kTxLimit:
+        return "transmit time limit";
     }
     return "?";
+}
+
+constexpr const char *to_text(PttState ptt) {
+    if (ptt.contact) {
+        return ptt.cat ? "on, held by contact and CAT" : "on, held by the contact";
+    }
+    return ptt.cat ? "on, held by CAT" : "off";
 }
 
 }  // namespace rrc

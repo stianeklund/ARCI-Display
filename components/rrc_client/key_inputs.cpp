@@ -1,5 +1,9 @@
 #include "key_inputs.h"
 
+#include <algorithm>
+#include <array>
+
+#include "board_audio_pins.h"
 #include "engine_events.h"
 #include "esp_check.h"
 #include "esp_timer.h"
@@ -8,6 +12,26 @@ namespace rrc {
 namespace {
 
 constexpr const char *TAG = "RRC_KEYS";
+
+// The pins of this board that have another job. The PTT pin is chosen in the configuration and must be none of them
+constexpr std::array kOtherJobs = {
+    int{kDotPin}, int{kDashPin}, int{kStraightKeyPin},
+    // The two CAT ports: the display's, and ARCI's radio side
+    CONFIG_CAT_UART_TX_PIN, CONFIG_CAT_UART_RX_PIN, CONFIG_RRC_CAT_TX_PIN, CONFIG_RRC_CAT_RX_PIN,
+    // Codec and amplifier
+    board_audio::kMclkPin, board_audio::kBclkPin, board_audio::kWsPin, board_audio::kDataOutPin,
+    board_audio::kDataInPin, board_audio::kAmplifierPin,
+    // I2C of codec and touch, touch reset and backlight (main/gfx/lcd_config.h), and the board's RS485
+    7, 8, 23, 26, 27,
+    // WiFi: the ESP32-C6 over SDIO
+    CONFIG_ESP_HOSTED_HOST_SDIO_PIN_CMD, CONFIG_ESP_HOSTED_HOST_SDIO_PIN_CLK, CONFIG_ESP_HOSTED_HOST_SDIO_PIN_D0,
+    CONFIG_ESP_HOSTED_HOST_SDIO_PIN_D1, CONFIG_ESP_HOSTED_HOST_SDIO_PIN_D2, CONFIG_ESP_HOSTED_HOST_SDIO_PIN_D3,
+    CONFIG_ESP_HOSTED_HOST_RESET_GPIO,
+    // USB, and the UART of the log
+    24, 25, 37, 38,
+};
+static_assert(std::ranges::find(kOtherJobs, CONFIG_RRC_PTT_PIN) == kOtherJobs.end(),
+              "RRC_PTT_PIN: this pin has another job on the board");
 
 }  // namespace
 

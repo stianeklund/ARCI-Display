@@ -67,7 +67,7 @@ void bad_network() {
 }
 
 void a_long_call(int ppm) {
-    Rig rig;
+    Rig rig({.tx_limit_s = 600});  // Its transmission at the end is longer than the default limit
     rig.clock_ppm = ppm;
     TEST_ASSERT_TRUE(rig.connect_and_wait());
     radio_unit_set_tone(rig.unit, 700, kAmplitude);

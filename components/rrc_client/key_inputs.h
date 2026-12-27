@@ -7,6 +7,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "keyer_runner.h"
+#include "sdkconfig.h"
 
 namespace rrc {
 
@@ -14,7 +15,7 @@ namespace rrc {
 constexpr gpio_num_t kDotPin = GPIO_NUM_28;
 constexpr gpio_num_t kDashPin = GPIO_NUM_29;
 constexpr gpio_num_t kStraightKeyPin = GPIO_NUM_30;
-constexpr gpio_num_t kPttPin = GPIO_NUM_31;
+constexpr gpio_num_t kPttPin = static_cast<gpio_num_t>(CONFIG_RRC_PTT_PIN);
 
 constexpr gpio_num_t line_pin(KeyLine line) {
     constexpr std::array<gpio_num_t, kKeyLines> pins = {kDotPin, kDashPin, kStraightKeyPin};

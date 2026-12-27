@@ -69,6 +69,8 @@ On the header, between two GND pins, in the same place on the 5 GHz board. Each 
 | GPIO30 | straight key |
 | GPIO31 | PTT |
 
+The PTT pin can be chosen (`RRC_PTT_PIN`). A pin with another job does not compile.
+
 GPIO4 and GPIO5 are kept for ARCI's radio side. GPIO46 to 48 are avoided, because the chip feeds them from the supply for the SD card, which may be off.
 
 ### Sidetone
@@ -218,7 +220,7 @@ Risks, largest first:
 4. **WiFi pauses.** To try: a 100 ms buffer, new firmware for the WiFi chip (it reports version 0.0.0, 3.1.0 is expected), or the 5 GHz board.
 5. **Internet delay** comes on top of the WiFi pauses, so the buffer must be adjustable. How much delay there is has not been measured.
 6. **The radio is at another place.** A mistake at PTT cannot be stopped by hand there. See step 8.
-7. **Transmitting by CAT (`TX;`) is not covered by the release rules.** They work on the PTT contact and the key. After `TX;` and a lost connection, the radio unit ends the call after about 60 s and then sends `PS0;`, but not with "leave radio on". Then only the radio's own time-out timer stops it. Read in OpenRRC's code, not tried. To be solved before step 8.
+7. **Transmitting by CAT.** Solved in the client: `TX;` and `TX0;` from the display never go to the radio. They count as PTT, with the same release rules and time limit as the contact, and `RX;` ends them. The other commands that transmit (`TX1;`, `TX2;` for tune, `KY`, `PB`, `CA` and so on) are blocked until each has its own solution. Tried in memory only, not yet with ARCI. **Still open:** a key or paddle that is stuck while the link works is not limited by the client, only by the radio's own time-out timer.
 8. **USB audio disturbs WiFi, screen or sidetone.** Estimated at 1 to 3 % of one core and 15 to 25 KB of RAM. Nothing of it has been tried.
 9. **Pins.** Two serial ports, paddle, straight key and PTT need free pins on the header. The CAT TX pin in the code, GPIO1, is not on it.
 
@@ -234,7 +236,12 @@ If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of 
 - [x] 6. `rrc_client` calls OpenRRC in memory on the PC
 - [ ] 7. **First real call, receive only:** 30 minutes with sound, correct answers to `ID;` and `IF;`, clean end and new call. Nothing is transmitted. With the radio unit at home first, then over the internet. **Passed with the radio unit at home** (`sdkconfig.call_test`). Open: over the internet
 - [x] 7b. **Sound at 12, 16 and 24 kHz.** The codec always runs at 48 kHz and the sound of the call is converted, so the sidetone goes on when the rate changes, and USB audio (step 11) has the 48 kHz it needs. Heard from the radio unit at home at 8, 12 and 16 kHz: 57,993 packets in 15 minutes, none lost or late, longest gap 152 ms. The display called again by itself after both restarts of the radio unit. CAT questions did not go out in that test, because a stray character at start blocked them; after the fix 85 of 85 were answered at 16 kHz. Open: 24 kHz with the real radio unit
-- [ ] 8. First: `TX;` by CAT ends safely when the connection is lost (risk 7). Then PTT, onboard microphone, paddle, straight key and WinKeyer **into a dummy load**, also with the WiFi cut off while transmitting. First with the radio unit at home. With the main radio only when somebody is there, or it can be switched off from here in another way
+- [ ] 8. **Transmitting into a dummy load.** First with the radio unit at home. With the main radio only when somebody is there, or it can be switched off from here in another way
+  - [x] a. `TX;` by CAT ends safely when the connection is lost (risk 7), in memory
+  - [x] b. **PTT and onboard microphone, at home** (`sdkconfig.transmit_test`, BOOT button as PTT). Every press keyed the TS-480 and every release ended it. The voice was good in the TX monitor, which comes back through the display's speaker if the radio unit's "RTP Tx mode" is Continuous. The monitor must be low, or it howls. Network cable of the radio unit out while transmitting: the TS-480 went to receive, the display released PTT after 5 s. Cable in after about 11 s with the button still held: same call, no transmitting until the button was released and pressed again
+  - [ ] c. PTT by CAT from ARCI, and the time limit, on the real radio unit
+  - [ ] d. Paddle, straight key and WinKeyer. First a limit for a stuck key (risk 7)
+  - [ ] e. A short cut towards the radio unit only: the display still hears it, so a held PTT transmits again when the link is back. In memory only
 - [ ] 9. Settings and call status on the screen, with speaker volume, sidetone volume, pitch and the CW key delay
 - [ ] 10. The audio board in the ARCI box
 - [ ] 11. **USB audio.** Low priority: only when the steps above are done
@@ -249,5 +256,5 @@ Steps 5 and 7 decide whether the approach holds. Steps 4 and 5 do not depend on 
 
 - The display and ARCI are made for the TS-590SG. Which of their commands does a TS-480 not know? The first call needs only `ID;`, `FA;` and `IF;`. The full CAT test needs the TS-590.
 - What should happen to a call that is lost while the radio unit still holds it? See "When something goes wrong".
-- `CONFIG_LWIP_UDP_RECVMBOX_SIZE=16` is only in `sdkconfig.call_test`. It has to go where every build with the client gets it.
+- `CONFIG_LWIP_UDP_RECVMBOX_SIZE=16` is only in `sdkconfig.call_test` and `sdkconfig.transmit_test`. It has to go where every build with the client gets it.
 - Is the hand microphone dynamic or electret? Needed for step 10. Its type or model name is enough to find out.

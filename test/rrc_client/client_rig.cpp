@@ -68,6 +68,8 @@ Rig::Rig(const Options &options)
     std::snprintf(settings.password.data(), settings.password.size(), "%s", options.password.c_str());
     settings.mac = {2, 0, 0, 0, 0, 9};
     settings.transmit = options.transmit;
+    settings.tx_limit_s = options.tx_limit_s;
+    settings.mute_on_transmit = options.mute_on_transmit;
     if (!keyer.init({.speed_wpm = 25, .key_delay_ms = options.key_delay_ms}, *this) ||
         !session.init(settings, {*this, *this, *this, *this, *this, keyer})) {
         fail("init");
@@ -286,6 +288,13 @@ void Rig::status(rrc::ClientState state, rrc::ClientReason reason) {
     statuses.push_back({now, state, reason});
     if (verbose) {
         std::printf("%u status %d reason %d\n", now, static_cast<int>(state), static_cast<int>(reason));
+    }
+}
+
+void Rig::ptt(rrc::PttState state) {
+    ptt_changes.emplace_back(now, state);
+    if (verbose) {
+        std::printf("%u ptt %s\n", now, rrc::to_text(state));
     }
 }
 

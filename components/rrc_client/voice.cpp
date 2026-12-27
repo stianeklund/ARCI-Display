@@ -70,6 +70,7 @@ struct Voice::State {
     uint8_t jitter_start;
     StreamMeter meter;
     ReceiveStats earlier;  // Of the calls before this one
+    uint32_t sent;         // Frames to the radio unit
 
     static State &of(void *context) { return *static_cast<State *>(context); }
 
@@ -78,6 +79,7 @@ struct Voice::State {
     }
     static void udp_close(void *context) { of(context).network->close(SocketKind::kRtp); }
     static void udp_send(void *context, const uint8_t ip[4], uint16_t port, const uint8_t *data, size_t len) {
+        ++of(context).sent;
         // A lost audio frame is not sent again
         (void)of(context).network->send(SocketKind::kRtp, Ipv4{ip[0], ip[1], ip[2], ip[3]}, port, {data, len});
     }
@@ -274,6 +276,10 @@ ReceiveStats Voice::take_stats() {
     stats.longest_gap_ms = state_->meter.take_longest_gap_ms();
     stats.keep_alive_only = state_->meter.keep_alive_only();
     return stats;
+}
+
+uint32_t Voice::frames_sent() const {
+    return state_->sent;
 }
 
 void Voice::send(bool call_active, uint8_t ptt_flag, bool tx_inhibit) {

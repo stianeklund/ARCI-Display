@@ -42,6 +42,33 @@ menu "OpenRRC client"
             Off: receive only. The PTT contact and the keyer are not passed on, the microphone is silent
             and the CAT commands that transmit are taken out, so nothing here can key the radio.
 
+    config RRC_TX_LIMIT_S
+        int "Transmit time limit (seconds)"
+        depends on RRC_CLIENT
+        range 5 600
+        default 300
+        help
+            PTT, by contact or CAT, that has been on this long without a break is released. A contact
+            must then open, and CAT must say TX; again. Keying is not PTT and is not limited by this.
+
+    config RRC_PTT_PIN
+        int "PTT contact: pin"
+        depends on RRC_CLIENT
+        range 0 54
+        default 31
+        help
+            Closes to GND, with the pull-up of the chip. A pin that has another job on the board does
+            not compile. 35 is the BOOT button, a strapping pin: held down at reset it starts the
+            download mode.
+
+    config RRC_MIC_GAIN_DB
+        int "Microphone gain (dB)"
+        depends on RRC_CLIENT
+        range 0 42
+        default 24
+        help
+            Of the codec, which takes steps of 6 dB.
+
     config RRC_CAT_UART
         int "CAT for ARCI's radio side: UART"
         depends on RRC_CLIENT
@@ -81,6 +108,21 @@ menu "OpenRRC client"
         depends on RRC_CALL_TEST
         range 1 1440
         default 30
+
+    config RRC_TRANSMIT_TEST
+        bool "Transmit test"
+        depends on RRC_TRANSMIT && !RRC_CALL_TEST
+        default n
+        help
+            Calls the radio unit at start and logs each second the microphone's level, who holds PTT
+            and the audio frames, tag RRC_TX. The speaker is not muted while transmitting, to hear the
+            radio's monitor. It never keys by itself. Hangs up for good after the set minutes.
+
+    config RRC_TRANSMIT_TEST_MINUTES
+        int "Transmit test: minutes"
+        depends on RRC_TRANSMIT_TEST
+        range 1 120
+        default 15
 
     config RRC_KEYING_TEST
         bool "Measure the keying"

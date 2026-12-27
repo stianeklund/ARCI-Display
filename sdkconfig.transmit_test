@@ -1,0 +1,17 @@
+# Transmitting by voice into a dummy load, on the radio unit at home (plan step 8). No secrets in this file: WiFi, the
+# radio unit's address and its password go into the build folder's own sdkconfig, with menuconfig. Build:
+#   idf.py -B build_tx -DIDF_TARGET=esp32p4 -DSDKCONFIG=build_tx/sdkconfig
+#          -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.transmit_test" reconfigure
+#   python patches/apply_patches.py
+#   idf.py -B build_tx menuconfig build
+# PTT is the BOOT button of the board (GPIO35). It is a strapping pin: held down while the board starts, the chip
+# waits for a download instead of starting.
+# To hear the radio's transmit monitor in the board's speaker, set the radio unit's "RTP Tx mode" to Continuous.
+CONFIG_RRC_CLIENT=y
+CONFIG_RRC_TRANSMIT=y
+CONFIG_RRC_TRANSMIT_TEST=y
+CONFIG_RRC_PTT_PIN=35
+CONFIG_RRC_TX_LIMIT_S=30
+CONFIG_RRC_SPEAKER_VOLUME=30
+# lwIP keeps only 4 datagrams of a socket by default. Audio that comes in a burst after a pause would be lost
+CONFIG_LWIP_UDP_RECVMBOX_SIZE=16

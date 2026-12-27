@@ -33,6 +33,8 @@ struct Options {
     uint32_t seed = 1;
     uint8_t key_delay_ms = 50;
     bool transmit = true;
+    uint16_t tx_limit_s = 300;
+    bool mute_on_transmit = true;
 };
 
 // The client core with everything around it, and the radio unit at the other end of a simulated network.
@@ -103,6 +105,7 @@ public:
     void render_tone(std::span<rrc::ToneSample> samples) override;
     // rrc::ClientListener
     void status(rrc::ClientState state, rrc::ClientReason reason) override;
+    void ptt(rrc::PttState state) override;
     void log(const char *text) override;
     // rrc::KeyerOutput
     void tone_start(uint16_t hz, uint8_t db, uint16_t duration_ms) override;
@@ -131,6 +134,7 @@ public:
 
     std::vector<Status> statuses;
     std::vector<std::string> logs;
+    std::vector<std::pair<uint32_t, rrc::PttState>> ptt_changes;  // As told to the listener
     std::vector<std::pair<uint32_t, bool>> key_events;  // Sent by our keyer: time, down
 
 private:

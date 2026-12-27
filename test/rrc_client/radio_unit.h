@@ -42,6 +42,11 @@ void radio_unit_set_tone(struct radio_unit *u, unsigned hz, int amplitude);
 /* The latest `count` samples of the unit's audio output, the microphone input of the radio */
 void radio_unit_heard(const struct radio_unit *u, int16_t *out, size_t count);
 
+/* The unit's "RTP Tx mode": Normal sends keep-alives only while it transmits, Continuous goes on with the sound */
+void radio_unit_set_continuous_audio(struct radio_unit *u, bool on);
+/* TX commands, in any case of letters, that the TS-480 ever received */
+unsigned radio_unit_tx_commands(const struct radio_unit *u);
+
 bool radio_unit_ptt(const struct radio_unit *u); /* PTT output towards the radio */
 bool radio_unit_key(const struct radio_unit *u); /* Key output */
 int radio_unit_call_state(const struct radio_unit *u);

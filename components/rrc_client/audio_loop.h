@@ -8,6 +8,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "keying_probe.h"
+#include "level_meter.h"
 #include "sidetone.h"
 
 namespace rrc {
@@ -25,6 +26,8 @@ public:
     void start(Connection *connection);
 
     TaskHandle_t task() const { return task_; }
+    // Of what the codec delivers
+    const LevelMeter &microphone_level() const { return level_; }
     // Failed writes, and waits in which the codec moved no data
     uint32_t errors() const { return errors_.load(std::memory_order_relaxed); }
 
@@ -42,6 +45,7 @@ private:
     Sidetone &sidetone_;
     KeyingProbe &probe_;
     Connection *connection_ = nullptr;
+    LevelMeter level_;
     std::array<board_audio::Block, kMicrophoneBlocks> microphone_{};
     size_t microphone_first_ = 0;
     size_t microphone_count_ = 0;

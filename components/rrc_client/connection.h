@@ -37,10 +37,13 @@ public:
 
     enum class Request : uint8_t { kConnect, kDisconnect };
 
-    // For the call test
+    // For the call test and the transmit test
     struct Snapshot {
         ReceiveStats received;
         CatProbe::Counts cat;
+        PttState ptt;
+        uint32_t ptt_on_ms = 0;
+        uint32_t frames_sent = 0;  // Audio frames to the radio unit, since the start
     };
 
     // What did not fit or did not get out, since the start
@@ -82,8 +85,8 @@ public:
     Losses losses() const;
     Tasks tasks() const { return {.receive = network_.task(), .cat = cat_.task(), .log = relay_.task()}; }
 
-    // One task, the call test: ask the next CAT question through the same path as the serial port, and get the
-    // counters from the engine task
+    // One task, a test: ask the next CAT question through the same path as the serial port, and get the counters from
+    // the engine task
     void ask_cat();
     bool snapshot(Snapshot &out, TickType_t wait);
 
@@ -97,7 +100,7 @@ private:
     bool take_datagram(uint32_t now_ms);
     uint32_t take_cat(uint32_t pending, uint32_t now_ms);
     void ask(uint32_t now_ms);
-    void give_snapshot();
+    void give_snapshot(uint32_t now_ms);
     void set_protocol_timer(bool on);
     static void on_protocol_timer(void *connection);
 

@@ -1,4 +1,5 @@
 #include "board_audio.h"
+#include "board_audio_pins.h"
 
 #include <algorithm>
 
@@ -15,19 +16,14 @@ namespace {
 
 constexpr const char *TAG = "BOARD_AUDIO";
 
-// Board schematic of the ESP32-P4-WIFI6
-constexpr gpio_num_t kMclkPin = GPIO_NUM_13;
-constexpr gpio_num_t kBclkPin = GPIO_NUM_12;
-constexpr gpio_num_t kWsPin = GPIO_NUM_10;
-constexpr gpio_num_t kDataOutPin = GPIO_NUM_9;  // To the codec
-constexpr gpio_num_t kDataInPin = GPIO_NUM_11;  // From the codec
-constexpr gpio_num_t kAmplifierPin = GPIO_NUM_53;  // Active high
+constexpr gpio_num_t gpio(int pin) {
+    return static_cast<gpio_num_t>(pin);
+}
 
 // The codec library takes the address shifted left by one
 static_assert((ES8311_CODEC_DEFAULT_ADDR >> 1) == 0x18);
 
 constexpr uint16_t kMclkPerSample = 256;
-constexpr float kMicGainDb = 24.0f;
 
 // One buffer is being played and the others are the lead. Both directions get the same number.
 constexpr uint32_t kDmaBuffers = kSpeakerLeadBlocks + 1;
@@ -39,7 +35,7 @@ constexpr uint32_t kWriteTimeoutMs = 10;
 
 esp_err_t amplifier_init() {
     // Level first, so the pin is low from the moment it becomes an output
-    ESP_RETURN_ON_ERROR(gpio_set_level(kAmplifierPin, 0), TAG, "Amplifier pin");
+    ESP_RETURN_ON_ERROR(gpio_set_level(gpio(kAmplifierPin), 0), TAG, "Amplifier pin");
     gpio_config_t config = {};
     config.pin_bit_mask = 1ULL << kAmplifierPin;
     config.mode = GPIO_MODE_OUTPUT;
@@ -79,15 +75,15 @@ bool IRAM_ATTR Codec::on_mic_overrun(i2s_chan_handle_t, i2s_event_data_t *, void
 }
 
 esp_err_t Codec::set_amplifier(bool on) {
-    return gpio_set_level(kAmplifierPin, on ? 1 : 0);
+    return gpio_set_level(gpio(kAmplifierPin), on ? 1 : 0);
 }
 
-esp_err_t Codec::open(i2c_master_bus_handle_t i2c_bus, int volume_percent) {
+esp_err_t Codec::open(i2c_master_bus_handle_t i2c_bus, int volume_percent, int mic_gain_db) {
     ESP_RETURN_ON_FALSE(i2c_bus != nullptr, ESP_ERR_INVALID_ARG, TAG, "No I2C bus");
     ESP_RETURN_ON_ERROR(amplifier_init(), TAG, "Amplifier");
     esp_err_t ret = open_i2s();
     if (ret == ESP_OK) {
-        ret = open_codec(i2c_bus, volume_percent);
+        ret = open_codec(i2c_bus, volume_percent, mic_gain_db);
     }
     if (ret == ESP_OK) {
         ret = check_buffer_size();
@@ -109,11 +105,11 @@ esp_err_t Codec::open_i2s() {
         .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(kSampleRateHz),  // MCLK 256 x rate
         .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO),
         .gpio_cfg = {
-            .mclk = kMclkPin,
-            .bclk = kBclkPin,
-            .ws = kWsPin,
-            .dout = kDataOutPin,
-            .din = kDataInPin,
+            .mclk = gpio(kMclkPin),
+            .bclk = gpio(kBclkPin),
+            .ws = gpio(kWsPin),
+            .dout = gpio(kDataOutPin),
+            .din = gpio(kDataInPin),
             .invert_flags = {},
         },
     };
@@ -136,7 +132,7 @@ esp_err_t Codec::open_i2s() {
     return ESP_OK;
 }
 
-esp_err_t Codec::open_codec(i2c_master_bus_handle_t i2c_bus, int volume_percent) {
+esp_err_t Codec::open_codec(i2c_master_bus_handle_t i2c_bus, int volume_percent, int mic_gain_db) {
     audio_codec_i2c_cfg_t i2c_config = {};
     i2c_config.addr = ES8311_CODEC_DEFAULT_ADDR;
     i2c_config.bus_handle = i2c_bus;
@@ -175,8 +171,8 @@ esp_err_t Codec::open_codec(i2c_master_bus_handle_t i2c_bus, int volume_percent)
     ESP_RETURN_ON_FALSE(esp_codec_dev_open(device_, &format) == ESP_CODEC_DEV_OK, ESP_FAIL, TAG, "Codec open");
     ESP_RETURN_ON_FALSE(esp_codec_dev_set_out_vol(device_, volume_percent) == ESP_CODEC_DEV_OK, ESP_FAIL, TAG,
                         "Speaker volume");
-    ESP_RETURN_ON_FALSE(esp_codec_dev_set_in_gain(device_, kMicGainDb) == ESP_CODEC_DEV_OK, ESP_FAIL, TAG,
-                        "Microphone gain");
+    ESP_RETURN_ON_FALSE(esp_codec_dev_set_in_gain(device_, static_cast<float>(mic_gain_db)) == ESP_CODEC_DEV_OK,
+                        ESP_FAIL, TAG, "Microphone gain");
     return ESP_OK;
 }
 
