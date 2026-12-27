@@ -26,8 +26,9 @@ Not chosen:
 | Component | Contents | May know about |
 |---|---|---|
 | `openrrc_core` | OpenRRC as a git submodule at a fixed commit, and a `CMakeLists.txt` with the files of section 3. No ESP-IDF calls | nothing |
-| `rrc_client` | New C++: call, sockets, settings in NVS, keying and PTT inputs, CAT. Its header shows no OpenRRC types | `openrrc_core`, `board_audio` |
+| `rrc_client` | New C++: call, sockets, settings in NVS, keying and PTT inputs, CAT. Its header shows no OpenRRC types | `openrrc_core`, `board_audio`, `usb_audio` |
 | `board_audio` | ES8311 and I2S, from the audio trial | ESP-IDF |
+| `usb_audio` | The USB sound device of step 11, only on the ESP32-P4 | ESP-IDF |
 | `main` | The display. Starts the client and shows its status | the header of `rrc_client` |
 
 `rrc_client` never includes LVGL or anything from `main`.
@@ -72,6 +73,36 @@ GPIO4 and GPIO5 are kept for ARCI's radio side. GPIO46 to 48 are avoided, becaus
 
 ### Sidetone
 Made on the board, never from the network. Goal: less than 10 ms from key to sound. The audio trial had 40 ms of sound waiting. `board_audio` has blocks of 2 ms and two of them waiting. The 20 ms network packets are put together separately.
+
+### Volume and sidetone settings
+All can be changed while the radio is in use, and are kept in NVS.
+
+| Setting | Effect |
+|---|---|
+| Speaker volume | The radio's sound in the speaker, down to off. Does not change the sidetone or USB |
+| Sidetone volume | The sidetone in the speaker, down to off. Does not change the radio's sound |
+| Sidetone pitch | The tone in Hz. It does not change the pitch of the transmitted signal |
+| USB volume | The level of the radio's sound to the PC. Does not follow the speaker volume |
+
+The mixer sets the levels, because the volume of the codec chip works on everything in the speaker. The chip stays at one fixed volume. Level changes are ramped, so they do not click. Saving follows the rule for flash above: not while somebody is keying or in a call.
+
+### USB audio
+The display shows up in Windows as a speaker and a microphone, for a headset on the PC and for recording. Sound only: PC programs use CAT through ARCI, and PTT comes from ARCI or a foot switch. So there is no COM port and no PTT over this USB.
+
+- **Socket:** P1 (4 pins, MX1.25), which goes to the P4's own USB. The USB-C socket cannot do this, it only reaches the serial chip for flashing.
+- **Cable:** for the first test, a plain cable with a USB-A plug. In the finished box, a USB-C socket with ESD protection at the case wall; P1 seems to have none.
+- **5 V:** P1 can power the board. By the schematic, 5 V from USB-C also reaches P1. So the 5 V wire of P1 stays open whenever USB-C is connected.
+- **Format:** USB Audio Class 2, 48 kHz, 16 bit, mono in both directions, with `esp_tinyusb`. It needs no driver in Windows 10 (1703) or later.
+
+| Sound | Speaker | USB to the PC |
+|---|---|---|
+| Radio | yes | yes, at the same time |
+| Sidetone | yes | off, can be switched on for recordings |
+
+- **To the radio** goes the onboard microphone or the sound from the PC, chosen in the settings, never both.
+- **If the USB cable comes out** while the PC is chosen, silence goes to the radio. It does not change to the onboard microphone by itself.
+- **Speaker and PC have different clocks.** The speaker's clock leads. USB feedback corrects the sound from the PC, and the display varies how much it sends to the PC. USB must never delay the sidetone.
+- **Delay:** 4 to 8 ms more in each direction (estimate), plus what the PC and the headset add. For keying, listen to the sidetone in the speaker.
 
 ## 3. Files from OpenRRC
 
@@ -139,7 +170,8 @@ Risks, largest first:
 4. **WiFi pauses.** To try: a 100 ms buffer, new firmware for the WiFi chip (it reports version 0.0.0, 3.1.0 is expected), or the 5 GHz board.
 5. **Internet delay** comes on top of the WiFi pauses, so the buffer must be adjustable. How much delay there is has not been measured.
 6. **The radio is at another place.** A mistake at PTT cannot be stopped by hand there. See step 8.
-7. **Pins.** Two serial ports, paddle, straight key and PTT need free pins on the header. The CAT TX pin in the code, GPIO1, is not on it.
+7. **USB audio disturbs WiFi, screen or sidetone.** Estimated at 1 to 3 % of one core and 15 to 25 KB of RAM. Nothing of it has been tried.
+8. **Pins.** Two serial ports, paddle, straight key and PTT need free pins on the header. The CAT TX pin in the code, GPIO1, is not on it.
 
 If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of its own. `openrrc_core` and most of `rrc_client` can move with it.
 
@@ -153,8 +185,13 @@ If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of 
 - [ ] 6. `rrc_client` calls OpenRRC in memory on the PC
 - [ ] 7. **First real call, receive only:** 30 minutes with sound, correct answers to `ID;` and `IF;`, clean end and new call. Nothing is transmitted. With the radio unit at home first, then over the internet
 - [ ] 8. PTT, onboard microphone, paddle, straight key and WinKeyer **into a dummy load**, also with the WiFi cut off while transmitting. First with the radio unit at home. With the main radio only when somebody is there, or it can be switched off from here in another way
-- [ ] 9. Settings and call status on the screen
+- [ ] 9. Settings and call status on the screen, with speaker volume, sidetone volume and pitch
 - [ ] 10. The audio board in the ARCI box
+- [ ] 11. **USB audio.** Low priority: only when the steps above are done
+  - [ ] a. A separate test program: Windows finds the speaker and the microphone, sound both ways for 60 minutes without gaps
+  - [ ] b. In the display: radio sound in the speaker and on the PC for 60 minutes, with WiFi, screen and keying running. No gaps, sidetone still below 10 ms, also when the USB cable is pulled and plugged in
+  - [ ] c. Sound from the PC to the radio, into a dummy load
+  - [ ] d. USB volume, choice of microphone and sidetone to the PC in the settings
 
 Steps 5 and 7 decide whether the approach holds. Steps 4 and 5 do not depend on 6 and 7.
 
