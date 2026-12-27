@@ -31,8 +31,9 @@ public:
     Codec(const Codec &) = delete;
     Codec &operator=(const Codec &) = delete;
 
-    // The amplifier stays off. Nothing is left open after a failure.
-    esp_err_t open(i2c_master_bus_handle_t i2c_bus, int volume_percent);
+    // The amplifier stays off. Nothing is left open after a failure. The codec takes the microphone gain in steps of
+    // 6 dB, 0 to 42.
+    esp_err_t open(i2c_master_bus_handle_t i2c_bus, int volume_percent, int mic_gain_db);
     void close();
 
     // Call from the task that will run the blocks: from now on wait() wakes it
@@ -64,7 +65,7 @@ private:
     bool wake_from_isr();
 
     esp_err_t open_i2s();
-    esp_err_t open_codec(i2c_master_bus_handle_t i2c_bus, int volume_percent);
+    esp_err_t open_codec(i2c_master_bus_handle_t i2c_bus, int volume_percent, int mic_gain_db);
     esp_err_t check_buffer_size() const;
 
     i2s_chan_handle_t tx_ = nullptr;

@@ -51,9 +51,11 @@ struct Session::State {
     PttGate ptt;
     ProtocolClock clock;
     scheduler schedule;
-    CatGuard guard;  // Only used with transmit off
+    CatGuard guard;
 
     uint32_t now_ms;
+    PttState keyed;           // As the listener knows it
+    uint32_t keyed_since_ms;  // Since when keyed.on(), without a break
     bool network_up;
     bool sip_open;
     bool wanted;   // The user wants the connection
@@ -106,13 +108,38 @@ struct Session::State {
 
     bool in_call() const { return call.state() == CallState::kInCall; }
 
-    // PTT and key up, here and, as far as the link still works, at the radio unit. A contact that is closed now must
-    // open before it counts again.
-    void release() {
-        ptt.block();
+    // What the gate says now goes to the radio unit. OpenRRC would look at it at its next 100 ms
+    void apply_ptt() {
         radio.set_ptt(ptt.active());
         radio.report_ptt();
+        const PttState is = ptt.state();
+        if (is == keyed) {
+            return;
+        }
+        if (is.on() && !keyed.on()) {
+            keyed_since_ms = now_ms;
+            if (reason == ClientReason::kTxLimit) {
+                reason = ClientReason::kNone;
+            }
+        }
+        keyed = is;
+        listener->ptt(is);
+    }
+
+    // PTT and key up, here and, as far as the link still works, at the radio unit. The CAT request is forgotten, and
+    // a contact that is closed now must open before it counts again.
+    void release() {
+        ptt.block();
+        apply_ptt();
         keyer->release();
+    }
+
+    void limit_transmit() {
+        if (keyed.on() && in_call() && now_ms - keyed_since_ms >= settings.tx_limit_s * 1000u) {
+            listener->log("PTT released: transmit time limit");
+            release();
+            reason = ClientReason::kTxLimit;
+        }
     }
 
     ClientState current() const {
@@ -191,6 +218,7 @@ struct Session::State {
                 call.probe();
             }
         }
+        limit_transmit();
         return due.stalled;
     }
 
@@ -252,16 +280,39 @@ struct Session::State {
         }
     }
 
-    // Receive only: the display's CAT reaches the radio command by command, without those that transmit
-    void to_radio_guarded(std::span<const uint8_t> data) {
-        for (const uint8_t byte : data) {
-            const uint32_t before = guard.dropped();
-            to_radio(guard.take(byte));
-            if (guard.dropped() != before) {
-                std::array<char, 48> line;
-                std::snprintf(line.data(), line.size(), "receive only: CAT %s command dropped", guard.last_dropped());
-                listener->log(line.data());
+    void log_dropped(const char *name) {
+        std::array<char, 48> line;
+        std::snprintf(line.data(), line.size(), "%s: CAT %s command dropped",
+                      settings.transmit ? "transmit guard" : "receive only", name);
+        listener->log(line.data());
+    }
+
+    // TX; and RX; of the display. A request that cannot be keyed now is dropped, not remembered
+    void cat_ptt(CatPtt what, bool stalled) {
+        if (what == CatPtt::kRelease) {
+            if (ptt.request(false)) {
+                apply_ptt();
             }
+        } else if (!settings.transmit) {
+            log_dropped("TX");
+        } else if (!in_call() || audio_lost || stalled) {
+            listener->log("CAT TX dropped: no call that hears the radio unit");
+        } else if (ptt.request(true)) {
+            apply_ptt();
+        }
+    }
+
+    // The display's CAT reaches the radio command by command, without those that transmit
+    void cat_from_display(std::span<const uint8_t> data, bool stalled) {
+        for (const uint8_t byte : data) {
+            const CatJudgement judged = guard.take(byte);
+            if (judged.dropped != nullptr) {
+                log_dropped(judged.dropped);
+            }
+            if (judged.ptt != CatPtt::kNone) {
+                cat_ptt(judged.ptt, stalled);
+            }
+            to_radio(judged.forward);
         }
     }
 
@@ -311,7 +362,8 @@ Session::Session() = default;
 Session::~Session() = default;
 
 bool Session::init(const ClientSettings &settings, const ClientPorts &ports) {
-    if (settings.host.front() == '\0' || settings.host.back() != '\0' || settings.password.back() != '\0') {
+    if (settings.host.front() == '\0' || settings.host.back() != '\0' || settings.password.back() != '\0' ||
+        settings.tx_limit_s == 0) {
         return false;
     }
     state_.reset(new (std::nothrow) State{});
@@ -433,27 +485,21 @@ void Session::name_resolved(const Ipv4 *address, uint32_t now_ms) {
 
 void Session::cat_input(std::span<const uint8_t> data, uint32_t now_ms) {
     State &state = *state_;
-    state.enter(now_ms);
-    if (state.settings.transmit) {
-        state.to_radio(data);
-    } else {
-        state.to_radio_guarded(data);
-    }
+    const bool stalled = state.enter(now_ms);
+    state.cat_from_display(data, stalled);
     state.finish();
 }
 
 void Session::ptt_contact(bool closed, uint32_t now_ms) {
     State &state = *state_;
     state.enter(now_ms);
-    const bool before = state.ptt.active();
+    const PttState before = state.ptt.state();
     state.ptt.set(closed && state.settings.transmit);
     if (state.audio_lost) {
-        state.ptt.block();
+        state.ptt.block();  // There is no CAT request while nothing is heard, so this is the contact alone
     }
-    if (state.ptt.active() != before) {
-        // OpenRRC would look at the contact at its next 100 ms
-        state.radio.set_ptt(state.ptt.active());
-        state.radio.report_ptt();
+    if (state.ptt.state() != before) {
+        state.apply_ptt();
     }
     state.finish();
 }
@@ -492,6 +538,18 @@ bool Session::needs_timer() const {
 
 ReceiveStats Session::take_receive_stats() {
     return state_->voice.take_stats();
+}
+
+PttState Session::ptt() const {
+    return state_->keyed;
+}
+
+uint32_t Session::ptt_on_ms(uint32_t now_ms) const {
+    return state_->keyed.on() ? now_ms - state_->keyed_since_ms : 0;
+}
+
+uint32_t Session::frames_sent() const {
+    return state_->voice.frames_sent();
 }
 
 ClientState Session::state() const {

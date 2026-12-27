@@ -19,6 +19,7 @@
 #include "keying_self_test.h"
 #include "sdkconfig.h"
 #include "sidetone.h"
+#include "transmit_test.h"
 
 namespace rrc {
 namespace {
@@ -41,6 +42,12 @@ constexpr bool kTransmit = false;
 constexpr bool kConnectAtStart = true;
 #else
 constexpr bool kConnectAtStart = false;
+#endif
+
+#if CONFIG_RRC_TRANSMIT_TEST
+constexpr bool kTransmitTest = true;
+#else
+constexpr bool kTransmitTest = false;
 #endif
 
 constexpr uint8_t kSidetoneDb = 12;  // The tone's attenuation below full scale
@@ -134,6 +141,8 @@ std::optional<Connection::Config> configured_radio_unit() {
     (void)esp_wifi_get_mac(WIFI_IF_STA, settings.mac.data());
     settings.cat_baud = CONFIG_RRC_CAT_BAUD;
     settings.transmit = kTransmit;
+    settings.tx_limit_s = CONFIG_RRC_TX_LIMIT_S;
+    settings.mute_on_transmit = !kTransmitTest;  // The test's operator listens to the radio's monitor
     config.cat = {.uart = CONFIG_RRC_CAT_UART,
                   .tx_pin = CONFIG_RRC_CAT_TX_PIN,
                   .rx_pin = CONFIG_RRC_CAT_RX_PIN,
@@ -156,10 +165,13 @@ void start_connection(Client &client) {
     ESP_LOGI(TAG, "Radio unit %s. CAT on UART%d, TX GPIO%d, RX GPIO%d, %d baud. %s", config->settings.host.data(),
              config->cat.uart, config->cat.tx_pin, config->cat.rx_pin, config->cat.baud,
              kTransmit ? "TRANSMITTING IS ON" : "Receive only");
+    if (kTransmit) {
+        ESP_LOGI(TAG, "PTT on GPIO%d, released after %d s", kPttPin, CONFIG_RRC_TX_LIMIT_S);
+    }
 }
 
 esp_err_t start(Client &client, i2c_master_bus_handle_t i2c_bus) {
-    ESP_RETURN_ON_ERROR(client.codec.open(i2c_bus, CONFIG_RRC_SPEAKER_VOLUME), TAG, "Codec");
+    ESP_RETURN_ON_ERROR(client.codec.open(i2c_bus, CONFIG_RRC_SPEAKER_VOLUME, CONFIG_RRC_MIC_GAIN_DB), TAG, "Codec");
     ESP_RETURN_ON_FALSE(client.sidetone.init(), ESP_ERR_NO_MEM, TAG, "No memory for the sidetone");
     ESP_RETURN_ON_ERROR(client.probe.start(), TAG, "Keying test");
 
@@ -180,6 +192,7 @@ esp_err_t start(Client &client, i2c_master_bus_handle_t i2c_bus) {
                          .engine = client.engine,
                          .codec = client.codec,
                          .audio = client.audio.task()});
+        transmit_test_start({.connection = client.connection, .microphone = client.audio.microphone_level()});
         if (kConnectAtStart) {
             (void)client.connection.request(Connection::Request::kConnect);  // The queue is empty
         }

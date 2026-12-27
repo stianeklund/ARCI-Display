@@ -40,6 +40,7 @@ void AudioLoop::run() {
         }
         while (codec_.read(microphone)) {
             probe_.mic_block(esp_timer_get_time(), microphone);
+            level_.add(microphone);
             if (connection_ != nullptr) {
                 keep_microphone(microphone);
             }

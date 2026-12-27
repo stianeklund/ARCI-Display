@@ -60,6 +60,9 @@ public:
     ClientState state() const;
     ClientReason reason() const;
     ReceiveStats take_receive_stats();
+    PttState ptt() const;
+    uint32_t ptt_on_ms(uint32_t now_ms) const;  // How long PTT has been on without a break, 0 if it is off
+    uint32_t frames_sent() const;               // See Voice::frames_sent()
 
 private:
     struct State;

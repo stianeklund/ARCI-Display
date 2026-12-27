@@ -38,7 +38,7 @@ bool may_pass(std::string_view name, std::string_view parameters) {
 
 }  // namespace
 
-std::span<const uint8_t> CatGuard::take(uint8_t byte) {
+CatJudgement CatGuard::take(uint8_t byte) {
     // The radio might skip over other bytes, so they never reach it
     if (byte < kFirstPrintable || byte > kLastPrintable || (length_ == 0 && byte == ' ')) {
         return {};
@@ -53,21 +53,24 @@ std::span<const uint8_t> CatGuard::take(uint8_t byte) {
     }
     const std::string_view text{reinterpret_cast<const char *>(command_.data()), length_};
     const bool named = text.size() >= 2 && is_letter(text[0]) && is_letter(text[1]);
-    const std::array<char, 3> name = named ? std::array<char, 3>{upper(text[0]), upper(text[1])}
-                                           : std::array<char, 3>{'?', '?'};
+    name_ = named ? std::array<char, 3>{upper(text[0]), upper(text[1])} : std::array<char, 3>{'?', '?'};
+    const std::string_view name{name_.data()};
+    const std::string_view parameters = named ? text.substr(2) : std::string_view{};
+    const bool whole = !too_long_;
     // A lone ';' only ends what the radio may still hold
-    const bool allowed = !too_long_ && (text.empty() || (named && may_pass(name.data(), text.substr(2))));
+    const bool allowed = whole && (text.empty() || (named && may_pass(name, parameters)));
 
     command_[length_] = ';';
-    const size_t length = length_ + 1;
+    const std::span<const uint8_t> command{command_.data(), length_ + 1};
     length_ = 0;
     too_long_ = false;
-    if (!allowed) {
-        ++dropped_;
-        last_dropped_ = name;
-        return {};
+    if (whole && named && name == "TX" && (parameters.empty() || parameters == "0")) {
+        return {.ptt = CatPtt::kRequest};
     }
-    return {command_.data(), length};
+    if (!allowed) {
+        return {.dropped = name_.data()};
+    }
+    return {.forward = command, .ptt = named && name == "RX" ? CatPtt::kRelease : CatPtt::kNone};
 }
 
 }  // namespace rrc

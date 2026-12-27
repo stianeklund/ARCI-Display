@@ -24,6 +24,7 @@ public:
 
     // Engine task
     void status(ClientState state, ClientReason reason) override;
+    void ptt(PttState state) override;  // A line of its own tag, RRC_TX, with the log's time
     void log(const char *text) override;
 
     // Any task
@@ -37,6 +38,9 @@ private:
     static constexpr size_t kMaxLine = 200;  // OpenRRC's log lines are shorter
     static constexpr uint32_t kStackBytes = 3072;
 
+    enum class Tag : uint8_t { kClient, kTransmit };
+
+    void queue_line(Tag tag, const char *text);
     static void task_entry(void *relay);
     void run();
 

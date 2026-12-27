@@ -84,7 +84,7 @@ uint32_t Connection::step(uint32_t pending) {
     } else if (take(engine_event::kAsk)) {
         ask(now);
     } else if (take(engine_event::kStats)) {
-        give_snapshot();
+        give_snapshot(now);
     } else {
         return 0;
     }
@@ -161,12 +161,16 @@ void Connection::write(std::span<const uint8_t> data) {
     probe_.answer(data);
 }
 
-void Connection::give_snapshot() {
+void Connection::give_snapshot(uint32_t now) {
     const TaskHandle_t task = snapshot_for_.exchange(nullptr);
     if (task == nullptr) {
         return;
     }
-    snapshot_ = {.received = session_.take_receive_stats(), .cat = probe_.counts()};
+    snapshot_ = {.received = session_.take_receive_stats(),
+                 .cat = probe_.counts(),
+                 .ptt = session_.ptt(),
+                 .ptt_on_ms = session_.ptt_on_ms(now),
+                 .frames_sent = session_.frames_sent()};
     xTaskNotifyGive(task);
 }
 

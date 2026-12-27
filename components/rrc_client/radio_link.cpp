@@ -47,6 +47,7 @@ struct RadioLink::State {
     size_t output_length;
 
     bool network_up;
+    bool mute_on_transmit;
     bool ptt;
     bool connect_wanted;
     bool power_pending;  // PS1; or PS0; of set_connect_wanted() is still to be queued
@@ -108,7 +109,11 @@ struct RadioLink::State {
     static void mute_sequence(void *context, const uint8_t *data, size_t len) {
         radio_modes_mute_sequence(&of(context).radio, data, len);
     }
-    static void speaker_mute(void *context, bool mute) { of(context).voice->speaker_mute(mute); }
+    // Mode 20 mutes while we transmit
+    static void speaker_mute(void *context, bool mute) {
+        State &state = of(context);
+        state.voice->speaker_mute(mute && state.mute_on_transmit);
+    }
     static void send_info(void *context, const char *text) { of(context).call->command(SIP_CMD_INFO, text); }
     static void disconnect(void *context) { of(context).call->hang_up(); }
     static void resolve_name(void *, const char *) {}  // The session resolves
@@ -179,6 +184,7 @@ bool RadioLink::init(const ClientSettings &settings, Network &network, CatOutput
     state.call = &call;
     state.voice = &voice;
     state.listener = &listener;
+    state.mute_on_transmit = settings.mute_on_transmit;
 
     radioctrl_config config = {};
     config.control_panel = true;
