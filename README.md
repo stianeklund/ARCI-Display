@@ -76,6 +76,8 @@ The pictures are drawn by the firmware's own UI code in the [PC simulator](test/
 ## Quick start
 
 ```bash
+git submodule update --init       # fetches OpenRRC, needed for the ESP32-P4
+
 # ESP32-S3
 idf.py set-target esp32s3
 idf.py build
