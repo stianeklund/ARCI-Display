@@ -16,6 +16,9 @@ public:
         bool stalled = false;
     };
 
+    // The engine stops coming on purpose: the time until the next advance() is neither due nor a stall
+    void pause() { started_ = false; }
+
     Due advance(uint32_t now_ms) {
         if (!started_) {
             started_ = true;

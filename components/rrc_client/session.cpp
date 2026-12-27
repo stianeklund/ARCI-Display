@@ -1,8 +1,11 @@
 #include "session.h"
 
+#include <array>
+#include <cstdio>
 #include <new>
 
 #include "call.h"
+#include "cat_guard.h"
 #include "protocol_clock.h"
 #include "ptt_gate.h"
 #include "radio_link.h"
@@ -20,6 +23,8 @@ namespace {
 constexpr uint32_t kAudioLostMs = 5000;
 constexpr uint32_t kResolveRetryMs = 5500;    // As OpenRRC waits between two calls
 constexpr uint32_t kResolveTimeoutMs = 15000;  // No answer at all: ask again
+// The timer goes on this long after a connection ended: hang-up, release and the radio modes' own steps
+constexpr uint32_t kTimerLingerMs = 3000;
 
 // Steps of OpenRRC's scheduler, as wire_scheduler() of app_main.c has them
 constexpr unsigned kStepRadio10ms = 2;
@@ -44,11 +49,13 @@ struct Session::State {
     PttGate ptt;
     ProtocolClock clock;
     scheduler schedule;
+    CatGuard guard;  // Only used with transmit off
 
     uint32_t now_ms;
     bool network_up;
     bool sip_open;
-    bool wanted;  // The user wants the connection
+    bool wanted;   // The user wants the connection
+    bool refused;  // The password: no more calls until the user connects again
     ClientReason reason;
     CallState seen;  // Of the call, at the last look
 
@@ -62,6 +69,9 @@ struct Session::State {
 
     ClientState reported_state;
     ClientReason reported_reason;
+
+    bool timing;       // The timer is asked for
+    uint32_t busy_ms;  // The latest time a connection was wanted or a call was up
 
     static State &of(void *context) { return *static_cast<State *>(context); }
 
@@ -126,8 +136,10 @@ struct Session::State {
             release();
             reason = ClientReason::kNone;
             heard_ms = now_ms;
+            radio.restore_mute();  // Forgotten if it is the user's own call
         } else if (was == CallState::kCalling) {
             reason = call.end_reason(false);
+            refused = reason == ClientReason::kWrongPassword;
         }
         // Before the next call the name is looked up again
         if ((was == CallState::kCalling || was == CallState::kInCall) && is != CallState::kInCall && wanted) {
@@ -175,7 +187,7 @@ struct Session::State {
     }
 
     void resolve_if_needed() {
-        if (!wanted || !network_up || call.address_known()) {
+        if (!wanted || refused || !network_up || call.address_known()) {
             return;
         }
         if (resolving && now_ms - resolve_started_ms < kResolveTimeoutMs) {
@@ -195,28 +207,67 @@ struct Session::State {
         release();  // While the link still works
         wanted = false;
         radio.set_connect_wanted(false);
+        radio.forget_mute();
         radio.poll();  // PS0; goes to the radio unit before the call ends
         call.hang_up();
         observe();
+        refused = false;
         reason = ClientReason::kNone;
+    }
+
+    void to_radio(std::span<const uint8_t> data) {
+        while (!data.empty()) {
+            data = data.subspan(radio.cat_push(data));
+            radio.poll();
+        }
+    }
+
+    // Receive only: the display's CAT reaches the radio command by command, without those that transmit
+    void to_radio_guarded(std::span<const uint8_t> data) {
+        for (const uint8_t byte : data) {
+            const uint32_t before = guard.dropped();
+            to_radio(guard.take(byte));
+            if (guard.dropped() != before) {
+                std::array<char, 48> line;
+                std::snprintf(line.data(), line.size(), "receive only: CAT %s command dropped", guard.last_dropped());
+                listener->log(line.data());
+            }
+        }
     }
 
     // What app_poll() does after each thing that happened
     void pass() {
         resolve_if_needed();
-        radio.set_env(!(wanted && network_up && call.address_known()), voice.ptt_hold_ms());
+        radio.set_env(!(wanted && !refused && network_up && call.address_known()), voice.ptt_hold_ms());
         radio.poll();
         if (radio.take_switched_off()) {
             stop();
         }
         radio.update_outputs();
-        voice.send(in_call(), radio.ptt_flag(), keyer->rx_hold());
+        // Our frames wait while the keyer's events go to the radio unit, which without transmit they never do
+        voice.send(in_call(), radio.ptt_flag(), settings.transmit && keyer->rx_hold());
+    }
+
+    void keep_time() {
+        if ((wanted && !refused) || call.state() != CallState::kIdle) {
+            timing = true;
+            busy_ms = now_ms;
+        } else if (timing && now_ms - busy_ms >= kTimerLingerMs) {
+            timing = false;
+        }
+        if (!timing) {
+            clock.pause();
+        }
     }
 
     void finish() {
         observe();
         pass();
         observe();
+        if (refused) {
+            reason = ClientReason::kWrongPassword;  // Whatever else happens meanwhile
+        }
+        keep_time();
         const ClientState state = current();
         if (state != reported_state || reason != reported_reason) {
             reported_state = state;
@@ -294,6 +345,10 @@ void Session::connect(uint32_t now_ms) {
     State &state = *state_;
     state.enter(now_ms);
     state.wanted = true;
+    state.refused = false;
+    if (!state.in_call()) {
+        state.radio.forget_mute();
+    }
     state.reason = ClientReason::kNone;
     state.resolve_retry = false;
     state.radio.set_connect_wanted(true);
@@ -355,9 +410,10 @@ void Session::name_resolved(const Ipv4 *address, uint32_t now_ms) {
 void Session::cat_input(std::span<const uint8_t> data, uint32_t now_ms) {
     State &state = *state_;
     state.enter(now_ms);
-    while (!data.empty()) {
-        data = data.subspan(state.radio.cat_push(data));
-        state.radio.poll();
+    if (state.settings.transmit) {
+        state.to_radio(data);
+    } else {
+        state.to_radio_guarded(data);
     }
     state.finish();
 }
@@ -366,7 +422,7 @@ void Session::ptt_contact(bool closed, uint32_t now_ms) {
     State &state = *state_;
     state.enter(now_ms);
     const bool before = state.ptt.active();
-    state.ptt.set(closed);
+    state.ptt.set(closed && state.settings.transmit);
     if (state.audio_lost) {
         state.ptt.block();
     }
@@ -380,6 +436,9 @@ void Session::ptt_contact(bool closed, uint32_t now_ms) {
 
 void Session::key_event(bool down, const KeyEventWire &wire, uint32_t now_ms) {
     State &state = *state_;
+    if (!state.settings.transmit) {
+        return;
+    }
     // A key that goes down after a stall is stale, and one with nothing heard is blind. Up always goes out
     if (down && (state.audio_lost || state.clock.stalled_at(now_ms))) {
         return;
@@ -401,6 +460,14 @@ void Session::timer(uint32_t now_ms) {
 
 bool Session::audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker) {
     return state_->voice.block(microphone, speaker);
+}
+
+bool Session::needs_timer() const {
+    return state_->timing;
+}
+
+ReceiveStats Session::take_receive_stats() {
+    return state_->voice.take_stats();
 }
 
 ClientState Session::state() const {

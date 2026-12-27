@@ -1,0 +1,10 @@
+# First real call, receive only, on the Waveshare ESP32-P4-WIFI6 (plan step 7). No secrets in this file: WiFi, the
+# radio unit's address and its password go into the build folder's own sdkconfig, with menuconfig. Build:
+#   idf.py -B build_call -DIDF_TARGET=esp32p4 -DSDKCONFIG=build_call/sdkconfig
+#          -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.call_test" reconfigure
+#   python patches/apply_patches.py
+#   idf.py -B build_call menuconfig build
+CONFIG_RRC_CLIENT=y
+CONFIG_RRC_CALL_TEST=y
+# lwIP keeps only 4 datagrams of a socket by default. Audio that comes in a burst after a pause would be lost
+CONFIG_LWIP_UDP_RECVMBOX_SIZE=16

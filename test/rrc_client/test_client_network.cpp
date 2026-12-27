@@ -179,6 +179,68 @@ void nothing_happens_when_nothing_does() {
     TEST_ASSERT_EQUAL(after_wakes, rig.audio_wakes);
 }
 
+// The engine asks for the 100 ms timer only while there is something to time
+void the_timer_runs_only_while_a_connection_is_wanted_or_ending() {
+    Rig rig;
+    rig.network_up();
+    rig.run(60000);
+    TEST_ASSERT_EQUAL(0, rig.timer_calls);
+    TEST_ASSERT_TRUE(rig.connect_and_wait());
+    TEST_ASSERT_GREATER_THAN(0, rig.timer_calls);
+    rig.disconnect();
+    rig.run(5000);
+    const unsigned after = rig.timer_calls;
+    rig.run(60000);
+    TEST_ASSERT_EQUAL(after, rig.timer_calls);
+
+    // Without the timer, what happens now and then is no sign that the engine stood still: the local key goes on
+    rig.contacts.straight = true;
+    rig.run(2000);
+    rig.cat("ID;");
+    rig.run(1000);
+    TEST_ASSERT_GREATER_THAN(100.0, rig.speaker_tone(4000).rms);
+    rig.contacts.straight = false;
+    rig.run(1000);
+    TEST_ASSERT_TRUE(rig.connect_and_wait());
+}
+
+void a_refused_password_needs_no_timer() {
+    Rig rig({.password = "wrong"});
+    rig.network_up();
+    rig.connect();
+    ASSERT_WITHIN_MS(rig, 10000, rig.session.reason() == ClientReason::kWrongPassword);
+    rig.run(5000);
+    const unsigned after = rig.timer_calls;
+    rig.run(60000);
+    TEST_ASSERT_EQUAL(after, rig.timer_calls);
+}
+
+// Whatever the serial port brings, also with nobody to take it: the call to cat_input() returns
+void cat_without_a_call_does_not_hold_the_engine() {
+    Rig rig;
+    std::string flood;
+    for (int i = 0; i < 400; ++i) {
+        flood += "FA00014074000;ID;IF;PS1;RRM1;";
+    }
+    flood += std::string(2000, 'x') + ";" + std::string(2000, 'x');
+    rig.cat(flood, flood.size());  // Before the network
+    rig.network_up();
+    rig.cat(flood, 64);  // Before the user's connect
+    TEST_ASSERT_TRUE(rig.connect_and_wait());
+    rig.to_unit.link.loss_permille = 1000;
+    rig.cat(flood, flood.size());  // A radio unit that does not answer
+    rig.network_down();
+    rig.cat(flood, 64);
+    rig.network_up();
+    rig.to_unit.link.loss_permille = 0;
+    TEST_ASSERT_TRUE(rig.run_until([&] { return rig.in_call(); }, 120000) >= 0);
+    rig.run(5000);
+    rig.take_cat();
+    rig.cat(";ID;");
+    rig.run(1000);
+    TEST_ASSERT_TRUE(contains(rig.take_cat(), "ID020;"));
+}
+
 }  // namespace
 
 int main() {
@@ -187,5 +249,8 @@ int main() {
     RUN_TEST(a_long_call_with_our_clock_fast);
     RUN_TEST(a_long_call_with_our_clock_slow);
     RUN_TEST(nothing_happens_when_nothing_does);
+    RUN_TEST(the_timer_runs_only_while_a_connection_is_wanted_or_ending);
+    RUN_TEST(a_refused_password_needs_no_timer);
+    RUN_TEST(cat_without_a_call_does_not_hold_the_engine);
     return UNITY_END();
 }

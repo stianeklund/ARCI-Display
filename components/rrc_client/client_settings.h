@@ -28,6 +28,10 @@ struct ClientSettings {
     bool adaptive_delay = false;
 
     uint32_t cat_baud = 115200;  // Of the display link
+
+    // False: receive only. Contacts and keyer are not passed on, the microphone is silent and CatGuard takes out the
+    // CAT commands that transmit, so nothing here can key the radio
+    bool transmit = false;
 };
 
 }  // namespace rrc

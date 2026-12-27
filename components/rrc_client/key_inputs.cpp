@@ -1,5 +1,6 @@
 #include "key_inputs.h"
 
+#include "engine_events.h"
 #include "esp_check.h"
 #include "esp_timer.h"
 
@@ -45,7 +46,7 @@ void KeyInputs::on_edge(void *context) {
     gpio_set_intr_type(pin, GPIO_INTR_DISABLE);
     line.latch->record(line.line, static_cast<uint32_t>(esp_timer_get_time()), gpio_get_level(pin) == 0);
     BaseType_t woken = pdFALSE;
-    vTaskNotifyGiveFromISR(line.engine, &woken);
+    xTaskNotifyFromISR(line.engine, engine_event::kKey, eSetBits, &woken);
     portYIELD_FROM_ISR(woken);
 }
 

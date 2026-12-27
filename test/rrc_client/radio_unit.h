@@ -40,6 +40,8 @@ bool radio_unit_ptt(const struct radio_unit *u); /* PTT output towards the radio
 bool radio_unit_key(const struct radio_unit *u); /* Key output */
 int radio_unit_call_state(const struct radio_unit *u);
 void radio_unit_hang_up(struct radio_unit *u);
+/* The unit's saved "Audio stream" option switched off */
+void radio_unit_set_audio_off(struct radio_unit *u, bool off);
 bool radio_unit_radio_powered(const struct radio_unit *u);
 /* CAT commands the TS-480 received, as one string, and forgets them */
 const char *radio_unit_take_cat(struct radio_unit *u);

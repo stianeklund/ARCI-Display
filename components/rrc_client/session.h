@@ -51,12 +51,15 @@ public:
     void key_event(bool down, const KeyEventWire &wire, uint32_t now_ms);
     void audio_ready(uint32_t now_ms);  // audio_block() returned true
     void timer(uint32_t now_ms);
+    // Whether timer() is to be called: while a connection is wanted or still ending. Changes only in the calls above
+    bool needs_timer() const;
 
     // Audio task, see Voice::block()
     bool audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker);
 
     ClientState state() const;
     ClientReason reason() const;
+    ReceiveStats take_receive_stats();
 
 private:
     struct State;

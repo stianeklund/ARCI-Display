@@ -32,6 +32,7 @@ struct Options {
     std::string password = kPassword;
     uint32_t seed = 1;
     uint8_t key_delay_ms = 50;
+    bool transmit = true;
 };
 
 // The client core with everything around it, and the radio unit at the other end of a simulated network.
@@ -70,6 +71,8 @@ public:
     bool unit_ptt() const { return radio_unit_ptt(unit); }
     bool unit_key() const { return radio_unit_key(unit); }
     void restart_unit() { radio_unit_restart(unit); }
+    // Our program starts again: it knows nothing of the call, and no BYE went to the radio unit
+    void restart_client();
 
     // The level of a tone in the latest `samples` of our speaker or of the radio's microphone input, and its
     // frequency from the zero crossings
@@ -113,6 +116,7 @@ public:
     uint32_t resolver_delay_ms = 20;
     unsigned resolves = 0;
     unsigned audio_wakes = 0;  // Times the audio task woke the engine
+    unsigned timer_calls = 0;
 
     int microphone_hz = 0;
     int microphone_amplitude = 8000;
@@ -129,6 +133,7 @@ private:
     void audio();
 
     std::string display_;
+    rrc::ClientSettings settings_;
     std::unique_ptr<tone_voices> voices_;
     bool open_[rrc::kSocketKinds] = {};
     uint16_t ports_[rrc::kSocketKinds] = {};

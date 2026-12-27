@@ -1,5 +1,6 @@
 #include "engine.h"
 
+#include "engine_events.h"
 #include "esp_check.h"
 
 namespace rrc {
@@ -10,6 +11,12 @@ constexpr const char *TAG = "RRC_ENGINE";
 constexpr BaseType_t kCore = 0;
 // Below lwIP (18) and the link to the C6, above the audio task
 constexpr UBaseType_t kPriority = 17;
+
+// The notification bits that came, after waiting at most `ticks` for one
+uint32_t wait_for_events(TickType_t ticks) {
+    uint32_t bits = 0;
+    return xTaskNotifyWait(0, UINT32_MAX, &bits, ticks) == pdTRUE ? bits : 0;
+}
 
 }  // namespace
 
@@ -26,9 +33,12 @@ esp_err_t Engine::start(const KeyerSettings &settings) {
     // A static stack: nothing to fail on
     task_ = xTaskCreateStaticPinnedToCore(task_entry, "rrc_engine", kStackBytes, this, kPriority, stack_,
                                           &task_memory_, kCore);
-    ESP_RETURN_ON_ERROR(inputs_.init(latch_, task_), TAG, "Key inputs");
-    xTaskNotifyGive(task_);  // The pins are ready
-    return ESP_OK;
+    return inputs_.init(latch_, task_);
+}
+
+void Engine::run_with(Connection *connection) {
+    connection_ = connection;
+    notify_engine(task_, engine_event::kStart);
 }
 
 void Engine::task_entry(void *engine) {
@@ -36,19 +46,38 @@ void Engine::task_entry(void *engine) {
 }
 
 void Engine::on_timer(void *engine) {
-    xTaskNotifyGive(static_cast<Engine *>(engine)->task_);
+    notify_engine(static_cast<Engine *>(engine)->task_, engine_event::kKey);
 }
 
 void Engine::run() {
-    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-    after_ticks(runner_.start(esp_timer_get_time()));
-    while (true) {
-        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-        wakes_.fetch_add(1, std::memory_order_relaxed);
-        const KeyLatch::Edges edges = latch_.take();
-        report_closures(edges);  // Before the tick that starts the tone
-        after_ticks(runner_.wake(esp_timer_get_time(), edges.lines, edges.closed));
+    uint32_t pending = 0;
+    while ((pending & engine_event::kStart) == 0) {
+        pending |= wait_for_events(portMAX_DELAY);
     }
+    pending &= ~engine_event::kStart;
+    after_ticks(runner_.start(esp_timer_get_time()));
+
+    while (true) {
+        if (pending == 0) {
+            pending = wait_for_events(portMAX_DELAY);
+            wakes_.fetch_add(1, std::memory_order_relaxed);
+        } else {
+            pending |= wait_for_events(0);
+        }
+        // The keyer first, then one other thing: a tick waits for one datagram at most
+        if ((pending & engine_event::kKey) != 0) {
+            pending &= ~engine_event::kKey;
+            tick_keyer();
+        } else {
+            pending = connection_ != nullptr ? connection_->step(pending) : 0;
+        }
+    }
+}
+
+void Engine::tick_keyer() {
+    const KeyLatch::Edges edges = latch_.take();
+    report_closures(edges);  // Before the tick that starts the tone
+    after_ticks(runner_.wake(esp_timer_get_time(), edges.lines, edges.closed));
 }
 
 void Engine::report_closures(const KeyLatch::Edges &edges) {
@@ -92,8 +121,11 @@ void Engine::tone_release(uint16_t release_ms) {
     sidetone_.release(release_ms);
 }
 
-void Engine::key_event(bool, uint32_t, const KeyEventWire &) {
+void Engine::key_event(bool down, uint32_t, const KeyEventWire &wire) {
     key_events_.fetch_add(1, std::memory_order_relaxed);
+    if (connection_ != nullptr) {
+        connection_->key_event(down, wire);
+    }
 }
 
 }  // namespace rrc

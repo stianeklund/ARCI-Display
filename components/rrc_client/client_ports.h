@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <span>
 
+#include "rrc_client_status.h"
+
 // What the client core needs from around it. All engine side, except AudioLock and ToneSource.
 
 namespace rrc {
@@ -71,19 +73,13 @@ protected:
     ~ToneSource() = default;
 };
 
-enum class ClientState : uint8_t { kIdle, kResolving, kCalling, kInCall, kError };
-
-enum class ClientReason : uint8_t {
-    kNone,
-    kNameNotResolved,
-    kNoAnswer,
-    kRejected,
-    kWrongPassword,
-    kRemoteHangup,
-    kNetworkDown,
-    kAudioLost,         // In a call: nothing heard from the radio unit, PTT released
-    kStalled,           // The engine did not run for a while, PTT released
-    kUnsupportedAudio,  // The radio unit sends a coding that is not 8 kHz
+// The sound received from the radio unit
+struct ReceiveStats {
+    uint32_t frames = 0;          // Audio frames, over all calls
+    uint32_t lost = 0;            // Sent by the radio unit and not arrived, over all calls
+    uint32_t late = 0;            // Arrived too late to be played, over all calls
+    uint32_t longest_gap_ms = 0;  // Between two frames of an unbroken stream, since the stats were taken last
+    bool keep_alive_only = false;  // Muted, audio off or the radio unit transmitting: a frame a second
 };
 
 class ClientListener {

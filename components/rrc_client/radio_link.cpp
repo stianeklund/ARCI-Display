@@ -7,6 +7,7 @@
 
 #include "byte_ring.h"
 #include "call.h"
+#include "mute_memory.h"
 #include "voice.h"
 
 extern "C" {
@@ -25,6 +26,7 @@ constexpr size_t kOutputSize = 256;
 constexpr std::string_view kPowerQuery = "PS;";
 constexpr std::string_view kPowerOn = "PS1;";
 constexpr std::string_view kPowerOff = "PS0;";
+constexpr std::string_view kMute = "RRM1;";
 
 std::span<const uint8_t> bytes_of(std::string_view text) {
     return {reinterpret_cast<const uint8_t *>(text.data()), text.size()};
@@ -52,6 +54,8 @@ struct RadioLink::State {
     bool polling;         // Inside the mode's poll: what it writes to the CAT port now is its own
     bool was_off;
     bool switched_off;
+    MuteMemory mute;
+    bool mute_pending;  // RRM1; is still to be queued
 
     static State &of(void *context) { return *static_cast<State *>(context); }
 
@@ -59,9 +63,14 @@ struct RadioLink::State {
         return input.empty() && radio.m.d.rx_count == 0 && !radio.m.d.rrm_discard;
     }
 
+    void to_display(std::span<const uint8_t> data) {
+        mute.from_unit(data);
+        display->write(data);
+    }
+
     void flush_output() {
         if (output_length != 0) {
-            display->write({output.data(), output_length});
+            to_display({output.data(), output_length});
             output_length = 0;
         }
     }
@@ -150,7 +159,7 @@ struct RadioLink::State {
             state.answer_pending = state.connect_wanted;
             return;
         }
-        state.display->write({data, len});
+        state.to_display({data, len});
     }
 };
 
@@ -249,7 +258,9 @@ bool RadioLink::init(const ClientSettings &settings, Network &network, CatOutput
 }
 
 size_t RadioLink::cat_push(std::span<const uint8_t> data) {
-    return state_->input.push(data);
+    const size_t taken = state_->input.push(data);
+    state_->mute.from_display(data.first(taken));
+    return taken;
 }
 
 void RadioLink::poll() {
@@ -265,6 +276,9 @@ void RadioLink::poll() {
             } else if (state.answer_pending) {
                 state.answer_pending = false;
                 state.input.push(bytes_of(kPowerOn));
+            } else if (state.mute_pending) {
+                state.mute_pending = false;
+                state.input.push(bytes_of(kMute));
             }
         }
         state.polling = true;
@@ -279,7 +293,7 @@ void RadioLink::poll() {
         }
         state.was_off = off;
 
-        const bool own_waiting = state.power_pending || state.answer_pending;
+        const bool own_waiting = state.power_pending || state.answer_pending || state.mute_pending;
         if (state.input.empty() && !(own_waiting && state.at_message_boundary())) {
             break;
         }
@@ -290,6 +304,16 @@ void RadioLink::set_connect_wanted(bool wanted) {
     state_->connect_wanted = wanted;
     state_->power_pending = true;
     state_->switched_off = false;
+}
+
+void RadioLink::restore_mute() {
+    state_->mute.restore();
+    state_->mute_pending = state_->mute.ask_again();
+}
+
+void RadioLink::forget_mute() {
+    state_->mute.forget();
+    state_->mute_pending = false;
 }
 
 bool RadioLink::take_switched_off() {
@@ -335,6 +359,9 @@ void RadioLink::periodic() {
 }
 
 void RadioLink::tick_1s() {
+    if (state_->mute.ask_again()) {
+        state_->mute_pending = true;
+    }
     radioctrl_tick_1s(&state_->radio.rc);
 }
 

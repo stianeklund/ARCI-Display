@@ -1,0 +1,54 @@
+#pragma once
+
+#include <array>
+#include <atomic>
+#include <cstdint>
+
+#include "client_ports.h"
+#include "esp_err.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/ringbuf.h"
+#include "freertos/task.h"
+
+namespace rrc {
+
+// Takes what the client tells out of the engine task: the status for any task to read, its changes as events, and
+// the log lines through a queue to a task of low priority, because writing the log may take long.
+class StatusRelay final : public ClientListener {
+public:
+    StatusRelay() = default;
+    StatusRelay(const StatusRelay &) = delete;
+    StatusRelay &operator=(const StatusRelay &) = delete;
+
+    esp_err_t start();
+
+    // Engine task
+    void status(ClientState state, ClientReason reason) override;
+    void log(const char *text) override;
+
+    // Any task
+    ConnectionStatus read() const;
+    TaskHandle_t task() const { return task_; }
+    uint32_t log_drops() const { return log_drops_.load(std::memory_order_relaxed); }
+    uint32_t event_drops() const { return event_drops_.load(std::memory_order_relaxed); }
+
+private:
+    static constexpr size_t kQueueBytes = 2048;
+    static constexpr size_t kMaxLine = 200;  // OpenRRC's log lines are shorter
+    static constexpr uint32_t kStackBytes = 3072;
+
+    static void task_entry(void *relay);
+    void run();
+
+    std::atomic<uint16_t> status_{0};  // State and reason, read together
+    std::atomic<uint32_t> log_drops_{0};
+    std::atomic<uint32_t> event_drops_{0};
+    TaskHandle_t task_ = nullptr;
+    RingbufHandle_t queue_ = nullptr;
+    StaticRingbuffer_t queue_memory_{};
+    alignas(4) std::array<uint8_t, kQueueBytes> queue_bytes_{};
+    StaticTask_t task_memory_{};
+    StackType_t stack_[kStackBytes]{};
+};
+
+}  // namespace rrc

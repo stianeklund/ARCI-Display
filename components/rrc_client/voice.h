@@ -35,6 +35,8 @@ public:
     enum class Received { kDropped, kAccepted, kUnsupported };
     Received receive(const Ipv4 &source, uint16_t source_port, std::span<const uint8_t> data, uint32_t now_ms);
 
+    ReceiveStats take_stats();
+
     // Takes over what the frames carry and sends the frame that is ready, if there is one
     void send(bool call_active, uint8_t ptt_flag, bool tx_inhibit);
 

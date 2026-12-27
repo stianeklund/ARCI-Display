@@ -111,7 +111,7 @@ void disconnect_switches_the_radio_off_and_ends_the_call() {
     TEST_ASSERT_EQUAL(sent, rig.to_unit.sent);
 }
 
-void a_wrong_password_is_reported_and_not_hammered() {
+void a_wrong_password_ends_the_calling_until_the_user_connects_again() {
     Rig rig({.password = "wrong"});
     std::string from_client;
     rig::sniff(rig.to_unit, kSipPort, from_client);
@@ -122,23 +122,59 @@ void a_wrong_password_is_reported_and_not_hammered() {
     TEST_ASSERT_EQUAL(static_cast<int>(ClientState::kError), static_cast<int>(rig.session.state()));
     TEST_ASSERT_FALSE(radio_unit_radio_powered(rig.unit));
 
-    from_client.clear();
+    rig.run(1000);
     const size_t sent = rig.to_unit.sent;
-    rig.run(60000);
-    printf("wrong password: %u INVITEs and %zu datagrams in 60 s\n", count(from_client, "INVITE sip:"),
-           rig.to_unit.sent - sent);
-    TEST_ASSERT_LESS_OR_EQUAL(24, count(from_client, "INVITE sip:"));
-    TEST_ASSERT_LESS_OR_EQUAL(80, rig.to_unit.sent - sent);
-    TEST_ASSERT_FALSE(rig.in_call());
+    from_client.clear();
+    const auto stays_refused = [&rig](uint32_t ms) {
+        rig.run(ms);
+        TEST_ASSERT_EQUAL(static_cast<int>(ClientState::kError), static_cast<int>(rig.session.state()));
+        TEST_ASSERT_EQUAL(static_cast<int>(ClientReason::kWrongPassword), static_cast<int>(rig.session.reason()));
+    };
+    stays_refused(60000);
+    TEST_ASSERT_EQUAL(sent, rig.to_unit.sent);
+    // Nor does a network that goes and comes, or the display's power on
+    rig.network_down();
+    stays_refused(2000);
+    rig.network_up();
+    stays_refused(20000);
+    rig.cat("PS1;");
+    stays_refused(20000);
+    TEST_ASSERT_EQUAL(0, count(from_client, "INVITE sip:"));
+
+    // The user's connect tries once more: the INVITE and the one that answers the challenge
+    rig.connect();
+    ASSERT_WITHIN_MS(rig, 10000, rig.session.reason() == ClientReason::kWrongPassword);
+    stays_refused(30000);
+    TEST_ASSERT_EQUAL(2, count(from_client, "INVITE sip:"));
 
     rig.disconnect();
     TEST_ASSERT_EQUAL(static_cast<int>(ClientState::kIdle), static_cast<int>(rig.session.state()));
+    TEST_ASSERT_EQUAL(static_cast<int>(ClientReason::kNone), static_cast<int>(rig.session.reason()));
     rig.run(10000);
-    const size_t after = rig.to_unit.sent;
-    rig.run(10000);
-    TEST_ASSERT_EQUAL(after, rig.to_unit.sent);
     rig.connect();
     ASSERT_WITHIN_MS(rig, 15000, rig.session.reason() == ClientReason::kWrongPassword);
+    TEST_ASSERT_EQUAL(4, count(from_client, "INVITE sip:"));
+}
+
+// A challenge that the network delivers twice looks like a refusal to OpenRRC's session
+void a_challenge_that_arrives_twice_is_no_wrong_password() {
+    Rig rig;
+    bool challenged = false;
+    rig.to_client.drop = [&rig, &challenged](const sim::Packet &packet) {
+        const std::string_view text{reinterpret_cast<const char *>(packet.data.data()), packet.data.size()};
+        const bool first = !challenged && packet.port == kSipPort && text.starts_with("SIP/2.0 401");
+        rig.to_client.link.duplicate_permille = first ? 1000 : 0;
+        challenged = challenged || first;
+        return false;
+    };
+    rig.network_up();
+    rig.run(1000);
+    rig.connect();
+    ASSERT_WITHIN_MS(rig, 30000, rig.in_call() && radio_unit_call_state(rig.unit) == 2);
+    TEST_ASSERT_TRUE(challenged);
+    for (const rig::Status &status : rig.statuses) {
+        TEST_ASSERT_NOT_EQUAL(static_cast<int>(ClientReason::kWrongPassword), static_cast<int>(status.reason));
+    }
 }
 
 void no_answer_is_reported_and_the_next_try_works() {
@@ -245,7 +281,8 @@ int main() {
     RUN_TEST(many_commands_at_once);
     RUN_TEST(the_display_switches_the_radio_off);
     RUN_TEST(disconnect_switches_the_radio_off_and_ends_the_call);
-    RUN_TEST(a_wrong_password_is_reported_and_not_hammered);
+    RUN_TEST(a_wrong_password_ends_the_calling_until_the_user_connects_again);
+    RUN_TEST(a_challenge_that_arrives_twice_is_no_wrong_password);
     RUN_TEST(no_answer_is_reported_and_the_next_try_works);
     RUN_TEST(a_name_that_does_not_resolve_is_reported_and_tried_again);
     RUN_TEST(a_resolver_that_never_answers_is_asked_again);

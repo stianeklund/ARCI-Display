@@ -1,0 +1,236 @@
+#include "connection.h"
+
+#include "engine_events.h"
+#include "esp_check.h"
+
+namespace rrc {
+namespace {
+
+constexpr const char *TAG = "RRC_LINK";
+
+uint32_t now_ms() {
+    return static_cast<uint32_t>(esp_timer_get_time() / 1000);
+}
+
+}  // namespace
+
+esp_err_t Connection::start(const Config &config, Keyer &keyer, TaskHandle_t engine) {
+    engine_ = engine;
+    transmit_ = config.settings.transmit;
+    requests_ = xQueueCreateStatic(kRequests, sizeof(Request), requests_bytes_.data(), &requests_memory_);
+
+    esp_timer_create_args_t timer = {};
+    timer.callback = on_protocol_timer;
+    timer.arg = this;
+    timer.name = "rrc_protocol";
+    timer.skip_unhandled_events = true;  // The session counts the time itself
+    ESP_RETURN_ON_ERROR(esp_timer_create(&timer, &timer_), TAG, "Protocol timer");
+
+    ESP_RETURN_ON_ERROR(relay_.start(), TAG, "Status");
+    const bool ok = session_.init(config.settings, {.network = network_,
+                                                    .display = *this,
+                                                    .audio_lock = audio_lock_,
+                                                    .tones = sidetone_,
+                                                    .listener = relay_,
+                                                    .keyer = keyer});
+    ESP_RETURN_ON_FALSE(ok, ESP_ERR_INVALID_STATE, TAG, "The client does not take these settings");
+
+    const NetworkPort::Ports ports = {.sip = config.settings.sip_port,
+                                      .audio = config.settings.audio_port,
+                                      .data = config.settings.data_port};
+    ESP_RETURN_ON_ERROR(network_.start(ports, engine), TAG, "Network");
+    ESP_RETURN_ON_ERROR(cat_.start(config.cat, engine), TAG, "CAT port");
+    ESP_RETURN_ON_ERROR(wifi_.start(engine), TAG, "WiFi events");
+    if (transmit_) {
+        ESP_RETURN_ON_ERROR(ptt_.init(engine), TAG, "PTT input");
+    }
+    return ESP_OK;
+}
+
+// One thing at a time, so that the engine can look at the keyer in between
+uint32_t Connection::step(uint32_t pending) {
+    const uint32_t now = now_ms();
+    const auto take = [&pending](uint32_t bit) {
+        const bool set = (pending & bit) != 0;
+        pending &= ~bit;
+        return set;
+    };
+
+    if (take(engine_event::kWifi)) {
+        apply_wifi(now);
+    } else if (take(engine_event::kRequest)) {
+        if (take_request(now)) {
+            pending |= engine_event::kRequest;  // There may be more
+        }
+    } else if (take(engine_event::kPtt)) {
+        const bool closed = ptt_.update();
+        if (transmit_) {
+            session_.ptt_contact(closed, now);
+        }
+    } else if (take(engine_event::kAudio)) {
+        session_.audio_ready(now);
+    } else if (take(engine_event::kProtocolTimer)) {
+        session_.timer(now);
+    } else if (take(engine_event::kResolved)) {
+        if (const auto answer = network_.resolver().take()) {
+            session_.name_resolved(answer->found ? &answer->address : nullptr, now);
+        }
+    } else if (take(engine_event::kDatagram)) {
+        if (take_datagram(now)) {
+            pending |= engine_event::kDatagram;
+        }
+    } else if (take(engine_event::kCat)) {
+        pending = take_cat(pending, now);
+    } else if (take(engine_event::kAsk)) {
+        ask(now);
+    } else if (take(engine_event::kStats)) {
+        give_snapshot();
+    } else {
+        return 0;
+    }
+    set_protocol_timer(session_.needs_timer());
+    return pending;
+}
+
+void Connection::apply_wifi(uint32_t now) {
+    const WifiWatch::State wifi = wifi_.read();
+    // Also a loss that is over already ends the call: its socket routes and perhaps the address are new
+    if (network_up_ && (!wifi.up || wifi.downs != downs_ || wifi.address != own_address_)) {
+        network_up_ = false;
+        session_.network_down(now);
+    }
+    downs_ = wifi.downs;
+    if (wifi.up && !network_up_) {
+        network_up_ = true;
+        own_address_ = wifi.address;
+        session_.network_up(wifi.address, now);
+    }
+}
+
+bool Connection::take_request(uint32_t now) {
+    Request request;
+    if (xQueueReceive(requests_, &request, 0) != pdTRUE) {
+        return false;
+    }
+    if (request == Request::kConnect) {
+        session_.connect(now);
+    } else {
+        session_.disconnect(now);
+    }
+    return true;
+}
+
+bool Connection::take_datagram(uint32_t now) {
+    NetworkPort::Datagram datagram;
+    if (!network_.take(datagram)) {
+        return false;
+    }
+    session_.datagram(datagram.kind, datagram.source, datagram.source_port, datagram.data, now);
+    network_.give_back(datagram);
+    return true;
+}
+
+uint32_t Connection::take_cat(uint32_t pending, uint32_t now) {
+    CatPort::Chunk chunk;
+    if (!cat_.take(chunk)) {
+        return pending;
+    }
+    serial_mid_command_ = chunk.data.back() != ';';
+    session_.cat_input(chunk.data, now);
+    cat_.give_back(chunk);
+    pending |= engine_event::kCat;
+    if (question_waits_ && !serial_mid_command_) {
+        question_waits_ = false;
+        pending |= engine_event::kAsk;
+    }
+    return pending;
+}
+
+// Between whole commands of the serial port
+void Connection::ask(uint32_t now) {
+    if (serial_mid_command_) {
+        question_waits_ = true;
+        return;
+    }
+    const std::string_view question = probe_.ask();
+    session_.cat_input({reinterpret_cast<const uint8_t *>(question.data()), question.size()}, now);
+}
+
+void Connection::write(std::span<const uint8_t> data) {
+    cat_.write(data);
+    probe_.answer(data);
+}
+
+void Connection::give_snapshot() {
+    const TaskHandle_t task = snapshot_for_.exchange(nullptr);
+    if (task == nullptr) {
+        return;
+    }
+    snapshot_ = {.received = session_.take_receive_stats(), .cat = probe_.counts()};
+    xTaskNotifyGive(task);
+}
+
+void Connection::set_protocol_timer(bool on) {
+    if (on == timer_on_) {
+        return;
+    }
+    timer_on_ = on;
+    if (on) {
+        ESP_ERROR_CHECK_WITHOUT_ABORT(esp_timer_start_periodic(timer_, Session::kTimerMs * 1000));
+    } else {
+        ESP_ERROR_CHECK_WITHOUT_ABORT(esp_timer_stop(timer_));
+    }
+}
+
+void Connection::on_protocol_timer(void *connection) {
+    notify_engine(static_cast<Connection *>(connection)->engine_, engine_event::kProtocolTimer);
+}
+
+// Without transmit the keyer only makes the sidetone
+void Connection::key_event(bool down, const KeyEventWire &wire) {
+    if (transmit_) {
+        session_.key_event(down, wire, now_ms());
+    }
+}
+
+void Connection::audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker) {
+    const std::span<const int16_t> to_radio = transmit_ ? microphone : std::span<const int16_t>(silence_);
+    if (session_.audio_block(to_radio, speaker)) {
+        notify_engine(engine_, engine_event::kAudio);
+    }
+}
+
+bool Connection::request(Request request) {
+    if (xQueueSend(requests_, &request, 0) != pdTRUE) {
+        return false;
+    }
+    notify_engine(engine_, engine_event::kRequest);
+    return true;
+}
+
+Connection::Losses Connection::losses() const {
+    return {.datagram_overflows = network_.overflows(),
+            .datagram_refused = network_.refused(),
+            .send_errors = network_.send_errors(),
+            .cat_rx_overflows = cat_.rx_overflows(),
+            .cat_tx_drops = cat_.tx_drops(),
+            .log_drops = relay_.log_drops(),
+            .event_drops = relay_.event_drops()};
+}
+
+void Connection::ask_cat() {
+    notify_engine(engine_, engine_event::kAsk);
+}
+
+bool Connection::snapshot(Snapshot &out, TickType_t wait) {
+    ulTaskNotifyTake(pdTRUE, 0);  // An answer that came too late for the last call
+    snapshot_for_.store(xTaskGetCurrentTaskHandle());
+    notify_engine(engine_, engine_event::kStats);
+    if (ulTaskNotifyTake(pdTRUE, wait) == 0) {
+        return false;
+    }
+    out = snapshot_;
+    return true;
+}
+
+}  // namespace rrc

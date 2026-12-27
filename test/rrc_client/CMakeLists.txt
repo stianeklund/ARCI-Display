@@ -36,8 +36,9 @@ set(TEST_WARNINGS -fno-exceptions -fno-rtti -Wall -Wextra -Werror)
 # The client core as the firmware has it, with the radio unit and the network around it
 add_library(client_rig STATIC
   ${UNIT_DIR}/session.cpp ${UNIT_DIR}/call.cpp ${UNIT_DIR}/radio_link.cpp ${UNIT_DIR}/voice.cpp ${UNIT_DIR}/keyer.cpp
+  ${UNIT_DIR}/mute_memory.cpp ${UNIT_DIR}/stream_meter.cpp ${UNIT_DIR}/cat_guard.cpp
   client_rig.cpp sim_network.cpp radio_unit.c)
-target_include_directories(client_rig PUBLIC ${CMAKE_SOURCE_DIR} ${UNIT_DIR})
+target_include_directories(client_rig PUBLIC ${CMAKE_SOURCE_DIR} ${UNIT_DIR} ${UNIT_DIR}/include)
 target_link_libraries(client_rig PUBLIC openrrc unity)
 target_compile_options(client_rig PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${TEST_WARNINGS}> -Wall -Wextra -Werror)
 target_compile_definitions(client_rig PRIVATE _CRT_SECURE_NO_WARNINGS)
@@ -56,7 +57,7 @@ foreach(test ${TESTS})
   elseif(EXISTS ${UNIT_DIR}/${unit}.cpp)  # Some units are a header only
     target_sources(${name} PRIVATE ${UNIT_DIR}/${unit}.cpp)
   endif()
-  target_include_directories(${name} PRIVATE ${UNIT_DIR} ${COMPONENTS_DIR}/board_audio/include)
+  target_include_directories(${name} PRIVATE ${UNIT_DIR} ${UNIT_DIR}/include ${COMPONENTS_DIR}/board_audio/include)
   target_link_libraries(${name} PRIVATE unity)
   target_compile_options(${name} PRIVATE ${TEST_WARNINGS})
   add_test(NAME ${name} COMMAND ${name})

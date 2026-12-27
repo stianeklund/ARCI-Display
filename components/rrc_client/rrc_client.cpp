@@ -1,12 +1,19 @@
 #include "rrc_client.h"
 
+#include <array>
+#include <atomic>
 #include <cinttypes>
+#include <cstring>
+#include <optional>
 
 #include "audio_loop.h"
 #include "board_audio.h"
+#include "call_test.h"
+#include "connection.h"
 #include "engine.h"
 #include "esp_check.h"
 #include "esp_log.h"
+#include "esp_wifi.h"
 #include "key_inputs.h"
 #include "keying_probe.h"
 #include "keying_self_test.h"
@@ -24,6 +31,18 @@ constexpr bool kPaddleReverse = true;
 constexpr bool kPaddleReverse = false;
 #endif
 
+#if CONFIG_RRC_TRANSMIT
+constexpr bool kTransmit = true;
+#else
+constexpr bool kTransmit = false;
+#endif
+
+#if CONFIG_RRC_CONNECT_AT_START
+constexpr bool kConnectAtStart = true;
+#else
+constexpr bool kConnectAtStart = false;
+#endif
+
 constexpr uint8_t kSidetoneDb = 12;  // The tone's attenuation below full scale
 
 constexpr uint32_t kReportStackBytes = 4096;
@@ -37,15 +56,23 @@ struct Client {
     KeyingProbe probe;
     Engine engine{sidetone, probe};
     AudioLoop audio{codec, sidetone, probe};
+    Connection connection{sidetone};
     StaticTask_t report_task_memory{};
     StackType_t report_stack[kReportStackBytes]{};
+    std::atomic<bool> online{false};  // A radio unit is set up and the connection runs
     bool started = false;
 };
+
+Client &instance() {
+    static Client client;  // Holds the tasks' stacks, in internal RAM
+    return client;
+}
 
 void report_task(void *context) {
     Client &client = *static_cast<Client *>(context);
     uint32_t dropped_seen = 0;
     uint32_t errors_seen = 0;
+    Connection::Losses seen;
     TickType_t last_wake = xTaskGetTickCount();
     while (true) {
         vTaskDelayUntil(&last_wake, kReportTicks);
@@ -59,6 +86,15 @@ void report_task(void *context) {
             ESP_LOGW(TAG, "The codec did not take or give data %" PRIu32 " times", errors - errors_seen);
             errors_seen = errors;
         }
+        const Connection::Losses losses = client.online ? client.connection.losses() : Connection::Losses{};
+        if (losses != seen) {
+            seen = losses;
+            ESP_LOGW(TAG,
+                     "Lost since the start: datagrams %" PRIu32 " (queue full) %" PRIu32 " (refused) %" PRIu32
+                     " (not sent), CAT %" PRIu32 " in %" PRIu32 " out, log lines %" PRIu32 ", events %" PRIu32,
+                     losses.datagram_overflows, losses.datagram_refused, losses.send_errors, losses.cat_rx_overflows,
+                     losses.cat_tx_drops, losses.log_drops, losses.event_drops);
+        }
         client.probe.report({.dropped_ticks = dropped,
                              .key_events = client.engine.key_events(),
                              .speaker_underruns = client.codec.speaker_underruns(),
@@ -67,6 +103,59 @@ void report_task(void *context) {
                              .engine = client.engine.task(),
                              .audio = client.audio.task()});
     }
+}
+
+template <size_t N>
+bool copy_text(std::array<char, N> &to, const char *from) {
+    const size_t length = std::strlen(from);
+    if (length >= N) {
+        return false;
+    }
+    std::memcpy(to.data(), from, length + 1);
+    return true;
+}
+
+// The settings of the menu "OpenRRC client", until there is a settings page. Nothing without a radio unit
+std::optional<Connection::Config> configured_radio_unit() {
+    if (CONFIG_RRC_HOST[0] == '\0' || CONFIG_RRC_PASSWORD[0] == '\0') {
+        ESP_LOGW(TAG, "No radio unit: its address or password is not set (menu OpenRRC client). Local keying only");
+        return std::nullopt;
+    }
+    Connection::Config config;
+    ClientSettings &settings = config.settings;
+    if (!copy_text(settings.host, CONFIG_RRC_HOST) || !copy_text(settings.user, CONFIG_RRC_USER) ||
+        !copy_text(settings.password, CONFIG_RRC_PASSWORD)) {
+        ESP_LOGE(TAG, "No radio unit: address and user take %u characters at most, the password %u",
+                 static_cast<unsigned>(settings.host.size() - 1),
+                 static_cast<unsigned>(ClientSettings::kPasswordMax));
+        return std::nullopt;
+    }
+    // The radio unit is told the MAC address; zeros do if it cannot be read
+    (void)esp_wifi_get_mac(WIFI_IF_STA, settings.mac.data());
+    settings.cat_baud = CONFIG_RRC_CAT_BAUD;
+    settings.transmit = kTransmit;
+    config.cat = {.uart = CONFIG_RRC_CAT_UART,
+                  .tx_pin = CONFIG_RRC_CAT_TX_PIN,
+                  .rx_pin = CONFIG_RRC_CAT_RX_PIN,
+                  .baud = CONFIG_RRC_CAT_BAUD};
+    return config;
+}
+
+// A failure leaves the local keying
+void start_connection(Client &client) {
+    const std::optional<Connection::Config> config = configured_radio_unit();
+    if (!config) {
+        return;
+    }
+    const esp_err_t ret = client.connection.start(*config, client.engine.keyer(), client.engine.task());
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "No connection to a radio unit: %s", esp_err_to_name(ret));
+        return;
+    }
+    client.online = true;
+    ESP_LOGI(TAG, "Radio unit %s. CAT on UART%d, TX GPIO%d, RX GPIO%d, %d baud. %s", config->settings.host.data(),
+             config->cat.uart, config->cat.tx_pin, config->cat.rx_pin, config->cat.baud,
+             kTransmit ? "TRANSMITTING IS ON" : "Receive only");
 }
 
 esp_err_t start(Client &client, i2c_master_bus_handle_t i2c_bus) {
@@ -79,23 +168,55 @@ esp_err_t start(Client &client, i2c_master_bus_handle_t i2c_bus) {
                                     .sidetone_db = kSidetoneDb,
                                     .paddle_reverse = kPaddleReverse};
     ESP_RETURN_ON_ERROR(client.engine.start(settings), TAG, "Engine");
-    client.audio.start();
+    start_connection(client);
+    Connection *connection = client.online ? &client.connection : nullptr;
+    client.engine.run_with(connection);
+    client.audio.start(connection);
     xTaskCreateStaticPinnedToCore(report_task, "rrc_report", kReportStackBytes, &client, kReportPriority,
                                   client.report_stack, &client.report_task_memory, kCore);
     keying_self_test_start(client.engine);
+    if (connection != nullptr) {
+        call_test_start({.connection = client.connection,
+                         .engine = client.engine,
+                         .codec = client.codec,
+                         .audio = client.audio.task()});
+        if (kConnectAtStart) {
+            (void)client.connection.request(Connection::Request::kConnect);  // The queue is empty
+        }
+    }
     ESP_LOGI(TAG, "Local keying: %d wpm, %d Hz. Dot GPIO%d, dash GPIO%d, straight key GPIO%d",
              CONFIG_RRC_KEYER_SPEED_WPM, CONFIG_RRC_SIDETONE_HZ, kDotPin, kDashPin, kStraightKeyPin);
     return ESP_OK;
+}
+
+esp_err_t request(Connection::Request what) {
+    Client &client = instance();
+    if (!client.online) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    return client.connection.request(what) ? ESP_OK : ESP_ERR_NO_MEM;
 }
 
 }  // namespace
 }  // namespace rrc
 
 esp_err_t rrc_client_start(i2c_master_bus_handle_t i2c_bus) {
-    static rrc::Client client;  // Holds the tasks' stacks, in internal RAM
+    rrc::Client &client = rrc::instance();
     if (client.started) {
         return ESP_ERR_INVALID_STATE;
     }
     client.started = true;  // Also after a failure: parts of it may be running
     return rrc::start(client, i2c_bus);
+}
+
+esp_err_t rrc_client_connect() {
+    return rrc::request(rrc::Connection::Request::kConnect);
+}
+
+esp_err_t rrc_client_disconnect() {
+    return rrc::request(rrc::Connection::Request::kDisconnect);
+}
+
+rrc::ConnectionStatus rrc_client_status() {
+    return rrc::instance().connection.status();
 }
