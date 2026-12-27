@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <atomic>
 
 #include "connection.h"
@@ -30,6 +31,8 @@ public:
     void run_with(Connection *connection);
 
     Keyer &keyer() { return keyer_; }
+    // Any task: ends what is being keyed, at once. A contact that is closed then must open first
+    void stop_keying();
 
     TaskHandle_t task() const { return task_; }
     uint32_t dropped_ticks() const { return dropped_ticks_.load(std::memory_order_relaxed); }
@@ -38,7 +41,17 @@ public:
     // Sidetone elements started
     uint32_t elements() const { return elements_.load(std::memory_order_relaxed); }
     // Key events for the radio site, which the connection sends if it may transmit
-    uint32_t key_events() const { return key_events_.load(std::memory_order_relaxed); }
+    uint32_t key_events() const { return key_events_.load(std::memory_order_acquire); }
+
+    struct KeyRecord {
+        uint32_t tick_ms = 0;
+        bool down = false;
+        bool sent = false;  // Handed to the radio link
+    };
+    static constexpr uint32_t kKeyRecords = 64;
+    // Event number `index`, counted from 0 at the start. Only the latest kKeyRecords are there, and it is for a test
+    // that reads while nobody keys
+    KeyRecord key_record(uint32_t index) const { return key_records_[index % kKeyRecords]; }
 
 private:
     static constexpr uint32_t kStackBytes = 8192;  // SIP messages are read and built on it
@@ -68,7 +81,8 @@ private:
     std::atomic<uint32_t> dropped_ticks_{0};
     std::atomic<uint32_t> wakes_{0};
     std::atomic<uint32_t> elements_{0};
-    std::atomic<uint32_t> key_events_{0};
+    std::atomic<uint32_t> key_events_{0};  // Counted after its record is written
+    std::array<KeyRecord, kKeyRecords> key_records_{};
     StaticTask_t task_memory_{};
     StackType_t stack_[kStackBytes]{};
 };

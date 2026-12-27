@@ -9,9 +9,9 @@ set(SRCS)
 if(CONFIG_RRC_CLIENT)
     list(APPEND SRCS "rrc_client.cpp" "engine.cpp" "keyer_runner.cpp" "audio_loop.cpp" "key_inputs.cpp" "keyer.cpp"
          "sidetone.cpp"
-         "level_meter.cpp" "session.cpp" "call.cpp" "radio_link.cpp" "voice.cpp" "rate_converter.cpp" "stream_meter.cpp" "mute_memory.cpp" "cat_guard.cpp"
+         "level_meter.cpp" "contact_input.cpp" "session.cpp" "call.cpp" "radio_link.cpp" "voice.cpp" "rate_converter.cpp" "stream_meter.cpp" "mute_memory.cpp" "cat_guard.cpp"
          "connection.cpp" "network_port.cpp" "resolver.cpp" "wifi_watch.cpp" "cat_port.cpp" "cat_probe.cpp"
-         "ptt_input.cpp" "status_relay.cpp")
+         "status_relay.cpp")
     if(CONFIG_RRC_KEYING_TEST)
         list(APPEND SRCS "keying_probe.cpp" "delay_meter.cpp")
     else()
@@ -31,6 +31,11 @@ if(CONFIG_RRC_CLIENT)
         list(APPEND SRCS "transmit_test.cpp")
     else()
         list(APPEND SRCS "transmit_test_off.cpp")
+    endif()
+    if(CONFIG_RRC_CW_TEST)
+        list(APPEND SRCS "cw_test.cpp" "cw_sequence.cpp")
+    else()
+        list(APPEND SRCS "cw_test_off.cpp")
     endif()
 endif()
 

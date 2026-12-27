@@ -32,6 +32,7 @@ struct Options {
     std::string password = kPassword;
     uint32_t seed = 1;
     uint8_t key_delay_ms = 50;
+    uint8_t keyer_wpm = 25;
     bool transmit = true;
     uint16_t tx_limit_s = 300;
     bool mute_on_transmit = true;

@@ -11,6 +11,7 @@
 enum { CAT_LOG_MAX = 4096, FIFO_MAX = 4096, COMMAND_MAX = 64, BYTES_PER_MS = 11 /* 115200 baud */, IIR_THRE = 2, IIR_RDA = 4 };
 
 struct radio_unit {
+    bool keyer_ptt;
     struct app app;
     struct platform_hal hal;
     struct radio_unit_io io;
@@ -153,6 +154,7 @@ static bool st_load(void *c, struct settings *out)
     out->raw[0x246] = 1;     /* keyer on */
     out->raw[0x247] = 25;    /* wpm */
     out->raw[0x287] = 1;     /* OUT0 mode: keyer */
+    out->raw[0x2a4] = u->keyer_ptt ? 1 : 0; /* Keyer operates PTT */
     (void)settings_set_string(out, SETTING_SIP_PASSWORD, u->password);
     if (u->audio_quality >= 0)
         settings_set_number(out, SETTING_AUDIO_Q, (uint32_t)u->audio_quality);
@@ -436,6 +438,12 @@ void radio_unit_set_continuous_audio(struct radio_unit *u, bool on)
 unsigned radio_unit_tx_commands(const struct radio_unit *u) { return u->tx_commands; }
 
 bool radio_unit_ptt(const struct radio_unit *u) { return u->pin_level[RC_PIN_RADIO_PTT]; }
+void radio_unit_set_keyer_ptt(struct radio_unit *u, bool on)
+{
+    u->keyer_ptt = on;
+    radio_unit_restart(u);
+}
+
 bool radio_unit_key(const struct radio_unit *u) { return u->pin_level[RC_PIN_OUT0]; }
 int radio_unit_call_state(const struct radio_unit *u) { return (int)u->app.sip.state; }
 void radio_unit_hang_up(struct radio_unit *u) { sip_session_command(&u->app.sip, SIP_CMD_HANGUP, NULL); }

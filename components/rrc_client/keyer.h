@@ -14,7 +14,7 @@ struct Contacts {
     bool dot = false;
     bool dash = false;
     bool straight = false;
-    bool ptt = false;  // The keyer does not take it, see PttInput
+    bool ptt = false;  // The keyer does not take it, see ContactInput
 };
 
 struct KeyerSettings {

@@ -10,6 +10,7 @@
 #include "board_audio.h"
 #include "call_test.h"
 #include "connection.h"
+#include "cw_test.h"
 #include "engine.h"
 #include "esp_check.h"
 #include "esp_log.h"
@@ -193,6 +194,7 @@ esp_err_t start(Client &client, i2c_master_bus_handle_t i2c_bus) {
                          .codec = client.codec,
                          .audio = client.audio.task()});
         transmit_test_start({.connection = client.connection, .microphone = client.audio.microphone_level()});
+        cw_test_start({.connection = client.connection, .engine = client.engine});
         if (kConnectAtStart) {
             (void)client.connection.request(Connection::Request::kConnect);  // The queue is empty
         }
