@@ -12,6 +12,7 @@ endif()
 
 # radio_modes.c refers to the modes of all radios, so modes_a to modes_c are needed too
 set(OPENRRC_FILES
+    app/scheduler
     util/fmt util/fw_atoi util/ipv4 util/log_line util/md5
     sip/call_history sip/sip_build sip/sip_digest sip/sip_parse sip/sip_prepare
     sip/sip_session sip/sip_tables sip/sip_text sip/sip_transport

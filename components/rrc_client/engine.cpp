@@ -92,7 +92,7 @@ void Engine::tone_release(uint16_t release_ms) {
     sidetone_.release(release_ms);
 }
 
-void Engine::key_event(bool, uint32_t) {
+void Engine::key_event(bool, uint32_t, const KeyEventWire &) {
     key_events_.fetch_add(1, std::memory_order_relaxed);
 }
 

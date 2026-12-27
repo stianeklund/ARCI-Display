@@ -106,7 +106,7 @@ The display shows up in Windows as a speaker and a microphone, for a headset on 
 
 ## 3. Files from OpenRRC
 
-First commit to use: `11dbf84ba23bfd1485e4f8738050850804e59c0b`. 32 files, 15,824 lines.
+First commit to use: `11dbf84ba23bfd1485e4f8738050850804e59c0b`. 32 files, 15,824 lines. Step 6 added `app/scheduler`.
 
 | Folder in `src` | Files |
 |---|---|
@@ -163,6 +163,18 @@ Measured with the keying test (`sdkconfig.keying_test`). The board closes its ow
 
 Not tried: a real paddle and its cable.
 
+Simulated on the PC (`test/rrc_client`): the client against the complete OpenRRC program as radio unit, with a network in memory:
+
+| | |
+|---|---|
+| PTT contact to the radio | on after 2 ms, off after about 70 ms |
+| The same with 5 % of the packets lost | on within 64 ms, off within 831 ms |
+| Radio stops transmitting after a network cut | 2.2 s with PTT, 0.8 s with the key down |
+| Length of CW elements | exact at 30 ms jitter; at 60 ms one was 4 ms off, exact with a key delay of 80 ms |
+| Call of 30 minutes, clocks 100 ppm apart | at most 9 of 90,000 pieces of sound damaged |
+
+The radio unit sends sound in its own `audioQ` setting. That must be an 8 kHz one: 0, 1, 2 (default) or 12.
+
 Risks, largest first:
 1. **The new client gets the order of events wrong**, for example at PTT release. The test against OpenRRC in memory is there for this.
 2. **CW over WiFi.** Key events carry a time stamp, and the radio unit plays them after a set delay of up to 250 ms. Shorter WiFi pauses should not be heard, but each event is sent only once.
@@ -170,8 +182,9 @@ Risks, largest first:
 4. **WiFi pauses.** To try: a 100 ms buffer, new firmware for the WiFi chip (it reports version 0.0.0, 3.1.0 is expected), or the 5 GHz board.
 5. **Internet delay** comes on top of the WiFi pauses, so the buffer must be adjustable. How much delay there is has not been measured.
 6. **The radio is at another place.** A mistake at PTT cannot be stopped by hand there. See step 8.
-7. **USB audio disturbs WiFi, screen or sidetone.** Estimated at 1 to 3 % of one core and 15 to 25 KB of RAM. Nothing of it has been tried.
-8. **Pins.** Two serial ports, paddle, straight key and PTT need free pins on the header. The CAT TX pin in the code, GPIO1, is not on it.
+7. **Transmitting by CAT (`TX;`) is not covered by the release rules.** They work on the PTT contact and the key. After `TX;` and a lost connection, the radio unit ends the call after about 60 s and then sends `PS0;`, but not with "leave radio on". Then only the radio's own time-out timer stops it. Read in OpenRRC's code, not tried. To be solved before step 8.
+8. **USB audio disturbs WiFi, screen or sidetone.** Estimated at 1 to 3 % of one core and 15 to 25 KB of RAM. Nothing of it has been tried.
+9. **Pins.** Two serial ports, paddle, straight key and PTT need free pins on the header. The CAT TX pin in the code, GPIO1, is not on it.
 
 If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of its own. `openrrc_core` and most of `rrc_client` can move with it.
 
@@ -182,10 +195,10 @@ If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of 
 - [x] 3. `openrrc_core` builds and links for the P4: 32 files, 221 functions, 121 KB, no global variables. The Sunton build has the same size as before. Nothing of it has run on the board yet
 - [x] 4. `board_audio` from the trial, with blocks of 2 ms
 - [ ] 5. **Bench test, no network:** paddle to sidetone, below 10 ms and even, while the screen is busy. Passed with simulated contacts, 9.3 ms on average. Open: a real paddle, and the effect of writing to flash
-- [ ] 6. `rrc_client` calls OpenRRC in memory on the PC
+- [x] 6. `rrc_client` calls OpenRRC in memory on the PC. The core is not yet connected to WiFi, sound and serial port of the board
 - [ ] 7. **First real call, receive only:** 30 minutes with sound, correct answers to `ID;` and `IF;`, clean end and new call. Nothing is transmitted. With the radio unit at home first, then over the internet
-- [ ] 8. PTT, onboard microphone, paddle, straight key and WinKeyer **into a dummy load**, also with the WiFi cut off while transmitting. First with the radio unit at home. With the main radio only when somebody is there, or it can be switched off from here in another way
-- [ ] 9. Settings and call status on the screen, with speaker volume, sidetone volume and pitch
+- [ ] 8. First: `TX;` by CAT ends safely when the connection is lost (risk 7). Then PTT, onboard microphone, paddle, straight key and WinKeyer **into a dummy load**, also with the WiFi cut off while transmitting. First with the radio unit at home. With the main radio only when somebody is there, or it can be switched off from here in another way
+- [ ] 9. Settings and call status on the screen, with speaker volume, sidetone volume, pitch and the CW key delay
 - [ ] 10. The audio board in the ARCI box
 - [ ] 11. **USB audio.** Low priority: only when the steps above are done
   - [ ] a. A separate test program: Windows finds the speaker and the microphone, sound both ways for 60 minutes without gaps

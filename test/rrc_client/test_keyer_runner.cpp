@@ -28,7 +28,7 @@ public:
 
     void tone_start(uint16_t, uint8_t, uint16_t) override { starts.push_back(keyer_.now_ms()); }
     void tone_release(uint16_t) override { ends.push_back(keyer_.now_ms()); }
-    void key_event(bool down, uint32_t tick_ms) override { events.push_back({down, tick_ms}); }
+    void key_event(bool down, uint32_t tick_ms, const rrc::KeyEventWire &) override { events.push_back({down, tick_ms}); }
 
     std::string code() const {
         std::string text;

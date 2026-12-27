@@ -11,14 +11,17 @@ namespace rrc {
 namespace {
 
 constexpr uint8_t kWeight = 30;       // Dash three times the dot
-constexpr uint16_t kKeyDelayMs = 50;  // OpenRRC's default. Only travels in the key events
+
+static_assert(KeyEventWire{}.size() == CWK_EVENT_WIRE_LEN);
 
 KeyerOutput &output_of(void *context) {
     return *static_cast<KeyerOutput *>(context);
 }
 
 void send_key_event(void *context, const cwk_event *event) {
-    output_of(context).key_event((event->key & 1u) != 0, event->tick);
+    KeyEventWire wire;
+    cwk_event_encode(event, wire.data());
+    output_of(context).key_event((event->key & 1u) != 0, event->tick, wire);
 }
 
 void sidetone_start(void *context, uint16_t hz, uint8_t db, uint16_t duration_ms) {
@@ -55,7 +58,7 @@ bool Keyer::init(const KeyerSettings &settings, KeyerOutput &output) {
     config.sidetone_db = settings.sidetone_db;
     config.sidetone_key_input = true;
     config.sidetone_paddle = true;
-    config.key_delay_ms = kKeyDelayMs;
+    config.key_delay_ms = settings.key_delay_ms;
     config.in0_mode = CWK_IN0_STRAIGHT_KEY;
 
     // The callbacks left out drive outputs, PTT, the radio and the log. The keyer skips a null one.
@@ -66,7 +69,39 @@ bool Keyer::init(const KeyerSettings &settings, KeyerOutput &output) {
     hal.sidetone_release = sidetone_release;
 
     cw_keyer_init(&state_->keyer, &config, &hal);
+    output_ = &output;
     return true;
+}
+
+bool Keyer::rx_hold() const {
+    return cw_keyer_rx_hold(&state_->keyer);
+}
+
+// cw_keyer_abort() does nothing on a control panel, so the keyer starts over and the end of the element is sent here
+void Keyer::release() {
+    cw_keyer &keyer = state_->keyer;
+    const bool down = keyer.cp_key;
+    const bool tone = keyer.cp_sidetone_on;
+    const cwk_event up = {
+        .tick = now_ms_,
+        .key = 0,
+        .delay_ms = keyer.cp_key_param,
+        .dit_ms = keyer.cp_dit_ms,
+        .seq = static_cast<uint8_t>(keyer.cp_seq + 1),
+    };
+    const cw_keyer_config config = keyer.cfg;
+    const cw_keyer_hal hal = keyer.hal;
+    cw_keyer_init(&keyer, &config, &hal);
+    keyer.cp_seq = up.seq;
+    for (ContactDebounce &contact : contacts_) {
+        contact.require_open();
+    }
+    if (tone) {
+        output_->tone_release(0);
+    }
+    if (down) {
+        send_key_event(output_, &up);
+    }
 }
 
 void Keyer::tick(const Contacts &contacts, uint32_t now_ms) {

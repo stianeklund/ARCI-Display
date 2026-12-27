@@ -31,7 +31,7 @@ public:
         TEST_ASSERT_EQUAL_UINT16(5, release_ms);  // The fade-out of the tone
         elements.back().end = keyer_.now_ms();
     }
-    void key_event(bool down, uint32_t) override { down ? ++downs : ++ups; }
+    void key_event(bool down, uint32_t, const rrc::KeyEventWire &) override { down ? ++downs : ++ups; }
 
     std::string code() const {
         std::string text;

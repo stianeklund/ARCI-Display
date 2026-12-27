@@ -4,12 +4,13 @@
 #include <memory>
 
 #include "board_audio_format.h"
+#include "client_ports.h"
 
 namespace rrc {
 
 // OpenRRC's tone voices, shared by the engine task (start, release) and the audio task (render).
 // The lock is a mutex, for its priority inheritance, and is held for one block at most.
-class Sidetone {
+class Sidetone : public ToneSource {
 public:
     Sidetone();
     ~Sidetone();
@@ -22,6 +23,7 @@ public:
     void start(uint16_t hz, uint8_t db, uint16_t duration_ms);
     void release(uint16_t release_ms);
     void render(board_audio::Block &block);
+    void render_tone(std::span<ToneSample> samples) override;
 
 private:
     struct State;  // Holds OpenRRC's voices, whose C header stays in the .cpp file

@@ -27,6 +27,15 @@ public:
         return closed_;
     }
 
+    // A contact that is closed now counts again only after it has been open
+    void require_open() {
+        if (closed_) {
+            seen_open_ = false;
+            closed_ = false;
+            hold_ = 0;
+        }
+    }
+
     bool open() const { return seen_open_ && !closed_; }
     bool closed() const { return closed_; }
     // The hold time is over: the next change passes at once
