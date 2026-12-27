@@ -10,4 +10,7 @@ add_compile_options("-Wno-format")
 # For every file, because the size of lv_display_t depends on it
 add_compile_definitions(LV_INV_BUF_SIZE=64)
 
+# The boards need different components, so each chip has its own lock file
+idf_build_set_property(DEPENDENCIES_LOCK dependencies.lock.${IDF_TARGET})
+
 project(ARCI-Display)

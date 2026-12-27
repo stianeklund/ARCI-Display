@@ -2,7 +2,6 @@
 # Use a build folder of its own, and tools/usb_cat_link.py on the PC:
 #   idf.py -B build_usb_cat -DIDF_TARGET=esp32p4 -DSDKCONFIG=build_usb_cat/sdkconfig
 #          -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.usb_cat" build
-# The build rewrites dependencies.lock in the project folder for this chip. Do not commit that change.
 CONFIG_CAT_UART_PORT_UART0=y
 CONFIG_CAT_SHARES_LOG_PORT=y
 CONFIG_CAT_UART_TX_PIN=37

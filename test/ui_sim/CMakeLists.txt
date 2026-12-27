@@ -9,7 +9,7 @@ set(CMAKE_C_FLAGS_RELEASE "-O2")
 set(CMAKE_CXX_FLAGS_RELEASE "-O2")
 
 set(UI ${CMAKE_SOURCE_DIR}/../../main/ui)
-set(LVGL_DIR ${CMAKE_SOURCE_DIR}/../../managed_components/lvgl__lvgl CACHE PATH "LVGL source, the version in dependencies.lock")
+set(LVGL_DIR ${CMAKE_SOURCE_DIR}/../../managed_components/lvgl__lvgl CACHE PATH "LVGL source, the version in dependencies.lock.esp32s3")
 
 file(GLOB_RECURSE LVGL_SOURCES ${LVGL_DIR}/src/*.c)
 add_library(lvgl STATIC ${LVGL_SOURCES})

@@ -63,4 +63,4 @@ key, `Second_always_` the second frequency also without split, `Names_off_` and 
 | `sim/` | Display in memory, simulated time and finger, counters for drawing work |
 | `reference/` | The design, from the mockup with `import_reference.py` |
 | `approved/` | Our own pictures of the main screen, saved with `compare.py --approve` |
-| `config/sdkconfig.h` | The LVGL options of the firmware. The LVGL version must be the one in `dependencies.lock` |
+| `config/sdkconfig.h` | The LVGL options of the firmware. The LVGL version must be the one in `dependencies.lock.esp32s3` and `dependencies.lock.esp32p4` |
