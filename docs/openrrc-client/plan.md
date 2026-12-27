@@ -8,7 +8,7 @@ Branch `openrrc-client`. Started on 27 December 2026. Finished steps are ticked 
 - The radio unit runs OpenRRC in program mode 20, "Kenwood CAT controller". It passes CAT through unchanged by default.
 - It must work both over the home network and over the internet. The main radio is at another place.
 - For testing there is a second radio unit at home, with a TS-480 instead of a TS-590. It runs OpenRRC build `c6b8e32` as radio unit, in program mode 20, wired to the TS-480's COM port. By the code, mode 20 passes any CAT command through unless its filter is on, so it should work with a TS-480 too; not tried.
-- The present client probably reaches the main radio with STUN and forwarded ports (to be checked in its settings).
+- STUN is not in use: OpenRRC clears the STUN server at every start. The radio unit answers to the address and port that packets come from, for the call, the sound and CAT, so the client at home should need no forwarded ports. Read in the code, not tried over the internet.
 - The microphone on the display board is used for now. The hand microphone is chosen later.
 
 **Not a goal:** the radio side, the Sunton display (ESP32-S3), other radios than the TS-590, and stock RemoteRig firmware in the radio unit.
@@ -106,7 +106,7 @@ The display shows up in Windows as a speaker and a microphone, for a headset on 
 
 ## 3. Files from OpenRRC
 
-First commit to use: `11dbf84ba23bfd1485e4f8738050850804e59c0b`. 32 files, 15,824 lines. Step 6 added `app/scheduler`.
+Commit in use: `f57fa70`, local. It has to be on GitHub before this branch is pushed. 32 files, 15,824 lines. Step 6 added `app/scheduler`.
 
 | Folder in `src` | Files |
 |---|---|
@@ -121,19 +121,20 @@ The files for other radios (`modes_a` to `modes_c`, about 37 KB) are not used, b
 
 Written new, about 1,500 to 2,500 lines (estimate): what `app_sip.c`, `app_keyer.c` and parts of `app_main.c` do in OpenRRC. This is the riskiest part, because the order of events lives there.
 
-`src/net/stun.c` probably comes in addition, because the client sits behind a home router when the radio is at another place. It finds the address and ports that the radio unit sees. Checked before step 7: whether it is needed, or whether forwarded ports in the router do the job.
+`src/net/stun.c` is not needed: the client sends first on all three ports, and the radio unit answers to where the packets come from. Only the router at the radio needs forwarded ports (13000 to 13002 by default). To be confirmed by the internet call in step 7.
 
 ### When something goes wrong
 
 | | |
 |---|---|
 | Nothing accepted from the radio unit for 5 s | PTT and key are released and blocked, the call stays up. The one frame a second that the radio unit sends while its sound is off counts as heard, so `RRM1;` from ARCI or a switched-off audio stream is no fault |
+| The radio unit has lost the call (restart) | After 5 s without sound the display asks once a second, with a BYE for an unknown call. Only a radio unit without a call answers, then the display calls again at once. A live call is left alone, so this needs no change in the radio unit. At home on 2026-12-27 sound was back 11.3 s after it stopped, 0.3 s after the answer (60 s before). With the network cable of the radio unit out for 31 s the same call went on, and the TS-480 stayed on |
 | WiFi is lost | The call ends, and a new one starts when WiFi is back |
 | Wrong password (403) | No more calls until the user connects again |
 | Sound muted from ARCI (`RRM1;`) | Asked for again after an automatic new call, because the radio unit forgets it |
 | No answer, or the name is not found | Tried again |
 
-**No automatic new call while the old one may still be up.** The radio unit takes a new call from the same client, but on the way it sends `PS0;` and then `PS1;`, so the radio goes off and on. Seen against OpenRRC on the PC. Ways out: a change in OpenRRC, or "leave radio on" in the radio unit. To be decided.
+**No automatic new call while the old one may still be up.** The radio unit takes a new call from the same client, but on the way it sends `PS0;` and then `PS1;`, so the radio goes off and on. Seen against OpenRRC on the PC. Ways out: a change in OpenRRC, or "leave radio on" in the radio unit. Decided 2026-12-27: a change in OpenRRC for program modes 18 to 20, tried on the radio unit at home first. Passed there on 2026-12-27: the display was restarted in a call and called again after 13 s, and the TS-480 stayed on. The change also sends `RX;` when the call is restarted, so that a `TX;` from the old call does not go on; tested on the PC only, to be tried on the dummy load in step 8. Not on the main radio unit yet.
 
 **Receive only** (`CONFIG_RRC_TRANSMIT` off, the default): PTT contact and keyer are not passed on, silence replaces the microphone, and CAT commands that transmit are taken out (`cat_guard.h`).
 
@@ -249,5 +250,4 @@ Steps 5 and 7 decide whether the approach holds. Steps 4 and 5 do not depend on 
 - The display and ARCI are made for the TS-590SG. Which of their commands does a TS-480 not know? The first call needs only `ID;`, `FA;` and `IF;`. The full CAT test needs the TS-590.
 - What should happen to a call that is lost while the radio unit still holds it? See "When something goes wrong".
 - `CONFIG_LWIP_UDP_RECVMBOX_SIZE=16` is only in `sdkconfig.call_test`. It has to go where every build with the client gets it.
-- Is STUN switched on in the present client, and which ports does the home router forward to it? Needed for the internet part of step 7.
 - Is the hand microphone dynamic or electret? Needed for step 10. Its type or model name is enough to find out.

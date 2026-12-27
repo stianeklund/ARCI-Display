@@ -19,6 +19,7 @@
 #endif
 extern "C" {
 #include "sip/sip_build.h"
+#include "sip/sip_parse.h"
 #include "sip/sip_transport.h"
 #include "util/ipv4.h"
 }
@@ -39,6 +40,8 @@ constexpr uint8_t kMinPtimeMs = 20;
 constexpr std::string_view kSecretMarker = "x5atd";
 constexpr std::string_view kResponse = "SIP/2.0 ";
 constexpr std::string_view kInvite = "INVITE ";
+// The Call-IDs of the probes start so. OpenRRC's calls have a number there
+constexpr std::string_view kProbeId = "probe-";
 
 int response_status(std::string_view text) {
     if (!text.starts_with(kResponse) || text.size() < kResponse.size() + 3) {
@@ -68,6 +71,12 @@ struct Call::State {
     bool peer_known;
     bool peer_fixed;  // The host is a dotted address
     int last_status;  // Of the latest response to the call
+
+    bool probing;       // Probes of the present silence are out
+    uint32_t silences;  // That were probed: each has its own Call-ID
+    sip_counters probe_counters;
+    sip_msg probe_message;  // The latest one sent
+    sip_msg answer;         // Of the datagram that arrived, to see whether it answers a probe
 
     std::array<char, kSecretMarker.size() + ClientSettings::kPasswordMax + 1> secret;
     std::array<char, SIP_RX_MAX> tx;
@@ -124,6 +133,13 @@ struct Call::State {
 
     static void rtp_on(void *context, const uint8_t peer[4], uint16_t peer_port, uint16_t local_port) {
         of(context).voice->enable(Ipv4{peer[0], peer[1], peer[2], peer[3]}, peer_port, local_port);
+    }
+
+    // The radio unit's "there is no such call" to a probe of this silence
+    bool says_no_call(const Ipv4 &source) const {
+        return probing && answer.method == SIP_METHOD_RESPONSE && answer.status == 200 &&
+               answer.cseq_method == SIP_METHOD_BYE && std::strcmp(answer.call_id, probe_message.call_id) == 0 &&
+               std::memcmp(source.data(), sip.peer.ip, source.size()) == 0 && sip.state == SIP_STATE_IN_CALL;
     }
 
     static void rtp_off(void *context) {
@@ -241,15 +257,21 @@ void Call::set_state(int sip_state) {
     state_->sip.state = static_cast<enum sip_state>(sip_state);
 }
 
-void Call::receive(const Ipv4 &source, uint16_t source_port, std::span<const uint8_t> data) {
+bool Call::receive(const Ipv4 &source, uint16_t source_port, std::span<const uint8_t> data) {
     State &state = *state_;
     const std::string_view text{reinterpret_cast<const char *>(data.data()), data.size()};
     // A control unit is never called. OpenRRC would ring and could be made to answer, so an INVITE goes no further
     if (data.size() > SIP_RX_MAX || text.starts_with(kInvite)) {
-        return;
+        return false;
     }
     std::memcpy(state.rx.data(), data.data(), data.size());
     state.rx[data.size()] = '\0';
+
+    // What belongs to a probe never reaches the session, which would take the sender for its peer
+    (void)sip_parse(&state.answer, state.rx.data(), nullptr);
+    if (std::string_view{state.answer.call_id}.starts_with(kProbeId)) {
+        return state.says_no_call(source);
+    }
 
     sip_peer peer = {};
     std::memcpy(peer.ip, source.data(), sizeof peer.ip);
@@ -265,6 +287,26 @@ void Call::receive(const Ipv4 &source, uint16_t source_port, std::span<const uin
             state.last_status = status;
         }
     }
+    return false;
+}
+
+void Call::probe() {
+    State &state = *state_;
+    if (!state.probing) {
+        state.probing = true;
+        ++state.silences;
+    }
+    sip_msg &message = state.probe_message;
+    sip_prepare(&message, &state.probe_counters, &state.sip.cfg.id, SIP_METHOD_BYE, 0, &state.sip.msg.to,
+                SIP_BODY_NONE);
+    const uint8_t *own = state.sip.cfg.id.ip;
+    std::snprintf(message.call_id, sizeof message.call_id, "%s%u@%u.%u.%u.%u", kProbeId.data(),
+                  static_cast<unsigned>(state.silences), own[0], own[1], own[2], own[3]);
+    State::send(&state, &state.sip.peer, &message);
+}
+
+void Call::forget_probes() {
+    state_->probing = false;
 }
 
 void Call::set_own_address(const Ipv4 &address) {
