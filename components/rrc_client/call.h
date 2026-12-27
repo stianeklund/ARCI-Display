@@ -40,7 +40,13 @@ public:
     CallState state() const;
     void set_state(int sip_state);
 
-    void receive(const Ipv4 &source, uint16_t source_port, std::span<const uint8_t> data);
+    // True: the datagram is the radio unit's answer to a probe of this silence, it has no call any more
+    bool receive(const Ipv4 &source, uint16_t source_port, std::span<const uint8_t> data);
+    // Asks the radio unit whether it has lost the call: a BYE with a Call-ID of its own. A unit with a call drops it,
+    // only one without a call answers. It changes nothing in either
+    void probe();
+    // Something was heard, or a call starts: answers to the probes sent so far count no more
+    void forget_probes();
 
     void set_own_address(const Ipv4 &address);
     void set_peer_address(const Ipv4 &address);

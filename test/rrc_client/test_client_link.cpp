@@ -21,7 +21,7 @@ struct Cut {
 };
 
 // Far longer than the 5 s after which PTT and key are released, and shorter than OpenRRC's own 60 s: the call is
-// kept. A new call would switch the radio off, see a_second_call_without_a_bye_switches_the_radio_off
+// kept, the radio unit has it and drops our probes
 void a_cut_leaves_the_call_and_the_radio_alone(const Cut &cut) {
     Rig rig;
     TEST_ASSERT_TRUE(rig.connect_and_wait());
@@ -52,7 +52,7 @@ void a_cut_leaves_the_call_and_the_radio_alone(const Cut &cut) {
     TEST_ASSERT_FALSE(contains(radio, "PS0;"));
     TEST_ASSERT_TRUE(radio_unit_radio_powered(rig.unit));
     TEST_ASSERT_EQUAL(0, count(sip, "INVITE sip:"));
-    TEST_ASSERT_EQUAL(0, count(sip, "BYE sip:"));
+    TEST_ASSERT_EQUAL(0, rig::hang_ups(sip));
     TEST_ASSERT_EQUAL(2, radio_unit_call_state(rig.unit));
     TEST_ASSERT_TRUE(rig::reported(rig, ClientState::kInCall, ClientReason::kAudioLost));
     TEST_ASSERT_EQUAL(static_cast<int>(ClientReason::kNone), static_cast<int>(rig.session.reason()));
@@ -83,10 +83,9 @@ void the_sound_alone_is_lost_and_cat_goes_on() {
     TEST_ASSERT_FALSE(contains(radio_unit_take_cat(rig.unit), "PS0;"));
 }
 
-// Why a call with nothing heard is not dialled again. The radio unit replaces the old call of the same caller, and
-// while it does so it sees no call and switches the radio off. A redial would do that whenever the unit still hears
-// us. When this test fails, OpenRRC has changed and a redial can be considered
-void a_second_call_without_a_bye_switches_the_radio_off() {
+// The radio unit replaces the old call of the same caller and leaves the radio on: OpenRRC's call-restart change.
+// Without it the radio goes off and on
+void a_second_call_without_a_bye_leaves_the_radio_on() {
     Rig rig;
     TEST_ASSERT_TRUE(rig.connect_and_wait());
     radio_unit_take_cat(rig.unit);
@@ -99,8 +98,8 @@ void a_second_call_without_a_bye_switches_the_radio_off() {
         radio += radio_unit_take_cat(rig.unit);
     }
     TEST_ASSERT_TRUE(rig.in_call());
-    TEST_ASSERT_TRUE(contains(radio, "PS0;"));
-    TEST_ASSERT_TRUE(radio_unit_radio_powered(rig.unit));  // Switched on again
+    TEST_ASSERT_FALSE(contains(radio, "PS0;"));
+    TEST_ASSERT_TRUE(radio_unit_radio_powered(rig.unit));
 }
 
 }  // namespace
@@ -112,6 +111,6 @@ int main() {
     RUN_TEST(a_cut_towards_us_for_20_s);
     RUN_TEST(a_cut_towards_us_for_40_s);
     RUN_TEST(the_sound_alone_is_lost_and_cat_goes_on);
-    RUN_TEST(a_second_call_without_a_bye_switches_the_radio_off);
+    RUN_TEST(a_second_call_without_a_bye_leaves_the_radio_on);
     return UNITY_END();
 }

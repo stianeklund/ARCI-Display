@@ -71,6 +71,8 @@ public:
     bool unit_ptt() const { return radio_unit_ptt(unit); }
     bool unit_key() const { return radio_unit_key(unit); }
     void restart_unit() { radio_unit_restart(unit); }
+    // A new radio unit in its place, with another password
+    void replace_unit(const char *password);
     // Our program starts again: it knows nothing of the call, and no BYE went to the radio unit
     void restart_client();
 

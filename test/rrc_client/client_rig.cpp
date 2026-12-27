@@ -72,9 +72,16 @@ Rig::Rig(const Options &options)
         !session.init(settings, {*this, *this, *this, *this, *this, keyer})) {
         fail("init");
     }
-    const radio_unit_io io = {this, unit_send};
-    unit = radio_unit_create(kPassword, &io);
+    replace_unit(kPassword);
     session.ptt_contact(false, now);
+}
+
+void Rig::replace_unit(const char *password) {
+    if (unit != nullptr) {
+        radio_unit_destroy(unit);
+    }
+    const radio_unit_io io = {this, unit_send};
+    unit = radio_unit_create(password, &io);
 }
 
 Rig::~Rig() {

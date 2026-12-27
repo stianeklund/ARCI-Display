@@ -41,6 +41,16 @@ inline std::string radio_cat(Rig &rig) {
     return without(without(radio_unit_take_cat(rig.unit), "PS;"), "SM0;");
 }
 
+// The client's probes among the SIP messages it sent
+inline unsigned probes(const std::string &sip) {
+    return count(sip, "Call-ID: probe-");
+}
+
+// The BYEs that end a call: a probe is one too, with a Call-ID of its own
+inline unsigned hang_ups(const std::string &sip) {
+    return count(sip, "BYE sip:") - probes(sip);
+}
+
 // Keeps every datagram of one direction as text, and drops none
 inline void sniff(sim::Channel &channel, uint16_t port, std::string &into) {
     channel.drop = [port, &into](const sim::Packet &packet) {

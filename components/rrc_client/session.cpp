@@ -21,6 +21,8 @@ namespace {
 // Nothing from the radio unit for this long in a call: PTT and key are released. A radio unit that transmits sends
 // one frame a second, and OpenRRC's own 3 s would end a transmission after two lost ones
 constexpr uint32_t kAudioLostMs = 5000;
+// While that silence lasts, the radio unit is asked this often whether it still has the call
+constexpr uint32_t kProbeIntervalMs = 1000;
 constexpr uint32_t kResolveRetryMs = 5500;    // As OpenRRC waits between two calls
 constexpr uint32_t kResolveTimeoutMs = 15000;  // No answer at all: ask again
 // The timer goes on this long after a connection ended: hang-up, release and the radio modes' own steps
@@ -66,6 +68,8 @@ struct Session::State {
 
     uint32_t heard_ms;  // Latest audio frame of the radio unit
     bool audio_lost;    // Nothing heard: no new PTT and no key down until a frame is accepted or a new call starts
+    uint32_t probed_ms;  // The latest probe
+    bool call_again;     // The radio unit had no call: the radio mode shall not wait with the next one
 
     ClientState reported_state;
     ClientReason reported_reason;
@@ -77,7 +81,17 @@ struct Session::State {
 
     static void radio_10ms(void *context) { of(context).radio.tick_10ms(); }
     static void sip_poll(void *context) { of(context).call.poll_tick(); }
-    static void mode_periodic(void *context) { of(context).radio.periodic(); }
+    static void mode_periodic(void *context) {
+        State &state = of(context);
+        state.radio.periodic();
+        // Only now the mode has seen the call end. It would wait for the radio unit's next PS; before it calls again
+        if (state.call_again) {
+            state.call_again = false;
+            if (state.wanted) {
+                state.radio.set_connect_wanted(true);
+            }
+        }
+    }
     static void rtp_hold(void *context) { of(context).voice.hold_tick(); }
     static void radio_1s(void *context) { of(context).radio.tick_1s(); }
     static void radio_open(void *context) { of(context).radio.open(); }
@@ -136,6 +150,7 @@ struct Session::State {
             release();
             reason = ClientReason::kNone;
             heard_ms = now_ms;
+            call.forget_probes();
             radio.restore_mute();  // Forgotten if it is the user's own call
         } else if (was == CallState::kCalling) {
             reason = call.end_reason(false);
@@ -165,10 +180,16 @@ struct Session::State {
             scheduler_service(&schedule);
             observe();
         }
-        if (in_call() && now - heard_ms >= kAudioLostMs && !audio_lost) {
-            release();
-            audio_lost = true;
-            reason = ClientReason::kAudioLost;
+        if (in_call() && now - heard_ms >= kAudioLostMs) {
+            if (!audio_lost) {
+                release();
+                audio_lost = true;
+                reason = ClientReason::kAudioLost;
+            }
+            if (now - probed_ms >= kProbeIntervalMs) {
+                probed_ms = now;
+                call.probe();
+            }
         }
         return due.stalled;
     }
@@ -176,6 +197,7 @@ struct Session::State {
     // An audio frame of the radio unit was accepted. `stalled`: in this same entry, so the stall is still to be told
     void heard_audio(bool stalled) {
         heard_ms = now_ms;
+        call.forget_probes();
         if (audio_lost) {
             release();  // What is held now must open first
             audio_lost = false;
@@ -183,6 +205,15 @@ struct Session::State {
         if (reason == ClientReason::kAudioLost || (reason == ClientReason::kStalled && !stalled)) {
             reason = ClientReason::kNone;
         }
+    }
+
+    // The radio unit has no call any more: it restarted, or it gave up on us. Ours ends here, as after OpenRRC's audio
+    // timeout, and the radio mode calls again. The BYE that goes out finds no call there
+    void drop_dead_call() {
+        listener->log("the radio unit has no call any more: calling again");
+        call.rtp_timeout();
+        observe();
+        call_again = true;
     }
 
     void resolve_if_needed() {
@@ -367,7 +398,9 @@ void Session::datagram(SocketKind kind, const Ipv4 &source, uint16_t source_port
     const bool stalled = state.enter(now_ms);
     switch (kind) {
     case SocketKind::kSip:
-        state.call.receive(source, source_port, data);
+        if (state.call.receive(source, source_port, data)) {
+            state.drop_dead_call();
+        }
         break;
     case SocketKind::kRtp:
         if (state.voice.receive(source, source_port, data, now_ms)) {
