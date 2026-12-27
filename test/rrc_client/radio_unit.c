@@ -8,13 +8,14 @@
 
 #include "app/app_main.h"
 
-enum { SAMPLES_PER_MS = 8, CAT_LOG_MAX = 4096, FIFO_MAX = 4096, COMMAND_MAX = 64, BYTES_PER_MS = 11 /* 115200 baud */, IIR_THRE = 2, IIR_RDA = 4 };
+enum { CAT_LOG_MAX = 4096, FIFO_MAX = 4096, COMMAND_MAX = 64, BYTES_PER_MS = 11 /* 115200 baud */, IIR_THRE = 2, IIR_RDA = 4 };
 
 struct radio_unit {
     struct app app;
     struct platform_hal hal;
     struct radio_unit_io io;
     char password[16];
+    int audio_quality; /* -1: the default of the program */
     bool verbose;
     bool receiving; /* Inside app_udp_rx */
 
@@ -150,6 +151,8 @@ static bool st_load(void *c, struct settings *out)
     out->raw[0x247] = 25;    /* wpm */
     out->raw[0x287] = 1;     /* OUT0 mode: keyer */
     (void)settings_set_string(out, SETTING_SIP_PASSWORD, u->password);
+    if (u->audio_quality >= 0)
+        settings_set_number(out, SETTING_AUDIO_Q, (uint32_t)u->audio_quality);
     settings_seal(out, true);
     return true;
 }
@@ -337,6 +340,7 @@ struct radio_unit *radio_unit_create(const char *password, const struct radio_un
     if (u == NULL)
         abort();
     u->io = *io;
+    u->audio_quality = -1;
     (void)snprintf(u->password, sizeof u->password, "%s", password);
     boot(u);
     return u;
@@ -359,11 +363,13 @@ static void run_uart(struct radio_unit *u)
 
 static void run_audio(struct radio_unit *u)
 {
-    for (unsigned i = 0; i < SAMPLES_PER_MS; ++i) {
+    const unsigned samples_per_ms = u->app.coding.rate_khz;
+
+    for (unsigned i = 0; i < samples_per_ms; ++i) {
         int32_t in = 0;
 
         if (u->tone_hz != 0) {
-            u->tone_phase += 2.0 * 3.14159265358979323846 * u->tone_hz / 8000.0;
+            u->tone_phase += 2.0 * 3.14159265358979323846 * u->tone_hz / (samples_per_ms * 1000.0);
             in = (int32_t)(sin(u->tone_phase) * u->tone_amplitude) * 65536;
         }
         audio_mixer_tick(&u->app.mixer, in, in);
@@ -391,6 +397,16 @@ void radio_unit_receive(struct radio_unit *u, enum radio_unit_socket socket, con
     app_poll(&u->app);
     u->receiving = false;
 }
+
+void radio_unit_set_audio_quality(struct radio_unit *u, unsigned quality)
+{
+    u->audio_quality = (int)quality;
+    settings_set_number(&u->app.settings, SETTING_AUDIO_Q, quality);
+    u->app.audio_quality = (uint8_t)quality;
+    (void)audio_coding_select(&u->app.coding, (int)quality);
+}
+
+unsigned radio_unit_rate_hz(const struct radio_unit *u) { return u->app.coding.sample_rate_hz; }
 
 void radio_unit_set_tone(struct radio_unit *u, unsigned hz, int amplitude)
 {

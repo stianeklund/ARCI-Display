@@ -66,7 +66,6 @@ public:
     void set_data_port(uint16_t port);
     void sip_data(const char *body);
     void peer_announce(bool nano, uint8_t peer_mode);
-    void set_negotiated_quality(uint8_t quality);
     void call_ended();
     void note_sip_error();
 

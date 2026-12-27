@@ -6,6 +6,8 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "board_audio_format.h"
+
 extern "C" {
 #include "audio/tone_voice.h"
 }
@@ -13,8 +15,9 @@ extern "C" {
 namespace rig {
 namespace {
 
-constexpr size_t kBlock = 80;  // 10 ms, one audio block
-constexpr size_t kKept = 8000;
+constexpr size_t kBlock = board_audio::kBlockSamples;
+constexpr uint32_t kRate = board_audio::kSampleRateHz;
+constexpr size_t kKept = kRate;  // A second
 constexpr double kPi = 3.14159265358979323846;
 
 [[noreturn]] void fail(const char *what) {
@@ -31,7 +34,9 @@ void unit_send(void *context, radio_unit_socket socket, const uint8_t ip[4], uin
     }
 }
 
-Rig::Tone measure(const int16_t *samples, size_t count) {
+Rig::Tone measure(const std::vector<int16_t> &sound, uint32_t rate_hz) {
+    const int16_t *samples = sound.data();
+    const size_t count = sound.size();
     Rig::Tone tone;
     double sum = 0;
     size_t crossings = 0, first = 0, last = 0;
@@ -46,7 +51,7 @@ Rig::Tone measure(const int16_t *samples, size_t count) {
     }
     tone.rms = std::sqrt(sum / static_cast<double>(count));
     if (crossings > 1) {
-        tone.hz = static_cast<double>(crossings - 1) * 8000.0 / static_cast<double>(last - first);
+        tone.hz = static_cast<double>(crossings - 1) * rate_hz / static_cast<double>(last - first);
     }
     return tone;
 }
@@ -57,6 +62,7 @@ Rig::Rig(const Options &options)
     : to_unit(options.seed), to_client(options.seed * 7919 + 3), voices_(std::make_unique<tone_voices>()) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);  // What was printed is not lost with a test that hangs
     tone_voices_init(voices_.get());
+    voices_->rate_khz = kRate / 1000;  // As the firmware's sidetone
     rrc::ClientSettings &settings = settings_;
     std::snprintf(settings.host.data(), settings.host.size(), "%s", options.host.c_str());
     std::snprintf(settings.password.data(), settings.password.size(), "%s", options.password.c_str());
@@ -103,20 +109,20 @@ void Rig::deliver_to_client(const sim::Packet &packet) {
 }
 
 void Rig::audio() {
-    samples_due_ += 8.0 * (1.0 + clock_ppm * 1e-6);
+    samples_due_ += kRate / 1000 * (1.0 + clock_ppm * 1e-6);
     while (samples_due_ >= kBlock) {
         samples_due_ -= kBlock;
         std::array<int16_t, kBlock> microphone{}, out{};
         for (int16_t &sample : microphone) {
             if (microphone_hz != 0) {
-                microphone_phase_ += 2 * kPi * microphone_hz / 8000.0;
+                microphone_phase_ += 2 * kPi * microphone_hz / kRate;
                 sample = static_cast<int16_t>(std::sin(microphone_phase_) * microphone_amplitude);
             }
         }
         const bool ready = session.audio_block(microphone, out);
-        speaker.insert(speaker.end(), out.begin(), out.end());
-        if (speaker.size() > kKept) {
-            speaker.erase(speaker.begin(), speaker.end() - kKept);
+        speaker_.insert(speaker_.end(), out.begin(), out.end());
+        if (speaker_.size() >= 2 * kKept) {  // Not each block: that would move a second of sound each time
+            speaker_.erase(speaker_.begin(), speaker_.end() - kKept);
         }
         if (ready && !stalled_) {
             ++audio_wakes;
@@ -205,15 +211,23 @@ void Rig::stall(uint32_t ms) {
     stalled_ = false;
 }
 
-Rig::Tone Rig::speaker_tone(size_t samples) const {
-    samples = std::min(samples, speaker.size());
-    return measure(speaker.data() + speaker.size() - samples, samples);
+std::vector<int16_t> Rig::speaker_sound(uint32_t ms) const {
+    const size_t samples = std::min({size_t{ms} * kRate / 1000, speaker_.size(), kKept});
+    return {speaker_.end() - static_cast<ptrdiff_t>(samples), speaker_.end()};
 }
 
-Rig::Tone Rig::unit_heard(size_t samples) const {
-    std::vector<int16_t> heard(samples);
-    radio_unit_heard(unit, heard.data(), samples);
-    return measure(heard.data(), samples);
+std::vector<int16_t> Rig::unit_sound(uint32_t ms) const {
+    std::vector<int16_t> sound(std::min<size_t>(size_t{ms} * radio_unit_rate_hz(unit) / 1000, RADIO_UNIT_HEARD_MAX));
+    radio_unit_heard(unit, sound.data(), sound.size());
+    return sound;
+}
+
+Rig::Tone Rig::speaker_tone(uint32_t ms) const {
+    return measure(speaker_sound(ms), kRate);
+}
+
+Rig::Tone Rig::unit_heard(uint32_t ms) const {
+    return measure(unit_sound(ms), radio_unit_rate_hz(unit));
 }
 
 bool Rig::open(rrc::SocketKind kind, uint16_t local_port, uint8_t) {

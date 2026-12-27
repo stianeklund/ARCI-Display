@@ -2,8 +2,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdio>
 #include <new>
 
+#include "board_audio_format.h"
+#include "rate_converter.h"
 #include "stream_meter.h"
 
 extern "C" {
@@ -18,8 +21,11 @@ namespace {
 constexpr uint8_t kNanoPacketMs = 40;
 constexpr uint8_t kMinPtimeMs = 20;  // A shorter a=ptime is not taken over, as in OpenRRC
 constexpr uint8_t kMode = 20;        // Program mode of the radio control: TS-590 and TS-480
-constexpr size_t kToneChunk = 16;
 constexpr uint8_t kPayloadTypeMask = 0x7f;
+// Codec samples converted in one go: a whole number of mixer ticks with every factor (6, 4, 3 and 2)
+constexpr size_t kChunk = 12;
+static_assert(board_audio::kBlockSamples % kChunk == 0);
+constexpr uint32_t kMaxPacketUs = AUDIO_PACKET_MS_MAX * 1000;
 
 // Of the RTP frame, with OpenRRC's header behind it
 uint16_t sequence_of(std::span<const uint8_t> frame) {
@@ -50,8 +56,18 @@ struct Voice::State {
     uint32_t now_ms;
     bool heard;    // RTP accepted a frame of the peer
     bool tx_open;  // The microphone goes out. Under the lock.
-    std::array<ToneSample, kToneChunk> tone;
-    size_t tone_index;
+
+    RateFilters filters;
+    Upsampler to_codec{filters, RateFilters::kMaxFactor};
+    Downsampler from_codec{filters, RateFilters::kMaxFactor};
+    unsigned factor{RateFilters::kMaxFactor};  // Codec rate / rate of the coding
+    std::array<ToneSample, board_audio::kBlockSamples> tone;  // Audio task only
+
+    // What the frames that arrive carry, and the jitter buffer as configured, in packets of coding.packet_ms
+    uint8_t received_coding;
+    uint32_t received_us;  // Sound in one frame, 0 before the first
+    uint8_t jitter_size;
+    uint8_t jitter_start;
     StreamMeter meter;
     ReceiveStats earlier;  // Of the calls before this one
 
@@ -76,30 +92,92 @@ struct Voice::State {
     }
     static uint32_t clock_ms(void *context) { return of(context).now_ms; }
 
-    // The codec stays at 8 kHz
-    static void set_sample_rate(void *, uint16_t) {}
+    // From the coding's selection, under the lock
+    static void set_sample_rate(void *context, uint16_t hz) {
+        State &state = of(context);
+        state.factor = board_audio::kSampleRateHz / hz;
+        state.to_codec.set_factor(state.factor);
+        state.from_codec.set_factor(state.factor);
+    }
     static void input_highpass(void *) {}
 
-    static void tones_step(void *context, audio_tone_mix *out) {
-        State &state = of(context);
-        const ToneSample &sample = state.tone[state.tone_index];
-        out->local_active = sample.active;
-        out->local = sample.level;
+    // Under the lock. The coding of a frame of the radio unit comes into force
+    void take_over(uint8_t number) {
+        if (number != coding.coding) {
+            audio_coding_select(&coding, number - AUDIO_CODING_BASE);
+        }
+    }
+
+    // Under the lock. kChunk samples each way
+    void convert(std::span<const int16_t> microphone, std::span<int16_t> speaker) {
+        std::array<int16_t, kChunk / 2> in{}, out;  // At the coding's rate: a factor of 2 or more
+        const size_t ticks = kChunk / factor;
+        if (tx_open) {
+            from_codec.process(microphone, std::span(in).first(ticks));
+        }
+        for (size_t i = 0; i < ticks; ++i) {
+            const int32_t sample = static_cast<int32_t>(in[i]) * 65536;
+            audio_mixer_tick(&mixer, sample, sample);
+            int32_t mixed = mixer.out_l;
+            // Two receivers of a stereo peer on one speaker
+            if (mixer.rx.stereo && !mixer.mute) {
+                mixed = (mixer.out_l >> 1) + (mixer.out_r >> 1);
+            }
+            out[i] = static_cast<int16_t>(mixed >> 16);
+        }
+        to_codec.process(std::span(out).first(ticks), speaker);
+
+        // A frame that is being played sets the coding. Not while we transmit: what plays then may be an old keep-alive
+        if (!tx_open && mixer.rx.data != nullptr) {
+            take_over(mixer.rx.coding);
+        }
+    }
+
+    // A datagram holds 320 bytes of sound, so codings of a higher rate have shorter packets than configured. The
+    // jitter buffer then takes more of them and keeps its time
+    void apply_jitter() {
+        const uint32_t configured_us = coding.packet_ms * 1000;
+        const uint32_t packet_us = received_us != 0 ? received_us : configured_us;
+        const auto packets = [&](uint8_t configured) {
+            return std::max<uint32_t>(configured, (configured * configured_us + packet_us - 1) / packet_us);
+        };
+        const uint32_t size = std::min<uint32_t>(packets(jitter_size), RTP_JITTER_DEPTH_MAX);
+        rtp_set_jitter_depth(&rtp, static_cast<uint8_t>(size));
+        rtp_set_jitter_start(&rtp, static_cast<uint8_t>(std::min(packets(jitter_start), size - 1)));
+    }
+
+    // What an accepted frame carries
+    void follow(std::span<const uint8_t> frame) {
+        const uint8_t number = frame[1] & kPayloadTypeMask;
+        const uint32_t rate = audio_coding_rate(number);
+        if (rate == 0) {
+            return;
+        }
+        // While we transmit the radio unit sends keep-alives only, too few for the mixer to play them: their coding
+        // comes into force as they arrive
+        if (tx_open) {
+            const AudioGuard guard(*lock);
+            take_over(number);
+        }
+        const uint32_t us = samples_of(frame) * 1000u / (rate / 1000);
+        if (us == 0 || us > kMaxPacketUs || (number == received_coding && us == received_us)) {
+            return;
+        }
+        received_coding = number;
+        received_us = us;
+        apply_jitter();
+        std::array<char, 64> line;
+        std::snprintf(line.data(), line.size(), "audio: coding %u, %u Hz, packets of %u us",
+                      static_cast<unsigned>(number), static_cast<unsigned>(rate), static_cast<unsigned>(us));
+        listener->log(line.data());
     }
 };
 
 Voice::Voice() = default;
 Voice::~Voice() = default;
 
-bool Voice::supported_quality(int index) {
-    return index >= 0 && audio_coding_rate(AUDIO_CODING_BASE + index) == kSampleRateHz;
-}
-
 bool Voice::init(const ClientSettings &settings, Network &network, AudioLock &lock, ToneSource &tones,
                  ClientListener &listener) {
-    if (!supported_quality(settings.audio_quality)) {
-        return false;
-    }
     state_.reset(new (std::nothrow) State{});
     if (!state_) {
         return false;
@@ -137,11 +215,12 @@ bool Voice::init(const ClientSettings &settings, Network &network, AudioLock &lo
 
     audio_mixer_hal mixer_hal = {};
     mixer_hal.ctx = &state;
-    mixer_hal.tones_step = State::tones_step;
     audio_mixer_init(&state.mixer, &mixer_hal, &state.rtp, &state.coding);
     state.mixer.sw.control_panel = true;
     state.mixer.sw.rx_to_dac = true;
     state.mixer.sw.tx_enabled = true;
+    // A-law at 8 kHz until the first frame of the radio unit tells
+    audio_coding_select(&state.coding, 0);
 
     load_configured();
     return true;
@@ -170,34 +249,19 @@ void Voice::set_rx_timeout(uint8_t seconds) {
     rtp_set_rx_timeout(&state_->rtp, seconds);
 }
 
-Voice::Received Voice::receive(const Ipv4 &source, uint16_t source_port, std::span<const uint8_t> data,
-                               uint32_t now_ms) {
+bool Voice::receive(const Ipv4 &source, uint16_t source_port, std::span<const uint8_t> data, uint32_t now_ms) {
     State &state = *state_;
-    ::rtp &rtp = state.rtp;
     state.now_ms = now_ms;
-
-    // The mixer would play a coding of another rate too slowly or too fast. Keep the call alive, play nothing.
-    if (data.size() >= RTP_DATA_OFFSET) {
-        const uint16_t rate = audio_coding_rate(data[1] & kPayloadTypeMask);
-        if (rate != 0 && rate != kSampleRateHz) {
-            if (!rtp.open || !std::equal(source.begin(), source.end(), rtp.accept_ip)) {
-                return Received::kDropped;
-            }
-            rtp.rx_activity = RTP_RX_ACTIVITY_TICKS;
-            rtp.rx_timeout = RTP_RX_TIMEOUT_TICKS;
-            return Received::kUnsupported;
-        }
-    }
-
     state.heard = false;
-    rtp_receive(&rtp, source.data(), source_port, data.data(), data.size());
+    rtp_receive(&state.rtp, source.data(), source_port, data.data(), data.size());
     if (!state.heard) {
-        return Received::kDropped;
+        return false;
     }
     if (data.size() >= RTP_DATA_OFFSET) {
         state.meter.frame(sequence_of(data), timestamp_of(data), samples_of(data), now_ms);
+        state.follow(data);
     }
-    return Received::kAccepted;
+    return true;
 }
 
 ReceiveStats Voice::take_stats() {
@@ -220,7 +284,11 @@ void Voice::send(bool call_active, uint8_t ptt_flag, bool tx_inhibit) {
     {
         const AudioGuard guard(*state.lock);
         // Without PTT the few frames that still go out carry silence, not the microphone
-        state.tx_open = state.settings.transmit && call_active && ptt_flag != 0;
+        const bool open = state.settings.transmit && call_active && ptt_flag != 0;
+        if (open && !state.tx_open) {
+            state.from_codec.reset();  // Nothing from the last time
+        }
+        state.tx_open = open;
     }
     rtp_send(&state.rtp);
 }
@@ -235,14 +303,15 @@ bool Voice::count_rx_timeout() {
 }
 
 void Voice::load_configured() {
-    const ClientSettings &settings = state_->settings;
+    State &state = *state_;
+    const ClientSettings &settings = state.settings;
     {
-        const AudioGuard guard(*state_->lock);
-        audio_coding_set_packet_ms(&state_->coding, settings.packet_ms);
+        const AudioGuard guard(*state.lock);
+        audio_coding_set_packet_ms(&state.coding, settings.packet_ms);
     }
-    set_quality(settings.audio_quality);
-    set_jitter_depth(settings.jitter_size);
-    set_jitter_start(settings.jitter_start);
+    state.jitter_size = settings.jitter_size;
+    state.jitter_start = settings.jitter_start;
+    state.apply_jitter();
 }
 
 void Voice::load_nano() {
@@ -250,7 +319,7 @@ void Voice::load_nano() {
         const AudioGuard guard(*state_->lock);
         audio_coding_set_packet_ms(&state_->coding, kNanoPacketMs);
     }
-    set_quality(0);
+    state_->apply_jitter();
 }
 
 void Voice::load_ptime(uint8_t ms) {
@@ -261,28 +330,23 @@ void Voice::load_ptime(uint8_t ms) {
         const AudioGuard guard(*state_->lock);
         audio_coding_set_packet_ms(&state_->coding, ms);
     }
-    set_quality(0);
+    state_->apply_jitter();
 }
 
 void Voice::set_jitter_depth(uint8_t depth) {
-    rtp_set_jitter_depth(&state_->rtp, depth);
+    state_->jitter_size = depth;
+    state_->apply_jitter();
 }
 
 void Voice::set_jitter_start(uint8_t start) {
-    rtp_set_jitter_start(&state_->rtp, start);
-}
-
-void Voice::set_quality(int index) {
-    if (!supported_quality(index)) {
-        state_->listener->log("audio: coding refused, it is not 8 kHz");
-        return;
-    }
-    const AudioGuard guard(*state_->lock);
-    audio_coding_select(&state_->coding, index);
+    state_->jitter_start = start;
+    state_->apply_jitter();
 }
 
 uint8_t Voice::quality() const {
-    return static_cast<uint8_t>(state_->coding.coding - AUDIO_CODING_BASE);
+    const AudioGuard guard(*state_->lock);
+    // Payload type 8, plain A-law, lies below the table and is index 0 too
+    return static_cast<uint8_t>(std::max(state_->coding.coding - AUDIO_CODING_BASE, 0));
 }
 
 void Voice::speaker_mute(bool mute) {
@@ -291,32 +355,33 @@ void Voice::speaker_mute(bool mute) {
 }
 
 uint16_t Voice::ptt_hold_ms() const {
-    return static_cast<uint16_t>(state_->coding.packet_ms * rtp_ptt_hold_packets(&state_->rtp));
+    const State &state = *state_;
+    const uint32_t packet_us = state.received_us != 0 ? state.received_us : state.coding.packet_ms * 1000u;
+    return static_cast<uint16_t>((packet_us * rtp_ptt_hold_packets(&state.rtp) + 999) / 1000);
 }
 
 bool Voice::block(std::span<const int16_t> microphone, std::span<int16_t> speaker) {
     State &state = *state_;
     const size_t samples = std::min(microphone.size(), speaker.size());
     bool ready = false;
-    for (size_t done = 0; done < samples;) {
-        const size_t count = std::min(samples - done, kToneChunk);
+    for (size_t done = 0; done + kChunk <= samples;) {
+        const size_t count = std::min(samples - done, state.tone.size()) / kChunk * kChunk;
         // The sidetone has its own lock: render it before taking ours
-        state.tones->render_tone({state.tone.data(), count});
-
-        const AudioGuard guard(*state.lock);
-        for (size_t i = 0; i < count; ++i) {
-            state.tone_index = i;
-            const int32_t in = state.tx_open ? static_cast<int32_t>(microphone[done + i]) * 65536 : 0;
-            audio_mixer_tick(&state.mixer, in, in);
-            int32_t out = state.mixer.out_l;
-            // Two receivers of a stereo peer on one speaker
-            if (state.mixer.rx.stereo && !state.mixer.mute && !state.tone[i].active) {
-                out = (state.mixer.out_l >> 1) + (state.mixer.out_r >> 1);
+        state.tones->render_tone(std::span(state.tone).first(count));
+        {
+            const AudioGuard guard(*state.lock);
+            for (size_t at = 0; at < count; at += kChunk) {
+                state.convert(microphone.subspan(done + at, kChunk), speaker.subspan(done + at, kChunk));
             }
-            speaker[done + i] = static_cast<int16_t>(out >> 16);
+            ready = state.rtp.tx_ready != 0xff;
+        }
+        // It takes the place of the call's sound
+        for (size_t i = 0; i < count; ++i) {
+            if (state.tone[i].active) {
+                speaker[done + i] = static_cast<int16_t>(state.tone[i].level >> 16);
+            }
         }
         done += count;
-        ready = state.rtp.tx_ready != 0xff;
     }
     return ready;
 }

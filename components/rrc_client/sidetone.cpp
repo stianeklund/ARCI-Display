@@ -12,7 +12,10 @@ extern "C" {
 namespace rrc {
 namespace {
 
-static_assert(board_audio::kSampleRateHz == TONE_DEFAULT_RATE_KHZ * 1000);
+// OpenRRC's tones run at the codec's rate, past the converter of the call's sound
+constexpr uint32_t kRateKhz = board_audio::kSampleRateHz / 1000;
+static_assert(kRateKhz * 1000 == board_audio::kSampleRateHz);
+static_assert(kRateKhz * TONE_RAMP_MS <= UINT8_MAX);  // OpenRRC counts a ramp in one byte
 
 // A mutex has priority inheritance, unlike a binary semaphore
 class Lock {
@@ -43,6 +46,7 @@ bool Sidetone::init() {
         return false;
     }
     tone_voices_init(&state_->voices);
+    state_->voices.rate_khz = kRateKhz;
     state_->mutex = xSemaphoreCreateMutexStatic(&state_->mutex_memory);
     return true;
 }

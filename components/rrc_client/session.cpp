@@ -180,8 +180,7 @@ struct Session::State {
             release();  // What is held now must open first
             audio_lost = false;
         }
-        if (reason == ClientReason::kAudioLost || reason == ClientReason::kUnsupportedAudio ||
-            (reason == ClientReason::kStalled && !stalled)) {
+        if (reason == ClientReason::kAudioLost || (reason == ClientReason::kStalled && !stalled)) {
             reason = ClientReason::kNone;
         }
     }
@@ -371,16 +370,8 @@ void Session::datagram(SocketKind kind, const Ipv4 &source, uint16_t source_port
         state.call.receive(source, source_port, data);
         break;
     case SocketKind::kRtp:
-        switch (state.voice.receive(source, source_port, data, now_ms)) {
-        case Voice::Received::kAccepted:
+        if (state.voice.receive(source, source_port, data, now_ms)) {
             state.heard_audio(stalled);
-            break;
-        case Voice::Received::kUnsupported:
-            state.heard_ms = now_ms;
-            state.reason = ClientReason::kUnsupportedAudio;
-            break;
-        case Voice::Received::kDropped:
-            break;
         }
         break;
     case SocketKind::kRadio:

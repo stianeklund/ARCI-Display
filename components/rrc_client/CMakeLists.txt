@@ -9,7 +9,7 @@ set(SRCS)
 if(CONFIG_RRC_CLIENT)
     list(APPEND SRCS "rrc_client.cpp" "engine.cpp" "keyer_runner.cpp" "audio_loop.cpp" "key_inputs.cpp" "keyer.cpp"
          "sidetone.cpp"
-         "session.cpp" "call.cpp" "radio_link.cpp" "voice.cpp" "stream_meter.cpp" "mute_memory.cpp" "cat_guard.cpp"
+         "session.cpp" "call.cpp" "radio_link.cpp" "voice.cpp" "rate_converter.cpp" "stream_meter.cpp" "mute_memory.cpp" "cat_guard.cpp"
          "connection.cpp" "network_port.cpp" "resolver.cpp" "wifi_watch.cpp" "cat_port.cpp" "cat_probe.cpp"
          "ptt_input.cpp" "status_relay.cpp")
     if(CONFIG_RRC_KEYING_TEST)

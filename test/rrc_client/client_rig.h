@@ -74,14 +74,18 @@ public:
     // Our program starts again: it knows nothing of the call, and no BYE went to the radio unit
     void restart_client();
 
-    // The level of a tone in the latest `samples` of our speaker or of the radio's microphone input, and its
-    // frequency from the zero crossings
+    // The level of a tone in the latest `ms` of our speaker or of the radio's microphone input, and its frequency
+    // from the zero crossings
     struct Tone {
         double rms = 0;
         double hz = 0;
     };
-    Tone speaker_tone(size_t samples = 4000) const;
-    Tone unit_heard(size_t samples = 4000) const;
+    Tone speaker_tone(uint32_t ms = 500) const;
+    Tone unit_heard(uint32_t ms = 500) const;
+    // The latest `ms` (at most a second) of our speaker at the codec's rate, and of the radio's microphone input at
+    // the radio unit's
+    std::vector<int16_t> speaker_sound(uint32_t ms) const;
+    std::vector<int16_t> unit_sound(uint32_t ms) const;
 
     // rrc::Network
     bool open(rrc::SocketKind kind, uint16_t local_port, uint8_t tos) override;
@@ -125,7 +129,6 @@ public:
 
     std::vector<Status> statuses;
     std::vector<std::string> logs;
-    std::vector<int16_t> speaker;  // The last second
     std::vector<std::pair<uint32_t, bool>> key_events;  // Sent by our keyer: time, down
 
 private:
@@ -133,6 +136,7 @@ private:
     void audio();
 
     std::string display_;
+    std::vector<int16_t> speaker_;  // At least the last second
     rrc::ClientSettings settings_;
     std::unique_ptr<tone_voices> voices_;
     bool open_[rrc::kSocketKinds] = {};

@@ -148,7 +148,6 @@ struct Call::State {
         case SIP_EVENT_PTIME:
             if ((value & 0xffff) >= kMinPtimeMs) {
                 voice.load_ptime(static_cast<uint8_t>(value));
-                radio.set_negotiated_quality(voice.quality());
             }
             break;
         case SIP_EVENT_JITTER_SIZE:
@@ -163,12 +162,10 @@ struct Call::State {
             } else {
                 voice.load_configured();
             }
-            radio.set_negotiated_quality(voice.quality());
             radio.peer_announce(value != 0, static_cast<uint8_t>(extra));
             break;
         case SIP_EVENT_NANO_DEVICE:
             voice.load_nano();
-            radio.set_negotiated_quality(voice.quality());
             radio.peer_announce(true, RadioLink::kPeerModeUnknown);
             break;
         case SIP_EVENT_DATA_PORT:

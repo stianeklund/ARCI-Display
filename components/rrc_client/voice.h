@@ -9,22 +9,20 @@
 
 namespace rrc {
 
-// The sound of a call: OpenRRC's RTP, audio coding and mixer, at 8 kHz.
+// The sound of a call: OpenRRC's RTP, audio coding and mixer, which run at the rate of the coding (8, 12, 16 or
+// 24 kHz), and the converters between that rate and the codec's.
+// The radio unit chooses the coding with its own "Audio quality" setting; it does not ask the caller. So the coding of
+// its frames is the coding in force, for what is sent as well.
 // All functions are for the engine task, except block() which is for the audio task. The two tasks share the jitter
 // queue, the send buffer, the coding and the mixer switches, all of it under the audio lock.
 class Voice {
 public:
-    static constexpr uint32_t kSampleRateHz = 8000;
-
     Voice();
     ~Voice();
     Voice(const Voice &) = delete;
     Voice &operator=(const Voice &) = delete;
 
-    // True for an "Audio quality" index with a coding of 8 kHz
-    static bool supported_quality(int index);
-
-    // False without memory or with a coding that is not 8 kHz. The references must live as long as this object.
+    // False without memory. The references must live as long as this object.
     bool init(const ClientSettings &settings, Network &network, AudioLock &lock, ToneSource &tones,
               ClientListener &listener);
 
@@ -32,8 +30,8 @@ public:
     void disable();
     void set_rx_timeout(uint8_t seconds);
 
-    enum class Received { kDropped, kAccepted, kUnsupported };
-    Received receive(const Ipv4 &source, uint16_t source_port, std::span<const uint8_t> data, uint32_t now_ms);
+    // True if it is a frame of the radio unit
+    bool receive(const Ipv4 &source, uint16_t source_port, std::span<const uint8_t> data, uint32_t now_ms);
 
     ReceiveStats take_stats();
 
@@ -49,13 +47,13 @@ public:
     void load_ptime(uint8_t ms);
     void set_jitter_depth(uint8_t depth);
     void set_jitter_start(uint8_t start);
-    void set_quality(int index);  // Ignored if not supported
-    uint8_t quality() const;
+    uint8_t quality() const;  // "Audio quality" index of the coding in force
     void speaker_mute(bool mute);
     uint16_t ptt_hold_ms() const;
 
-    // Audio task. Takes the microphone samples, gives the speaker samples (same number) and returns true if a frame is
-    // ready to send: the engine task then has to run.
+    // Audio task. Takes the microphone samples, gives the speaker samples (same number), both at the codec's rate in
+    // blocks of its size, and returns true if a frame is ready to send: the engine task then has to run. The sidetone
+    // is put in at the codec's rate, past the converter and its delay.
     bool block(std::span<const int16_t> microphone, std::span<int16_t> speaker);
 
 private:

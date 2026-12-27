@@ -47,6 +47,25 @@ void keying_does_not_stop_our_frames() {
     TEST_ASSERT_GREATER_OR_EQUAL(2, rig.to_unit.sent_to[13001] - before);
 }
 
+// Nor at another coding of the radio unit, changed during the call
+void no_rate_lets_anything_key_the_radio() {
+    Rig rig({.transmit = false});
+    TEST_ASSERT_TRUE(rig.connect_and_wait());
+    rig.microphone_hz = 1000;
+    for (const unsigned quality : {8u, 11u, 4u, 2u}) {
+        radio_unit_set_audio_quality(rig.unit, quality);
+        rig.ptt(true);
+        stays_in_receive(rig, 1500, "the PTT contact keyed the radio");
+        rig.ptt(false);
+        rig.contacts.straight = true;
+        stays_in_receive(rig, 800, "the key keyed the radio");
+        rig.contacts.straight = false;
+        stays_in_receive(rig, 1000, "keyed afterwards");
+        TEST_ASSERT_LESS_THAN(100.0, rig.unit_heard().rms);
+    }
+    TEST_ASSERT_TRUE(rig.in_call());
+}
+
 void no_cat_command_keys_the_radio() {
     Rig rig({.transmit = false});
     TEST_ASSERT_TRUE(rig.connect_and_wait());
@@ -80,6 +99,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(the_contacts_and_the_microphone_do_nothing);
     RUN_TEST(keying_does_not_stop_our_frames);
+    RUN_TEST(no_rate_lets_anything_key_the_radio);
     RUN_TEST(no_cat_command_keys_the_radio);
     return UNITY_END();
 }

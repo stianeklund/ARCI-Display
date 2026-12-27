@@ -1,7 +1,5 @@
 // A bad network, a long call, and how little happens when nothing does
 #include <algorithm>
-#include <cmath>
-#include <vector>
 
 #include "client_test.h"
 
@@ -68,22 +66,6 @@ void bad_network() {
     }
 }
 
-// 20 ms pieces of the latest second in which the tone is missing or too loud
-unsigned broken_pieces(const std::vector<int16_t> &sound) {
-    constexpr size_t kPiece = 160;
-    const double wanted = kAmplitude / std::sqrt(2.0);
-    unsigned broken = 0;
-    for (size_t at = 0; at + kPiece <= sound.size(); at += kPiece) {
-        double sum = 0;
-        for (size_t i = 0; i < kPiece; ++i) {
-            sum += static_cast<double>(sound[at + i]) * sound[at + i];
-        }
-        const double rms = std::sqrt(sum / kPiece);
-        broken += rms < wanted * 0.9 || rms > wanted * 1.1;
-    }
-    return broken;
-}
-
 void a_long_call(int ppm) {
     Rig rig;
     rig.clock_ppm = ppm;
@@ -99,7 +81,7 @@ void a_long_call(int ppm) {
         unsigned in_minute = 0;
         for (int second = 0; second < 60; ++second) {
             rig.run(1000);
-            in_minute += broken_pieces(rig.speaker);
+            in_minute += rig::broken_pieces(rig.speaker_sound(1000), kAmplitude);
         }
         broken += in_minute;
         if (minute == 0) {
@@ -131,11 +113,9 @@ void a_long_call(int ppm) {
     rig.ptt(true);
     rig.run(3000);
     unsigned heard_broken = 0;
-    std::vector<int16_t> heard(8000);
     for (int second = 0; second < 300; ++second) {
         rig.run(1000);
-        radio_unit_heard(rig.unit, heard.data(), heard.size());
-        heard_broken += broken_pieces(heard);
+        heard_broken += rig::broken_pieces(rig.unit_sound(1000), kAmplitude);
         TEST_ASSERT_TRUE(rig.unit_ptt());
     }
     printf("5 min of transmission at %+d ppm: %u of 15000 pieces broken at the radio\n", ppm, heard_broken);
@@ -198,7 +178,7 @@ void the_timer_runs_only_while_a_connection_is_wanted_or_ending() {
     rig.run(2000);
     rig.cat("ID;");
     rig.run(1000);
-    TEST_ASSERT_GREATER_THAN(100.0, rig.speaker_tone(4000).rms);
+    TEST_ASSERT_GREATER_THAN(100.0, rig.speaker_tone().rms);
     rig.contacts.straight = false;
     rig.run(1000);
     TEST_ASSERT_TRUE(rig.connect_and_wait());

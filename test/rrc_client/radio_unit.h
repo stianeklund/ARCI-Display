@@ -12,7 +12,7 @@ extern "C" {
 #endif
 
 enum radio_unit_socket { RADIO_UNIT_SIP = 0, RADIO_UNIT_RTP = 1, RADIO_UNIT_RADIO = 2 };
-enum { RADIO_UNIT_HEARD_MAX = 8000 };
+enum { RADIO_UNIT_HEARD_MAX = 24000 };  /* A second at the highest rate */
 
 struct radio_unit_io {
     void *ctx;
@@ -30,6 +30,12 @@ void radio_unit_restart(struct radio_unit *u);
 void radio_unit_tick_ms(struct radio_unit *u);
 void radio_unit_receive(struct radio_unit *u, enum radio_unit_socket socket, const uint8_t ip[4], uint16_t port,
                         const uint8_t *data, size_t len);
+
+/* The unit's "Audio quality" setting, 0..13: it decides the coding of what the unit sends and plays. Set during a call
+ * it takes effect at once, as from the unit's console */
+void radio_unit_set_audio_quality(struct radio_unit *u, unsigned quality);
+/* Of the unit's audio input and output, which follow its coding */
+unsigned radio_unit_rate_hz(const struct radio_unit *u);
 
 /* A sine at the unit's audio input, the receive audio of the radio. 0 Hz is silence */
 void radio_unit_set_tone(struct radio_unit *u, unsigned hz, int amplitude);

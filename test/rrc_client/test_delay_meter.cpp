@@ -3,7 +3,7 @@
 
 using board_audio::Block;
 using board_audio::kBlockUs;
-using board_audio::kSampleUs;
+using board_audio::samples_us;
 using rrc::DelayMeter;
 
 void setUp() {}
@@ -57,9 +57,10 @@ static void delay_to_the_block_and_to_the_sound() {
     TEST_ASSERT_EQUAL_UINT32(1'500, *meter.speaker(edge + 1'500, false));
     TEST_ASSERT_FALSE(meter.speaker(edge + 3'500, false).has_value());  // Only the first block
     TEST_ASSERT_FALSE(meter.microphone(edge + 4'000, kSilence).has_value());
-    // The block ends 8 ms after the edge and the sound starts at sample 8 of 16
-    const auto delay = meter.microphone(edge + 8'000, with_sound_from(8, 2000));
-    TEST_ASSERT_EQUAL_UINT32(8'000 - 7 * kSampleUs, *delay);
+    // The block ends 8 ms after the edge and the sound starts in its middle
+    constexpr size_t kHalf = board_audio::kBlockSamples / 2;
+    const auto delay = meter.microphone(edge + 8'000, with_sound_from(kHalf, 2000));
+    TEST_ASSERT_EQUAL_UINT32(8'000 - samples_us(kHalf - 1), *delay);
     TEST_ASSERT_FALSE(meter.microphone(edge + 10'000, with_sound_from(0, 2000)).has_value());
     TEST_ASSERT_EQUAL_UINT32(0, total(meter.rejected()));
 }
