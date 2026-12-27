@@ -67,4 +67,13 @@ void Sidetone::render(board_audio::Block &block) {
     }
 }
 
+void Sidetone::render_tone(std::span<ToneSample> samples) {
+    const Lock lock(state_->mutex);
+    for (ToneSample &sample : samples) {
+        audio_tone_mix mix = {};
+        tone_voices_step(&state_->voices, &mix);
+        sample = {.active = mix.local_active, .level = mix.local};
+    }
+}
+
 }  // namespace rrc

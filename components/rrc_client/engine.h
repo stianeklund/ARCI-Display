@@ -47,7 +47,7 @@ private:
 
     void tone_start(uint16_t hz, uint8_t db, uint16_t duration_ms) override;
     void tone_release(uint16_t release_ms) override;
-    void key_event(bool down, uint32_t tick_ms) override;
+    void key_event(bool down, uint32_t tick_ms, const KeyEventWire &wire) override;
 
     Sidetone &sidetone_;
     KeyingProbe &probe_;

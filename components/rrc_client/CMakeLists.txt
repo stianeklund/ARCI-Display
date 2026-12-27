@@ -8,7 +8,8 @@ endif()
 set(SRCS)
 if(CONFIG_RRC_CLIENT)
     list(APPEND SRCS "rrc_client.cpp" "engine.cpp" "keyer_runner.cpp" "audio_loop.cpp" "key_inputs.cpp" "keyer.cpp"
-         "sidetone.cpp")
+         "sidetone.cpp"
+         "session.cpp" "call.cpp" "radio_link.cpp" "voice.cpp")
     if(CONFIG_RRC_KEYING_TEST)
         list(APPEND SRCS "keying_probe.cpp" "delay_meter.cpp")
     else()

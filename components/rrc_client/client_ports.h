@@ -1,0 +1,99 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+
+// What the client core needs from around it. All engine side, except AudioLock and ToneSource.
+
+namespace rrc {
+
+using Ipv4 = std::array<uint8_t, 4>;
+
+enum class SocketKind : uint8_t { kSip, kRtp, kRadio };
+inline constexpr size_t kSocketKinds = 3;
+
+class Network {
+public:
+    // Bound to local_port on any address. Each datagram comes back through Session::datagram()
+    virtual bool open(SocketKind kind, uint16_t local_port, uint8_t tos) = 0;
+    virtual void close(SocketKind kind) = 0;
+    virtual bool send(SocketKind kind, const Ipv4 &address, uint16_t port, std::span<const uint8_t> data) = 0;
+    // Starts a lookup and returns at once. The answer is Session::name_resolved()
+    virtual void resolve(const char *host) = 0;
+
+protected:
+    ~Network() = default;
+};
+
+// The CAT link to the display
+class CatOutput {
+public:
+    virtual void write(std::span<const uint8_t> data) = 0;
+
+protected:
+    ~CatOutput() = default;
+};
+
+// Held by whoever touches the state the audio task shares. Sections nest
+class AudioLock {
+public:
+    virtual void lock() = 0;
+    virtual void unlock() = 0;
+
+protected:
+    ~AudioLock() = default;
+};
+
+class AudioGuard {
+public:
+    explicit AudioGuard(AudioLock &lock) : lock_(lock) { lock_.lock(); }
+    ~AudioGuard() { lock_.unlock(); }
+    AudioGuard(const AudioGuard &) = delete;
+    AudioGuard &operator=(const AudioGuard &) = delete;
+
+private:
+    AudioLock &lock_;
+};
+
+struct ToneSample {
+    bool active = false;  // Replaces the received audio
+    int32_t level = 0;    // Q31
+};
+
+// The sidetone, called from the audio task
+class ToneSource {
+public:
+    virtual void render_tone(std::span<ToneSample> samples) = 0;
+
+protected:
+    ~ToneSource() = default;
+};
+
+enum class ClientState : uint8_t { kIdle, kResolving, kCalling, kInCall, kError };
+
+enum class ClientReason : uint8_t {
+    kNone,
+    kNameNotResolved,
+    kNoAnswer,
+    kRejected,
+    kWrongPassword,
+    kRemoteHangup,
+    kNetworkDown,
+    kAudioLost,         // In a call: nothing heard from the radio unit, PTT released
+    kStalled,           // The engine did not run for a while, PTT released
+    kUnsupportedAudio,  // The radio unit sends a coding that is not 8 kHz
+};
+
+class ClientListener {
+public:
+    virtual void status(ClientState state, ClientReason reason) = 0;
+    // One line of OpenRRC's log. Never holds the password
+    virtual void log(const char *text) = 0;
+
+protected:
+    ~ClientListener() = default;
+};
+
+}  // namespace rrc

@@ -22,14 +22,19 @@ struct KeyerSettings {
     uint16_t sidetone_hz = 700;
     uint8_t sidetone_db = 12;  // Attenuation, 0 is loudest
     bool paddle_reverse = false;
+    // The radio unit plays each element this long after it happened, to even out the network. OpenRRC's default
+    uint8_t key_delay_ms = 50;
 };
 
-// What the keyer does. Called from inside tick()
+// A key event as the radio unit takes it
+using KeyEventWire = std::array<uint8_t, 8>;
+
+// What the keyer does. Called from inside tick() and release()
 class KeyerOutput {
 public:
     virtual void tone_start(uint16_t hz, uint8_t db, uint16_t duration_ms) = 0;
     virtual void tone_release(uint16_t release_ms) = 0;
-    virtual void key_event(bool down, uint32_t tick_ms) = 0;
+    virtual void key_event(bool down, uint32_t tick_ms, const KeyEventWire &wire) = 0;
 
 protected:
     ~KeyerOutput() = default;
@@ -51,6 +56,12 @@ public:
 
     uint32_t now_ms() const { return now_ms_; }
 
+    // True while events from the radio unit hold the transmit audio back
+    bool rx_hold() const;
+
+    // Ends what is being keyed, at once, and ignores the contacts that are closed until they have opened
+    void release();
+
     // The debounced contact: open() is false for one that was never seen open
     bool open(KeyLine line) const { return contact(line).open(); }
     bool settled(KeyLine line) const { return contact(line).settled(); }
@@ -65,6 +76,7 @@ private:
     ContactDebounce &contact(KeyLine line) { return contacts_[static_cast<size_t>(line)]; }
 
     std::unique_ptr<State> state_;
+    KeyerOutput *output_ = nullptr;
     std::array<ContactDebounce, kKeyLines> contacts_;
     uint32_t now_ms_ = 0;
 };
