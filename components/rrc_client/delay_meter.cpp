@@ -59,7 +59,7 @@ std::optional<uint32_t> DelayMeter::microphone(uint32_t end_us, const board_audi
         return std::nullopt;
     }
     for (size_t i = 0; i < block.size(); ++i) {
-        const uint32_t sample_us = end_us - static_cast<uint32_t>(block.size() - 1 - i) * board_audio::kSampleUs;
+        const uint32_t sample_us = end_us - board_audio::samples_us(block.size() - 1 - i);
         if (since(sample_us, handover_us_) < 0 || std::abs(block[i]) <= threshold()) {
             continue;  // Captured before the tone was handed over, or no clear sound
         }

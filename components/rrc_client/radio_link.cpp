@@ -140,7 +140,8 @@ struct RadioLink::State {
         return static_cast<int>(call.state());
     }
     static void set_call_state(void *context, int state) { of(context).call->set_state(state); }
-    static void audio_set_coding(void *context, int quality) { of(context).voice->set_quality(quality); }
+    // The program mode wants the coding of its own "Audio quality" setting. The radio unit chooses: Voice follows it
+    static void audio_set_coding(void *, int) {}
     static void led_set(void *, unsigned, uint16_t) {}
     static bool pin_read(void *, radio_modes_pin pin) { return pin == RADIO_MODES_PIN_IN0; }  // High is open
     static void pin_write(void *, radio_modes_pin, bool) {}
@@ -248,10 +249,8 @@ bool RadioLink::init(const ClientSettings &settings, Network &network, CatOutput
     modes_settings.com0_baud = settings.cat_baud;
     modes_settings.com2_baud = settings.cat_baud;
     modes_settings.char_timeout_ms = kCharTimeoutMs;
-    modes_settings.audio_quality = settings.audio_quality;
 
     radio_modes_init(&state.radio, &config, &control, &modes, &modes_settings);
-    state.radio.env.negotiated_quality = settings.audio_quality;
     state.radio.env.call_inhibit = true;
     radio_modes_select(&state.radio);
     return true;
@@ -398,10 +397,6 @@ void RadioLink::sip_data(const char *body) {
 
 void RadioLink::peer_announce(bool nano, uint8_t peer_mode) {
     radio_modes_peer_announce(&state_->radio, nano, peer_mode);
-}
-
-void RadioLink::set_negotiated_quality(uint8_t quality) {
-    state_->radio.env.negotiated_quality = quality;
 }
 
 void RadioLink::call_ended() {

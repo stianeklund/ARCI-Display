@@ -18,7 +18,6 @@ enum class ClientReason : uint8_t {
     kNetworkDown,
     kAudioLost,         // In a call: nothing heard from the radio unit, PTT released
     kStalled,           // The engine did not run for a while, PTT released
-    kUnsupportedAudio,  // The radio unit sends a coding that is not 8 kHz
 };
 
 struct ConnectionStatus {
@@ -62,8 +61,6 @@ constexpr const char *to_text(ClientReason reason) {
         return "nothing heard";
     case ClientReason::kStalled:
         return "engine stalled";
-    case ClientReason::kUnsupportedAudio:
-        return "coding not 8 kHz";
     }
     return "?";
 }

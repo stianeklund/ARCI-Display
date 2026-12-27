@@ -7,8 +7,13 @@ cmake_minimum_required(VERSION 3.20)
 project(rrc_client_tests C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_C_STANDARD 17)
+# The client tests simulate hours. CMake's own default may be a debug build (clang on Windows): optimised all the same,
+# with the assertions and the library's checks left in
 if(NOT CMAKE_BUILD_TYPE)
-  set(CMAKE_BUILD_TYPE RelWithDebInfo)  # The client tests simulate hours
+  set(CMAKE_BUILD_TYPE RelWithDebInfo)
+endif()
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+  add_compile_options(-O2)
 endif()
 
 set(COMPONENTS_DIR ${CMAKE_SOURCE_DIR}/../../components)
@@ -36,9 +41,10 @@ set(TEST_WARNINGS -fno-exceptions -fno-rtti -Wall -Wextra -Werror)
 # The client core as the firmware has it, with the radio unit and the network around it
 add_library(client_rig STATIC
   ${UNIT_DIR}/session.cpp ${UNIT_DIR}/call.cpp ${UNIT_DIR}/radio_link.cpp ${UNIT_DIR}/voice.cpp ${UNIT_DIR}/keyer.cpp
-  ${UNIT_DIR}/mute_memory.cpp ${UNIT_DIR}/stream_meter.cpp ${UNIT_DIR}/cat_guard.cpp
+  ${UNIT_DIR}/mute_memory.cpp ${UNIT_DIR}/stream_meter.cpp ${UNIT_DIR}/cat_guard.cpp ${UNIT_DIR}/rate_converter.cpp
   client_rig.cpp sim_network.cpp radio_unit.c)
-target_include_directories(client_rig PUBLIC ${CMAKE_SOURCE_DIR} ${UNIT_DIR} ${UNIT_DIR}/include)
+target_include_directories(client_rig PUBLIC ${CMAKE_SOURCE_DIR} ${UNIT_DIR} ${UNIT_DIR}/include
+  ${COMPONENTS_DIR}/board_audio/include)
 target_link_libraries(client_rig PUBLIC openrrc unity)
 target_compile_options(client_rig PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${TEST_WARNINGS}> -Wall -Wextra -Werror)
 target_compile_definitions(client_rig PRIVATE _CRT_SECURE_NO_WARNINGS)
@@ -51,7 +57,7 @@ file(GLOB TESTS CONFIGURE_DEPENDS test_*.cpp)
 foreach(test ${TESTS})
   get_filename_component(name ${test} NAME_WE)
   string(SUBSTRING ${name} 5 -1 unit)
-  add_executable(${name} ${test})
+  add_executable(${name} ${test} no_error_windows.cpp)  # A source, not a library: nothing refers to it
   if(unit MATCHES "^client_")
     target_link_libraries(${name} PRIVATE client_rig)
   elseif(EXISTS ${UNIT_DIR}/${unit}.cpp)  # Some units are a header only

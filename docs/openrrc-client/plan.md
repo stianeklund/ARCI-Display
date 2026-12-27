@@ -178,7 +178,7 @@ Measured with the keying test (`sdkconfig.keying_test`). The board closes its ow
 
 | | |
 |---|---|
-| Contact to sound at the microphone | 9.3 ms on average, 8.9 to 10.9 ms, 98 presses |
+| Contact to sound at the microphone | 6.4 ms on average, 5.4 to 8.4 ms, since step 7b (9.3 ms before) |
 | Start of an element against the keyer's time | 0.04 ms off at most |
 | Elements, also with bouncing and very short presses | all as expected |
 | Wake-ups of the engine at rest | 0 in 10 s |
@@ -208,7 +208,7 @@ Measured in the first real calls, 27 December 2026, with the radio unit at home 
 
 The first try failed: with the factory firmware of the WiFi chip, `esp_hosted` 3.1.0 stopped receiving at the first burst of packets. `patches/apply_patches.py` corrects this. New firmware for the WiFi chip (3.1.0) would make the patch unnecessary; not tried.
 
-The radio unit sends sound in its own `audioQ` setting. For now that must be an 8 kHz one: 0, 1, 2 (default) or 12. The main radio unit is used with Linear 16 bits at 8, 12 or 16 kHz, so step 7b adds the others.
+The radio unit sends sound in its own `audioQ` setting. The client follows it, also when it changes, and sends back in the same one. The radio unit reads the setting only when it starts. The main radio unit is used with Linear 16 bits at 8, 12 or 16 kHz.
 
 Risks, largest first:
 1. **The new client gets the order of events wrong**, for example at PTT release. The test against OpenRRC in memory is there for this.
@@ -229,10 +229,10 @@ If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of 
 - [x] 2. A script that builds both boards. PC tests are added with step 6
 - [x] 3. `openrrc_core` builds and links for the P4: 32 files, 221 functions, 121 KB, no global variables. The Sunton build has the same size as before. Nothing of it has run on the board yet
 - [x] 4. `board_audio` from the trial, with blocks of 2 ms
-- [ ] 5. **Bench test, no network:** paddle to sidetone, below 10 ms and even, while the screen is busy. Passed with simulated contacts, 9.3 ms on average. Open: a real paddle, and the effect of writing to flash
+- [ ] 5. **Bench test, no network:** paddle to sidetone, below 10 ms and even, while the screen is busy. Passed with simulated contacts, 6.4 ms on average. Open: a real paddle, and the effect of writing to flash
 - [x] 6. `rrc_client` calls OpenRRC in memory on the PC
-- [ ] 7. **First real call, receive only:** 30 minutes with sound, correct answers to `ID;` and `IF;`, clean end and new call. Nothing is transmitted. With the radio unit at home first, then over the internet. **Passed with the radio unit at home** (`sdkconfig.call_test`). Open: over the internet, after step 7b
-- [ ] 7b. **Sound at 12, 16 and 24 kHz**, before the internet part of step 7. Proposal: the codec always runs at 48 kHz, and the sound of the call is converted. All rates of OpenRRC divide 48, the codec need not be restarted when the rate changes, so the sidetone goes on, and USB audio (step 11) needs 48 kHz anyway. To check: the sidetone delay stays below 10 ms
+- [ ] 7. **First real call, receive only:** 30 minutes with sound, correct answers to `ID;` and `IF;`, clean end and new call. Nothing is transmitted. With the radio unit at home first, then over the internet. **Passed with the radio unit at home** (`sdkconfig.call_test`). Open: over the internet
+- [x] 7b. **Sound at 12, 16 and 24 kHz.** The codec always runs at 48 kHz and the sound of the call is converted, so the sidetone goes on when the rate changes, and USB audio (step 11) has the 48 kHz it needs. Heard from the radio unit at home at 8, 12 and 16 kHz: 57,993 packets in 15 minutes, none lost or late, longest gap 152 ms. The display called again by itself after both restarts of the radio unit. CAT questions did not go out in that test, because a stray character at start blocked them; after the fix 85 of 85 were answered at 16 kHz. Open: 24 kHz with the real radio unit
 - [ ] 8. First: `TX;` by CAT ends safely when the connection is lost (risk 7). Then PTT, onboard microphone, paddle, straight key and WinKeyer **into a dummy load**, also with the WiFi cut off while transmitting. First with the radio unit at home. With the main radio only when somebody is there, or it can be switched off from here in another way
 - [ ] 9. Settings and call status on the screen, with speaker volume, sidetone volume, pitch and the CW key delay
 - [ ] 10. The audio board in the ARCI box

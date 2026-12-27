@@ -20,7 +20,6 @@ struct ClientSettings {
     uint16_t data_port = 13002;  // "CMD port": radio control
     std::array<uint8_t, 6> mac{};
 
-    uint8_t audio_quality = 0;  // OpenRRC's index. 8 kHz only: 0 A-law, 1 12 bit, 2 16 bit, 12 ADPCM
     uint8_t packet_ms = 20;
     uint8_t jitter_size = 4;  // Packets
     uint8_t jitter_start = 3;

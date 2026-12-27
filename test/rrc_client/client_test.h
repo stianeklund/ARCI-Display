@@ -1,8 +1,10 @@
 // What the client tests share
 #pragma once
 
+#include <cmath>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 #include "client_rig.h"
 #include "unity.h"
@@ -56,6 +58,22 @@ inline bool reported(const Rig &rig, rrc::ClientState state, rrc::ClientReason r
         }
     }
     return false;
+}
+
+// 20 ms pieces of a second of sound in which a sine of this amplitude is missing or too loud
+inline unsigned broken_pieces(const std::vector<int16_t> &sound, int amplitude) {
+    const size_t piece = sound.size() / 50;
+    const double wanted = amplitude / std::sqrt(2.0);
+    unsigned broken = 0;
+    for (size_t at = 0; at + piece <= sound.size(); at += piece) {
+        double sum = 0;
+        for (size_t i = 0; i < piece; ++i) {
+            sum += static_cast<double>(sound[at + i]) * sound[at + i];
+        }
+        const double rms = std::sqrt(sum / static_cast<double>(piece));
+        broken += rms < wanted * 0.9 || rms > wanted * 1.1;
+    }
+    return broken;
 }
 
 }  // namespace rig
