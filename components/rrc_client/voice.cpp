@@ -4,6 +4,8 @@
 #include <array>
 #include <new>
 
+#include "stream_meter.h"
+
 extern "C" {
 #include "audio/audio_coding.h"
 #include "audio/audio_mixer.h"
@@ -18,6 +20,18 @@ constexpr uint8_t kMinPtimeMs = 20;  // A shorter a=ptime is not taken over, as 
 constexpr uint8_t kMode = 20;        // Program mode of the radio control: TS-590 and TS-480
 constexpr size_t kToneChunk = 16;
 constexpr uint8_t kPayloadTypeMask = 0x7f;
+
+// Of the RTP frame, with OpenRRC's header behind it
+uint16_t sequence_of(std::span<const uint8_t> frame) {
+    return static_cast<uint16_t>(frame[2] << 8 | frame[3]);
+}
+uint32_t timestamp_of(std::span<const uint8_t> frame) {
+    return static_cast<uint32_t>(frame[4]) << 24 | static_cast<uint32_t>(frame[5]) << 16 |
+           static_cast<uint32_t>(frame[6]) << 8 | frame[7];
+}
+uint16_t samples_of(std::span<const uint8_t> frame) {
+    return static_cast<uint16_t>(frame[14] | frame[15] << 8);
+}
 
 }  // namespace
 
@@ -38,6 +52,8 @@ struct Voice::State {
     bool tx_open;  // The microphone goes out. Under the lock.
     std::array<ToneSample, kToneChunk> tone;
     size_t tone_index;
+    StreamMeter meter;
+    ReceiveStats earlier;  // Of the calls before this one
 
     static State &of(void *context) { return *static_cast<State *>(context); }
 
@@ -132,6 +148,15 @@ bool Voice::init(const ClientSettings &settings, Network &network, AudioLock &lo
 }
 
 void Voice::enable(const Ipv4 &peer, uint16_t peer_port, uint16_t local_port) {
+    // OpenRRC counts anew with each call
+    ReceiveStats &earlier = state_->earlier;
+    rtp_stats now = {};
+    rtp_stats_snapshot(&state_->rtp, &now);
+    earlier.frames += now.rx_packets;
+    earlier.lost += now.rx_lost;
+    earlier.late += now.rx_late;
+    rtp_stats_reset(&state_->rtp);
+    state_->meter.restart();
     if (!rtp_enable(&state_->rtp, peer.data(), peer_port, peer.data(), local_port)) {
         state_->listener->log("rtp: no socket, the call has no sound");
     }
@@ -166,7 +191,25 @@ Voice::Received Voice::receive(const Ipv4 &source, uint16_t source_port, std::sp
 
     state.heard = false;
     rtp_receive(&rtp, source.data(), source_port, data.data(), data.size());
-    return state.heard ? Received::kAccepted : Received::kDropped;
+    if (!state.heard) {
+        return Received::kDropped;
+    }
+    if (data.size() >= RTP_DATA_OFFSET) {
+        state.meter.frame(sequence_of(data), timestamp_of(data), samples_of(data), now_ms);
+    }
+    return Received::kAccepted;
+}
+
+ReceiveStats Voice::take_stats() {
+    rtp_stats now = {};
+    rtp_stats_snapshot(&state_->rtp, &now);
+    ReceiveStats stats = state_->earlier;
+    stats.frames += now.rx_packets;
+    stats.lost += now.rx_lost;
+    stats.late += now.rx_late;
+    stats.longest_gap_ms = state_->meter.take_longest_gap_ms();
+    stats.keep_alive_only = state_->meter.keep_alive_only();
+    return stats;
 }
 
 void Voice::send(bool call_active, uint8_t ptt_flag, bool tx_inhibit) {
@@ -177,7 +220,7 @@ void Voice::send(bool call_active, uint8_t ptt_flag, bool tx_inhibit) {
     {
         const AudioGuard guard(*state.lock);
         // Without PTT the few frames that still go out carry silence, not the microphone
-        state.tx_open = call_active && ptt_flag != 0;
+        state.tx_open = state.settings.transmit && call_active && ptt_flag != 0;
     }
     rtp_send(&state.rtp);
 }

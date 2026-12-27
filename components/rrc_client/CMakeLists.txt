@@ -9,7 +9,9 @@ set(SRCS)
 if(CONFIG_RRC_CLIENT)
     list(APPEND SRCS "rrc_client.cpp" "engine.cpp" "keyer_runner.cpp" "audio_loop.cpp" "key_inputs.cpp" "keyer.cpp"
          "sidetone.cpp"
-         "session.cpp" "call.cpp" "radio_link.cpp" "voice.cpp")
+         "session.cpp" "call.cpp" "radio_link.cpp" "voice.cpp" "stream_meter.cpp" "mute_memory.cpp" "cat_guard.cpp"
+         "connection.cpp" "network_port.cpp" "resolver.cpp" "wifi_watch.cpp" "cat_port.cpp" "cat_probe.cpp"
+         "ptt_input.cpp" "status_relay.cpp")
     if(CONFIG_RRC_KEYING_TEST)
         list(APPEND SRCS "keying_probe.cpp" "delay_meter.cpp")
     else()
@@ -20,9 +22,15 @@ if(CONFIG_RRC_CLIENT)
     else()
         list(APPEND SRCS "keying_self_test_off.cpp")
     endif()
+    if(CONFIG_RRC_CALL_TEST)
+        list(APPEND SRCS "call_test.cpp")
+    else()
+        list(APPEND SRCS "call_test_off.cpp")
+    endif()
 endif()
 
 idf_component_register(SRCS ${SRCS}
                        INCLUDE_DIRS "include"
-                       REQUIRES esp_driver_i2c
-                       PRIV_REQUIRES board_audio openrrc_core esp_driver_gpio esp_timer esp_rom heap)
+                       REQUIRES esp_driver_i2c esp_event
+                       PRIV_REQUIRES board_audio openrrc_core esp_driver_gpio esp_driver_uart esp_netif esp_ringbuf
+                                     esp_rom esp_timer esp_wifi heap lwip)

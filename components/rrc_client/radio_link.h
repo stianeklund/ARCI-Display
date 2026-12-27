@@ -39,6 +39,10 @@ public:
 
     // Queues PS1; or PS0; as if the display had sent it, and answers the unit's own PS; from now on, or not
     void set_connect_wanted(bool wanted);
+    // A new call: if the display had the sound muted with RRM1;, the radio unit is asked for it again
+    void restore_mute();
+    void forget_mute();
+
     // True once after the display itself sent PS0; while a connection was wanted
     bool take_switched_off();
 

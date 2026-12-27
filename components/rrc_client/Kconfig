@@ -5,8 +5,82 @@ menu "OpenRRC client"
         depends on IDF_TARGET_ESP32P4
         default n
         help
-            The display also does the job of the RRC control unit. So far: a paddle or a straight key
-            on the header gives a local sidetone. Nothing is sent to a radio.
+            The display also does the job of the RRC control unit: a paddle or a straight key on the
+            header gives a local sidetone, and with a radio unit set up below the display can call it.
+
+    config RRC_HOST
+        string "Radio unit: DNS name or address"
+        depends on RRC_CLIENT
+        default ""
+        help
+            Empty: no calls, local keying only. Set it in the sdkconfig of a build folder, which is not
+            committed.
+
+    config RRC_USER
+        string "Radio unit: user name"
+        depends on RRC_CLIENT
+        default "1258"
+
+    config RRC_PASSWORD
+        string "Radio unit: password"
+        depends on RRC_CLIENT
+        default ""
+        help
+            At most 10 characters. Empty: no calls. It is stored as text in the sdkconfig and in the
+            firmware: never commit either.
+
+    config RRC_CONNECT_AT_START
+        bool "Call the radio unit at start"
+        depends on RRC_CLIENT
+        default n
+
+    config RRC_TRANSMIT
+        bool "Allow transmitting"
+        depends on RRC_CLIENT
+        default n
+        help
+            Off: receive only. The PTT contact and the keyer are not passed on, the microphone is silent
+            and the CAT commands that transmit are taken out, so nothing here can key the radio.
+
+    config RRC_CAT_UART
+        int "CAT for ARCI's radio side: UART"
+        depends on RRC_CLIENT
+        range 1 4
+        default 2
+        help
+            Not the one of the display's own CAT port, nor the log's.
+
+    config RRC_CAT_TX_PIN
+        int "CAT for ARCI's radio side: TX pin"
+        depends on RRC_CLIENT
+        range 0 54
+        default 4
+
+    config RRC_CAT_RX_PIN
+        int "CAT for ARCI's radio side: RX pin"
+        depends on RRC_CLIENT
+        range 0 54
+        default 5
+
+    config RRC_CAT_BAUD
+        int "CAT for ARCI's radio side: baud rate"
+        depends on RRC_CLIENT
+        range 4800 115200
+        default 115200
+
+    config RRC_CALL_TEST
+        bool "Call test"
+        depends on RRC_CLIENT && !RRC_TRANSMIT
+        default n
+        help
+            Calls the radio unit at start, asks ID;, FA; and IF; in turn and logs what arrives, tag
+            RRC_CALL. Then hangs up, calls again for a minute and hangs up.
+
+    config RRC_CALL_TEST_MINUTES
+        int "Call test: minutes of the first call"
+        depends on RRC_CALL_TEST
+        range 1 1440
+        default 30
 
     config RRC_KEYING_TEST
         bool "Measure the keying"

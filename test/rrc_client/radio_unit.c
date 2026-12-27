@@ -259,24 +259,14 @@ static void i_end(void *c) { (void)c; }
 static bool i_step(void *c, enum i2s_hw_step s) { (void)c; (void)s; return true; }
 static void sp_mute(void *c, bool m) { (void)c; (void)m; }
 
-/* The service of the SIP notices, as console_actions.c handles the two that switch the audio */
+/* The service of the SIP notices. The port plays tones for them (console_actions_sip_audio_notice) and leaves the audio
+ * path alone; the tone generator of this board is silent */
 static void sv_run(void *c, enum app_service s)
 {
     struct radio_unit *u = c;
 
-    if (s != APP_SERVICE_SIP_AUDIO_NOTICE)
-        return;
-    switch (sip_session_take_notice(&u->app.sip)) {
-    case SIP_NOTICE_REMOTE_HANGUP:
-    case SIP_NOTICE_CALL_REJECTED:
-        (void)audio_control_set_path_state(&u->app.audio, AUDIO_PATH_IDLE, 1 /* source, as console_actions.c */);
-        break;
-    case SIP_NOTICE_CONNECTED:
-        (void)audio_control_set_path_state(&u->app.audio, AUDIO_PATH_DUPLEX, 0);
-        break;
-    default:
-        break;
-    }
+    if (s == APP_SERVICE_SIP_AUDIO_NOTICE)
+        (void)sip_session_take_notice(&u->app.sip);
 }
 static void sv_cdc(void *c) { (void)c; }
 static uint8_t sv_stored(void *c, bool *valid) { (void)c; *valid = true; return 0; }
@@ -421,6 +411,7 @@ bool radio_unit_key(const struct radio_unit *u) { return u->pin_level[RC_PIN_OUT
 int radio_unit_call_state(const struct radio_unit *u) { return (int)u->app.sip.state; }
 void radio_unit_hang_up(struct radio_unit *u) { sip_session_command(&u->app.sip, SIP_CMD_HANGUP, NULL); }
 bool radio_unit_radio_powered(const struct radio_unit *u) { return u->powered; }
+void radio_unit_set_audio_off(struct radio_unit *u, bool off) { app_audio_off_set(&u->app, off); }
 
 const char *radio_unit_take_cat(struct radio_unit *u)
 {

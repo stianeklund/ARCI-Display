@@ -1,8 +1,10 @@
 #pragma once
 
+#include <array>
 #include <atomic>
 
 #include "board_audio.h"
+#include "connection.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "keying_probe.h"
@@ -10,7 +12,8 @@
 
 namespace rrc {
 
-// The audio task: renders the sidetone into each block the speaker has room for, and takes the microphone blocks
+// The audio task: fills each block the speaker has room for, with the connection's sound and the sidetone, and takes
+// the microphone blocks
 class AudioLoop {
 public:
     AudioLoop(board_audio::Codec &codec, Sidetone &sidetone, KeyingProbe &probe)
@@ -18,23 +21,30 @@ public:
     AudioLoop(const AudioLoop &) = delete;
     AudioLoop &operator=(const AudioLoop &) = delete;
 
-    // The codec must be open. The task then runs for good
-    void start();
+    // The codec must be open. The task then runs for good. With nullptr there is the sidetone alone
+    void start(Connection *connection);
 
     TaskHandle_t task() const { return task_; }
     // Failed writes, and waits in which the codec moved no data
     uint32_t errors() const { return errors_.load(std::memory_order_relaxed); }
 
 private:
-    static constexpr uint32_t kStackBytes = 4096;
+    static constexpr uint32_t kStackBytes = 6144;
+    static constexpr size_t kMicrophoneBlocks = 4;  // Captured and not yet taken: evens out the two DMA queues
 
     static void task_entry(void *loop);
     void run();
     void fill_speaker(uint32_t blocks);
+    void keep_microphone(const board_audio::Block &block);
+    board_audio::Block next_microphone();
 
     board_audio::Codec &codec_;
     Sidetone &sidetone_;
     KeyingProbe &probe_;
+    Connection *connection_ = nullptr;
+    std::array<board_audio::Block, kMicrophoneBlocks> microphone_{};
+    size_t microphone_first_ = 0;
+    size_t microphone_count_ = 0;
     TaskHandle_t task_ = nullptr;
     std::atomic<uint32_t> errors_{0};
     uint32_t written_ = 0;

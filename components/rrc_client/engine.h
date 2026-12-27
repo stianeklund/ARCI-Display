@@ -2,6 +2,7 @@
 
 #include <atomic>
 
+#include "connection.h"
 #include "esp_err.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -15,16 +16,20 @@
 
 namespace rrc {
 
-// The engine task: the only user of the keyer. It sleeps until a key edge, and while somebody keys a 1 ms timer
-// wakes it for each tick.
+// The engine task: the only user of the keyer and of the connection's Session. It sleeps until something happens
+// (engine_events.h), and while somebody keys a 1 ms timer wakes it for each tick.
 class Engine final : private KeyerOutput {
 public:
     Engine(Sidetone &sidetone, KeyingProbe &probe) : sidetone_(sidetone), probe_(probe) {}
     Engine(const Engine &) = delete;
     Engine &operator=(const Engine &) = delete;
 
-    // Sets up the key pins. The engine then runs for good
+    // Sets up the key pins and the task, which waits for run_with()
     esp_err_t start(const KeyerSettings &settings);
+    // The engine then runs for good, with the connection or, with nullptr, for the local keying alone
+    void run_with(Connection *connection);
+
+    Keyer &keyer() { return keyer_; }
 
     TaskHandle_t task() const { return task_; }
     uint32_t dropped_ticks() const { return dropped_ticks_.load(std::memory_order_relaxed); }
@@ -32,15 +37,16 @@ public:
     uint32_t wakes() const { return wakes_.load(std::memory_order_relaxed); }
     // Sidetone elements started
     uint32_t elements() const { return elements_.load(std::memory_order_relaxed); }
-    // Key events for the radio site. Nothing sends them yet
+    // Key events for the radio site, which the connection sends if it may transmit
     uint32_t key_events() const { return key_events_.load(std::memory_order_relaxed); }
 
 private:
-    static constexpr uint32_t kStackBytes = 4096;
+    static constexpr uint32_t kStackBytes = 8192;  // SIP messages are read and built on it
 
     static void task_entry(void *engine);
     static void on_timer(void *engine);
     void run();
+    void tick_keyer();
     void report_closures(const KeyLatch::Edges &edges);
     void after_ticks(const TickSchedule::Due &due);
     void set_timer(bool on);
@@ -51,6 +57,7 @@ private:
 
     Sidetone &sidetone_;
     KeyingProbe &probe_;
+    Connection *connection_ = nullptr;  // Set before the start notification
     KeyLatch latch_;
     KeyInputs inputs_;
     Keyer keyer_;

@@ -57,10 +57,11 @@ Rig::Rig(const Options &options)
     : to_unit(options.seed), to_client(options.seed * 7919 + 3), voices_(std::make_unique<tone_voices>()) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);  // What was printed is not lost with a test that hangs
     tone_voices_init(voices_.get());
-    rrc::ClientSettings settings;
+    rrc::ClientSettings &settings = settings_;
     std::snprintf(settings.host.data(), settings.host.size(), "%s", options.host.c_str());
     std::snprintf(settings.password.data(), settings.password.size(), "%s", options.password.c_str());
     settings.mac = {2, 0, 0, 0, 0, 9};
+    settings.transmit = options.transmit;
     if (!keyer.init({.speed_wpm = 25, .key_delay_ms = options.key_delay_ms}, *this) ||
         !session.init(settings, {*this, *this, *this, *this, *this, keyer})) {
         fail("init");
@@ -72,6 +73,14 @@ Rig::Rig(const Options &options)
 
 Rig::~Rig() {
     radio_unit_destroy(unit);
+}
+
+void Rig::restart_client() {
+    if (!session.init(settings_, {*this, *this, *this, *this, *this, keyer})) {
+        fail("init");
+    }
+    session.ptt_contact(false, now);
+    network_ = false;
 }
 
 void Rig::network_up() {
@@ -132,7 +141,8 @@ void Rig::step() {
             session.name_resolved(resolver_fails ? nullptr : &kUnitAddress, now);
         }
         keyer.tick(contacts, now);
-        if (now % rrc::Session::kTimerMs == 0) {
+        if (now % rrc::Session::kTimerMs == 0 && session.needs_timer()) {
+            ++timer_calls;
             session.timer(now);
         }
     }

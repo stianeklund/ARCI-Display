@@ -317,11 +317,12 @@ ClientReason Call::end_reason(bool was_in_call) const {
             return ClientReason::kNone;
         }
     }
-    // The radio unit refuses a wrong password with 403, or challenges again after the answer to the first challenge
-    if (state.last_status == 403 || (state.last_status == 401 && state.sip.auth_retries == 0)) {
+    // The radio unit answers a wrong password with 403. A second challenge ends the call too (a stale one, or one that
+    // the network delivered twice), but says nothing about the password
+    if (state.last_status == 403) {
         return ClientReason::kWrongPassword;
     }
-    return state.last_status >= 300 && state.last_status != 401 ? ClientReason::kRejected : ClientReason::kNoAnswer;
+    return state.last_status >= 300 ? ClientReason::kRejected : ClientReason::kNoAnswer;
 }
 
 }  // namespace rrc

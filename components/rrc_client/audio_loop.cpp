@@ -14,7 +14,8 @@ constexpr uint32_t kBlocksBeforeAmplifier = 100'000 / board_audio::kBlockUs;
 
 }  // namespace
 
-void AudioLoop::start() {
+void AudioLoop::start(Connection *connection) {
+    connection_ = connection;
     // A static stack: nothing to fail on
     task_ = xTaskCreateStaticPinnedToCore(task_entry, "rrc_audio", kStackBytes, this, kPriority, stack_,
                                           &task_memory_, kCore);
@@ -39,6 +40,9 @@ void AudioLoop::run() {
         }
         while (codec_.read(microphone)) {
             probe_.mic_block(esp_timer_get_time(), microphone);
+            if (connection_ != nullptr) {
+                keep_microphone(microphone);
+            }
         }
     }
 }
@@ -46,7 +50,12 @@ void AudioLoop::run() {
 void AudioLoop::fill_speaker(uint32_t blocks) {
     board_audio::Block speaker;
     for (uint32_t i = 0; i < blocks; ++i) {
-        sidetone_.render(speaker);
+        if (connection_ != nullptr) {
+            const board_audio::Block microphone = next_microphone();
+            connection_->audio_block(microphone, speaker);
+        } else {
+            sidetone_.render(speaker);
+        }
         if (codec_.write(speaker) != ESP_OK) {
             errors_.fetch_add(1, std::memory_order_relaxed);
             return;
@@ -57,6 +66,26 @@ void AudioLoop::fill_speaker(uint32_t blocks) {
             codec_.clear_counters();  // The start-up is over
         }
     }
+}
+
+// The oldest block makes room for the newest
+void AudioLoop::keep_microphone(const board_audio::Block &block) {
+    microphone_[(microphone_first_ + microphone_count_) % microphone_.size()] = block;
+    if (microphone_count_ < microphone_.size()) {
+        ++microphone_count_;
+    } else {
+        microphone_first_ = (microphone_first_ + 1) % microphone_.size();
+    }
+}
+
+board_audio::Block AudioLoop::next_microphone() {
+    if (microphone_count_ == 0) {
+        return {};
+    }
+    const board_audio::Block block = microphone_[microphone_first_];
+    microphone_first_ = (microphone_first_ + 1) % microphone_.size();
+    --microphone_count_;
+    return block;
 }
 
 }  // namespace rrc

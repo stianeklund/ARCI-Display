@@ -123,6 +123,29 @@ Written new, about 1,500 to 2,500 lines (estimate): what `app_sip.c`, `app_keyer
 
 `src/net/stun.c` probably comes in addition, because the client sits behind a home router when the radio is at another place. It finds the address and ports that the radio unit sees. Checked before step 7: whether it is needed, or whether forwarded ports in the router do the job.
 
+### When something goes wrong
+
+| | |
+|---|---|
+| Nothing accepted from the radio unit for 5 s | PTT and key are released and blocked, the call stays up. The one frame a second that the radio unit sends while its sound is off counts as heard, so `RRM1;` from ARCI or a switched-off audio stream is no fault |
+| WiFi is lost | The call ends, and a new one starts when WiFi is back |
+| Wrong password (403) | No more calls until the user connects again |
+| Sound muted from ARCI (`RRM1;`) | Asked for again after an automatic new call, because the radio unit forgets it |
+| No answer, or the name is not found | Tried again |
+
+**No automatic new call while the old one may still be up.** The radio unit takes a new call from the same client, but on the way it sends `PS0;` and then `PS1;`, so the radio goes off and on. Seen against OpenRRC on the PC. Ways out: a change in OpenRRC, or "leave radio on" in the radio unit. To be decided.
+
+**Receive only** (`CONFIG_RRC_TRANSMIT` off, the default): PTT contact and keyer are not passed on, silence replaces the microphone, and CAT commands that transmit are taken out (`cat_guard.h`).
+
+ARCI's radio side is UART2, TX GPIO4 and RX GPIO5, 115200 baud. Not yet tried with ARCI.
+
+### Settings and messages on the screen (step 9)
+
+- A new page "Remote" in Settings: address, user, password, connect and disconnect, connect at start, last error.
+- On the main screen a short message and a mark that stays: WRONG PASSWORD, NO ANSWER, LINK LOST, NO WIFI.
+- Speaker volume on the Audio page. Sidetone volume, pitch and key delay on the CW page.
+- A picture for approval comes before the code.
+
 ## 4. Staying in sync
 
 **With the display**
@@ -173,7 +196,19 @@ Simulated on the PC (`test/rrc_client`): the client against the complete OpenRRC
 | Length of CW elements | exact at 30 ms jitter; at 60 ms one was 4 ms off, exact with a key delay of 80 ms |
 | Call of 30 minutes, clocks 100 ppm apart | at most 9 of 90,000 pieces of sound damaged |
 
-The radio unit sends sound in its own `audioQ` setting. That must be an 8 kHz one: 0, 1, 2 (default) or 12.
+Measured in the first real calls, 27 December 2026, with the radio unit at home over WiFi, 8 kHz, receive only. 30 minutes, hang-up, 10 s pause, 1 minute:
+
+| | |
+|---|---|
+| Sound frames | 92,473 received, none lost, none too late |
+| Longest pause between two frames | 220 ms. The buffer holds about 60 ms, so a pause like that may be heard; nothing was noticed by ear |
+| CAT questions (`ID;`, `FA;`, `IF;`) | 925 asked, 925 answered |
+| Calls dropped, keyer ticks lost, queues overflowed | none |
+| Internal RAM free | 207 KB, lowest 152 KB |
+
+The first try failed: with the factory firmware of the WiFi chip, `esp_hosted` 3.1.0 stopped receiving at the first burst of packets. `patches/apply_patches.py` corrects this. New firmware for the WiFi chip (3.1.0) would make the patch unnecessary; not tried.
+
+The radio unit sends sound in its own `audioQ` setting. For now that must be an 8 kHz one: 0, 1, 2 (default) or 12. The main radio unit is used with Linear 16 bits at 8, 12 or 16 kHz, so step 7b adds the others.
 
 Risks, largest first:
 1. **The new client gets the order of events wrong**, for example at PTT release. The test against OpenRRC in memory is there for this.
@@ -195,8 +230,9 @@ If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of 
 - [x] 3. `openrrc_core` builds and links for the P4: 32 files, 221 functions, 121 KB, no global variables. The Sunton build has the same size as before. Nothing of it has run on the board yet
 - [x] 4. `board_audio` from the trial, with blocks of 2 ms
 - [ ] 5. **Bench test, no network:** paddle to sidetone, below 10 ms and even, while the screen is busy. Passed with simulated contacts, 9.3 ms on average. Open: a real paddle, and the effect of writing to flash
-- [x] 6. `rrc_client` calls OpenRRC in memory on the PC. The core is not yet connected to WiFi, sound and serial port of the board
-- [ ] 7. **First real call, receive only:** 30 minutes with sound, correct answers to `ID;` and `IF;`, clean end and new call. Nothing is transmitted. With the radio unit at home first, then over the internet
+- [x] 6. `rrc_client` calls OpenRRC in memory on the PC
+- [ ] 7. **First real call, receive only:** 30 minutes with sound, correct answers to `ID;` and `IF;`, clean end and new call. Nothing is transmitted. With the radio unit at home first, then over the internet. **Passed with the radio unit at home** (`sdkconfig.call_test`). Open: over the internet, after step 7b
+- [ ] 7b. **Sound at 12, 16 and 24 kHz**, before the internet part of step 7. Proposal: the codec always runs at 48 kHz, and the sound of the call is converted. All rates of OpenRRC divide 48, the codec need not be restarted when the rate changes, so the sidetone goes on, and USB audio (step 11) needs 48 kHz anyway. To check: the sidetone delay stays below 10 ms
 - [ ] 8. First: `TX;` by CAT ends safely when the connection is lost (risk 7). Then PTT, onboard microphone, paddle, straight key and WinKeyer **into a dummy load**, also with the WiFi cut off while transmitting. First with the radio unit at home. With the main radio only when somebody is there, or it can be switched off from here in another way
 - [ ] 9. Settings and call status on the screen, with speaker volume, sidetone volume, pitch and the CW key delay
 - [ ] 10. The audio board in the ARCI box
@@ -211,5 +247,7 @@ Steps 5 and 7 decide whether the approach holds. Steps 4 and 5 do not depend on 
 ## 7. Open questions
 
 - The display and ARCI are made for the TS-590SG. Which of their commands does a TS-480 not know? The first call needs only `ID;`, `FA;` and `IF;`. The full CAT test needs the TS-590.
+- What should happen to a call that is lost while the radio unit still holds it? See "When something goes wrong".
+- `CONFIG_LWIP_UDP_RECVMBOX_SIZE=16` is only in `sdkconfig.call_test`. It has to go where every build with the client gets it.
 - Is STUN switched on in the present client, and which ports does the home router forward to it? Needed for the internet part of step 7.
 - Is the hand microphone dynamic or electret? Needed for step 10. Its type or model name is enough to find out.
