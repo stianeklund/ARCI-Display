@@ -351,7 +351,7 @@ The code was set up for another board with the same chip and screen size. Compar
 
 | Item | Code | Board in use | Action |
 |---|---|---|---|
-| CAT transmit | GPIO1 | Goes to the 32 kHz crystal, not on the header | **Must change.** Proposed: GPIO3, header pin 14 |
+| CAT transmit | GPIO1 | Goes to the 32 kHz crystal, not on the header | Done: GPIO3, header pin 14 |
 | CAT receive | GPIO2 | Header pin 15 | None |
 | Touch and backlight (I2C) | SDA 7, SCL 8 | The same, also on the display cable | None |
 | Touch reset | GPIO23 | Only on the header, not on the display cable | Remove it if touch works without |

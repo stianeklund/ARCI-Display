@@ -6,5 +6,3 @@
 #   idf.py -B build_call menuconfig build
 CONFIG_RRC_CLIENT=y
 CONFIG_RRC_CALL_TEST=y
-# lwIP keeps only 4 datagrams of a socket by default. Audio that comes in a burst after a pause would be lost
-CONFIG_LWIP_UDP_RECVMBOX_SIZE=16

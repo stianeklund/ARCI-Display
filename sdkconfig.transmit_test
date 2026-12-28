@@ -13,5 +13,3 @@ CONFIG_RRC_TRANSMIT_TEST=y
 CONFIG_RRC_PTT_PIN=35
 CONFIG_RRC_TX_LIMIT_S=30
 CONFIG_RRC_SPEAKER_VOLUME=30
-# lwIP keeps only 4 datagrams of a socket by default. Audio that comes in a burst after a pause would be lost
-CONFIG_LWIP_UDP_RECVMBOX_SIZE=16

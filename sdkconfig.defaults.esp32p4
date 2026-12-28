@@ -25,6 +25,10 @@ CONFIG_BOOTLOADER_COMPILER_OPTIMIZATION_SIZE=y
 # I2C ISR IRAM-safe
 CONFIG_I2C_ISR_IRAM_SAFE=y
 
-# CAT UART. GPIO1 is not on the header of the ESP32-P4-WIFI6: choose another free pin for TX before wiring CAT
-CONFIG_CAT_UART_TX_PIN=1
+# Packets that wait for one UDP socket. The sound of a call can come in a burst after a pause, and with the default of
+# 6 the rest of the burst is lost
+CONFIG_LWIP_UDP_RECVMBOX_SIZE=16
+
+# CAT UART: pins 14 (TX) and 15 (RX) of the header
+CONFIG_CAT_UART_TX_PIN=3
 CONFIG_CAT_UART_RX_PIN=2

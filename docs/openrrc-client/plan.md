@@ -140,7 +140,7 @@ Written new, about 1,500 to 2,500 lines (estimate): what `app_sip.c`, `app_keyer
 
 **Receive only** (`CONFIG_RRC_TRANSMIT` off, the default): PTT contact and keyer are not passed on, silence replaces the microphone, and CAT commands that transmit are taken out (`cat_guard.h`).
 
-ARCI's radio side is UART2, TX GPIO4 and RX GPIO5, 115200 baud. Not yet tried with ARCI.
+ARCI's radio side is UART2, TX GPIO4 and RX GPIO5, 57600 baud, as in ARCI. Not yet tried with ARCI.
 
 ### Settings and messages on the screen (step 9)
 
@@ -252,7 +252,7 @@ Risks, largest first:
 6. **The radio is at another place.** A mistake at PTT cannot be stopped by hand there. See step 8.
 7. **Transmitting by CAT.** Solved in the client: `TX;` and `TX0;` from the display never go to the radio. They count as PTT, with the same release rules and time limit as the contact, and `RX;` ends them. The other commands that transmit (`TX1;`, `TX2;` for tune, `KY`, `PB`, `CA` and so on) are blocked until each has its own solution. Tried in memory only, not yet with ARCI. A key or paddle that is stuck while the link works is not limited by the client, as with a key connected to the radio itself. If the link is lost, the radio unit ends a key-down after 1 s.
 8. **USB audio disturbs WiFi, screen or sidetone.** Estimated at 1 to 3 % of one core and 15 to 25 KB of RAM. Nothing of it has been tried.
-9. **Pins.** Two serial ports, paddle, straight key and PTT need free pins on the header. The CAT TX pin in the code, GPIO1, is not on it.
+9. **Pins.** Two serial ports, paddle, straight key and PTT need free pins on the header. Chosen: GPIO3 and GPIO2 for the display's CAT, GPIO4 and GPIO5 for ARCI's radio side. Nothing is wired yet.
 
 If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of its own. `openrrc_core` and most of `rrc_client` can move with it.
 
@@ -292,5 +292,4 @@ Steps 5 and 7 decide whether the approach holds. Steps 4 and 5 do not depend on 
 - What should happen to a call that is lost while the radio unit still holds it? See "When something goes wrong".
 - **CW over a link that loses packets.** OpenRRC sends each key event once. In memory, with 2 % loss about half of the sequences of 24 elements lost at least one. At home nothing is expected to be lost; over the internet this has to be measured.
 - **Break-in from the display.** The CAT guard blocks `VX1;` but passes `VX0;`, so VOX on the screen can turn break-in off in CW, but not on.
-- `CONFIG_LWIP_UDP_RECVMBOX_SIZE=16` is only in the `sdkconfig` files of the tests. It has to go where every build with the client gets it.
 - Is the hand microphone dynamic or electret? Needed for step 10. Its type or model name is enough to find out.

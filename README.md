@@ -61,10 +61,10 @@ The pictures are drawn by the firmware's own UI code in the [PC simulator](test/
 | Board | Chip | Display | Resolution | CAT pins (TX / RX) |
 |---|---|---|---|---|
 | Sunton ESP32-8048S050C | ESP32-S3 | 5" RGB parallel IPS | 800x480 | GPIO17 / GPIO18 |
-| Waveshare ESP32-P4-WIFI6 with the Waveshare 5-DSI-TOUCH-A display (HX8394) | ESP32-P4, with an ESP32-C6 for WiFi | 5" MIPI-DSI IPS | 1280x720 | GPIO1 / GPIO2, see below |
+| Waveshare ESP32-P4-WIFI6 with the Waveshare 5-DSI-TOUCH-A display (HX8394) | ESP32-P4, with an ESP32-C6 for WiFi | 5" MIPI-DSI IPS | 1280x720 | GPIO3 / GPIO2, see below |
 
 - Both need 16 MB of flash and PSRAM.
-- **CAT on the Waveshare board:** GPIO1 is not on its header, so choose another free pin for TX in `idf.py menuconfig`. So far this board has only been used with CAT over USB (`sdkconfig.usb_cat` and `tools/usb_cat_link.py`).
+- **CAT on the Waveshare board:** GPIO3 is pin 14 of the header and GPIO2 is pin 15. The signals are 3.3 V, never connect RS-232 to them. So far this board has only been used with CAT over USB (`sdkconfig.usb_cat` and `tools/usb_cat_link.py`).
 - **ESP32-P4 chip revision:** the defaults are for revision 1.x. For 3.x, remove the two `REV` lines from `sdkconfig.defaults.esp32p4`. One build cannot serve both.
 
 ## Prerequisites

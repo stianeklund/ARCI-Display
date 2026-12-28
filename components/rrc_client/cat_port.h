@@ -22,7 +22,7 @@ public:
         int uart = 2;
         int tx_pin = 4;
         int rx_pin = 5;
-        int baud = 115200;
+        int baud = 57600;
     };
 
     struct Chunk {
