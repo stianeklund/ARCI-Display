@@ -110,7 +110,7 @@ The display shows up in Windows as a speaker and a microphone, for a headset on 
 
 ## 3. Files from OpenRRC
 
-Commit in use: `f57fa70`, local. It has to be on GitHub before this branch is pushed. 32 files, 15,824 lines. Step 6 added `app/scheduler`.
+Commit in use: `f57fa70`. 32 files, 15,824 lines. Step 6 added `app/scheduler`.
 
 | Folder in `src` | Files |
 |---|---|
@@ -196,13 +196,13 @@ Marks on the main screen (step 9c):
 - Corrections go into OpenRRC first. Then the submodule moves to the new commit. No local changes.
 - Each move: OpenRRC's own tests, a P4 build and one real call.
 
-**Checked on the PC before a commit**, with `tools/check_builds.ps1` for the builds. The same checks can run on GitHub when the work is ready to go there; nothing is pushed until then.
+**Checked on the PC before a commit**, with `tools/check_builds.ps1` for the builds.
 - Builds: ESP32-S3, ESP32-P4 without the client, ESP32-P4 with it.
 - Tests on the PC: the display's, OpenRRC's for the files above, and the new client against OpenRRC playing the radio unit in memory.
 
 ## 5. What is known, and what is not
 
-Measured with the audio trial (branch `p4-audio-trial`), normal screen and radio data, 58 minutes:
+Measured with the audio trial, a measuring firmware that is not part of this branch, normal screen and radio data, 58 minutes:
 
 | | |
 |---|---|
@@ -255,7 +255,7 @@ Risks, largest first:
 4. **WiFi pauses.** To try: a 100 ms buffer, new firmware for the WiFi chip (it reports version 0.0.0, 3.1.0 is expected), or the 5 GHz board.
 5. **Internet delay** comes on top of the WiFi pauses, so the buffer must be adjustable. How much delay there is has not been measured.
 6. **The radio is at another place.** A mistake at PTT cannot be stopped by hand there. See step 8.
-7. **Transmitting by CAT.** Solved in the client: `TX;` and `TX0;` from the display never go to the radio. They count as PTT, with the same release rules and time limit as the contact, and `RX;` ends them. The other commands that transmit (`TX1;`, `TX2;` for tune, `KY`, `PB`, `CA` and so on) are blocked until each has its own solution. Tried in memory only, not yet with ARCI. A key or paddle that is stuck while the link works is not limited by the client, as with a key connected to the radio itself. If the link is lost, the radio unit ends a key-down after 1 s.
+7. **Transmitting by CAT.** Solved in the client: `TX;` and `TX0;` from the display never go to the radio. They count as PTT, with the same release rules and time limit as the contact, and `RX;` ends them. The other commands that transmit (`TX1;`, `TX2;` for tune, `KY`, `PB`, `CA` and so on) are blocked until each has its own solution. Tried with ARCI and the TS-480 (step 8c). A key or paddle that is stuck while the link works is not limited by the client, as with a key connected to the radio itself. If the link is lost, the radio unit ends a key-down after 1 s.
 8. **USB audio disturbs WiFi, screen or sidetone.** Estimated at 1 to 3 % of one core and 15 to 25 KB of RAM. Nothing of it has been tried.
 9. **Pins.** Two serial ports, paddle, straight key and PTT need free pins on the header. Chosen: GPIO3 and GPIO2 for the display's CAT, GPIO4 and GPIO5 for ARCI's radio side. Nothing is wired yet.
 
@@ -274,7 +274,7 @@ If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of 
 - [ ] 8. **Transmitting into a dummy load.** First with the radio unit at home. With the main radio only when somebody is there, or it can be switched off from here in another way
   - [x] a. `TX;` by CAT ends safely when the connection is lost (risk 7), in memory
   - [x] b. **PTT and onboard microphone, at home** (`sdkconfig.transmit_test`, BOOT button as PTT). Every press keyed the TS-480 and every release ended it. The voice was good in the TX monitor, which comes back through the display's speaker if the radio unit's "RTP Tx mode" is Continuous. The monitor must be low, or it howls. Network cable of the radio unit out while transmitting: the TS-480 went to receive, the display released PTT after 5 s. Cable in after about 11 s with the button still held: same call, no transmitting until the button was released and pressed again
-  - [ ] c. PTT by CAT from ARCI, and the time limit, on the real radio unit
+  - [x] c. PTT by CAT from ARCI, and the time limit, on the real radio unit (**the time limit passed** on 28 December 2026, Guition and TS-480: a contact held for 75 s, limit 1 minute; PTT was released after 60 s, the TS-480 reported RX 0.2 s later, and nothing was sent again while the contact stayed closed. PTT closed 0.2 s after the call came up did not key the radio at all, also not later: press again. **PTT by CAT passed** the same day: a test build sent `TX0;` and `RX;` to ARCI by the display's serial line, ARCI passed them on. Five transmissions; `RX;` ended three, and the TS-480 reported RX 0.2 s later. ARCI ended the other two itself after 30 and 31 s, by a limit of its own. It has since taken the limit from the display (`UITLnnn;`): with 1 minute set, one transmission by ARCI ended after 60.0 s, and ARCI got the value again after a restart. ARCI's own transmit button was not pressed; it sends the same commands, but its long press sends `TX2;`, which is blocked)
   - [x] d. **CW** (`sdkconfig.cw_test`: each press of BOOT sends "VVV TEST" by the paddle keyer and "TEST" as straight key, through simulated contacts on the real pins). Passed on the display in a call with the radio unit at home: 48 of 48 key events sent, timing error 1 ms at most, a second press stops it. **The TS-480 keys** (28 December 2026, Guition, real paddle, dummy load; the user: "works well"). It needs a 3.5 mm stereo cable from the PAD jack of the radio unit (tip, OUT2 mode = Keyer) to the KEY jack of the TS-480, and break-in (VOX in CW) on at the radio
   - [ ] e. A short cut towards the radio unit only: the display still hears it, so a held PTT transmits again when the link is back. In memory only
   - [ ] f. A real paddle and key, and WinKeyer
@@ -282,7 +282,7 @@ If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of 
   - [ ] a. **Store:** profiles and settings in NVS, and the functions the screen uses (`rrc_client.h`). Passed in memory, builds and on the board (receive only): profile, password and settings are there after a restart, connect at start calls by itself, a profile cannot be written while connected. Ten changes saved in two calls at 16 kHz lost no packets, but the speaker ran dry 3 times in each call, 2 ms each time, against none in a call without saving. Open: whether that can be heard, and saving around keying
   - [ ] b. **Pages** for the settings, and ARCI hands the client the radio's CW speed and pitch (`rrc_client_set_cw`). Passed in the simulator: the Remote page, the editor of a radio unit, the added CW and audio rows. Open: on the board, with a real connection, and that the keyer follows the radio
   - [ ] c. **Marks** on the main screen: `NO ARCI` and `REMOTE LOST`, with a message that says why. Passed in the simulator. Open: on the board
-  - [x] d. **ARCI in place of the RRC-1258 cable** (28 December 2026, Guition with a spare ARCI-SMT, receive-only firmware, ARCI `21487dd`). Both CAT ports are wired, and ARCI, the display and the radio talk to each other. Checked by the user: the VFO knob is followed by the radio and the display, a change at the radio shows on the display, about 10 minutes with sound ran well. In a 40 second log of both boards: no restart, nothing dropped on the display. ARCI logged 10 `?;` answers within 5 seconds, the last for `GC;`, and both reject the value 4 for `EX056`. Open: which radio gave these answers, buttons (none wired on the spare board), PTT
+  - [x] d. **ARCI in place of the RRC-1258 cable** (28 December 2026, Guition with a spare ARCI-SMT, receive-only firmware). Both CAT ports are wired, and ARCI, the display and the radio talk to each other. Checked by the user: the VFO knob is followed by the radio and the display, a change at the radio shows on the display, about 10 minutes with sound ran well. In a 40 second log of both boards: no restart, nothing dropped on the display. ARCI logged 10 `?;` answers within 5 seconds, the last for `GC;`, and both reject the value 4 for `EX056`. Open: which radio gave these answers, buttons (none wired on the spare board), PTT
 - [ ] 10. The audio board in the ARCI box
 - [ ] 11. **USB audio.** Low priority: only when the steps above are done
   - [ ] a. A separate test program: Windows finds the speaker and the microphone, sound both ways for 60 minutes without gaps
@@ -296,6 +296,9 @@ Steps 5 and 7 decide whether the approach holds. Steps 4 and 5 do not depend on 
 
 - The display and ARCI are made for the TS-590SG. Which of their commands does a TS-480 not know? The first call needs only `ID;`, `FA;` and `IF;`. The full CAT test needs the TS-590.
 - **The menu numbers (`EX`) mean something else on a TS-480**, by Kenwood's command reference: 006 is the AM step (the sidetone volume is 013, 0 to 9), 040 the SSB to CW correction (the pitch is 034, 400 to 1000 Hz), 053 the split transfer (FM mic gain is 044), and **056 the speed of the COM port**. So the display reads a wrong pitch, its rows for these change other settings of the radio, and ARCI's transverter macro (`EX05600001;`) would set the COM port to 9600 baud and cut CAT. `EX056` value 4, which both reject, is only 57600 baud.
+- **The TS-480 has no AI4**, only AI0 to AI3 by the same reference. With the saved setting AI4 of the display, changes made at the radio did not arrive; with AI2 they do (28 December 2026). The TS-480 goes back to AI0 when it is switched off. Idea, not done: ARCI uses AI2 when the radio refuses AI4.
+- **The TS-480 does not know `GC;`** (AGC). The display asks for it once a second until there is an answer, and each time the radio says `?;`. Harmless, not changed.
+- **ARCI showed RX during a long transmission.** Its limit of 30 s also covered a PTT held at the radio, which `RX;` does not end. Corrected in ARCI, tried with the TS-480: the screen said TX for the whole 60 s. Still open there: the transmit button of ARCI, pressed to stop while PTT is held elsewhere, shows RX at once.
 - What should happen to a call that is lost while the radio unit still holds it? See "When something goes wrong".
 - **CW over a link that loses packets.** OpenRRC sends each key event once. In memory, with 2 % loss about half of the sequences of 24 elements lost at least one. At home nothing is expected to be lost; over the internet this has to be measured.
 - **Break-in from the display.** The CAT guard blocks `VX1;` but passes `VX0;`, so VOX on the screen can turn break-in off in CW, but not on.
