@@ -58,6 +58,7 @@ menu "OpenRRC client"
         int "PTT contact: pin"
         depends on RRC_CLIENT
         range 0 54
+        default 1 if P4_BOARD_GUITION_M3_DEV
         default 31
         help
             Closes to GND, with the pull-up of the chip. A pin that has another job on the board does

@@ -60,14 +60,16 @@ A task sleeps until there is a key contact, a packet, a block of sound or a dead
 - **PTT and key are released** when the call ends, the network goes away or a task stalls. The radio unit releases a stuck key after 1 s by itself, but that is only the last resort.
 
 ### Pins for keying
-On the header, between two GND pins, in the same place on the 5 GHz board. Each input is closed to GND, with the pull-up of the chip.
+On the header. On the Waveshare between two GND pins, in the same place on the 5 GHz board. Each input is closed to GND, with the pull-up of the chip.
 
-| Pin | Use |
-|---|---|
-| GPIO28 | paddle, dot |
-| GPIO29 | paddle, dash |
-| GPIO30 | straight key |
-| GPIO31 | PTT |
+| Waveshare | Guition | Use |
+|---|---|---|
+| GPIO28 | GPIO32, pin 19 | paddle, dot |
+| GPIO29 | GPIO33, pin 21 | paddle, dash |
+| GPIO30 | GPIO20, pin 17 | straight key |
+| GPIO31 | GPIO1, pin 7 | PTT |
+
+The Guition JC-ESP32P4-M3-DEV has Ethernet on the pins of the Waveshare. ARCI's radio side is on pin 13 (GPIO4, TX) and pin 15 (GPIO5, RX) of its header.
 
 The PTT pin can be chosen (`RRC_PTT_PIN`). A pin with another job does not compile.
 
@@ -277,6 +279,7 @@ If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of 
   - [ ] a. **Store:** profiles and settings in NVS, and the functions the screen uses (`rrc_client.h`). Passed in memory, builds and on the board (receive only): profile, password and settings are there after a restart, connect at start calls by itself, a profile cannot be written while connected. Ten changes saved in two calls at 16 kHz lost no packets, but the speaker ran dry 3 times in each call, 2 ms each time, against none in a call without saving. Open: whether that can be heard, and saving around keying
   - [ ] b. **Pages** for the settings, and ARCI hands the client the radio's CW speed and pitch (`rrc_client_set_cw`). Passed in the simulator: the Remote page, the editor of a radio unit, the added CW and audio rows. Open: on the board, with a real connection, and that the keyer follows the radio
   - [ ] c. **Marks** on the main screen: `NO ARCI` and `REMOTE LOST`, with a message that says why. Passed in the simulator. Open: on the board
+  - [x] d. **ARCI in place of the RRC-1258 cable** (28 December 2026, Guition with a spare ARCI-SMT, receive-only firmware, ARCI `21487dd`). Both CAT ports are wired, and ARCI, the display and the radio talk to each other. Checked by the user: the VFO knob is followed by the radio and the display, a change at the radio shows on the display, about 10 minutes with sound ran well. In a 40 second log of both boards: no restart, nothing dropped on the display. ARCI logged 10 `?;` answers within 5 seconds, the last for `GC;`, and both reject the value 4 for `EX056`. Open: which radio gave these answers, buttons (none wired on the spare board), PTT
 - [ ] 10. The audio board in the ARCI box
 - [ ] 11. **USB audio.** Low priority: only when the steps above are done
   - [ ] a. A separate test program: Windows finds the speaker and the microphone, sound both ways for 60 minutes without gaps

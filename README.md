@@ -62,9 +62,11 @@ The pictures are drawn by the firmware's own UI code in the [PC simulator](test/
 |---|---|---|---|---|
 | Sunton ESP32-8048S050C | ESP32-S3 | 5" RGB parallel IPS | 800x480 | GPIO17 / GPIO18 |
 | Waveshare ESP32-P4-WIFI6 with the Waveshare 5-DSI-TOUCH-A display (HX8394) | ESP32-P4, with an ESP32-C6 for WiFi | 5" MIPI-DSI IPS | 1280x720 | GPIO3 / GPIO2, see below |
+| Guition JC-ESP32P4-M3-DEV with the same display, see below | ESP32-P4, with an ESP32-C6 for WiFi | 5" MIPI-DSI IPS | 1280x720 | GPIO3 / GPIO2 |
 
 - Both need 16 MB of flash and PSRAM.
 - **CAT on the Waveshare board:** GPIO3 is pin 14 of the header and GPIO2 is pin 15. The signals are 3.3 V, never connect RS-232 to them. So far this board has only been used with CAT over USB (`sdkconfig.usb_cat` and `tools/usb_cat_link.py`).
+- **Guition board:** choose it under "ESP32-P4 board" in `idf.py menuconfig`. Its display socket J2 has 15 pins and takes the display's 12 cm DSI cable. The socket beside it is for a camera. GPIO3 is pin 11 of the header, GPIO2 is pin 9.
 - **ESP32-P4 chip revision:** the defaults are for revision 1.x. For 3.x, remove the two `REV` lines from `sdkconfig.defaults.esp32p4`. One build cannot serve both.
 
 ## Prerequisites
