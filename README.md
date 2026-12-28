@@ -54,6 +54,15 @@ Settings > Main screen changes what the main screen shows.
 | ![Macros on the F-keys](assets/ui/Settings_macros.png) | ![Editor with keyboard](assets/ui/Edit_macro.png) |
 | Up to 50, on press and hold of F1 to F6. ARCI keeps and runs them | Name, key and CAT commands, edited on the screen |
 
+The SHIFT/WIDTH knob of ARCI also works in the open settings. An amber bar shows where it is:
+
+| Bar | WIDTH | SHIFT | Push | Hold |
+|---|---|---|---|---|
+| In the menu | Another section | | Into the rows | Closes the settings |
+| At a row | Another row | Changes it | Presses RESTART | Back to the menu |
+
+The menu, the rows and the options go on from the last to the first. A level stops at its ends. The antennas, the macros and the page of the radio unit need touch. The console needs a version of ARCI that knows `UISN`.
+
 The pictures are drawn by the firmware's own UI code in the [PC simulator](test/ui_sim/README.md), with example values. Both boards have the same layout. The [design specification](docs/design/ui-specification.md) describes every part: places, colours, and what each touch does.
 
 ## Supported hardware

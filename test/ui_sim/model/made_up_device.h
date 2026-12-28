@@ -12,6 +12,7 @@
 #include "radio/adjust_state.h"
 #include "radio/macro_store.h"
 #include "radio/radio_event.h"
+#include "radio/settings_knob.h"
 #include "settings_storage.h"
 
 struct MadeUpDevice {
@@ -29,6 +30,9 @@ struct MadeUpDevice {
     std::string sent;                   // All commands and questions, except those of the link check
     std::vector<std::string> waiting;   // Not answered yet
     radio::ConsoleMessage console;      // A knob turned at the console, told once
+    std::vector<radio::KnobEvent> knob;  // The SHIFT/WIDTH knob in the settings, the oldest first
+    bool settings_told_open = false;    // UISN, as ARCI last heard it. Not in sent
+    int settings_told = 0;              // How often
     bool arci_started = false;          // ARCI asked UIPT;, told once
 
     // Board

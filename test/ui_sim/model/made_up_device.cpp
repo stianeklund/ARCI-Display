@@ -163,6 +163,11 @@ void MadeUpDevice::switch_state(int active) {
 
 esp_err_t uart_write_message(const char *message) {
     if (device.queue_full) return ESP_FAIL;
+    if (std::strncmp(message, "UISN", 4) == 0) {  // ARCI does not answer it
+        device.settings_told_open = std::strcmp(message, radio::kSettingsOpen) == 0;
+        device.settings_told++;
+        return ESP_OK;
+    }
     if (std::strcmp(message, "IF;") == 0 && !radio_model().transmit().transmitting()) {
         if (device.link && device.updates) device.event(radio::RadioEvent::Kind::If);
     } else if (std::strcmp(message, "UIDE;") != 0) {
@@ -181,6 +186,12 @@ CatPowerReport cat_take_power_report(void) {
 }
 bool cat_take_arci_started(void) { return std::exchange(device.arci_started, false); }
 radio::ConsoleMessage cat_take_console_message(void) { return std::exchange(device.console, {}); }
+radio::KnobEvent cat_take_knob_event(void) {
+    if (device.knob.empty()) return {};
+    const radio::KnobEvent event = device.knob.front();
+    device.knob.erase(device.knob.begin());
+    return event;
+}
 void radio_set_xvtr_offset_mix_enabled(bool enabled) { device.offset_by_display = enabled; }
 
 esp_err_t cat_polling_set_ai_mode(cat_ai_mode_t mode) {

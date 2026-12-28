@@ -8,6 +8,8 @@ namespace {
 constexpr float kLeft = kWidth / 2 - 280, kTextWidth = 540;
 constexpr float kLinePitch = 34;
 constexpr float kKeyY = 284, kKeyWidth = 240, kKeyHeight = 72;
+constexpr float kYesX = kLeft + 320;
+constexpr float kMarkGap = 7;  // Between the bar and its key
 
 }  // namespace
 
@@ -17,17 +19,41 @@ void Question::create(lv_obj_t *screen, const Texts &texts, Action yes, Action c
     cancel_.create(obj(), {kLeft, kKeyY, kKeyWidth, kKeyHeight});
     cancel_.set_text("CANCEL", TextSize::k22);
     cancel_.set_action(Trigger::Press, cancel);
-    yes_.create(obj(), {kLeft + 320, kKeyY, kKeyWidth, kKeyHeight});
+    yes_.create(obj(), {kYesX, kKeyY, kKeyWidth, kKeyHeight});
     yes_.set_text(texts.yes, TextSize::k22);
     yes_.set_look(KeyLook::Alarm);
     yes_action_ = yes;
+    cancel_action_ = cancel;
     pause_.start();
-    yes_.set_action(Trigger::Press, {[](void *context) {
-                                         const Question &question = *static_cast<Question *>(context);
-                                         const Action yes = question.yes_action_;  // It can delete the question
-                                         if (!question.pause_.active()) yes();
-                                     },
-                                     this});
+    yes_.set_action(Trigger::Press, {[](void *question) { static_cast<Question *>(question)->say_yes(); }, this});
+}
+
+void Question::say_yes() {
+    const Action yes = yes_action_;  // It can delete the question
+    if (!pause_.active()) yes();
+}
+
+void Question::cancel() {
+    const Action cancel = cancel_action_;  // It deletes the question
+    cancel();
+}
+
+void Question::mark(bool yes) {
+    if (mark_ == nullptr) {
+        mark_ = std::make_unique<KnobMark>();
+        const float x = kLeft - kMarkGap - kKnobMarkWidth;
+        mark_->create(obj(), {x, kKeyY, kYesX - x, kKeyHeight});
+    }
+    yes_marked_ = yes;
+    mark_->show({(yes ? kYesX : kLeft) - kMarkGap - kKnobMarkWidth, kKeyY, kKnobMarkWidth, kKeyHeight});
+}
+
+void Question::turn(int clicks) { mark(mark_ != nullptr && (clicks % 2 != 0) != yes_marked_); }
+
+void Question::push() {
+    if (mark_ == nullptr) mark(false);
+    else if (yes_marked_) say_yes();
+    else cancel();
 }
 
 void Question::Words::create(lv_obj_t *parent, const Texts &texts) {

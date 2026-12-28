@@ -992,6 +992,336 @@ void test_held_close() {
     close_settings();
 }
 
+// ---- The SHIFT/WIDTH knob of ARCI
+
+using Knob = radio::KnobEvent::Kind;
+
+// Turned slowly, and then the knob rests until the section is open
+void knob(Knob kind, int clicks = 0) {
+    device.knob.push_back({kind, static_cast<int8_t>(clicks), lv_tick_get()});
+    run(300);
+}
+void width(int clicks) { knob(Knob::Width, clicks); }
+void shift(int clicks) { knob(Knob::Shift, clicks); }
+void push_knob() { knob(Knob::Push); }
+void hold_knob() { knob(Knob::Hold); }
+
+bool is_amber(Point at) {
+    const uint16_t pixel = sim_pixels()[static_cast<int>(at.y * ui::kScale) * ui::kScreenWidthPx + static_cast<int>(at.x * ui::kScale)];
+    return pixel == lv_color_to_u16(ui::color::kOn);
+}
+int amber_section() {
+    sim_refresh_us();
+    int found = -1;
+    for (int i = 0; i < kSections; i++) {
+        if (is_amber({2, 56 + (i + 0.5f) * (480 - 56) / kSections})) found = found < 0 ? i : 99;
+    }
+    return found;
+}
+int amber_row(int rows) {
+    sim_refresh_us();
+    int found = -1;
+    for (int i = 0; i < rows; i++) {
+        if (is_amber({212 + 8, row_y(i, rows)})) found = found < 0 ? i : 99;
+    }
+    return found;
+}
+// The bar is at this section, or at this row, and nowhere else
+void expect_knob(Section section, const char *when) {
+    CHECK(amber_section() == static_cast<int>(section), "%s: the bar is at section %d", when, amber_section());
+}
+void expect_knob(int row, int rows, const char *when) {
+    CHECK(amber_row(rows) == row && amber_section() == -1, "%s: the bar is at row %d, section %d", when, amber_row(rows),
+          amber_section());
+}
+
+void test_arci_is_told_that_the_settings_are_open() {
+    run(5000);
+    CHECK(!device.settings_told_open, "closed");
+    tap_gear();
+    CHECK(device.settings_told_open, "ARCI knows at once");
+    const int before = device.settings_told;
+    run(10'000);
+    const int times = device.settings_told - before;
+    CHECK(times >= 4 && times <= 6, "told %d times in 10 s", times);
+    screensaver_request_backlight(0);
+    run(6000);
+    CHECK(device.settings_told > before + times, "also in the dark, where the knob wakes the display");
+    screensaver_request_wake();
+    run(100);
+    tap(kClose);
+    CHECK(!device.settings_told_open, "ARCI knows that they are closed");
+    const int closed = device.settings_told;
+    run(5000);
+    CHECK(device.settings_told == closed, "nothing is told while they are closed");
+}
+
+void test_knob_in_the_menu() {
+    device.knob.push_back({Knob::Hold, 0, lv_tick_get()});  // Late, from the last time
+    tap_gear();
+    run(300);
+    CHECK(settings_open(), "an old event does nothing");
+    expect_knob(Section::MainScreen, "opened");
+    take_sent();
+    for (int i = 1; i <= kSections; i++) {
+        width(1);
+        expect_knob(static_cast<Section>(i % kSections), "to the right");
+    }
+    width(-1);
+    expect_knob(Section::Cat, "to the left from the first one");
+    width(1);
+    shift(1);
+    expect_knob(Section::MainScreen, "SHIFT does nothing in the menu");
+
+    // Only the section where it rests is opened, but the bar moves at once
+    take_sent();
+    for (int i = 1; i <= 5; i++) {
+        device.knob.push_back({Knob::Width, 1, lv_tick_get()});
+        run(60);
+        CHECK(amber_section() == i, "the bar follows, %d", amber_section());
+    }
+    CHECK(take_sent().find("EX") == std::string::npos, "nothing is asked for a section that is passed");
+    run(300);
+    CHECK(was_sent(radio::kAudioQuestions), "the audio levels are asked");
+
+    // Pushed before the section is open
+    const int level = device.menus[71];
+    width(-5);
+    take_sent();
+    device.knob.push_back({Knob::Width, 5, lv_tick_get()});
+    device.knob.push_back({Knob::Push, 0, lv_tick_get()});
+    device.knob.push_back({Knob::Shift, 1, lv_tick_get()});
+    run(1000);
+    expect_knob(0, 5, "a push opens the section at once");
+    CHECK(device.menus[71] == level + 1, "and SHIFT changes its first row");
+    shift(-1);
+    run(1000);
+    hold_knob();
+    expect_knob(Section::Audio, "back");
+    CHECK(settings_open(), "the first hold only goes back");
+    hold_knob();
+    CHECK(!settings_open() && !device.settings_told_open, "the second one closes");
+    run(400);
+    tap_gear();
+    CHECK(settings_open(), "touch works after that");
+    close_settings();
+}
+
+void test_knob_in_the_rows() {
+    const user_settings_t &saved = device.saved;
+    const bool smoothing = saved.smeter_averaging_enabled, peak = saved.peak_hold_enabled;
+    open_settings(Section::Meters);
+    push_knob();
+    expect_knob(0, 4, "the first row");
+    for (const int clicks : {1, 1, -1, -1}) {
+        const bool before = saved.smeter_averaging_enabled;
+        shift(clicks);
+        CHECK(saved.smeter_averaging_enabled != before, "OFF and ON to both sides, %d", clicks);
+    }
+    CHECK(saved.smeter_averaging_enabled == smoothing, "as before");
+    push_knob();
+    CHECK(saved.smeter_averaging_enabled == smoothing, "a push is only for keys that do something");
+    expect_knob(0, 4, "after the push");
+
+    // Two rows need the peak hold
+    if (saved.peak_hold_enabled) tap(option(1, 4, 0));
+    expect_knob(1, 4, "it goes to the row that is touched");
+    width(1);
+    expect_knob(0, 4, "over the rows that mean nothing, and from the last to the first");
+    width(-1);
+    expect_knob(1, 4, "and back");
+    shift(1);
+    CHECK(saved.peak_hold_enabled, "peak hold on");
+    width(2);
+    expect_knob(3, 4, "now they are there");
+    sim_save_png(ui::kWide ? "settings_view_knob_row_1280x720.png" : "settings_view_knob_row_800x480.png");
+
+    // A long range: it stops at both ends, and fast turning goes further
+    const auto fall = [] { return static_cast<int>(device.saved.peak_hold_duration_ms); };
+    const auto shift_fast = [](int clicks, int times, uint32_t apart_ms) {
+        for (int i = 0; i < times; i++) {
+            device.knob.push_back({Knob::Shift, static_cast<int8_t>(clicks), lv_tick_get()});
+            run(apart_ms);
+        }
+        run(300);
+    };
+    tap({kRight - 3 * kUnit - 6, row_y(3, 4)});
+    CHECK(fall() == 10, "the shortest");
+    shift(-1);
+    CHECK(fall() == 10, "it does not go on at the other end");
+    shift(1);
+    CHECK(fall() == 20, "one step, %d", fall());
+    shift_fast(1, 3, 100);
+    CHECK(fall() == 70, "10, 20 and 20 more, %d", fall());
+    shift_fast(1, 3, 40);
+    CHECK(fall() == 180, "10, 50 and 50 more, %d", fall());
+    shift_fast(9, 4, 40);
+    CHECK(fall() == 1000, "the longest, %d", fall());
+    shift(1);
+    CHECK(fall() == 1000, "and it stays there");
+
+    shift(-9);
+    width(1);
+    width(1);
+    if (!peak) shift(1);
+    if (saved.peak_hold_enabled != peak) tap(option(1, 4, peak));
+    tap_menu(Section::Display);
+    run(300);
+    expect_knob(Section::Display, "a touch in the menu takes the bar there");
+
+    push_knob();
+    width(1);
+    const screensaver_timeout_t time = saved.screensaver_timeout;
+    CHECK(time == SCREENSAVER_5_MIN || time == SCREENSAVER_30_MIN, "the first time or the last but one, %d", time);
+    while (saved.screensaver_timeout != SCREENSAVER_5_MIN) shift(-1);
+    shift(-1);
+    CHECK(saved.screensaver_timeout == SCREENSAVER_DISABLED, "a list goes on at the end");
+    shift(1);
+    CHECK(saved.screensaver_timeout == SCREENSAVER_5_MIN, "and at the start");
+    while (saved.screensaver_timeout != time) shift(1);
+    close_settings();
+}
+
+void test_knob_changes_the_radio() {
+    device.menus = {{6, 5}, {40, 8}, {53, 1}, {71, 5}, {72, 4}, {73, 3}, {74, 2}};
+    open_settings(Section::Cw);
+    run(1000);
+    push_knob();
+    shift(2);
+    run(1000);
+    CHECK(device.menus[6] == 7, "the sidetone is %d", device.menus[6]);
+    shift(-9);
+    run(1000);
+    CHECK(device.menus[6] == 0, "Off is the end, %d", device.menus[6]);
+    width(1);
+    shift(-1);
+    run(1000);
+    CHECK(device.menus[40] == 7, "the pitch is %d", device.menus[40]);
+    width(1);
+    const int follows = device.filter_follows;
+    shift(1);
+    run(500);
+    CHECK(device.filter_follows != follows, "the filter follows");
+    shift(1);
+    run(500);
+
+    // Without a finger, a refused change tells why
+    lv_subject_set_int(&radio_lock_subject, 1);
+    run(100);
+    take_sent();
+    const auto before = picture();
+    shift(1);
+    CHECK(before != picture() && device.filter_follows == follows && !was_sent("UIFF"), "locked: LOCKED is shown");
+    width(1);
+    shift(1);
+    CHECK(device.menus[6] == 0, "locked: no level");
+    lv_subject_set_int(&radio_lock_subject, 0);
+
+    hold_knob();
+    width(3);
+    run(1000);
+    push_knob();
+    expect_knob(1, 5, "CAT: not at the row that is only text");
+    width(-1);
+    expect_knob(4, 5, "nor from there to the left");
+    for (const auto &[by_arci, by_display] : {std::pair(1, false), std::pair(0, true), std::pair(0, false)}) {
+        shift(-1);
+        run(1000);
+        CHECK(device.offset_by_arci == by_arci && device.offset_by_display == by_display, "offset by ARCI %d, by the display %d",
+              device.offset_by_arci, device.offset_by_display);
+    }
+    width(-1);
+    shift(1);
+    run(500);
+    CHECK(!device.updates, "the updates of ARCI are off");
+    shift(1);
+    run(500);
+    CHECK(device.updates, "and the knob can switch them on again");
+    device.menus = {{6, 5}, {40, 8}, {53, 1}, {71, 5}, {72, 4}, {73, 3}, {74, 2}};
+    close_settings();
+}
+
+void test_knob_and_the_restart() {
+    open_settings(Section::Display);
+    const int restarts = device.restarts;
+    push_knob();
+    width(-1);
+    expect_knob(3, 4, "the restart");
+    const auto section = picture();
+    shift(1);
+    CHECK(section == picture(), "SHIFT does not restart");
+    push_knob();
+    const auto question = picture();
+    CHECK(section != question, "a push asks");
+    sim_save_png(ui::kWide ? "settings_view_knob_question_1280x720.png" : "settings_view_knob_question_800x480.png");
+    push_knob();
+    CHECK(section == picture() && device.restarts == restarts, "it starts at CANCEL");
+    push_knob();
+    width(1);
+    CHECK(question != picture(), "the bar goes to RESTART");
+    shift(1);
+    CHECK(question == picture(), "and back");
+    hold_knob();
+    CHECK(section == picture() && device.restarts == restarts, "holding it is CANCEL too");
+
+    tap(option(3, 4, 1));  // Asked by a finger: nothing is marked yet
+    push_knob();
+    CHECK(question == picture() && device.restarts == restarts, "the first push only marks CANCEL");
+    width(1);
+    push_knob();
+    CHECK(device.restarts > restarts, "RESTART");
+    push_knob();
+    tap(kKeepIt);
+    close_settings();
+}
+
+void test_knob_wakes_the_display() {
+    open_settings(Section::Display);
+    push_knob();
+    const auto section = picture();
+    for (const auto &[kind, clicks] : {std::pair(Knob::Shift, 1), std::pair(Knob::Width, 1), std::pair(Knob::Push, 0), std::pair(Knob::Hold, 0)}) {
+        screensaver_request_backlight(0);
+        run(100);
+        CHECK(device.backlight == 0, "the display is dark");
+        knob(kind, clicks);
+        CHECK(device.backlight != 0, "the knob wakes the display");
+        CHECK(section == picture(), "and does nothing else, %d", static_cast<int>(kind));
+    }
+    lv_display_t *display = lv_display_get_default();
+    run(1000);
+    const uint32_t idle = lv_display_get_inactive_time(display);
+    width(1);
+    CHECK(idle >= 1000 && lv_display_get_inactive_time(display) < 400, "turning keeps the display on");
+    close_settings();
+}
+
+// What needs a finger is left alone
+void test_knob_and_pages_for_touch() {
+    for (const Section section : {Section::Antennas, Section::Macros}) {
+        open_settings(section);
+        run(12'000);  // All macros are asked
+        const auto page = picture();
+        push_knob();
+        CHECK(page != picture(), "section %d tells that it is for touch", static_cast<int>(section));
+        run(2000);
+        CHECK(page == picture(), "section %d is as before", static_cast<int>(section));
+    }
+    later_tap({420, 78});          // All macros
+    later_tap({kRight - 40, 78});  // A new one
+    run(2000);
+    const auto editor = picture();
+    width(1);
+    hold_knob();
+    hold_knob();
+    CHECK(settings_open() && editor != picture(), "a text that is being typed says that it is for touch");
+    run(2000);
+    CHECK(editor == picture(), "and it is still there");
+    later_tap({kRight - 192, 28});  // CANCEL
+    width(1);
+    expect_knob(Section::Cat, "the knob leaves the macros");
+    close_settings();
+}
+
 void test_no_growth() {
     const auto once = [](int round) {
         tap_gear();
@@ -1074,6 +1404,13 @@ int main() {
     test_main_view_stays_current();
     test_idle_draws_nothing();
     test_held_close();
+    test_arci_is_told_that_the_settings_are_open();
+    test_knob_in_the_menu();
+    test_knob_in_the_rows();
+    test_knob_changes_the_radio();
+    test_knob_and_the_restart();
+    test_knob_wakes_the_display();
+    test_knob_and_pages_for_touch();
     test_no_growth();
 
     if (s_failures == 0) std::printf("ok\n");

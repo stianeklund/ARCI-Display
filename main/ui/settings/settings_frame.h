@@ -35,6 +35,9 @@ class SettingsFrame {
 public:
     void create(lv_obj_t *screen, Callback<Section> open, Action close, bool with_remote = false);
     void show_section(Section section);
+    // The knob in the menu, also before the section is open. here: the bar is at this item, and not in the page
+    void show_knob(Section section, bool here);
+    Section next(Section section, int clicks) const;
     void show_mark(StateMark mark) { menu_head_.show(mark); }
     void show_message(const Message &message) { header_.show(message); }
 
@@ -52,7 +55,7 @@ private:
     class MenuItem final : public Part {
     public:
         void create(lv_obj_t *screen, Section section, size_t items, const Callback<Section> &open);
-        void show(bool open);
+        void show(bool open, bool bar);
 
     private:
         void draw(Painter &painter) const override;
@@ -61,6 +64,7 @@ private:
         Section section_ = Section::MainScreen;
         uint8_t items_ = kSectionCount;  // In the menu, which shares the height among them
         bool open_ = false;
+        bool bar_ = false;
         const Callback<Section> *action_ = nullptr;
     };
 
@@ -85,6 +89,7 @@ private:
     MenuHead menu_head_;
     Key close_;
     std::array<MenuItem, kSectionCount + 1> items_;
+    uint8_t item_count_ = kSectionCount;
     Header header_;
 };
 
