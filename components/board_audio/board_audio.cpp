@@ -32,6 +32,7 @@ constexpr size_t kDmaBufferBytes = kBlockSamples * 2 * sizeof(int16_t);
 static_assert(kDmaBufferBytes % 64 == 0);
 
 constexpr uint32_t kWriteTimeoutMs = 10;
+constexpr int kSpeakerPercent = 100;  // 0 dB
 
 esp_err_t amplifier_init() {
     // Level first, so the pin is low from the moment it becomes an output
@@ -78,12 +79,19 @@ esp_err_t Codec::set_amplifier(bool on) {
     return gpio_set_level(gpio(kAmplifierPin), on ? 1 : 0);
 }
 
-esp_err_t Codec::open(i2c_master_bus_handle_t i2c_bus, int volume_percent, int mic_gain_db) {
+esp_err_t Codec::set_mic_gain(int db) {
+    ESP_RETURN_ON_FALSE(device_ != nullptr, ESP_ERR_INVALID_STATE, TAG, "Not open");
+    ESP_RETURN_ON_FALSE(esp_codec_dev_set_in_gain(device_, static_cast<float>(db)) == ESP_CODEC_DEV_OK, ESP_FAIL, TAG,
+                        "Microphone gain");
+    return ESP_OK;
+}
+
+esp_err_t Codec::open(i2c_master_bus_handle_t i2c_bus, int mic_gain_db) {
     ESP_RETURN_ON_FALSE(i2c_bus != nullptr, ESP_ERR_INVALID_ARG, TAG, "No I2C bus");
     ESP_RETURN_ON_ERROR(amplifier_init(), TAG, "Amplifier");
     esp_err_t ret = open_i2s();
     if (ret == ESP_OK) {
-        ret = open_codec(i2c_bus, volume_percent, mic_gain_db);
+        ret = open_codec(i2c_bus, mic_gain_db);
     }
     if (ret == ESP_OK) {
         ret = check_buffer_size();
@@ -132,7 +140,7 @@ esp_err_t Codec::open_i2s() {
     return ESP_OK;
 }
 
-esp_err_t Codec::open_codec(i2c_master_bus_handle_t i2c_bus, int volume_percent, int mic_gain_db) {
+esp_err_t Codec::open_codec(i2c_master_bus_handle_t i2c_bus, int mic_gain_db) {
     audio_codec_i2c_cfg_t i2c_config = {};
     i2c_config.addr = ES8311_CODEC_DEFAULT_ADDR;
     i2c_config.bus_handle = i2c_bus;
@@ -169,11 +177,9 @@ esp_err_t Codec::open_codec(i2c_master_bus_handle_t i2c_bus, int volume_percent,
     format.sample_rate = kSampleRateHz;
     format.mclk_multiple = kMclkPerSample;
     ESP_RETURN_ON_FALSE(esp_codec_dev_open(device_, &format) == ESP_CODEC_DEV_OK, ESP_FAIL, TAG, "Codec open");
-    ESP_RETURN_ON_FALSE(esp_codec_dev_set_out_vol(device_, volume_percent) == ESP_CODEC_DEV_OK, ESP_FAIL, TAG,
+    ESP_RETURN_ON_FALSE(esp_codec_dev_set_out_vol(device_, kSpeakerPercent) == ESP_CODEC_DEV_OK, ESP_FAIL, TAG,
                         "Speaker volume");
-    ESP_RETURN_ON_FALSE(esp_codec_dev_set_in_gain(device_, static_cast<float>(mic_gain_db)) == ESP_CODEC_DEV_OK,
-                        ESP_FAIL, TAG, "Microphone gain");
-    return ESP_OK;
+    return set_mic_gain(mic_gain_db);
 }
 
 // A longer buffer than asked for would be a longer delay, and blocks that no longer line up with it

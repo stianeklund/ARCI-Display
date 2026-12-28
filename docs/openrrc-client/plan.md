@@ -50,7 +50,7 @@ A task sleeps until there is a key contact, a packet, a block of sound or a dead
 
 - **Key contacts** come in by interrupt. The first keyer tick runs at once, and a 1 ms timer runs until the keyer is at rest. OpenRRC's keyer does nothing at rest but count its clock, so that clock is set again at each wake-up.
 - **No GPIO glitch filter of the chip.** The flex filter (750 ns window and threshold) got stuck on bouncing contacts: the input went dead, or keyed by itself. The interrupt reads the pin instead, and the contact is held for 5 ms after each change.
-- **Writing to flash stops the tasks**, so a saved setting can disturb keying and sound. To be measured. First choice: save only when nobody is keying or in a call. Otherwise: run the program from PSRAM.
+- **Writing to flash stops the tasks**, so a saved setting can disturb keying and sound. To be measured. A change is written about a second after the last one, never while PTT or a key is active, and not until both have been off for 2 s. A quiet call does not hold it back, because a call can stay up for days. If that disturbs the sound: run the program from PSRAM.
 
 ### Rules that come from how OpenRRC works
 - **One keyer tick for every millisecond that passed**, also after a delay. OpenRRC's own loop only keeps a flag and loses the time (`src/app/scheduler.c`).
@@ -77,16 +77,16 @@ GPIO4 and GPIO5 are kept for ARCI's radio side. GPIO46 to 48 are avoided, becaus
 Made on the board, never from the network. Goal: less than 10 ms from key to sound. The audio trial had 40 ms of sound waiting. `board_audio` has blocks of 2 ms and two of them waiting. The 20 ms network packets are put together separately.
 
 ### Volume and sidetone settings
-All can be changed while the radio is in use, and are kept in NVS.
+All can be changed while the radio is in use. The volumes are kept in NVS.
 
 | Setting | Effect |
 |---|---|
 | Speaker volume | The radio's sound in the speaker, down to off. Does not change the sidetone or USB |
 | Sidetone volume | The sidetone in the speaker, down to off. Does not change the radio's sound |
-| Sidetone pitch | The tone in Hz. It does not change the pitch of the transmitted signal |
+| Sidetone pitch | The tone in Hz. It follows the radio's CW pitch and is no setting of its own |
 | USB volume | The level of the radio's sound to the PC. Does not follow the speaker volume |
 
-The mixer sets the levels, because the volume of the codec chip works on everything in the speaker. The chip stays at one fixed volume. Level changes are ramped, so they do not click. Saving follows the rule for flash above: not while somebody is keying or in a call.
+The mixer sets the levels, because the volume of the codec chip works on everything in the speaker. The chip stays at one fixed volume. Level changes are ramped, so they do not click. A volume is a step from 0 (off) to 20, 2.5 dB each.
 
 ### USB audio
 The display shows up in Windows as a speaker and a microphone, for a headset on the PC and for recording. Sound only: PC programs use CAT through ARCI, and PTT comes from ARCI or a foot switch. So there is no COM port and no PTT over this USB.
@@ -144,9 +144,34 @@ ARCI's radio side is UART2, TX GPIO4 and RX GPIO5, 115200 baud. Not yet tried wi
 
 ### Settings and messages on the screen (step 9)
 
-- A new page "Remote" in Settings: address, user, password, connect and disconnect, connect at start, last error.
+Decided:
+
+- **All settings are made on the display's screen.** No web server: everything needed fits on the screen.
+- **Five profiles,** for example the radio unit at home and the main one: name, host, user, password and the three ports (13000 to 13002, not on the screen yet). A profile without a host is empty.
+- **No setting for the program mode or the audio coding.** The mode stays 20, and the radio unit decides the coding. The coding in force is shown.
+- **The keyer follows the radio's CW speed and CW pitch.** It has no settings of its own for them.
+- **A wrong password stops the connection,** as before.
+- A profile is selected or edited only while disconnected, so PTT cannot end up at another radio.
+
+Common to all profiles, each a minus, a value and a plus on the screen. The `RRC_` options of the menu are only what a board with nothing stored starts with.
+
+| Setting | Values | Holds |
+|---|---|---|
+| Speaker volume | 0 (off) to 20 | at once |
+| Sidetone volume | 0 (off) to 20 | at once |
+| Key delay | 0 to 250 ms in steps of 10, 50 at first | at once, the paddle keyer from its next rest |
+| Paddle reverse | off, on | at once |
+| Microphone gain | 0 to 42 dB in steps of 6 | at once |
+| Transmit time limit | 30 to 600 s in steps of 30 | at once |
+| Jitter buffer | 40 to 160 ms in steps of 20, 60 at first | from the next call |
+| Connect at start | off, on | at the next start |
+
+The jitter buffer is the sound that is collected before playing starts. The buffer takes a third more. At 24 kHz it ends at about 100 ms, because OpenRRC holds 16 packets and these are short.
+
+Still to do:
+
+- A new page "Remote" in Settings: profiles, connect and disconnect, connect at start, last error.
 - On the main screen a short message and a mark that stays: WRONG PASSWORD, NO ANSWER, LINK LOST, NO WIFI.
-- Speaker volume on the Audio page. Sidetone volume, pitch and key delay on the CW page.
 - A picture for approval comes before the code.
 
 ## 4. Staying in sync
@@ -243,7 +268,10 @@ If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of 
   - [ ] d. **CW** (`sdkconfig.cw_test`: each press of BOOT sends "VVV TEST" by the paddle keyer and "TEST" as straight key, through simulated contacts on the real pins). Passed on the display in a call with the radio unit at home: 48 of 48 key events sent, timing error 1 ms at most, a second press stops it. **Open: that the TS-480 keys.** It needs a 3.5 mm stereo cable from the PAD jack of the radio unit (tip, OUT2 mode = Keyer) to the KEY jack of the TS-480, and break-in (VOX in CW) on at the radio
   - [ ] e. A short cut towards the radio unit only: the display still hears it, so a held PTT transmits again when the link is back. In memory only
   - [ ] f. A real paddle and key, and WinKeyer
-- [ ] 9. Settings and call status on the screen, with speaker volume, sidetone volume, pitch and the CW key delay
+- [ ] 9. Settings and call status on the screen
+  - [ ] a. **Store:** profiles and settings in NVS, and the functions the screen uses (`rrc_client.h`). Passed in memory and builds. Open: on the board, and what writing to flash does to the sound
+  - [ ] b. **Pages** for the settings, and ARCI hands the client the radio's CW speed and pitch (`rrc_client_set_cw`)
+  - [ ] c. **Marks** on the main screen
 - [ ] 10. The audio board in the ARCI box
 - [ ] 11. **USB audio.** Low priority: only when the steps above are done
   - [ ] a. A separate test program: Windows finds the speaker and the microphone, sound both ways for 60 minutes without gaps

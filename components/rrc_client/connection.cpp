@@ -14,11 +14,18 @@ uint32_t now_ms() {
     return static_cast<uint32_t>(esp_timer_get_time() / 1000);
 }
 
+NetworkPort::Ports ports_of(const ClientSettings &settings) {
+    return {.sip = settings.sip_port, .audio = settings.audio_port, .data = settings.data_port};
+}
+
 }  // namespace
 
 esp_err_t Connection::start(const Config &config, Keyer &keyer, TaskHandle_t engine) {
     engine_ = engine;
-    transmit_ = config.settings.transmit;
+    base_ = config.base;
+    transmit_ = base_.transmit;
+    ClientSettings settings = base_;
+    (void)settings_.fill(settings);  // Without a host there is no radio unit yet
     requests_ = xQueueCreateStatic(kRequests, sizeof(Request), requests_bytes_.data(), &requests_memory_);
 
     esp_timer_create_args_t timer = {};
@@ -29,7 +36,7 @@ esp_err_t Connection::start(const Config &config, Keyer &keyer, TaskHandle_t eng
     ESP_RETURN_ON_ERROR(esp_timer_create(&timer, &timer_), TAG, "Protocol timer");
 
     ESP_RETURN_ON_ERROR(relay_.start(), TAG, "Status");
-    const bool ok = session_.init(config.settings, {.network = network_,
+    const bool ok = session_.init(settings, {.network = network_,
                                                     .display = *this,
                                                     .audio_lock = audio_lock_,
                                                     .tones = sidetone_,
@@ -37,10 +44,7 @@ esp_err_t Connection::start(const Config &config, Keyer &keyer, TaskHandle_t eng
                                                     .keyer = keyer});
     ESP_RETURN_ON_FALSE(ok, ESP_ERR_INVALID_STATE, TAG, "The client does not take these settings");
 
-    const NetworkPort::Ports ports = {.sip = config.settings.sip_port,
-                                      .audio = config.settings.audio_port,
-                                      .data = config.settings.data_port};
-    ESP_RETURN_ON_ERROR(network_.start(ports, engine), TAG, "Network");
+    ESP_RETURN_ON_ERROR(network_.start(ports_of(settings), engine), TAG, "Network");
     ESP_RETURN_ON_ERROR(cat_.start(config.cat, engine), TAG, "CAT port");
     ESP_RETURN_ON_ERROR(wifi_.start(engine), TAG, "WiFi events");
     if (transmit_) {
@@ -80,7 +84,7 @@ uint32_t Connection::step(uint32_t pending) {
         session_.timer(now);
     } else if (take(engine_event::kResolved)) {
         if (const auto answer = network_.resolver().take()) {
-            session_.name_resolved(answer->found ? &answer->address : nullptr, now);
+            session_.name_resolved(answer->host.data(), answer->found ? &answer->address : nullptr, now);
         }
     } else if (take(engine_event::kDatagram)) {
         if (take_datagram(now)) {
@@ -120,11 +124,34 @@ bool Connection::take_request(uint32_t now) {
         return false;
     }
     if (request == Request::kConnect) {
-        session_.connect(now);
+        connect(now);
+        settings_.connect_done();
     } else {
         session_.disconnect(now);
     }
     return true;
+}
+
+// While idle the profile and its settings may have changed since the last call
+void Connection::connect(uint32_t now) {
+    ClientSettings settings = base_;
+    if (!settings_.fill(settings)) {
+        relay_.log("no host in the selected profile: nothing to call");
+        return;
+    }
+    if (session_.configurable() &&
+        !(network_.rebind(ports_of(settings)) && session_.configure(settings, now))) {
+        relay_.log("the selected profile cannot be used");
+        return;
+    }
+    session_.connect(now);
+}
+
+void Connection::apply(const CommonSettings &settings) {
+    const uint32_t now = now_ms();
+    session_.set_speaker_volume(settings.speaker_volume);
+    session_.set_call_options(settings.tx_limit_s, jitter_packets(settings.jitter_ms, base_.packet_ms), now);
+    set_protocol_timer(session_.needs_timer());
 }
 
 bool Connection::take_datagram(uint32_t now) {
@@ -210,7 +237,14 @@ void Connection::audio_block(std::span<const int16_t> microphone, std::span<int1
 }
 
 bool Connection::request(Request request) {
+    // From here until the engine has acted on it no other profile can be selected or edited
+    if (request == Request::kConnect) {
+        settings_.connect_requested();
+    }
     if (xQueueSend(requests_, &request, 0) != pdTRUE) {
+        if (request == Request::kConnect) {
+            settings_.connect_done();
+        }
         return false;
     }
     notify_engine(engine_, engine_event::kRequest);

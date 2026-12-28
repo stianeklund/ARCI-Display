@@ -25,6 +25,8 @@ struct Status {
     uint32_t ms = 0;
     rrc::ClientState state{};
     rrc::ClientReason reason{};
+    rrc::ClientReason last_error{};
+    uint32_t coding_rate_hz = 0;
 };
 
 struct Options {
@@ -78,6 +80,8 @@ public:
     void replace_unit(const char *password);
     // Our program starts again: it knows nothing of the call, and no BYE went to the radio unit
     void restart_client();
+    // The settings the session has from init, for a test that changes some and hands them to it
+    rrc::ClientSettings settings() const { return settings_; }
 
     // The level of a tone in the latest `ms` of our speaker or of the radio's microphone input, and its frequency
     // from the zero crossings
@@ -105,7 +109,7 @@ public:
     // rrc::ToneSource
     void render_tone(std::span<rrc::ToneSample> samples) override;
     // rrc::ClientListener
-    void status(rrc::ClientState state, rrc::ClientReason reason) override;
+    void status(const rrc::ConnectionStatus &status) override;
     void ptt(rrc::PttState state) override;
     void log(const char *text) override;
     // rrc::KeyerOutput
@@ -125,6 +129,7 @@ public:
     bool resolver_fails = false;
     uint32_t resolver_delay_ms = 20;
     unsigned resolves = 0;
+    std::string asked_host;  // Of the latest lookup, and of the answer to come
     unsigned audio_wakes = 0;  // Times the audio task woke the engine
     unsigned timer_calls = 0;
 

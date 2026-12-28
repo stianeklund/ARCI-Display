@@ -20,6 +20,7 @@
 #include "keyer.h"
 #include "network_port.h"
 #include "session.h"
+#include "settings_store.h"
 #include "sidetone.h"
 #include "status_relay.h"
 #include "wifi_watch.h"
@@ -31,7 +32,8 @@ namespace rrc {
 class Connection final : private CatOutput {
 public:
     struct Config {
-        ClientSettings settings;
+        // What the settings store does not hold. Profile, time limit and jitter buffer come from the store
+        ClientSettings base;
         CatPort::Config cat;
     };
 
@@ -65,7 +67,7 @@ public:
         TaskHandle_t log = nullptr;
     };
 
-    explicit Connection(Sidetone &sidetone) : sidetone_(sidetone) {}
+    Connection(Sidetone &sidetone, SettingsStore &settings) : sidetone_(sidetone), settings_(settings) {}
     Connection(const Connection &) = delete;
     Connection &operator=(const Connection &) = delete;
 
@@ -75,6 +77,8 @@ public:
     // Engine task: does one of the things that `pending` (engine_event bits) names, and returns what is left
     uint32_t step(uint32_t pending);
     bool key_event(bool down, const KeyEventWire &wire);  // True if it went to the radio link
+    // Engine task: the settings that hold without a new call
+    void apply(const CommonSettings &settings);
 
     // Audio task, a block of each
     void audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker);
@@ -97,6 +101,7 @@ private:
 
     void apply_wifi(uint32_t now_ms);
     bool take_request(uint32_t now_ms);
+    void connect(uint32_t now_ms);
     bool take_datagram(uint32_t now_ms);
     uint32_t take_cat(uint32_t pending, uint32_t now_ms);
     void ask(uint32_t now_ms);
@@ -105,11 +110,13 @@ private:
     static void on_protocol_timer(void *connection);
 
     Sidetone &sidetone_;
+    SettingsStore &settings_;
+    ClientSettings base_;
     bool transmit_ = false;
     TaskHandle_t engine_ = nullptr;
 
     RecursiveAudioLock audio_lock_;
-    StatusRelay relay_;
+    StatusRelay relay_{settings_};
     NetworkPort network_;
     CatPort cat_;
     WifiWatch wifi_;

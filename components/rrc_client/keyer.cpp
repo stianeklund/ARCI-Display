@@ -73,6 +73,30 @@ bool Keyer::init(const KeyerSettings &settings, KeyerOutput &output) {
     return true;
 }
 
+void Keyer::configure(const KeyerSettings &settings) {
+    waiting_ = settings;
+    waits_ = true;
+    apply_waiting();
+}
+
+// Between two elements. OpenRRC itself takes the key delay over in idle without contacts, so it is only set here when
+// the keyer is at rest: the next contact then starts an element at once, with whatever delay it finds
+void Keyer::apply_waiting() {
+    cw_keyer &keyer = state_->keyer;
+    if (!waits_ || keyer.cp_state != CWK_CP_IDLE) {
+        return;
+    }
+    waits_ = false;
+    keyer.cfg.speed_wpm = waiting_.speed_wpm;
+    keyer.cfg.sidetone_hz = waiting_.sidetone_hz;
+    keyer.cfg.sidetone_db = waiting_.sidetone_db;
+    keyer.cfg.paddle_reverse = waiting_.paddle_reverse;
+    keyer.cfg.key_delay_ms = waiting_.key_delay_ms;
+    if (at_rest()) {
+        keyer.cp_key_param = waiting_.key_delay_ms;
+    }
+}
+
 bool Keyer::rx_hold() const {
     return cw_keyer_rx_hold(&state_->keyer);
 }
@@ -93,6 +117,8 @@ void Keyer::release() {
     const cw_keyer_hal hal = keyer.hal;
     cw_keyer_init(&keyer, &config, &hal);
     keyer.cp_seq = up.seq;
+    // The keyer would take it over at its next idle tick: at rest there may be none before the next element
+    keyer.cp_key_param = static_cast<uint8_t>(config.key_delay_ms);
     for (ContactDebounce &contact : contacts_) {
         contact.require_open();
     }
@@ -105,6 +131,7 @@ void Keyer::release() {
 }
 
 void Keyer::tick(const Contacts &contacts, uint32_t now_ms) {
+    apply_waiting();  // Before the contacts: a keyer that was at rest still is
     cw_keyer &keyer = state_->keyer;
     keyer.in.paddle_tip_closed = contact(KeyLine::kDot).update(contacts.dot);
     keyer.in.paddle_ring_closed = contact(KeyLine::kDash).update(contacts.dash);

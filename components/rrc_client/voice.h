@@ -43,6 +43,12 @@ public:
     // Each second. True when the watchdog of the call has just run out.
     bool count_rx_timeout();
 
+    // The jitter buffer of ClientSettings, and loads it
+    void set_configured_jitter(uint8_t size, uint8_t start);
+    // Another radio unit: as after init(), with these settings. No call may be up
+    void configure(const ClientSettings &settings);
+    void set_speaker_volume(uint8_t step);  // 0 (off) to kVolumeSteps, the radio's sound only
+    uint32_t rate_hz() const;               // Of the latest audio frame of this call, 0 before the first
     void load_configured();
     void load_nano();  // For a peer that only does 40 ms packets of coding 0
     void load_ptime(uint8_t ms);

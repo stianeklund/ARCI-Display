@@ -6,6 +6,7 @@
 
 #include "engine_events.h"
 #include "esp_check.h"
+#include "esp_log.h"
 #include "lwip/sockets.h"
 
 namespace rrc {
@@ -17,6 +18,7 @@ constexpr BaseType_t kCore = 0;
 // As the engine, below lwIP: lwIP keeps only a few datagrams of a socket, so they are taken out at once
 constexpr UBaseType_t kPriority = 17;
 constexpr TickType_t kErrorPause = pdMS_TO_TICKS(100);
+constexpr TickType_t kRebindWait = pdMS_TO_TICKS(500);
 
 sockaddr_in socket_address(uint32_t address, uint16_t port) {
     sockaddr_in result = {};
@@ -35,22 +37,58 @@ size_t index_of(SocketKind kind) {
 esp_err_t NetworkPort::start(const Ports &ports, TaskHandle_t engine) {
     engine_ = engine;
     resolver_.init(engine);
-    ports_ = {ports.sip, ports.audio, ports.data};
     static_assert(static_cast<size_t>(SocketKind::kSip) == 0 && static_cast<size_t>(SocketKind::kRtp) == 1 &&
                   static_cast<size_t>(SocketKind::kRadio) == 2);
     queue_ = xRingbufferCreateStatic(queue_bytes_.size(), RINGBUF_TYPE_NOSPLIT, queue_bytes_.data(), &queue_memory_);
 
-    for (size_t i = 0; i < kSocketKinds; ++i) {
-        sockets_[i] = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-        ESP_RETURN_ON_FALSE(sockets_[i] >= 0, ESP_FAIL, TAG, "No socket: errno %d", errno);
-        const sockaddr_in any = socket_address(htonl(INADDR_ANY), ports_[i]);
-        ESP_RETURN_ON_FALSE(bind(sockets_[i], reinterpret_cast<const sockaddr *>(&any), sizeof any) == 0, ESP_FAIL,
-                            TAG, "UDP port %u not free: errno %d", ports_[i], errno);
-    }
+    rebound_ = xSemaphoreCreateBinaryStatic(&rebound_memory_);
+    ports_ = {ports.sip, ports.audio, ports.data};
+    ESP_RETURN_ON_FALSE(bind_all(ports_), ESP_FAIL, TAG, "UDP ports");
 
     task_ = xTaskCreateStaticPinnedToCore(task_entry, "rrc_receive", kStackBytes, this, kPriority, stack_,
                                           &task_memory_, kCore);
     return ESP_OK;
+}
+
+bool NetworkPort::bind_all(const PortSet &ports) {
+    for (size_t i = 0; i < kSocketKinds; ++i) {
+        sockets_[i] = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+        const sockaddr_in any = socket_address(htonl(INADDR_ANY), ports[i]);
+        if (sockets_[i] < 0 || bind(sockets_[i], reinterpret_cast<const sockaddr *>(&any), sizeof any) != 0) {
+            ESP_LOGE(TAG, "No UDP socket on port %u: errno %d", ports[i], errno);
+            close_all();
+            return false;
+        }
+    }
+    return true;
+}
+
+void NetworkPort::close_all() {
+    for (int &socket : sockets_) {
+        if (socket >= 0) {
+            closesocket(socket);
+            socket = -1;
+        }
+    }
+}
+
+// A datagram to our own SIP port ends the receive task's select()
+bool NetworkPort::rebind(const Ports &ports) {
+    const PortSet wanted{ports.sip, ports.audio, ports.data};
+    if (wanted == ports_) {
+        return true;
+    }
+    const size_t sip = index_of(SocketKind::kSip);
+    wanted_ = wanted;
+    (void)xSemaphoreTake(rebound_, 0);  // Of a wait that was given up
+    rebind_.store(true, std::memory_order_release);
+    const sockaddr_in self = socket_address(htonl(INADDR_LOOPBACK), ports_[sip]);
+    const uint8_t wake = 0;
+    if (sendto(sockets_[sip], &wake, 1, MSG_DONTWAIT, reinterpret_cast<const sockaddr *>(&self), sizeof self) != 1) {
+        rebind_.store(false);
+        return false;
+    }
+    return xSemaphoreTake(rebound_, kRebindWait) == pdTRUE && ports_ == wanted;
 }
 
 bool NetworkPort::open(SocketKind kind, uint16_t local_port, uint8_t tos) {
@@ -87,12 +125,14 @@ void NetworkPort::task_entry(void *port) {
 }
 
 void NetworkPort::run() {
-    const int highest = *std::max_element(sockets_.begin(), sockets_.end());
     while (true) {
+        const int highest = *std::max_element(sockets_.begin(), sockets_.end());
         fd_set readable;
         FD_ZERO(&readable);
         for (const int socket : sockets_) {
-            FD_SET(socket, &readable);
+            if (socket >= 0) {
+                FD_SET(socket, &readable);
+            }
         }
         // No time limit: nothing to do until a datagram comes
         if (select(highest + 1, &readable, nullptr, nullptr, nullptr) < 0) {
@@ -100,8 +140,18 @@ void NetworkPort::run() {
             vTaskDelay(kErrorPause);  // So that a lasting error does not take the CPU
             continue;
         }
+        if (rebind_.exchange(false, std::memory_order_acquire)) {
+            close_all();
+            if (bind_all(wanted_)) {
+                ports_ = wanted_;
+            } else {
+                (void)bind_all(ports_);
+            }
+            xSemaphoreGive(rebound_);
+            continue;
+        }
         for (size_t i = 0; i < kSocketKinds; ++i) {
-            if (FD_ISSET(sockets_[i], &readable)) {
+            if (sockets_[i] >= 0 && FD_ISSET(sockets_[i], &readable)) {
                 receive(static_cast<SocketKind>(i));
             }
         }

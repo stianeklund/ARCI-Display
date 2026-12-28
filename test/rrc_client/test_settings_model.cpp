@@ -1,0 +1,145 @@
+// Ranges, defaults and what a profile may hold
+#include <cstring>
+#include <string>
+
+#include "settings_model.h"
+#include "unity.h"
+
+using rrc::Setting;
+
+namespace {
+
+rrc::Profile profile_with(const char *host) {
+    rrc::Profile profile;
+    std::strncpy(profile.host.data(), host, profile.host.size() - 1);
+    return profile;
+}
+
+}  // namespace
+
+void setUp() {}
+void tearDown() {}
+
+static void every_default_is_a_value_of_its_range() {
+    const rrc::CommonSettings settings = rrc::default_settings({}).common;
+    for (size_t i = 0; i < rrc::kSettings; ++i) {
+        const auto setting = static_cast<Setting>(i);
+        TEST_ASSERT_TRUE(rrc::setting_range(setting).holds(rrc::setting_value(settings, setting)));
+        TEST_ASSERT_TRUE(rrc::setting_range(setting).holds(rrc::setting_range(setting).max));
+    }
+    TEST_ASSERT_EQUAL_UINT8(50, settings.key_delay_ms);
+    TEST_ASSERT_EQUAL_UINT8(60, settings.jitter_ms);
+    TEST_ASSERT_EQUAL_UINT8(0, settings.selected_profile);
+}
+
+static void the_options_are_the_defaults_and_profile_1() {
+    const rrc::SettingsData data = rrc::default_settings({.host = "radio.example",
+                                                          .user = "someone",
+                                                          .password = "made-up",
+                                                          .connect_at_start = true,
+                                                          .speaker_percent = 30,
+                                                          .paddle_reverse = true,
+                                                          .mic_gain_db = 36,
+                                                          .tx_limit_s = 30});
+    TEST_ASSERT_EQUAL_STRING("radio.example", data.profiles[0].profile.host.data());
+    TEST_ASSERT_EQUAL_STRING("someone", data.profiles[0].profile.user.data());
+    TEST_ASSERT_EQUAL_STRING("made-up", data.profiles[0].password.data());
+    TEST_ASSERT_TRUE(data.profiles[1].profile.empty());
+    TEST_ASSERT_EQUAL_STRING("1258", data.profiles[1].profile.user.data());
+    TEST_ASSERT_TRUE(data.common.connect_at_start);
+    TEST_ASSERT_EQUAL_UINT8(6, data.common.speaker_volume);  // As loud as 30 % of the codec
+    TEST_ASSERT_EQUAL_UINT8(6, data.common.sidetone_volume);
+    TEST_ASSERT_TRUE(data.common.paddle_reverse);
+    TEST_ASSERT_EQUAL_UINT8(36, data.common.mic_gain_db);
+    TEST_ASSERT_EQUAL_UINT16(30, data.common.tx_limit_s);
+}
+
+static void options_between_the_steps_or_out_of_range_are_brought_in() {
+    const rrc::CommonSettings low =
+        rrc::default_settings({.speaker_percent = 58, .mic_gain_db = 20, .tx_limit_s = 5}).common;
+    TEST_ASSERT_EQUAL_UINT8(12, low.speaker_volume);
+    TEST_ASSERT_EQUAL_UINT8(18, low.mic_gain_db);
+    TEST_ASSERT_EQUAL_UINT16(30, low.tx_limit_s);
+    const rrc::CommonSettings high =
+        rrc::default_settings({.speaker_percent = 400, .mic_gain_db = 99, .tx_limit_s = 100000}).common;
+    TEST_ASSERT_EQUAL_UINT8(20, high.speaker_volume);
+    TEST_ASSERT_EQUAL_UINT8(42, high.mic_gain_db);
+    TEST_ASSERT_EQUAL_UINT16(600, high.tx_limit_s);
+}
+
+static void texts_of_the_options_that_do_not_fit_are_left_out() {
+    const std::string too_long(40, 'a');
+    const rrc::SettingsData data = rrc::default_settings({.host = too_long, .user = "u", .password = "01234567890"});
+    TEST_ASSERT_TRUE(data.profiles[0].profile.empty());
+    TEST_ASSERT_EQUAL_STRING("", data.profiles[0].password.data());
+}
+
+static void a_value_that_is_not_taken_changes_nothing() {
+    rrc::CommonSettings settings;
+    TEST_ASSERT_TRUE(rrc::set_value(settings, Setting::kKeyDelayMs, 250));
+    TEST_ASSERT_FALSE(rrc::set_value(settings, Setting::kKeyDelayMs, 260));
+    TEST_ASSERT_FALSE(rrc::set_value(settings, Setting::kKeyDelayMs, 55));
+    TEST_ASSERT_FALSE(rrc::set_value(settings, Setting::kKeyDelayMs, -10));
+    TEST_ASSERT_EQUAL_UINT8(250, settings.key_delay_ms);
+    TEST_ASSERT_FALSE(rrc::set_value(settings, Setting::kConnectAtStart, 2));
+    TEST_ASSERT_FALSE(rrc::set_value(settings, static_cast<Setting>(200), 0));
+}
+
+static void every_setting_takes_every_value_of_its_range_and_gives_it_back() {
+    for (size_t i = 0; i < rrc::kSettings; ++i) {
+        const auto setting = static_cast<Setting>(i);
+        const rrc::SettingRange range = rrc::setting_range(setting);
+        rrc::CommonSettings settings;
+        for (int value = range.min; value <= range.max; value += range.step) {
+            TEST_ASSERT_TRUE(rrc::set_value(settings, setting, value));
+            TEST_ASSERT_EQUAL_INT(value, rrc::setting_value(settings, setting));
+        }
+    }
+}
+
+static void profile_texts() {
+    TEST_ASSERT_TRUE(rrc::valid_profile(profile_with("10.0.0.2")));
+    TEST_ASSERT_TRUE(rrc::valid_profile({}));
+    TEST_ASSERT_FALSE(rrc::valid_profile(profile_with("two words")));
+    TEST_ASSERT_FALSE(rrc::valid_profile(profile_with("line\nbreak")));
+    rrc::Profile profile = profile_with("host");
+    std::strcpy(profile.name.data(), "At home \xc3\xb8");  // UTF-8 and spaces are fine in a name
+    TEST_ASSERT_TRUE(rrc::valid_profile(profile));
+    std::strcpy(profile.user.data(), "a\"b");
+    TEST_ASSERT_FALSE(rrc::valid_profile(profile));
+    profile = profile_with("host");
+    profile.name.fill('x');  // Not terminated
+    TEST_ASSERT_FALSE(rrc::valid_profile(profile));
+    profile = profile_with("host");
+    profile.audio_port = 0;
+    TEST_ASSERT_FALSE(rrc::valid_profile(profile));
+    TEST_ASSERT_TRUE(rrc::valid_password(""));
+    TEST_ASSERT_TRUE(rrc::valid_password("0123456789"));
+    TEST_ASSERT_FALSE(rrc::valid_password("0123456789a"));
+    TEST_ASSERT_FALSE(rrc::valid_password("a\tb"));
+}
+
+static void jitter_buffer_of_so_much_sound() {
+    const rrc::JitterPackets usual = rrc::jitter_packets(60, 20);
+    TEST_ASSERT_EQUAL_UINT8(3, usual.start);  // OpenRRC's own default: 3 of 4 packets
+    TEST_ASSERT_EQUAL_UINT8(4, usual.size);
+    const rrc::JitterPackets least = rrc::jitter_packets(40, 20);
+    TEST_ASSERT_EQUAL_UINT8(2, least.start);
+    TEST_ASSERT_EQUAL_UINT8(3, least.size);
+    const rrc::JitterPackets most = rrc::jitter_packets(160, 20);
+    TEST_ASSERT_EQUAL_UINT8(8, most.start);
+    TEST_ASSERT_EQUAL_UINT8(11, most.size);
+}
+
+int main() {
+    UNITY_BEGIN();
+    RUN_TEST(every_default_is_a_value_of_its_range);
+    RUN_TEST(the_options_are_the_defaults_and_profile_1);
+    RUN_TEST(options_between_the_steps_or_out_of_range_are_brought_in);
+    RUN_TEST(texts_of_the_options_that_do_not_fit_are_left_out);
+    RUN_TEST(a_value_that_is_not_taken_changes_nothing);
+    RUN_TEST(every_setting_takes_every_value_of_its_range_and_gives_it_back);
+    RUN_TEST(profile_texts);
+    RUN_TEST(jitter_buffer_of_so_much_sound);
+    return UNITY_END();
+}

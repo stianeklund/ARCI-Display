@@ -5,6 +5,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 
+#include "gain_ramp.h"
+
 extern "C" {
 #include "audio/tone_voice.h"
 }
@@ -33,6 +35,7 @@ private:
 
 struct Sidetone::State {
     tone_voices voices;
+    GainRamp volume;
     StaticSemaphore_t mutex_memory;
     SemaphoreHandle_t mutex;
 };
@@ -41,7 +44,7 @@ Sidetone::Sidetone() = default;
 Sidetone::~Sidetone() = default;
 
 bool Sidetone::init() {
-    state_.reset(new (std::nothrow) State);
+    state_.reset(new (std::nothrow) State{});
     if (!state_) {
         return false;
     }
@@ -49,6 +52,11 @@ bool Sidetone::init() {
     state_->voices.rate_khz = kRateKhz;
     state_->mutex = xSemaphoreCreateMutexStatic(&state_->mutex_memory);
     return true;
+}
+
+void Sidetone::set_volume(uint8_t step) {
+    const Lock lock(state_->mutex);
+    state_->volume.aim(volume_gain(step));
 }
 
 void Sidetone::start(uint16_t hz, uint8_t db, uint16_t duration_ms) {
@@ -67,7 +75,7 @@ void Sidetone::render(board_audio::Block &block) {
     for (int16_t &sample : block) {
         audio_tone_mix mix = {};
         tone_voices_step(&state_->voices, &mix);
-        sample = static_cast<int16_t>(mix.local >> 16);  // From Q31
+        sample = static_cast<int16_t>((mix.local >> 16) * state_->volume.next() >> 15);  // From Q31
     }
 }
 
@@ -76,7 +84,9 @@ void Sidetone::render_tone(std::span<ToneSample> samples) {
     for (ToneSample &sample : samples) {
         audio_tone_mix mix = {};
         tone_voices_step(&state_->voices, &mix);
-        sample = {.active = mix.local_active, .level = mix.local};
+        const int64_t level = static_cast<int64_t>(mix.local) * state_->volume.next() >> 15;
+        // A tone that is off leaves the radio's sound where it is
+        sample = {.active = mix.local_active && !state_->volume.silent(), .level = static_cast<int32_t>(level)};
     }
 }
 

@@ -8,13 +8,16 @@ menu "OpenRRC client"
             The display also does the job of the RRC control unit: a paddle or a straight key on the
             header gives a local sidetone, and with a radio unit set up below the display can call it.
 
+    # The radio unit, the volumes and the other settings below are what a board with nothing stored starts
+    # with. Once a setting is changed on the board the stored one holds.
+
     config RRC_HOST
         string "Radio unit: DNS name or address"
         depends on RRC_CLIENT
         default ""
         help
-            Empty: no calls, local keying only. Set it in the sdkconfig of a build folder, which is not
-            committed.
+            Of profile 1. Empty: no calls, local keying only, until a host is set on the board. Set it in
+            the sdkconfig of a build folder, which is not committed.
 
     config RRC_USER
         string "Radio unit: user name"
@@ -26,8 +29,8 @@ menu "OpenRRC client"
         depends on RRC_CLIENT
         default ""
         help
-            At most 10 characters. Empty: no calls. It is stored as text in the sdkconfig and in the
-            firmware: never commit either.
+            Of profile 1, at most 10 characters. It is stored as text in the sdkconfig, in the firmware
+            and in the flash: never commit the first two.
 
     config RRC_CONNECT_AT_START
         bool "Call the radio unit at start"
@@ -45,7 +48,7 @@ menu "OpenRRC client"
     config RRC_TX_LIMIT_S
         int "Transmit time limit (seconds)"
         depends on RRC_CLIENT
-        range 5 600
+        range 30 600
         default 300
         help
             PTT, by contact or CAT, that has been on this long without a break is released. A contact
@@ -156,22 +159,24 @@ menu "OpenRRC client"
             and key are not needed. Nothing may be connected that drives the key pins.
 
     config RRC_KEYER_SPEED_WPM
-        int "Keyer speed (wpm)"
+        int "Keyer speed (wpm) until the radio tells"
         depends on RRC_CLIENT
         range 10 40
         default 20
 
     config RRC_SIDETONE_HZ
-        int "Sidetone pitch (Hz)"
+        int "Sidetone pitch (Hz) until the radio tells"
         depends on RRC_CLIENT
         range 300 1200
         default 700
 
     config RRC_SPEAKER_VOLUME
-        int "Speaker volume (percent)"
+        int "Speaker and sidetone volume (percent)"
         depends on RRC_CLIENT
         range 0 100
         default 60
+        help
+            Stored in 20 steps of 2.5 dB, 5 percent each.
 
     config RRC_PADDLE_REVERSE
         bool "Swap dot and dash paddles"

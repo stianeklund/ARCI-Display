@@ -37,10 +37,16 @@ constexpr unsigned kStepRadio1s = 5;
 constexpr unsigned kStepRtpTimeout = 6;
 constexpr unsigned kStepRadioOpen = 7;
 
+// The host may be empty: there is no radio unit then
+bool usable(const ClientSettings &settings) {
+    return settings.host.back() == '\0' && settings.password.back() == '\0' && settings.tx_limit_s != 0;
+}
+
 }  // namespace
 
 struct Session::State {
     Network *network;
+    CatOutput *display;
     ClientListener *listener;
     Keyer *keyer;
     ClientSettings settings;
@@ -57,6 +63,7 @@ struct Session::State {
     PttState keyed;           // As the listener knows it
     uint32_t keyed_since_ms;  // Since when keyed.on(), without a break
     bool network_up;
+    Ipv4 own_address;
     bool sip_open;
     bool wanted;   // The user wants the connection
     bool refused;  // The password: no more calls until the user connects again
@@ -73,8 +80,8 @@ struct Session::State {
     uint32_t probed_ms;  // The latest probe
     bool call_again;     // The radio unit had no call: the radio mode shall not wait with the next one
 
-    ClientState reported_state;
-    ClientReason reported_reason;
+    ClientReason last_error;  // The latest reason there was, until a call comes up
+    ConnectionStatus reported;
 
     bool timing;       // The timer is asked for
     uint32_t busy_ms;  // The latest time a connection was wanted or a call was up
@@ -171,11 +178,13 @@ struct Session::State {
         if (was == CallState::kInCall) {
             release();
             reason = call.end_reason(true);
+            voice.set_configured_jitter(settings.jitter_size, settings.jitter_start);  // For the next call
         }
         if (is == CallState::kInCall) {
             audio_lost = false;
             release();
             reason = ClientReason::kNone;
+            last_error = ClientReason::kNone;
             heard_ms = now_ms;
             call.forget_probes();
             radio.restore_mute();  // Forgotten if it is the user's own call
@@ -349,12 +358,21 @@ struct Session::State {
             reason = ClientReason::kWrongPassword;  // Whatever else happens meanwhile
         }
         keep_time();
-        const ClientState state = current();
-        if (state != reported_state || reason != reported_reason) {
-            reported_state = state;
-            reported_reason = reason;
-            listener->status(state, reason);
+        if (reason != ClientReason::kNone) {
+            last_error = reason;
         }
+        const ConnectionStatus status = this->status();
+        if (status != reported) {
+            reported = status;
+            listener->status(status);
+        }
+    }
+
+    ConnectionStatus status() const {
+        return {.state = current(),
+                .reason = reason,
+                .last_error = last_error,
+                .coding_rate_hz = in_call() ? voice.rate_hz() : 0};
     }
 };
 
@@ -362,8 +380,7 @@ Session::Session() = default;
 Session::~Session() = default;
 
 bool Session::init(const ClientSettings &settings, const ClientPorts &ports) {
-    if (settings.host.front() == '\0' || settings.host.back() != '\0' || settings.password.back() != '\0' ||
-        settings.tx_limit_s == 0) {
+    if (!usable(settings)) {
         return false;
     }
     state_.reset(new (std::nothrow) State{});
@@ -372,6 +389,7 @@ bool Session::init(const ClientSettings &settings, const ClientPorts &ports) {
     }
     State &state = *state_;
     state.network = &ports.network;
+    state.display = &ports.display;
     state.listener = &ports.listener;
     state.keyer = &ports.keyer;
     state.settings = settings;
@@ -394,10 +412,70 @@ bool Session::init(const ClientSettings &settings, const ClientPorts &ports) {
     return true;
 }
 
+bool Session::configurable() const {
+    const State &state = *state_;
+    return !state.wanted && state.call.state() != CallState::kCalling && !state.in_call();
+}
+
+// The call and the radio link start over with the new settings. The voice stays: the audio task is on it
+bool Session::configure(const ClientSettings &settings, uint32_t now_ms) {
+    State &state = *state_;
+    state.enter(now_ms);
+    if (!configurable() || !usable(settings)) {
+        return false;
+    }
+    if (settings.same_radio_unit(state.settings)) {
+        set_call_options(settings.tx_limit_s, {.size = settings.jitter_size, .start = settings.jitter_start}, now_ms);
+        return true;
+    }
+    if (!state.call.init(settings, *state.network, state.voice, state.radio, *state.listener) ||
+        !state.radio.init(settings, *state.network, *state.display, state.call, state.voice, *state.listener)) {
+        return false;
+    }
+    state.settings = settings;
+    state.voice.configure(settings);
+    state.seen = state.call.state();
+    state.resolving = false;
+    state.resolve_retry = false;
+    state.refused = false;
+    state.reason = ClientReason::kNone;
+    // The sockets of the radio unit before
+    state.network->close(SocketKind::kSip);
+    state.network->close(SocketKind::kRadio);
+    state.sip_open = false;
+    if (state.network_up) {
+        state.call.set_own_address(state.own_address);
+        state.radio.set_network_up(true);
+        state.sip_open = state.network->open(SocketKind::kSip, state.settings.sip_port, 0);
+        state.radio.open();
+    }
+    state.radio.set_ptt(state.ptt.active());
+    state.finish();
+    return true;
+}
+
+void Session::set_call_options(uint16_t tx_limit_s, JitterPackets jitter, uint32_t now_ms) {
+    State &state = *state_;
+    state.enter(now_ms);
+    state.settings.tx_limit_s = tx_limit_s;
+    state.settings.jitter_size = jitter.size;
+    state.settings.jitter_start = jitter.start;
+    if (!state.in_call()) {
+        state.voice.set_configured_jitter(jitter.size, jitter.start);
+    }
+    state.limit_transmit();
+    state.finish();
+}
+
+void Session::set_speaker_volume(uint8_t step) {
+    state_->voice.set_speaker_volume(step);
+}
+
 void Session::network_up(const Ipv4 &own_address, uint32_t now_ms) {
     State &state = *state_;
     state.enter(now_ms);
     state.network_up = true;
+    state.own_address = own_address;
     state.call.set_own_address(own_address);
     state.radio.set_network_up(true);
     if (!state.sip_open) {
@@ -426,6 +504,9 @@ void Session::network_down(uint32_t now_ms) {
 void Session::connect(uint32_t now_ms) {
     State &state = *state_;
     state.enter(now_ms);
+    if (state.settings.host.front() == '\0') {
+        return;  // No radio unit
+    }
     state.wanted = true;
     state.refused = false;
     if (!state.in_call()) {
@@ -466,10 +547,14 @@ void Session::datagram(SocketKind kind, const Ipv4 &source, uint16_t source_port
     state.finish();
 }
 
-void Session::name_resolved(const Ipv4 *address, uint32_t now_ms) {
+void Session::name_resolved(std::string_view host, const Ipv4 *address, uint32_t now_ms) {
     State &state = *state_;
     state.enter(now_ms);
     state.resolving = false;
+    if (host != state.settings.host.data()) {
+        state.finish();  // Of the radio unit before: pass() asks for this one's
+        return;
+    }
     if (address != nullptr) {
         state.call.set_peer_address(*address);
         if (state.reason == ClientReason::kNameNotResolved) {
@@ -560,6 +645,10 @@ ClientState Session::state() const {
 
 ClientReason Session::reason() const {
     return state_->reason;
+}
+
+ConnectionStatus Session::status() const {
+    return state_->status();
 }
 
 }  // namespace rrc

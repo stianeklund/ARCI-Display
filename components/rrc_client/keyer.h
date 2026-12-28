@@ -51,6 +51,11 @@ public:
     // False if there is no memory. `output` must live as long as the keyer.
     bool init(const KeyerSettings &settings, KeyerOutput &output);
 
+    // New settings, also while keying. An element that is being sent is not changed: speed, pitch and paddles hold
+    // from the next one (a held paddle's next element is already noted and keeps its side). The key delay holds from
+    // when the keyer has next been at rest, so that no element overtakes the one before it at the radio unit.
+    void configure(const KeyerSettings &settings);
+
     // One call for each millisecond while anything goes on. `now_ms` is the clock of the key events.
     void tick(const Contacts &contacts, uint32_t now_ms);
 
@@ -72,6 +77,7 @@ public:
 private:
     struct State;  // OpenRRC's keyer, whose C header stays in the .cpp file
 
+    void apply_waiting();
     const ContactDebounce &contact(KeyLine line) const { return contacts_[static_cast<size_t>(line)]; }
     ContactDebounce &contact(KeyLine line) { return contacts_[static_cast<size_t>(line)]; }
 
@@ -79,6 +85,8 @@ private:
     KeyerOutput *output_ = nullptr;
     std::array<ContactDebounce, kKeyLines> contacts_;
     uint32_t now_ms_ = 0;
+    KeyerSettings waiting_{};  // Of configure(), until an element boundary
+    bool waits_ = false;
 };
 
 }  // namespace rrc

@@ -153,7 +153,7 @@ void Rig::step() {
         to_client.deliver(now, [this](const sim::Packet &packet) { deliver_to_client(packet); });
         if (resolve_due_ != 0 && now >= resolve_due_) {
             resolve_due_ = 0;
-            session.name_resolved(resolver_fails ? nullptr : &kUnitAddress, now);
+            session.name_resolved(asked_host, resolver_fails ? nullptr : &kUnitAddress, now);
         }
         keyer.tick(contacts, now);
         if (now % rrc::Session::kTimerMs == 0 && session.needs_timer()) {
@@ -259,8 +259,13 @@ bool Rig::send(rrc::SocketKind kind, const rrc::Ipv4 &address, uint16_t port, st
     return true;
 }
 
-void Rig::resolve(const char *) {
+// As the firmware's Resolver: one lookup at a time, and the answer says for which host it is
+void Rig::resolve(const char *host) {
+    if (resolve_due_ != 0) {
+        return;
+    }
     ++resolves;
+    asked_host = host;
     if (resolver_answers) {
         resolve_due_ = now + resolver_delay_ms;
     }
@@ -284,10 +289,10 @@ void Rig::render_tone(std::span<rrc::ToneSample> samples) {
     }
 }
 
-void Rig::status(rrc::ClientState state, rrc::ClientReason reason) {
-    statuses.push_back({now, state, reason});
+void Rig::status(const rrc::ConnectionStatus &status) {
+    statuses.push_back({now, status.state, status.reason, status.last_error, status.coding_rate_hz});
     if (verbose) {
-        std::printf("%u status %d reason %d\n", now, static_cast<int>(state), static_cast<int>(reason));
+        std::printf("%u status %d reason %d\n", now, static_cast<int>(status.state), static_cast<int>(status.reason));
     }
 }
 

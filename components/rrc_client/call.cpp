@@ -199,11 +199,11 @@ Call::~Call() = default;
 
 bool Call::init(const ClientSettings &settings, Network &network, Voice &voice, RadioLink &radio,
                 ClientListener &listener) {
-    state_.reset(new (std::nothrow) State{});
-    if (!state_) {
-        return false;
+    std::unique_ptr<State> fresh(new (std::nothrow) State{});
+    if (!fresh) {
+        return false;  // What was set up before stays
     }
-    State &state = *state_;
+    State &state = *fresh;
     state.network = &network;
     state.voice = &voice;
     state.radio = &radio;
@@ -235,6 +235,7 @@ bool Call::init(const ClientSettings &settings, Network &network, Voice &voice, 
     config.digest_password = state.secret.data();
     config.local_audio_port = settings.audio_port;
     sip_session_init(&state.sip, &hal, &config);
+    state_ = std::move(fresh);
     return true;
 }
 

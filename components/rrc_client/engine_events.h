@@ -22,6 +22,7 @@ inline constexpr uint32_t kCat = 1u << 9;
 inline constexpr uint32_t kAsk = 1u << 10;    // The call test: ask the next CAT question
 inline constexpr uint32_t kStats = 1u << 11;  // The call test wants the counters
 inline constexpr uint32_t kKeyStop = 1u << 12;  // End what is being keyed
+inline constexpr uint32_t kSettings = 1u << 13;  // A setting that holds at once has changed
 }  // namespace engine_event
 
 // From a task. Interrupts use xTaskNotifyFromISR themselves

@@ -6,6 +6,7 @@
 #include <new>
 
 #include "board_audio_format.h"
+#include "gain_ramp.h"
 #include "rate_converter.h"
 #include "stream_meter.h"
 
@@ -61,11 +62,13 @@ struct Voice::State {
     Upsampler to_codec{filters, RateFilters::kMaxFactor};
     Downsampler from_codec{filters, RateFilters::kMaxFactor};
     unsigned factor{RateFilters::kMaxFactor};  // Codec rate / rate of the coding
+    GainRamp volume;                            // Of the radio's sound. Under the lock.
     std::array<ToneSample, board_audio::kBlockSamples> tone;  // Audio task only
 
     // What the frames that arrive carry, and the jitter buffer as configured, in packets of coding.packet_ms
     uint8_t received_coding;
     uint32_t received_us;  // Sound in one frame, 0 before the first
+    uint32_t heard_rate_hz;  // Of this call's frames, 0 before the first
     uint8_t jitter_size;
     uint8_t jitter_start;
     StreamMeter meter;
@@ -155,6 +158,7 @@ struct Voice::State {
         if (rate == 0) {
             return;
         }
+        heard_rate_hz = rate;
         // While we transmit the radio unit sends keep-alives only, too few for the mixer to play them: their coding
         // comes into force as they arrive
         if (tx_open) {
@@ -238,6 +242,7 @@ void Voice::enable(const Ipv4 &peer, uint16_t peer_port, uint16_t local_port) {
     earlier.late += now.rx_late;
     rtp_stats_reset(&state_->rtp);
     state_->meter.restart();
+    state_->heard_rate_hz = 0;
     if (!rtp_enable(&state_->rtp, peer.data(), peer_port, peer.data(), local_port)) {
         state_->listener->log("rtp: no socket, the call has no sound");
     }
@@ -306,6 +311,36 @@ void Voice::hold_tick() {
 bool Voice::count_rx_timeout() {
     ::rtp &rtp = state_->rtp;
     return rtp.rx_timeout != 0 && --rtp.rx_timeout == 0;
+}
+
+void Voice::set_configured_jitter(uint8_t size, uint8_t start) {
+    state_->settings.jitter_size = size;
+    state_->settings.jitter_start = start;
+    load_configured();
+}
+
+void Voice::configure(const ClientSettings &settings) {
+    State &state = *state_;
+    state.settings = settings;
+    rtp_set_concealment(&state.rtp, settings.conceal);
+    rtp_set_adaptive_delay(&state.rtp, settings.adaptive_delay);
+    {
+        const AudioGuard guard(*state.lock);
+        audio_coding_select(&state.coding, 0);  // Until the first frame tells
+    }
+    state.received_coding = 0;
+    state.received_us = 0;
+    state.heard_rate_hz = 0;
+    load_configured();
+}
+
+void Voice::set_speaker_volume(uint8_t step) {
+    const AudioGuard guard(*state_->lock);
+    state_->volume.aim(volume_gain(step));
+}
+
+uint32_t Voice::rate_hz() const {
+    return state_->heard_rate_hz;
 }
 
 void Voice::load_configured() {
@@ -378,6 +413,9 @@ bool Voice::block(std::span<const int16_t> microphone, std::span<int16_t> speake
             const AudioGuard guard(*state.lock);
             for (size_t at = 0; at < count; at += kChunk) {
                 state.convert(microphone.subspan(done + at, kChunk), speaker.subspan(done + at, kChunk));
+            }
+            for (int16_t &sample : speaker.subspan(done, count)) {
+                sample = static_cast<int16_t>(sample * state.volume.next() >> 15);
             }
             ready = state.rtp.tx_ready != 0xff;
         }

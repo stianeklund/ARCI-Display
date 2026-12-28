@@ -1,0 +1,48 @@
+// The volume steps and their ramp
+#include <cmath>
+
+#include "gain_ramp.h"
+#include "unity.h"
+
+void setUp() {}
+void tearDown() {}
+
+static void steps_of_2_5_db_from_off_to_unity() {
+    TEST_ASSERT_EQUAL_INT32(0, rrc::volume_gain(0));
+    TEST_ASSERT_EQUAL_INT32(rrc::kUnityGain, rrc::volume_gain(rrc::kVolumeSteps));
+    TEST_ASSERT_EQUAL_INT32(rrc::kUnityGain, rrc::volume_gain(200));
+    for (uint8_t step = 1; step < rrc::kVolumeSteps; ++step) {
+        const double db = 20 * std::log10(static_cast<double>(rrc::volume_gain(step)) / rrc::kUnityGain);
+        TEST_ASSERT_DOUBLE_WITHIN(0.1, -2.5 * (rrc::kVolumeSteps - step), db);
+    }
+}
+
+static void a_change_goes_sample_by_sample() {
+    rrc::GainRamp ramp;
+    ramp.aim(0);
+    int samples = 0;
+    int32_t before = rrc::kUnityGain;
+    while (!ramp.silent()) {
+        const int32_t gain = ramp.next();
+        TEST_ASSERT_LESS_OR_EQUAL_INT32(rrc::GainRamp::kStep, before - gain);
+        before = gain;
+        ++samples;
+    }
+    TEST_ASSERT_EQUAL_INT(1024, samples);
+    ramp.aim(100);
+    TEST_ASSERT_FALSE(ramp.silent());
+    TEST_ASSERT_EQUAL_INT32(32, ramp.next());
+    for (int i = 0; i < 10; ++i) {
+        ramp.next();
+    }
+    TEST_ASSERT_EQUAL_INT32(100, ramp.next());
+    ramp.set(7);
+    TEST_ASSERT_EQUAL_INT32(7, ramp.next());
+}
+
+int main() {
+    UNITY_BEGIN();
+    RUN_TEST(steps_of_2_5_db_from_off_to_unity);
+    RUN_TEST(a_change_goes_sample_by_sample);
+    return UNITY_END();
+}
