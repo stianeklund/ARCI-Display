@@ -135,7 +135,7 @@ extern lv_subject_t radio_ssb_data_filter_mode_subject;
 // CW Menu Subjects
 // ============================================================================
 
-// These seven follow the menu of the radio. -1 until it has answered
+// The menu of the radio and its keying speed. -1 until the radio has answered
 
 /** CW sidetone volume (0=OFF, 1-20) */
 extern lv_subject_t radio_cw_sidetone_volume_subject;
@@ -143,7 +143,7 @@ extern lv_subject_t radio_cw_sidetone_volume_subject;
 /** CW TX pitch / sidetone frequency (Hz) */
 extern lv_subject_t radio_cw_pitch_hz_subject;
 
-/** CW keying speed (KS, WPM). -1 until the radio has told. Only set in a build with the client of a radio unit */
+/** CW keying speed (KS, WPM). Only a build with the client of a radio unit asks for it and reads the answers */
 extern lv_subject_t radio_cw_speed_subject;
 
 /** FM mic gain (1-3) */

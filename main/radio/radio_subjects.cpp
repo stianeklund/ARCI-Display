@@ -9,7 +9,6 @@
 #include "radio_subjects.h"
 #include "esp_log.h"
 #include "ui/main_screen/main_screen_choices.h"
-#include "ui/remote_built.h"
 #include <string.h>
 
 static const char *TAG = "RADIO_SUBJECTS";
@@ -186,7 +185,7 @@ esp_err_t radio_subjects_init(void)
     // The menu of the radio. -1 until it has answered
     lv_subject_init_int(&radio_cw_sidetone_volume_subject, -1);
     lv_subject_init_int(&radio_cw_pitch_hz_subject, -1);
-    if constexpr (kRemoteBuilt) lv_subject_init_int(&radio_cw_speed_subject, -1);
+    lv_subject_init_int(&radio_cw_speed_subject, -1);
     lv_subject_init_int(&radio_fm_mic_gain_subject, -1);
     lv_subject_init_int(&radio_usb_input_level_subject, -1);
     lv_subject_init_int(&radio_usb_output_level_subject, -1);

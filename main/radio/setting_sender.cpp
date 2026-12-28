@@ -8,18 +8,21 @@
 namespace radio {
 namespace {
 
-// A command is the start, the position with its digits, and the end. The question is only the start with ';'
+// A command is the start, a number with its digits, and the end. The number is the position in the range, or the value
+// itself. The question is only the start with ';'
 struct Command {
     const char *start;
     RadioMenu range;
     int digits = 1;
     const char *end = ";";
+    bool sends_value = false;
     bool keeps_working_when_locked = false;
     bool only_on_receive = false;
     bool needs_radio = true;
 };
 
 constexpr RadioMenu kSwitch{0, 0, 1};
+constexpr RadioMenu kKeyingSpeed{0, 4, 60};
 
 // In the order of RadioSetting
 constexpr Command kCommands[] = {
@@ -36,6 +39,7 @@ constexpr Command kCommands[] = {
     {.start = "UIDE", .range = kSwitch, .keeps_working_when_locked = true, .needs_radio = false},
     // 9: leave the receive antenna and the drive output
     {.start = "AN", .range = kSwitch, .end = "99;", .only_on_receive = true},
+    {.start = "KS", .range = kKeyingSpeed, .digits = 3, .sends_value = true},
 };
 static_assert(std::size(kCommands) == kRadioSettingCount);
 
@@ -110,9 +114,9 @@ bool SettingSender::tick(uint32_t now_ms, const RadioAvailability &now, Send sen
         const Command &command = command_of(setting);
         const bool question = entry.step == Step::Ask;
         char message[16];
+        const int number = command.sends_value ? entry.wanted : command.range.position_of(entry.wanted);
         if (question) std::snprintf(message, sizeof message, "%s;", command.start);
-        else std::snprintf(message, sizeof message, "%s%0*d%s", command.start, command.digits,
-                           command.range.position_of(entry.wanted), command.end);
+        else std::snprintf(message, sizeof message, "%s%0*d%s", command.start, command.digits, number, command.end);
         if (!send(message)) break;
 
         if (!question) entry.sent = entry.wanted;

@@ -126,11 +126,22 @@ void test_client_rows() {
     data.value(RemoteSetting::SidetoneVolume) = 0;
     data.value(RemoteSetting::KeyDelayMs) = 80;
     data.value(RemoteSetting::PaddleReverse) = 1;
-    const auto cw = cw_client_rows({.sidetone = 5, .radio = {.locked = true}}, data);
-    CHECK(cw_client_specs().size() == 6 && audio_client_specs().size() == 6, "six rows each");
+    const auto cw = cw_client_rows({.sidetone = 5, .speed_wpm = 50, .radio = {.locked = true}}, data);
+    CHECK(cw_client_specs().size() == 7 && audio_client_specs().size() == 6, "seven and six rows");
     CHECK(std::strcmp(cw_client_specs()[0].label, cw_specs()[0].label) == 0, "the radio's rows first");
-    CHECK(cw[3].value == 0 && cw[4].value == 80 && cw[5].value == 1, "the settings of the display");
-    CHECK(cw[0].reason == Reason::Locked && cw[3].reason == Reason::None, "the lock of ARCI is not for the display");
+    CHECK(std::strcmp(cw_client_specs()[3].label, "Keyer speed") == 0 &&
+              std::strcmp(cw_client_specs()[4].label, "Display sidetone") == 0, "the speed before the display's rows");
+    CHECK(cw[3].value == 50, "a speed above the range is shown as it is: %d", cw[3].value);
+    CHECK(cw_client_specs()[3].range.min == 10 && cw_client_specs()[3].range.max == 40 &&
+              cw_client_specs()[3].range.step == 1, "the range of the keyer");
+    char speed[16];
+    cw_client_specs()[3].format(20, speed, sizeof speed);
+    CHECK(std::strcmp(speed, "20 WPM") == 0, "%s", speed);
+    CHECK(cw[4].value == 0 && cw[5].value == 80 && cw[6].value == 1, "the settings of the display");
+    CHECK(cw[0].reason == Reason::Locked && cw[3].reason == Reason::Locked && cw[4].reason == Reason::None,
+          "the lock of ARCI is for the radio, not for the display");
+    const auto off = cw_client_rows({.speed_wpm = 20, .radio = {.power = false}}, data);
+    CHECK(off[3].dead && off[3].reason == Reason::RadioOff && !off[4].dead, "no speed without the radio");
     const auto audio = audio_client_rows({.usb_input = 3, .radio = {.power = false}}, data);
     CHECK(std::strcmp(audio_client_specs()[0].label, "Speaker volume") == 0 && audio[0].value == 7, "speaker first");
     CHECK(audio[1].value == 3 && !audio[0].dead && audio[0].reason == Reason::None, "live without the radio");

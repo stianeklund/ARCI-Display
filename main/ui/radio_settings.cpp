@@ -23,6 +23,7 @@ constexpr std::array<lv_subject_t *, radio::kRadioSettingCount> kSubjects = {
     &radio_transverter_enabled_subject,
     &radio_updates_from_arci_subject,
     &radio_antenna_select_subject,
+    &radio_cw_speed_subject,
 };
 bool send(const char *message) { return uart_write_message(message) == ESP_OK; }
 }  // namespace

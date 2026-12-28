@@ -15,6 +15,7 @@
 #include "main_screen/top_layout.h"
 #include "radio/radio_subject_updater.h"
 #include "radio/radio_subjects.h"
+#include "radio/section_questions.h"
 #include "remote/remote_client.h"
 #include "remote/remote_cw.h"
 #include "screen.h"
@@ -255,9 +256,9 @@ void test_rows_reach_the_client() {
 
     device.power = false;  // The rows of the display work without the radio
     open_page(Section::Cw);
-    tap(plus(3, 6));
-    tap(plus(4, 6));
-    tap(option(5, 6, 1));
+    tap(plus(4, 7));
+    tap(plus(5, 7));
+    tap(option(6, 7, 1));
     CHECK(setting(RemoteSetting::SidetoneVolume) == 6 && setting(RemoteSetting::KeyDelayMs) == 90 &&
               setting(RemoteSetting::PaddleReverse) == 1,
           "sidetone %d, delay %d, paddle %d", setting(RemoteSetting::SidetoneVolume), setting(RemoteSetting::KeyDelayMs),
@@ -291,6 +292,43 @@ void test_cw_to_the_client() {
     device.console = {radio::ConsoleMessage::Kind::Value, radio::Control::KeyingSpeed, 25};
     run(500);
     CHECK(client.cw_calls == 2 && client.speed_wpm == 25, "%d: %d wpm", client.cw_calls, client.speed_wpm);
+}
+
+Point minus(int row, int rows) { return {kRight - 2 * kUnit + 16, row_y(row, rows)}; }
+
+void test_keyer_speed() {
+    device.keyer_wpm = 50;  // Faster than the keyer of the display
+    open_page(Section::MainScreen);
+    device.sent.clear();
+    open_page(Section::Cw);
+    run(1000);
+    CHECK(device.sent.find(radio::kCwClientQuestions) != std::string::npos, "the page asks %s", device.sent.c_str());
+    CHECK(shows("50 WPM") && client.speed_wpm == 50, "shown as the radio has it: %s", letters().c_str());
+    device.sent.clear();
+    tap(plus(3, 7));
+    run(1000);
+    CHECK(device.sent.find("KS") == std::string::npos, "no faster than 50: %s", device.sent.c_str());
+    tap(minus(3, 7));
+    run(2000);
+    CHECK(device.sent.find("KS040;") != std::string::npos && device.keyer_wpm == 40, "one step down: %s",
+          device.sent.c_str());
+    CHECK(shows("40 WPM") && client.speed_wpm == 40, "the display keys with it: %d wpm", client.speed_wpm);
+    tap(minus(3, 7));
+    run(2000);
+    CHECK(device.keyer_wpm == 39 && shows("39 WPM") && client.speed_wpm == 39, "%d wpm", device.keyer_wpm);
+    tap(plus(3, 7));
+    run(2000);
+    CHECK(device.keyer_wpm == 40, "%d wpm", device.keyer_wpm);
+
+    lv_subject_set_int(&radio_lock_subject, 1);
+    run(200);
+    device.sent.clear();
+    tap(minus(3, 7));
+    run(1000);
+    CHECK(device.sent.find("KS0") == std::string::npos && device.keyer_wpm == 40, "locked: %s", device.sent.c_str());
+    CHECK(shows("LOCKED"), "the refusal is shown: %s", letters().c_str());
+    lv_subject_set_int(&radio_lock_subject, 0);
+    run(5000);
 }
 
 // ---- The call is lost
@@ -498,8 +536,9 @@ void test_settings_while_lost() {
     open_page(Section::Cw);
     const int delay = setting(RemoteSetting::KeyDelayMs);
     device.sent.clear();
-    tap(plus(0, 6));
-    tap(plus(4, 6));
+    tap(plus(0, 7));
+    tap(plus(3, 7));  // The keyer speed is the radio's
+    tap(plus(5, 7));
     CHECK(device.sent.empty() && setting(RemoteSetting::KeyDelayMs) != delay, "CW: %s", device.sent.c_str());
 
     open_page(Section::Antennas);
@@ -605,6 +644,7 @@ int main() {
     test_connection();
     test_editor();
     test_rows_reach_the_client();
+    test_keyer_speed();
     test_mark_and_messages();
     test_which_mark();
     test_no_touch_reaches_the_radio();

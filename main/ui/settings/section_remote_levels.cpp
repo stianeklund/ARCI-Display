@@ -7,6 +7,7 @@ namespace ui {
 namespace {
 
 constexpr const char *kPaddle[] = {"NORMAL", "REVERSE"};
+constexpr SliderRange kKeyerSpeed = {10, 40, 1};  // The keyer of the display does no more
 
 void format_volume(int value, char *out, size_t size) {
     if (value == 0) std::snprintf(out, size, "Off");
@@ -15,8 +16,12 @@ void format_volume(int value, char *out, size_t size) {
 
 void format_ms(int value, char *out, size_t size) { std::snprintf(out, size, "%d ms", value); }
 
+void format_wpm(int value, char *out, size_t size) { std::snprintf(out, size, "%d WPM", value); }
+
 // In the order of CwClientRow
 constexpr RowSpec kCwRows[] = {
+    {.label = "Keyer speed", .note = "Speed of the radio and the display", .type = RowType::Step,
+     .range = kKeyerSpeed, .format = format_wpm},
     {.label = "Display sidetone", .note = "Volume of the key on the display", .type = RowType::Step,
      .range = remote_range(RemoteSetting::SidetoneVolume), .format = format_volume},
     {.label = "Key delay", .note = "Longer for an uneven network", .type = RowType::Step,
@@ -30,8 +35,8 @@ constexpr RowSpec kSpeaker = {.label = "Speaker volume", .note = "Speaker of the
 }  // namespace
 
 std::span<const RowSpec> cw_client_specs() {
-    static const std::array<RowSpec, 6> rows = [] {
-        std::array<RowSpec, 6> all = {};
+    static const std::array<RowSpec, 7> rows = [] {
+        std::array<RowSpec, 7> all = {};
         const auto next = std::ranges::copy(cw_specs(), all.begin()).out;
         std::ranges::copy(kCwRows, next);
         return all;
@@ -39,12 +44,13 @@ std::span<const RowSpec> cw_client_specs() {
     return rows;
 }
 
-std::array<RowValue, 6> cw_client_rows(const CwValues &radio, const RemoteData &client) {
+std::array<RowValue, 7> cw_client_rows(const CwValues &radio, const RemoteData &client) {
     const auto of_radio = cw_rows(radio);
     return {{
         of_radio[0],
         of_radio[1],
         of_radio[2],
+        level_row(radio.speed_wpm, radio.radio),
         {.value = client.value(RemoteSetting::SidetoneVolume)},
         {.value = client.value(RemoteSetting::KeyDelayMs)},
         {.value = client.value(RemoteSetting::PaddleReverse)},

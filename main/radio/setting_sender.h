@@ -21,6 +21,7 @@ enum class RadioSetting : uint8_t {
     TransverterByArci,   // UIXD
     UpdatesFromArci,     // UIDE
     AntennaConnector,    // AN: 0 is ANT 1, 1 is ANT 2
+    KeyingSpeed,         // KS, WPM
     Count,
 };
 inline constexpr size_t kRadioSettingCount = static_cast<size_t>(RadioSetting::Count);

@@ -83,6 +83,7 @@ ui::CwValues cw_values() {
     return {.sidetone = value_of(RadioSetting::Sidetone),
             .pitch_hz = value_of(RadioSetting::CwPitch),
             .filter_follows = value_of(RadioSetting::FilterFollowsVfo) > 0,
+            .speed_wpm = value_of(RadioSetting::KeyingSpeed),
             .radio = radio_access()};
 }
 

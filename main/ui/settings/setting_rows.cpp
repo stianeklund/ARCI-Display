@@ -11,7 +11,7 @@ void SettingRows::open(lv_obj_t *parent, std::span<const RowSpec> specs, RowActi
     close();  // First, so that two sections never need memory at the same time
     count_ = specs.size();
     rows_ = std::make_unique<SettingRow[]>(count_);
-    // The page of the client has seven
+    // Two pages of the client have seven
     const float height = kRemoteBuilt && count_ > 6 ? 60.5f : count_ > 5 ? 70 : count_ > 4 ? 84 : 96;
     for (size_t i = 0; i < count_; i++) {
         const float y = settings_layout::kRowsY + static_cast<float>(i) * height;
