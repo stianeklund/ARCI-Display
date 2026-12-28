@@ -37,6 +37,7 @@ RemoteData set_up() {
     set_up.value(RemoteSetting::SidetoneToPc) = 14;
     set_up.value(RemoteSetting::KeyDelayMs) = 50;
     set_up.value(RemoteSetting::PaddleReverse) = 0;
+    set_up.value(RemoteSetting::StraightKey) = 0;
     set_up.value(RemoteSetting::MicGainDb) = 24;
     set_up.value(RemoteSetting::TxLimitS) = 300;
     set_up.value(RemoteSetting::JitterMs) = 60;

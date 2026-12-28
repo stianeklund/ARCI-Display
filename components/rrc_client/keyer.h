@@ -24,6 +24,8 @@ struct KeyerSettings {
     bool paddle_reverse = false;
     // The radio unit plays each element this long after it happened, to even out the network. OpenRRC's default
     uint8_t key_delay_ms = 50;
+    // The KEY jack holds a straight key on DOT: DASH is then ignored. The straight key input keys either way
+    bool straight_key = false;
 };
 
 // A key event as the radio unit takes it
@@ -54,7 +56,9 @@ public:
     // New settings, also while keying. An element that is being sent is not changed: speed, pitch and paddles hold
     // from the next one (a held paddle's next element is already noted and keeps its side). The key delay holds from
     // when the keyer has next been at rest, so that no element overtakes the one before it at the radio unit.
-    void configure(const KeyerSettings &settings);
+    // Another straight_key holds at once: it ends what is keyed, as release(), and every contact counts again only
+    // once a tick has seen it open. True then, and the next tick is wanted at once.
+    bool configure(const KeyerSettings &settings);
 
     // One call for each millisecond while anything goes on. `now_ms` is the clock of the key events.
     void tick(const Contacts &contacts, uint32_t now_ms);
@@ -66,6 +70,9 @@ public:
 
     // Ends what is being keyed, at once, and ignores the contacts that are closed until they have opened
     void release();
+
+    // False for DASH while the KEY jack holds a straight key
+    bool used(KeyLine line) const { return !straight_key_ || line != KeyLine::kDash; }
 
     // The debounced contact: open() is false for one that was never seen open
     bool open(KeyLine line) const { return contact(line).open(); }
@@ -87,6 +94,7 @@ private:
     uint32_t now_ms_ = 0;
     KeyerSettings waiting_{};  // Of configure(), until an element boundary
     bool waits_ = false;
+    bool straight_key_ = false;
 };
 
 }  // namespace rrc

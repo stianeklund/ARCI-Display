@@ -208,7 +208,13 @@ Reason change_cat(ui::CatRow row, int value) {
             case ui::CwClientRow::SidetonePitch: remote_set(ui::RemoteSetting::SidetonePitchHz, value); break;
             case ui::CwClientRow::SidetoneToPc: remote_set(ui::RemoteSetting::SidetoneToPc, value); break;
             case ui::CwClientRow::KeyDelay: remote_set(ui::RemoteSetting::KeyDelayMs, value); break;
-            case ui::CwClientRow::Paddle: remote_set(ui::RemoteSetting::PaddleReverse, value); break;
+            case ui::CwClientRow::KeyJack: {
+                const bool straight = value == static_cast<int>(ui::KeyJack::Straight);
+                // The paddle's direction first, so that it is there when the paddle holds again
+                if (!straight) remote_set(ui::RemoteSetting::PaddleReverse, value);
+                remote_set(ui::RemoteSetting::StraightKey, straight);
+                break;
+            }
         }
         return Reason::None;
     }

@@ -101,4 +101,8 @@ void KeyInputs::arm(KeyLine line) {
     gpio_set_intr_type(line_pin(line), GPIO_INTR_ANYEDGE);
 }
 
+void KeyInputs::disarm(KeyLine line) {
+    gpio_set_intr_type(line_pin(line), GPIO_INTR_DISABLE);
+}
+
 }  // namespace rrc

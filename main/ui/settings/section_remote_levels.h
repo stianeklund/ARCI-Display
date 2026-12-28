@@ -12,8 +12,10 @@ namespace ui {
 
 // On the CW page, after the rows of CwRow
 // SidetoneToPc is only there if the firmware has the USB sound card
-enum class CwClientRow : uint8_t { KeyerSpeed = 3, DisplaySidetone, SidetonePitch, SidetoneToPc, KeyDelay, Paddle };
+enum class CwClientRow : uint8_t { KeyerSpeed = 3, DisplaySidetone, SidetonePitch, SidetoneToPc, KeyDelay, KeyJack };
 inline constexpr size_t kCwClientRows = 9;  // At most
+// The keys of "KEY jack", one row over PaddleReverse and StraightKey
+enum class KeyJack : uint8_t { Paddle, Reverse, Straight };
 // On the audio page this one is first, and the rows of AudioRow follow it
 inline constexpr int kSpeakerRow = 0;
 

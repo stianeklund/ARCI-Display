@@ -62,6 +62,7 @@ private:
     static void on_timer(void *engine);
     void run();
     void apply_settings();
+    void restart_ticks();
     void tick_keyer();
     void report_closures(const KeyLatch::Edges &edges);
     void after_ticks(const TickSchedule::Due &due);

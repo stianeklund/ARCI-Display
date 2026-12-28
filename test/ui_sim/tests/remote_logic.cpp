@@ -127,6 +127,7 @@ void test_client_rows() {
     data.value(RemoteSetting::SidetonePitchHz) = 600;
     data.value(RemoteSetting::KeyDelayMs) = 80;
     data.value(RemoteSetting::PaddleReverse) = 1;
+    data.value(RemoteSetting::StraightKey) = 0;
     const auto cw = cw_client_rows({.sidetone = 5, .speed_wpm = 50, .radio = {.locked = true}}, data);
     CHECK(cw_client_specs(false).size() == 8 && cw_client_rows({}, data).size() == 8 && audio_client_specs().size() == 6, "eight and six rows");
     CHECK(std::strcmp(cw_client_specs(false)[0].label, cw_specs()[0].label) == 0, "the radio's rows first");
@@ -151,6 +152,18 @@ void test_client_rows() {
     CHECK(std::strcmp(hz, "600 Hz") == 0, "%s", hz);
     CHECK(cw[0].reason == Reason::Locked && cw[3].reason == Reason::Locked && cw[4].reason == Reason::None,
           "the lock of ARCI is for the radio, not for the display");
+    const RowSpec &jack = cw_client_specs(false)[7];
+    CHECK(std::strcmp(jack.label, "KEY jack") == 0 && jack.type == RowType::Keys && jack.options.size() == 3 &&
+              std::strcmp(jack.options[0], "PADDLE") == 0 && std::strcmp(jack.options[1], "REVERSE") == 0 &&
+              std::strcmp(jack.options[2], "STRAIGHT") == 0, "one row over two settings: %s", jack.label);
+    for (const auto &[reverse, straight, shown] : {std::array{0, 0, 0}, std::array{1, 0, 1}, std::array{0, 1, 2},
+                                                  std::array{1, 1, 2}, std::array{-1, -1, -1}}) {
+        RemoteData other;
+        other.value(RemoteSetting::PaddleReverse) = reverse;
+        other.value(RemoteSetting::StraightKey) = straight;
+        const auto rows = cw_client_rows({}, other);
+        CHECK(rows[7].value == shown, "reverse %d, straight %d shows %d", reverse, straight, rows[7].value);
+    }
     data.usb_sound = true;
     data.value(RemoteSetting::SidetoneToPc) = 14;
     const auto with_pc = cw_client_rows({.speed_wpm = 20}, data);
@@ -162,10 +175,10 @@ void test_client_rows() {
     to_pc.format(0, level, sizeof level);
     CHECK(std::strcmp(level, "Off") == 0, "%s", level);
     CHECK(std::strcmp(cw_client_specs(true)[7].label, "Key delay") == 0 &&
-              std::strcmp(cw_client_specs(true)[8].label, "Paddle") == 0, "the rows behind it move down");
+              std::strcmp(cw_client_specs(true)[8].label, "KEY jack") == 0, "the rows behind it move down");
     CHECK(with_pc[6].value == 14 && with_pc[7].value == 80 && with_pc[8].value == 1, "and their values");
     CHECK(cw_client_row(6, true) == CwClientRow::SidetoneToPc && cw_client_row(6, false) == CwClientRow::KeyDelay &&
-              cw_client_row(7, false) == CwClientRow::Paddle && cw_client_row(5, false) == CwClientRow::SidetonePitch,
+              cw_client_row(7, false) == CwClientRow::KeyJack && cw_client_row(5, false) == CwClientRow::SidetonePitch,
           "the number of a row on the screen");
     data.usb_sound = false;
     const auto off = cw_client_rows({.speed_wpm = 20, .radio = {.power = false}}, data);

@@ -28,7 +28,7 @@ public:
         pitches.push_back(hz);
     }
     void tone_release(uint16_t release_ms) override {
-        TEST_ASSERT_EQUAL_UINT16(5, release_ms);  // The fade-out of the tone
+        TEST_ASSERT_TRUE(release_ms == 5 || release_ms == 0);  // The fade-out of the tone, or none at a release()
         elements.back().end = keyer_.now_ms();
     }
     void key_event(bool down, uint32_t, const rrc::KeyEventWire &wire) override {
@@ -289,8 +289,87 @@ static void the_key_delay_holds_right_after_a_release() {
     TEST_ASSERT_EQUAL_UINT8(50, bench.out.delays[0]);
 }
 
+constexpr rrc::KeyerSettings kStraightJack{.straight_key = true};
+
+static void in_straight_mode_dot_is_a_straight_key_and_dash_is_ignored() {
+    Bench bench(kStraightJack);
+    bench.run(200, kDotPaddle);
+    bench.run(100);
+    bench.run(300, kDashPaddle);
+    bench.run(100);
+    TEST_ASSERT_EQUAL_size_t(1, bench.out.elements.size());
+    TEST_ASSERT_EQUAL_UINT32(200, bench.out.elements[0].end - bench.out.elements[0].start);
+    TEST_ASSERT_EQUAL_UINT32(1, bench.out.downs);
+    TEST_ASSERT_EQUAL_UINT32(1, bench.out.ups);
+}
+
+static void the_separate_straight_key_works_in_both_modes() {
+    for (const bool straight : {false, true}) {
+        Bench bench({.straight_key = straight});
+        bench.run(150, kStraight);
+        bench.run(100);
+        TEST_ASSERT_EQUAL_size_t(1, bench.out.elements.size());
+        TEST_ASSERT_EQUAL_UINT32(150, bench.out.elements[0].end - bench.out.elements[0].start);
+    }
+}
+
+static void a_change_of_the_jack_ends_what_is_keyed() {
+    for (const bool to_straight : {true, false}) {
+        Bench bench({.straight_key = !to_straight});
+        bench.run(30, kDotPaddle);
+        TEST_ASSERT_TRUE(bench.keyer.configure({.straight_key = to_straight}));
+        TEST_ASSERT_EQUAL_UINT32(bench.now_ms, bench.out.elements.at(0).end);
+        TEST_ASSERT_EQUAL_UINT32(1, bench.out.ups);
+        bench.run(500, kDotPaddle);  // Still held: it must open first
+        TEST_ASSERT_EQUAL_size_t(1, bench.out.elements.size());
+        bench.run(10);
+        bench.run(30, kDotPaddle);
+        bench.run(300);
+        TEST_ASSERT_EQUAL_size_t(2, bench.out.elements.size());
+    }
+}
+
+static void the_same_jack_again_changes_nothing() {
+    Bench bench(kStraightJack);
+    bench.run(50, kDotPaddle);
+    TEST_ASSERT_FALSE(bench.keyer.configure({.speed_wpm = 30, .straight_key = true}));
+    bench.run(50, kDotPaddle);
+    bench.run(100);
+    TEST_ASSERT_EQUAL_size_t(1, bench.out.elements.size());
+    TEST_ASSERT_EQUAL_UINT32(100, bench.out.elements[0].end - bench.out.elements[0].start);
+}
+
+// The mono plug of a straight key closes DASH all the time
+static void a_mono_plug_sends_no_dashes_after_a_change_to_paddle() {
+    Bench bench(kStraightJack);
+    bench.run(100, kDashPaddle);
+    TEST_ASSERT_TRUE(bench.keyer.configure({}));
+    bench.run(2000, kDashPaddle);
+    TEST_ASSERT_EQUAL_size_t(0, bench.out.elements.size());
+    TEST_ASSERT_EQUAL_UINT32(0, bench.out.downs);
+    bench.run(10);  // The plug is out
+    bench.run(30, kDashPaddle);
+    bench.run(500);
+    TEST_ASSERT_EQUAL_STRING("-", bench.out.code().c_str());
+}
+
+// Also a contact that the keyer last saw open: it must be seen open anew
+static void after_a_change_a_contact_counts_only_once_seen_open() {
+    Bench bench(kStraightJack);
+    bench.run(10);
+    TEST_ASSERT_TRUE(bench.keyer.configure({}));
+    bench.run(500, kDotPaddle);
+    TEST_ASSERT_EQUAL_size_t(0, bench.out.elements.size());
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(in_straight_mode_dot_is_a_straight_key_and_dash_is_ignored);
+    RUN_TEST(the_separate_straight_key_works_in_both_modes);
+    RUN_TEST(a_change_of_the_jack_ends_what_is_keyed);
+    RUN_TEST(the_same_jack_again_changes_nothing);
+    RUN_TEST(a_mono_plug_sends_no_dashes_after_a_change_to_paddle);
+    RUN_TEST(after_a_change_a_contact_counts_only_once_seen_open);
     RUN_TEST(held_dot_paddle_gives_dots_of_60_ms);
     RUN_TEST(held_dash_paddle_gives_dashes_of_180_ms);
     RUN_TEST(a_tap_gives_one_whole_element);

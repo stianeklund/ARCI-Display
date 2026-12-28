@@ -103,6 +103,11 @@ float row_y(int row, int rows) {
     return 52 + (static_cast<float>(row) + 0.5f) * (rows > 8 ? 428.0f / 9 : rows > 7 ? 53.5f : rows > 6 ? 60.5f : 70);
 }
 Point option(int row, int rows, int number) { return {kRight - (1.5f - number) * kUnit - (1 - number) * 4, row_y(row, rows)}; }
+// Of the three keys of "KEY jack", which take the long control
+Point jack(int row, int rows, int number) {
+    const float width = (3 * kUnit + 8 - 8) / 3;
+    return {kRight - 3 * kUnit - 8 + static_cast<float>(number) * (width + 4) + width / 2, row_y(row, rows)};
+}
 Point plus(int row, int rows) { return {kRight - 20, row_y(row, rows)}; }
 
 // Of the Remote page
@@ -285,11 +290,20 @@ void test_rows_reach_the_client() {
     open_page(Section::Cw);
     tap(plus(4, 8));
     tap(plus(6, 8));
-    tap(option(7, 8, 1));
+    tap(jack(7, 8, 1));
     CHECK(setting(RemoteSetting::SidetoneVolume) == 6 && setting(RemoteSetting::KeyDelayMs) == 90 &&
               setting(RemoteSetting::PaddleReverse) == 1,
           "sidetone %d, delay %d, paddle %d", setting(RemoteSetting::SidetoneVolume), setting(RemoteSetting::KeyDelayMs),
           setting(RemoteSetting::PaddleReverse));
+    // A straight key leaves the paddle's direction as it was
+    tap(jack(7, 8, 2));
+    CHECK(setting(RemoteSetting::StraightKey) == 1 && setting(RemoteSetting::PaddleReverse) == 1,
+          "straight %d, reverse %d", setting(RemoteSetting::StraightKey), setting(RemoteSetting::PaddleReverse));
+    tap(jack(7, 8, 0));
+    CHECK(setting(RemoteSetting::StraightKey) == 0 && setting(RemoteSetting::PaddleReverse) == 0,
+          "a paddle: straight %d, reverse %d", setting(RemoteSetting::StraightKey),
+          setting(RemoteSetting::PaddleReverse));
+    tap(jack(7, 8, 1));
     test_sidetone_pitch();
     open_page(Section::Audio);
     tap(plus(0, 6));
@@ -417,7 +431,7 @@ void test_sidetone_to_pc() {
     CHECK(setting(RemoteSetting::SidetoneVolume) == sidetone, "that of the display stays");
     const int delay = setting(RemoteSetting::KeyDelayMs);
     tap(plus(7, 9));
-    tap(option(8, 9, 0));
+    tap(jack(8, 9, 0));
     CHECK(setting(RemoteSetting::KeyDelayMs) == delay + 10 && setting(RemoteSetting::PaddleReverse) == 0,
           "the rows behind it: delay %d, paddle %d", setting(RemoteSetting::KeyDelayMs),
           setting(RemoteSetting::PaddleReverse));
@@ -707,7 +721,7 @@ int main() {
     CHECK(radio_subjects_init() == ESP_OK, "the subjects");
     device.saved = {.ai_mode = AI_MODE_ON, .meters_at_top = ui::MetersAtTop::Three, .brightness = 200,
                     .screensaver_timeout = SCREENSAVER_5_MIN};
-    client.data.settings = {0, 8, 5, 80, 0, 12, 300, 80, ui::kRemotePitchOfRadio, 0};
+    client.data.settings = {0, 8, 5, 80, 0, 12, 300, 80, ui::kRemotePitchOfRadio, 0, 0};
     ui_init();
     s_main = lv_screen_active();
     remote_cw_follow();

@@ -35,6 +35,7 @@ public:
 
     Contacts read() override;
     void arm(KeyLine line) override;
+    void disarm(KeyLine line) override;
 
 private:
     struct Line {

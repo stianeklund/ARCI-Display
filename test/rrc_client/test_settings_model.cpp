@@ -156,6 +156,9 @@ static void the_keyer_takes_the_radios_pitch_or_the_set_one() {
     keyer = rrc::keyer_settings(settings, {.speed_wpm = 28, .pitch_hz = 300});
     TEST_ASSERT_EQUAL_UINT8(28, keyer.speed_wpm);  // The speed is still the radio's
     TEST_ASSERT_EQUAL_UINT16(600, keyer.sidetone_hz);
+    TEST_ASSERT_FALSE(keyer.straight_key);  // A paddle at first
+    TEST_ASSERT_TRUE(rrc::set_value(settings, Setting::kStraightKey, 1));
+    TEST_ASSERT_TRUE(rrc::keyer_settings(settings, {.speed_wpm = 28, .pitch_hz = 300}).straight_key);
 }
 
 static void profile_texts() {

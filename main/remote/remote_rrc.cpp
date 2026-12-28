@@ -55,7 +55,8 @@ static_assert(same(ui::RemoteSetting::ConnectAtStart, rrc::Setting::kConnectAtSt
               same(ui::RemoteSetting::TxLimitS, rrc::Setting::kTxLimitS) &&
               same(ui::RemoteSetting::JitterMs, rrc::Setting::kJitterMs) &&
               same(ui::RemoteSetting::SidetonePitchHz, rrc::Setting::kSidetonePitchHz) &&
-              same(ui::RemoteSetting::SidetoneToPc, rrc::Setting::kSidetoneToPc));
+              same(ui::RemoteSetting::SidetoneToPc, rrc::Setting::kSidetoneToPc) &&
+              same(ui::RemoteSetting::StraightKey, rrc::Setting::kStraightKey));
 static_assert(ui::kRemotePitchOfRadio == rrc::kSidetonePitchOfRadio);
 static_assert(rrc::setting_range(rrc::Setting::kTxLimitS).min >= radio::kArciTxLimitMinS &&
               rrc::setting_range(rrc::Setting::kTxLimitS).max <= radio::kArciTxLimitMaxS);
