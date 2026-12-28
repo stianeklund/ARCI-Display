@@ -15,6 +15,10 @@ namespace ui {
 namespace {
 
 constexpr uint32_t kToastMs = 1400;
+// Without this, a turn over the menu would create each page and ask the radio for its values
+constexpr uint32_t kKnobRestMs = 150;
+
+constexpr char kUseTouch[] = "TOUCH ONLY";
 
 std::span<const RowSpec> specs_of(Section section, bool with_remote) {
     if constexpr (kRemoteBuilt) {
@@ -54,6 +58,7 @@ const char *text_of(Reason reason) {
 
 SettingsScreen::~SettingsScreen() {
     if (toast_end_ != nullptr) lv_timer_delete(toast_end_);
+    if (open_marked_ != nullptr) lv_timer_delete(open_marked_);
     macros_.close();
     if (screen_ != nullptr) lv_obj_delete(screen_);
 }
@@ -72,6 +77,14 @@ lv_obj_t *SettingsScreen::create(const Actions &actions, bool with_remote) {
         },
         kToastMs, this);
     lv_timer_pause(toast_end_);
+    open_marked_ = lv_timer_create(
+        [](lv_timer_t *timer) {
+            const auto &screen = *static_cast<SettingsScreen *>(lv_timer_get_user_data(timer));
+            lv_timer_pause(timer);
+            screen.actions_.open(screen.marked_);
+        },
+        kKnobRestMs, this);
+    lv_timer_pause(open_marked_);
     return screen_;
 }
 
@@ -82,6 +95,8 @@ void SettingsScreen::open(Section section) {
     remote_editor_.reset();
     toast_ = "";
     show_message({});
+    section_ = marked_ = section;
+    lv_timer_pause(open_marked_);
     frame_.show_section(section);
     if (section == Section::Antennas) {
         antennas_ = std::make_unique<AntennasPage>();
@@ -89,7 +104,7 @@ void SettingsScreen::open(Section section) {
     } else if (section == Section::Macros) {
         macros_.open(screen_, actions_.macros);
     } else {
-        rows_.open(screen_, specs_of(section, with_remote_), actions_.change);
+        rows_.open(screen_, specs_of(section, with_remote_), {on_row, this});
     }
 }
 
@@ -163,6 +178,82 @@ void SettingsScreen::ask_restart() {
 void SettingsScreen::close_questions() {
     question_.reset();
     macros_.close_question();
+}
+
+// ---- The knob
+
+// By a finger or the knob. The bar goes where the finger is, when there is one
+void SettingsScreen::on_row(void *context, int row, int value) {
+    auto &screen = *static_cast<SettingsScreen *>(context);
+    if (screen.knob_used_ && screen.section_ != Section::Remote) screen.mark_row(row);
+    screen.actions_.change(row, value);
+}
+
+// Or SettingRows::kNoRow: back to the menu
+void SettingsScreen::mark_row(int row) {
+    marked_ = section_;
+    lv_timer_pause(open_marked_);
+    rows_.mark(row);
+    frame_.show_knob(section_, row == SettingRows::kNoRow);
+}
+
+void SettingsScreen::mark_section(Section section) {
+    marked_ = section;
+    frame_.show_knob(section, true);
+    lv_timer_reset(open_marked_);
+    if (section == section_) lv_timer_pause(open_marked_);
+    else lv_timer_resume(open_marked_);
+}
+
+// The knob must not take away a text that is being typed
+bool SettingsScreen::needs_touch() {
+    const bool covered = macros_.is_covered() || (kRemoteBuilt && remote_editor_ != nullptr);
+    if (covered) show_toast(kUseTouch);
+    return covered;
+}
+
+void SettingsScreen::turn_width(int clicks) {
+    knob_used_ = true;
+    if (question_ != nullptr) question_->turn(clicks);
+    else if (needs_touch()) return;
+    else if (rows_.marked() != SettingRows::kNoRow) mark_row(rows_.next(clicks));
+    else mark_section(frame_.next(marked_, clicks));
+}
+
+void SettingsScreen::turn_shift(int clicks, int speed) {
+    knob_used_ = true;
+    if (question_ != nullptr) {
+        question_->turn(clicks);
+    } else if (!needs_touch() && rows_.marked() != SettingRows::kNoRow) {
+        if (const Reason reason = rows_.turn(clicks, speed); reason != Reason::None) show_refusal(reason);
+    }
+}
+
+void SettingsScreen::push_knob() {
+    knob_used_ = true;
+    if (question_ != nullptr) {
+        question_->push();
+        return;
+    }
+    if (needs_touch()) return;
+    if (rows_.marked() != SettingRows::kNoRow) {
+        rows_.push();
+        if (question_ != nullptr) question_->push();  // Marks CANCEL
+        return;
+    }
+    if (marked_ != section_) actions_.open(marked_);
+    // The antennas, the macros and the radio unit have no rows for the knob
+    const int first = section_ == Section::Remote ? SettingRows::kNoRow : rows_.next(1);
+    if (first == SettingRows::kNoRow) show_toast(kUseTouch);
+    else mark_row(first);
+}
+
+void SettingsScreen::hold_knob() {
+    knob_used_ = true;
+    if (question_ != nullptr) question_->cancel();
+    else if (needs_touch()) return;
+    else if (rows_.marked() != SettingRows::kNoRow) mark_row(SettingRows::kNoRow);
+    else actions_.close();
 }
 
 }  // namespace ui

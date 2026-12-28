@@ -72,6 +72,12 @@ public:
     void create(lv_obj_t *parent, float y, float height, const RowSpec &spec, int index, RowAction action);
     void show(const RowValue &value);
 
+    // The knob. It does what a finger would do on the keys, but goes from the last option to the first one
+    bool can_be_marked() const { return spec_->type != RowType::Info && !value_.dead; }
+    // speed: steps for each click of a Slide. Returns why there is nothing to turn, if that is known
+    Reason turn(int clicks, int speed);
+    void push();  // Only a Button answers
+
 private:
     void draw(Painter &painter) const override;
     void create_controls();

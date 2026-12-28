@@ -37,6 +37,7 @@ public:
     void close();
     void close_question() { question_.reset(); }
     bool is_open() const { return screen_ != nullptr; }
+    bool is_covered() const { return editor_ != nullptr || question_ != nullptr; }  // Something to finish first
 
     // The data is copied, but not the texts in it
     void show(const MacrosData &data);

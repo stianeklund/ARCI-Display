@@ -3,9 +3,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
 
 #include "remote_built.h"
+#include "settings/knob_mark.h"
 #include "settings/layout.h"
 
 namespace ui {
@@ -167,6 +169,35 @@ void SettingRow::press(int key) {
         case RowType::Slide:
         case RowType::Info: break;
     }
+}
+
+Reason SettingRow::turn(int clicks, int speed) {
+    if (value_.dead || clicks == 0) return Reason::None;
+    int wanted = value_.value;
+    switch (spec_->type) {
+        case RowType::Keys:
+        case RowType::List:
+            if (wanted == kNotKnown) return value_.reason;
+            wanted = wrapped(wanted + clicks, static_cast<int>(spec_->options.size()));
+            break;
+        case RowType::Step:
+        case RowType::Slide: {
+            if (wanted == kNotKnown) return value_.reason;
+            const int direction = clicks > 0 ? 1 : -1;
+            const int more = std::abs(clicks) * (spec_->type == RowType::Slide ? speed : 1) - 1;
+            const auto &[min, max, step] = spec_->range;
+            wanted = std::clamp(stepped(direction) + direction * more * step, min, max);
+            break;
+        }
+        case RowType::Button:
+        case RowType::Info: return Reason::None;
+    }
+    if (wanted != value_.value) report(wanted);
+    return Reason::None;
+}
+
+void SettingRow::push() {
+    if (spec_->type == RowType::Button && !value_.dead) press(0);
 }
 
 void SettingRow::report(int value) {

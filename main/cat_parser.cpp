@@ -63,6 +63,7 @@ static std::atomic<CatPowerReport> s_power_report{CatPowerReport::None};
 static std::atomic<bool> s_arci_started{false};
 // The newest message replaces one that was not read yet, so a close cannot get lost behind older values
 static std::atomic<radio::ConsoleMessage> s_console_message{};
+static radio::KnobQueue s_knob_events;  // In the settings each click counts
 
 static bool g_tfset_active = false;    // True when TF-Set is engaged (emulates TX view in split mode)
 static uint8_t g_current_highcut_index = 0; // Default high-cut index
@@ -1954,6 +1955,10 @@ radio::ConsoleMessage cat_take_console_message(void) {
     return s_console_message.exchange({});
 }
 
+radio::KnobEvent cat_take_knob_event(void) {
+    return s_knob_events.take();
+}
+
 #define CAT_LOG_LEVEL ESP_LOG_INFO  // Change to ESP_LOG_DEBUG to reduce logging in production
 
 // Fast hash function for two-character command prefix
@@ -2150,6 +2155,11 @@ void parse_cat_command(const char *response) {
             if (const auto message = radio::parse_console_message(response);
                 message.kind != radio::ConsoleMessage::Kind::None) {
                 s_console_message.store(message);
+                break;
+            }
+            if (const auto event = radio::parse_knob_event(response, (uint32_t) (esp_timer_get_time() / 1000));
+                event.kind != radio::KnobEvent::Kind::None) {
+                if (!s_knob_events.push(event)) ESP_LOGD(TAG, "Knob event dropped: %s", response);
                 break;
             }
             if (response[2] == 'B' && response[3] == 'L') {

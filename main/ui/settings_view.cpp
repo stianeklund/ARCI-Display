@@ -3,20 +3,24 @@
 #include <memory>
 #include <utility>
 
+#include "cat_parser.h"
 #include "esp_log.h"
 #include "esp_system.h"
 #include "macro_library.h"
 #include "radio/antenna_choice.h"
 #include "radio/radio_subjects.h"
 #include "radio/section_questions.h"
+#include "radio/settings_knob.h"
 #include "radio_settings.h"
 #include "remote/remote_client.h"
 #include "remote/remote_view.h"
 #include "remote_built.h"
+#include "screensaver.h"
 #include "settings/section_display.h"
 #include "settings_storage.h"
 #include "settings_view_changes.h"
 #include "settings_view_values.h"
+#include "uart.h"
 #include "ui.h"
 
 namespace {
@@ -56,12 +60,16 @@ private:
     void restart();
     void restart_when_saved();
     void close();
+    void tell_open();
+    void take_knob();
     void tick();
 
     ui::SettingsScreen screen_;
     Section section_ = Section::MainScreen;
     lv_timer_t *timer_ = nullptr;
     int antennas_not_switched_ = lv_subject_get_int(&radio_antenna_not_switched_subject);
+    radio::KnobSpeed knob_speed_;
+    uint32_t told_open_at_ = 0;
     bool refreshing_macros_ = false;  // By the key. Opening the page asks without a word
     bool restarting_ = false;
     bool closed_ = false;
@@ -73,6 +81,8 @@ std::unique_ptr<SettingsView> &settings_view() {
 }
 
 SettingsView::SettingsView() {
+    while (cat_take_knob_event().kind != radio::KnobEvent::Kind::None) {}  // From after the last time
+    tell_open();
     lv_obj_t *screen = screen_.create(actions(), kRemoteBuilt);
     open(section_);
     timer_ = lv_timer_create(
@@ -203,15 +213,42 @@ void SettingsView::restart_when_saved() {
 
 void SettingsView::close() {
     radio_settings().open_section(nullptr);
+    if (uart_write_message(radio::kSettingsClosed) != ESP_OK) ESP_LOGW(kTag, "ARCI keeps the knob here for some seconds");
     ui_show_main();
-    // The finger is still on CLOSE. Without this it would press what the main screen has there
-    lv_indev_wait_release(lv_indev_active());
+    // The finger is still on CLOSE. Without this it would press what the main screen has there. The knob has no finger
+    if (lv_indev_t *finger = lv_indev_active(); finger != nullptr) lv_indev_wait_release(finger);
     // This runs in a callback of the screen, so the timer deletes it
     closed_ = true;
     lv_timer_ready(timer_);
 }
 
+// ARCI sends the knob here for as long as it hears this
+void SettingsView::tell_open() {
+    told_open_at_ = lv_tick_get();
+    if (uart_write_message(radio::kSettingsOpen) != ESP_OK) ESP_LOGW(kTag, "ARCI not told that the settings are open");
+}
+
+void SettingsView::take_knob() {
+    using Kind = radio::KnobEvent::Kind;
+    for (radio::KnobEvent event; !closed_ && (event = cat_take_knob_event()).kind != Kind::None;) {
+        const bool dark = screensaver_is_active();
+        screensaver_request_wake();  // Also starts the time until the screen goes off again
+        const int speed = knob_speed_.steps(event);
+        if (dark) continue;  // As a touch, it only wakes the display
+        switch (event.kind) {
+            case Kind::None: break;
+            case Kind::Width: screen_.turn_width(event.clicks); break;
+            case Kind::Shift: screen_.turn_shift(event.clicks, speed); break;
+            case Kind::Push: screen_.push_knob(); break;
+            case Kind::Hold: screen_.hold_knob(); break;
+        }
+    }
+}
+
 void SettingsView::tick() {
+    take_knob();
+    if (closed_) return;
+    if (lv_tick_elaps(told_open_at_) >= radio::kTellSettingsOpenMs) tell_open();
     if (restarting_) restart_when_saved();
     if (refreshing_macros_) tell_refreshed();
     const int not_switched = lv_subject_get_int(&radio_antenna_not_switched_subject);

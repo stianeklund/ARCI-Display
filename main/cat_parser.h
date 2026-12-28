@@ -8,6 +8,7 @@
 #include "cat_shared_types.h" // Include the shared types
 #include "radio/adjust_state.h"
 #include "radio/notch.h"
+#include "radio/settings_knob.h"
 
 bool cat_get_split_status(void); // Getter for split status
 void parse_if_command(const char* response);
@@ -49,6 +50,8 @@ bool cat_check_and_reset_activity_flag(void);           // Any message
 CatPowerReport cat_take_power_report(void);
 bool cat_take_arci_started(void);                       // It asked UIPT;, which it only does when it starts
 radio::ConsoleMessage cat_take_console_message(void);   // The newest value turned at the console
+
+radio::KnobEvent cat_take_knob_event(void);             // The oldest one. LVGL task only
 
 // Initialize CAT parser subsystem (call early in app_main)
 esp_err_t cat_parser_init(void);

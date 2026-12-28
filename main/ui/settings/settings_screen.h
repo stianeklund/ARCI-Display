@@ -50,7 +50,18 @@ public:
     bool asks_restart() const { return question_ != nullptr; }  // Until CANCEL
     void close_questions();  // As with CANCEL
 
+    // The SHIFT/WIDTH knob of ARCI. An amber bar shows where it is: in the menu, in the rows or in the question.
+    // WIDTH moves the bar. A push goes from the menu into the rows, and holding the knob goes back, and then closes
+    void turn_width(int clicks);
+    void turn_shift(int clicks, int speed);  // Changes the marked row. speed: steps for each click of a long range
+    void push_knob();
+    void hold_knob();
+
 private:
+    static void on_row(void *screen, int row, int value);
+    void mark_row(int row);
+    void mark_section(Section section);
+    bool needs_touch();  // Tells it too
     void show_message(const Message &message);
     void show_toast_or_message();
 
@@ -61,6 +72,10 @@ private:
     Message message_;        // Its texts are constants
     const char *toast_ = "";  // As above. Empty: none
     lv_timer_t *toast_end_ = nullptr;
+    Section section_ = Section::MainScreen;  // The open one
+    Section marked_ = Section::MainScreen;   // In the menu. It opens when the knob rests
+    lv_timer_t *open_marked_ = nullptr;
+    bool knob_used_ = false;
 
     SettingsFrame frame_;
     SettingRows rows_;

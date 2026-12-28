@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "remote_built.h"
+#include "settings/knob_mark.h"
 #include "settings/layout.h"
 
 namespace ui {
@@ -119,13 +120,25 @@ void SettingsFrame::create(lv_obj_t *screen, Callback<Section> open, Action clos
     close_.set_text("CLOSE");
     close_.set_action(Trigger::Press, close);
     const size_t items = kSectionCount + (kRemoteBuilt && with_remote ? 1 : 0);
+    item_count_ = static_cast<uint8_t>(items);
     for (size_t i = 0; i < items; i++) items_[i].create(screen, static_cast<Section>(i), items, open_);
     header_.create(screen);
 }
 
 void SettingsFrame::show_section(Section section) {
-    for (size_t i = 0; i < items_.size(); i++) items_[i].show(static_cast<Section>(i) == section);
+    show_knob(section, true);
     header_.show(section);
+}
+
+void SettingsFrame::show_knob(Section section, bool here) {
+    for (size_t i = 0; i < item_count_; i++) {
+        const bool open = static_cast<Section>(i) == section;
+        items_[i].show(open, open && here);
+    }
+}
+
+Section SettingsFrame::next(Section section, int clicks) const {
+    return static_cast<Section>(wrapped(static_cast<int>(section) + clicks, item_count_));
 }
 
 void SettingsFrame::MenuHead::create(lv_obj_t *screen) { create_part(screen, kMenuHead); }
@@ -158,16 +171,19 @@ void SettingsFrame::MenuItem::on_press(void *context) {
     (*item.action_)(item.section_);
 }
 
-void SettingsFrame::MenuItem::show(bool open) {
-    if (open == open_) return;
+void SettingsFrame::MenuItem::show(bool open, bool bar) {
+    if (open == open_ && bar == bar_) return;
+    const bool only_bar = open == open_;
     open_ = open;
-    redraw();
+    bar_ = bar;
+    if (only_bar) redraw({0, item_y(section_, items_), kKnobMarkWidth, item_height(items_)});
+    else redraw();
 }
 
 void SettingsFrame::MenuItem::draw(Painter &painter) const {
     const float y = item_y(section_, items_), height = item_height(items_);
     painter.rect({0, y, kMenuWidth, height}, open_ ? color::kKey : color::kPanel);
-    if (open_) painter.rect({0, y, 5, height}, color::kOn);
+    if (bar_) painter.rect({0, y, kKnobMarkWidth, height}, color::kOn);
     // A line above an item covers the last pixel of the item before it, so both draw their share of it
     const size_t next = static_cast<size_t>(section_) + 1;
     if (info(section_).line_above) painter.rect({16, y - 1, kMenuWidth - 32, kLineHeight}, color::kLine);
