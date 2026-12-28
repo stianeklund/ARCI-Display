@@ -286,7 +286,7 @@ The names of the macros stand above the keys of the console, six cells centred a
 | NOTCH | OFF AUTO MAN WIDE, with the large filter |
 | ANTENNA | 8 names, or ANT 1 and ANT 2 |
 | F-KEYS | The macros of F1 to F6, in the order of the keys |
-| FREQ | Digits, point, DEL and SET |
+| FREQ | Digits, point, BKSP and SET |
 
 AGC is not offered in FM, NOTCH not in FM and AM, and AUTO not in CW.
 
@@ -407,7 +407,7 @@ The rows of the display work without the radio and without the console, and the 
 
 The editor of a radio unit uses the whole screen: NAME (16 characters), ADDRESS (32), USER (32), PASSWORD (10), `CANCEL` and `SAVE`, and its own keyboard with small letters, capitals and signs.
 
-- `SHIFT` stays on until it is touched again. Among the signs its key is the space.
+- `SHIFT` is for one character, or until it is touched again. `BKSP` erases the character before the cursor. Among the signs its key is the space.
 - Keys that the field does not take are dim: an address has no space, a user name no quotation mark.
 - The password is readable only while its field is in use, and only what was typed: a stored one is stars, and stays when nothing is typed.
 - A write that is refused leaves the editor open, with the message `NOT SAVED`.

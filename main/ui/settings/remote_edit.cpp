@@ -54,6 +54,7 @@ void type_letter(RemoteDraft &draft, char letter) {
     std::memmove(field.text + at + 1, field.text + at, length - at + 1);
     field.text[at] = letter;
     draft.caret = static_cast<int>(at) + 1;
+    if (draft.layer == KeyboardLayer::Upper) draft.layer = KeyboardLayer::Lower;
 }
 
 void erase_letter(RemoteDraft &draft) {

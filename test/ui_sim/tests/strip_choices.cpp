@@ -162,7 +162,7 @@ void check_typed_characters() {
         }
     }
     check(typed == "1234567890.", "the keys type " + typed);
-    check(std::string("DEL") == data.options[kDeleteKey].label && std::string("SET") == data.options[kSetKey].label, "DEL or SET");
+    check(std::string("BKSP") == data.options[kDeleteKey].label && std::string("SET") == data.options[kSetKey].label, "BKSP or SET");
     check(typed_character(-1) == 0 && typed_character(StripData::kExtra) == 0, "no key types something");
 }
 

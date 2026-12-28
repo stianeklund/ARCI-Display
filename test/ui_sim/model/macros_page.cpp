@@ -721,7 +721,7 @@ static void check_cost() {
     cost("to the commands", [] { tap(kCommand); }, 20000);
     cost("';' is missing", [] { type("A"); }, 12000);  // Also the note and SAVE
     cost("a letter in the commands", [] { type("A"); }, 2500);
-    cost("DEL", [] { tap(kDel); }, 2500);
+    cost("BKSP", [] { tap(kDel); }, 2500);
     cost("to the name", [] { tap(kName); }, 20000);
     for (int i = 0; i < 20; i++) type("W");
     cost("letter in a small text", [] { type("W"); }, 20000);

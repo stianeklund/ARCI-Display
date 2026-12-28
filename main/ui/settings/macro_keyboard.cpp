@@ -39,7 +39,7 @@ void MacroKeyboard::create(lv_obj_t *parent, Action action) {
     lv_obj_set_clickable(obj(), true);
     lv_obj_add_event_cb(obj(), on_touch, LV_EVENT_PRESSED, this);
     delete_.create(obj(), face(0, 10, 2), touch_area(face(0, 10, 2)));
-    delete_.set_text("DEL");
+    delete_.set_text("BKSP");
     delete_.set_repeating_action({on_key<Press::Delete>, this});
     left_.create(obj(), face(1, 10), touch_area(face(1, 10)));
     left_.set_sign(KeySign::Left);

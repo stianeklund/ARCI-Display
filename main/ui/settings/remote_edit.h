@@ -29,7 +29,8 @@ bool allowed_in(RemoteField field, char letter);
 
 // In a password the caret goes to the end
 void use_field(RemoteDraft &draft, RemoteField field, int caret);
-void type_letter(RemoteDraft &draft, char letter);  // Nothing when it is not allowed or the field is full
+// Nothing when it is not allowed or the field is full. SHIFT is for one character
+void type_letter(RemoteDraft &draft, char letter);
 void erase_letter(RemoteDraft &draft);
 void move_caret(RemoteDraft &draft, int direction);  // -1 or 1
 

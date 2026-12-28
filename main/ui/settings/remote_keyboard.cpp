@@ -52,7 +52,7 @@ void RemoteKeyboard::create(lv_obj_t *parent, Action action) {
     lv_obj_add_event_cb(obj(), on_touch, LV_EVENT_PRESSED, this);
     const auto key = [this](Key &which, const Rect &at) { which.create(obj(), at, touch_area(at)); };
     key(delete_, face(0, 10, 2));
-    delete_.set_text("DEL");
+    delete_.set_text("BKSP");
     delete_.set_repeating_action({on_key<Press::Delete>, this});
     key(left_, face(1, 10));
     left_.set_sign(KeySign::Left);
