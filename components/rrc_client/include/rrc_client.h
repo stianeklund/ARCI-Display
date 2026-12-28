@@ -1,10 +1,12 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 #include "driver/i2c_master.h"
 #include "esp_err.h"
 #include "esp_event.h"
+#include "rrc_client_settings.h"
 #include "rrc_client_status.h"
 
 // OpenRRC client of the ESP32-P4 display: a paddle or a straight key on the header gives a sidetone in the speaker,
@@ -12,9 +14,29 @@
 // `i2c_bus` is the bus of the audio codec. Call once, after WiFi was started.
 esp_err_t rrc_client_start(i2c_master_bus_handle_t i2c_bus);
 
-// From any task, without waiting. ESP_ERR_INVALID_STATE if no radio unit is set up
+// From any task, without waiting. ESP_ERR_INVALID_STATE if the client does not run, and for connect also if the
+// selected profile has no host
 esp_err_t rrc_client_connect();
 esp_err_t rrc_client_disconnect();
+
+// The stored settings, from any task once rrc_client_start() has returned, ESP_ERR_INVALID_STATE before. A change is
+// written to flash by itself, about a second later and not while PTT or a key is active.
+esp_err_t rrc_client_read_settings(rrc::CommonSettings *settings);
+// ESP_ERR_INVALID_ARG for a value outside rrc::setting_range(). Speaker volume, sidetone volume, key delay, paddle
+// reverse, microphone gain and transmit time limit hold at once, also in a call; the jitter buffer from the next call
+esp_err_t rrc_client_set(rrc::Setting setting, int value);
+// ESP_ERR_INVALID_ARG for an index of rrc::kProfiles or more
+esp_err_t rrc_client_read_profile(size_t index, rrc::Profile *profile);
+// These two also return ESP_ERR_INVALID_STATE unless the client is idle: while a connection is wanted or up, also
+// after a wrong password, until rrc_client_disconnect(). So PTT cannot end up at another radio.
+// ESP_ERR_INVALID_ARG for a text with control characters, a host with spaces, a user with a quotation mark, a port 0
+// or a password of more than rrc::kPasswordMax characters
+esp_err_t rrc_client_write_profile(size_t index, const rrc::ProfileUpdate &update);
+esp_err_t rrc_client_select_profile(size_t index);
+
+// The CW speed and pitch the radio reports, for the keyer and the sidetone. Speed 4 to 60, limited to the keyer's 10
+// to 40; pitch 300 to 1200 Hz; ESP_ERR_INVALID_ARG otherwise. Until the radio has told, the options of the menu hold
+esp_err_t rrc_client_set_cw(uint8_t speed_wpm, uint16_t pitch_hz);
 
 // From any task
 rrc::ConnectionStatus rrc_client_status();

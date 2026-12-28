@@ -11,7 +11,7 @@ if(CONFIG_RRC_CLIENT)
          "sidetone.cpp"
          "level_meter.cpp" "contact_input.cpp" "session.cpp" "call.cpp" "radio_link.cpp" "voice.cpp" "rate_converter.cpp" "stream_meter.cpp" "mute_memory.cpp" "cat_guard.cpp"
          "connection.cpp" "network_port.cpp" "resolver.cpp" "wifi_watch.cpp" "cat_port.cpp" "cat_probe.cpp"
-         "status_relay.cpp")
+         "status_relay.cpp" "settings_store.cpp" "settings_book.cpp" "settings_model.cpp" "settings_codec.cpp")
     if(CONFIG_RRC_KEYING_TEST)
         list(APPEND SRCS "keying_probe.cpp" "delay_meter.cpp")
     else()
@@ -43,4 +43,4 @@ idf_component_register(SRCS ${SRCS}
                        INCLUDE_DIRS "include"
                        REQUIRES esp_driver_i2c esp_event
                        PRIV_REQUIRES board_audio openrrc_core esp_driver_gpio esp_driver_uart esp_netif esp_ringbuf
-                                     esp_rom esp_timer esp_wifi heap lwip)
+                                     esp_rom esp_timer esp_wifi heap lwip nvs_flash)

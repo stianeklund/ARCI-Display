@@ -8,6 +8,7 @@
 #include "esp_event.h"
 #include "esp_log.h"
 #include "rrc_client.h"
+#include "settings_store.h"
 
 ESP_EVENT_DEFINE_BASE(RRC_CLIENT_EVENT);
 
@@ -20,6 +21,11 @@ constexpr const char *kTransmitTag = "RRC_TX";
 constexpr BaseType_t kCore = 0;
 constexpr UBaseType_t kPriority = 2;
 
+uint32_t packed(const ConnectionStatus &status) {
+    return static_cast<uint32_t>(status.state) | static_cast<uint32_t>(status.reason) << 8 |
+           static_cast<uint32_t>(status.last_error) << 16 | status.coding_rate_hz / 1000 << 24;
+}
+
 }  // namespace
 
 esp_err_t StatusRelay::start() {
@@ -29,19 +35,25 @@ esp_err_t StatusRelay::start() {
     return ESP_OK;
 }
 
-void StatusRelay::status(ClientState state, ClientReason reason) {
-    status_.store(static_cast<uint16_t>(static_cast<uint16_t>(state) << 8 | static_cast<uint16_t>(reason)));
-    const ConnectionStatus status = {.state = state, .reason = reason};
+void StatusRelay::status(const ConnectionStatus &status) {
+    settings_.client_state(status.state);
+    status_.store(packed(status));
     // Without waiting. A listener that misses one reads the status at its next
     if (esp_event_post(RRC_CLIENT_EVENT, RRC_CLIENT_EVENT_STATUS, &status, sizeof status, 0) != ESP_OK) {
         event_drops_.fetch_add(1, std::memory_order_relaxed);
     }
+    if (status.state == logged_state_ && status.reason == logged_reason_) {
+        return;
+    }
+    logged_state_ = status.state;
+    logged_reason_ = status.reason;
     std::array<char, 64> line;
-    std::snprintf(line.data(), line.size(), "state: %s, reason: %s", to_text(state), to_text(reason));
+    std::snprintf(line.data(), line.size(), "state: %s, reason: %s", to_text(status.state), to_text(status.reason));
     log(line.data());
 }
 
 void StatusRelay::ptt(PttState state) {
+    settings_.transmitting(state.on());
     std::array<char, 48> line;
     std::snprintf(line.data(), line.size(), "PTT %s", to_text(state));
     queue_line(Tag::kTransmit, line.data());
@@ -63,8 +75,11 @@ void StatusRelay::queue_line(Tag tag, const char *text) {
 }
 
 ConnectionStatus StatusRelay::read() const {
-    const uint16_t status = status_.load();
-    return {.state = static_cast<ClientState>(status >> 8), .reason = static_cast<ClientReason>(status & 0xff)};
+    const uint32_t status = status_.load();
+    return {.state = static_cast<ClientState>(status & 0xff),
+            .reason = static_cast<ClientReason>(status >> 8 & 0xff),
+            .last_error = static_cast<ClientReason>(status >> 16 & 0xff),
+            .coding_rate_hz = (status >> 24) * 1000};
 }
 
 void StatusRelay::task_entry(void *relay) {

@@ -174,11 +174,11 @@ RadioLink::~RadioLink() = default;
 
 bool RadioLink::init(const ClientSettings &settings, Network &network, CatOutput &display, Call &call, Voice &voice,
                      ClientListener &listener) {
-    state_.reset(new (std::nothrow) State{});
-    if (!state_) {
-        return false;
+    std::unique_ptr<State> fresh(new (std::nothrow) State{});
+    if (!fresh) {
+        return false;  // What was set up before stays
     }
-    State &state = *state_;
+    State &state = *fresh;
     state.network = &network;
     state.display = &display;
     state.call = &call;
@@ -259,6 +259,7 @@ bool RadioLink::init(const ClientSettings &settings, Network &network, CatOutput
     radio_modes_init(&state.radio, &config, &control, &modes, &modes_settings);
     state.radio.env.call_inhibit = true;
     radio_modes_select(&state.radio);
+    state_ = std::move(fresh);
     return true;
 }
 

@@ -3,10 +3,12 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <string_view>
 
 #include "client_ports.h"
 #include "client_settings.h"
 #include "keyer.h"
+#include "settings_model.h"
 
 namespace rrc {
 
@@ -33,8 +35,17 @@ public:
     Session(const Session &) = delete;
     Session &operator=(const Session &) = delete;
 
-    // False without memory or with settings that cannot work. The ports must live as long as this object.
+    // False without memory or with settings that cannot work. The ports must live as long as this object. Without a
+    // host there is no radio unit yet: connect() then does nothing until configure() gives one.
     bool init(const ClientSettings &settings, const ClientPorts &ports);
+    // True while no connection is wanted or up
+    bool configurable() const;
+    // The settings for the connection from now on, another radio unit perhaps. False, and nothing changed, unless
+    // configurable(), or without memory.
+    bool configure(const ClientSettings &settings, uint32_t now_ms);
+    // The time limit holds at once, also in a call. The jitter buffer holds from the next call
+    void set_call_options(uint16_t tx_limit_s, JitterPackets jitter, uint32_t now_ms);
+    void set_speaker_volume(uint8_t step);  // 0 (off) to 20, in steps of 2.5 dB
 
     void network_up(const Ipv4 &own_address, uint32_t now_ms);
     void network_down(uint32_t now_ms);
@@ -43,7 +54,8 @@ public:
 
     void datagram(SocketKind kind, const Ipv4 &source, uint16_t source_port, std::span<const uint8_t> data,
                   uint32_t now_ms);
-    void name_resolved(const Ipv4 *address, uint32_t now_ms);  // nullptr: the lookup failed
+    // nullptr: the lookup failed. An answer for another host than the one set is dropped, and asked again
+    void name_resolved(std::string_view host, const Ipv4 *address, uint32_t now_ms);
     void cat_input(std::span<const uint8_t> data, uint32_t now_ms);
     // The debounced PTT contact, at each change and once at the start
     void ptt_contact(bool closed, uint32_t now_ms);
@@ -59,6 +71,7 @@ public:
 
     ClientState state() const;
     ClientReason reason() const;
+    ConnectionStatus status() const;
     ReceiveStats take_receive_stats();
     PttState ptt() const;
     uint32_t ptt_on_ms(uint32_t now_ms) const;  // How long PTT has been on without a break, 0 if it is off

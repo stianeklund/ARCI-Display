@@ -32,7 +32,13 @@ struct PttState {
 
 struct ConnectionStatus {
     ClientState state = ClientState::kIdle;
-    ClientReason reason = ClientReason::kNone;
+    ClientReason reason = ClientReason::kNone;  // Of the state as it is now
+    // The latest reason there was, kept until the next call comes up
+    ClientReason last_error = ClientReason::kNone;
+    // Of the sound the radio unit sends, which decides the coding of the call. 0: no call, or not yet known
+    uint32_t coding_rate_hz = 0;
+
+    bool operator==(const ConnectionStatus &) const = default;
 };
 
 constexpr const char *to_text(ClientState state) {

@@ -50,8 +50,9 @@ std::optional<Resolver::Answer> Resolver::take() {
         return std::nullopt;
     }
     const uint32_t address = address_.load(std::memory_order_relaxed);
-    busy_.store(false);
     Answer answer;
+    answer.host = host_;
+    busy_.store(false);
     answer.found = address != 0;
     std::memcpy(answer.address.data(), &address, answer.address.size());  // Network order is a.b.c.d
     return answer;

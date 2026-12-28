@@ -23,15 +23,18 @@ public:
     explicit Recorder(const Keyer &keyer) : keyer_(keyer) {}
 
     void tone_start(uint16_t hz, uint8_t db, uint16_t) override {
-        TEST_ASSERT_EQUAL_UINT16(700, hz);
         TEST_ASSERT_EQUAL_UINT8(12, db);
         elements.push_back({keyer_.now_ms(), 0});
+        pitches.push_back(hz);
     }
     void tone_release(uint16_t release_ms) override {
         TEST_ASSERT_EQUAL_UINT16(5, release_ms);  // The fade-out of the tone
         elements.back().end = keyer_.now_ms();
     }
-    void key_event(bool down, uint32_t, const rrc::KeyEventWire &) override { down ? ++downs : ++ups; }
+    void key_event(bool down, uint32_t, const rrc::KeyEventWire &wire) override {
+        down ? ++downs : ++ups;
+        delays.push_back(wire[5]);  // The key delay the radio unit is to use
+    }
 
     std::string code() const {
         std::string text;
@@ -42,6 +45,8 @@ public:
     }
 
     std::vector<Element> elements;
+    std::vector<uint16_t> pitches;  // Of each element's sidetone
+    std::vector<uint8_t> delays;    // Of each key event
     uint32_t downs = 0;
     uint32_t ups = 0;
 
@@ -201,6 +206,89 @@ static void ptt_does_nothing_yet() {
     TEST_ASSERT_EQUAL_size_t(0, bench.out.elements.size());
 }
 
+// Settings that change while the paddle is held: dots of 60 ms at 20 wpm, of 40 ms at 30 wpm
+static void a_new_speed_and_pitch_hold_from_the_next_element() {
+    Bench bench;
+    bench.run(10);
+    bench.run(2 * kDot + 30, kDotPaddle);  // In the second dot
+    bench.keyer.configure({.speed_wpm = 30, .sidetone_hz = 500});
+    bench.run(400, kDotPaddle);
+    bench.run(500);
+    const std::vector<Element> &elements = bench.out.elements;
+    TEST_ASSERT_TRUE(elements.size() >= 5);
+    TEST_ASSERT_EQUAL_UINT32(bench.out.downs, bench.out.ups);
+    for (size_t i = 0; i < elements.size(); ++i) {
+        TEST_ASSERT_EQUAL_UINT32(i < 2 ? kDot : 40, elements[i].end - elements[i].start);
+        TEST_ASSERT_EQUAL_UINT16(i < 2 ? 700 : 500, bench.out.pitches[i]);
+    }
+    TEST_ASSERT_EQUAL_UINT32(kDot, elements[2].start - elements[1].end);  // The gap of the element before the change
+    TEST_ASSERT_EQUAL_UINT32(40, elements[3].start - elements[2].end);
+}
+
+// The keyer notes a held paddle at the end of the gap: that element is still sent as noted
+static void swapped_paddles_hold_once_the_noted_element_is_sent() {
+    Bench bench;
+    bench.run(10);
+    bench.run(30, kDotPaddle);
+    bench.keyer.configure({.paddle_reverse = true});
+    bench.run(200, kDotPaddle);
+    bench.run(600);
+    TEST_ASSERT_EQUAL_STRING("..-", bench.out.code().c_str());
+}
+
+static void a_new_key_delay_waits_until_the_keyer_was_at_rest() {
+    Bench bench;
+    bench.run(10);
+    bench.run(30, kDotPaddle);
+    bench.keyer.configure({.key_delay_ms = 120});
+    bench.run(300, kDotPaddle);
+    bench.run(600);
+    const size_t string = bench.out.delays.size();
+    TEST_ASSERT_TRUE(string >= 4);
+    for (const uint8_t delay : bench.out.delays) {
+        TEST_ASSERT_EQUAL_UINT8(50, delay);
+    }
+    bench.run(3, kDotPaddle);
+    bench.run(500);
+    TEST_ASSERT_EQUAL_size_t(string + 2, bench.out.delays.size());
+    TEST_ASSERT_EQUAL_UINT8(120, bench.out.delays[string]);
+}
+
+static void settings_at_rest_hold_for_the_first_element() {
+    Bench bench;
+    bench.run(500);
+    bench.keyer.configure({.speed_wpm = 30, .key_delay_ms = 200});
+    bench.run(3, kDotPaddle);
+    bench.run(500);
+    TEST_ASSERT_EQUAL_size_t(1, bench.out.elements.size());
+    TEST_ASSERT_EQUAL_UINT32(40, bench.out.elements[0].end - bench.out.elements[0].start);
+    TEST_ASSERT_EQUAL_UINT8(200, bench.out.delays[0]);
+}
+
+static void a_held_straight_key_stays_down_through_a_change() {
+    Bench bench;
+    bench.run(10);
+    bench.run(100, kStraight);
+    bench.keyer.configure({.speed_wpm = 40, .sidetone_hz = 900, .paddle_reverse = true});
+    bench.run(100, kStraight);
+    bench.run(100);
+    TEST_ASSERT_EQUAL_size_t(1, bench.out.elements.size());
+    TEST_ASSERT_EQUAL_UINT32(200, bench.out.elements[0].end - bench.out.elements[0].start);
+    TEST_ASSERT_EQUAL_UINT32(1, bench.out.downs);
+    TEST_ASSERT_EQUAL_UINT32(1, bench.out.ups);
+}
+
+// A release starts OpenRRC's keyer over, which forgets the delay until a tick at rest
+static void the_key_delay_holds_right_after_a_release() {
+    Bench bench;
+    bench.run(10);
+    bench.keyer.release();
+    bench.run(3, kDotPaddle);
+    bench.run(500);
+    TEST_ASSERT_EQUAL_size_t(2, bench.out.delays.size());
+    TEST_ASSERT_EQUAL_UINT8(50, bench.out.delays[0]);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(held_dot_paddle_gives_dots_of_60_ms);
@@ -216,5 +304,11 @@ int main() {
     RUN_TEST(straight_key_follows_the_contact);
     RUN_TEST(bounce_of_a_straight_key_is_one_element);
     RUN_TEST(ptt_does_nothing_yet);
+    RUN_TEST(a_new_speed_and_pitch_hold_from_the_next_element);
+    RUN_TEST(swapped_paddles_hold_once_the_noted_element_is_sent);
+    RUN_TEST(a_new_key_delay_waits_until_the_keyer_was_at_rest);
+    RUN_TEST(settings_at_rest_hold_for_the_first_element);
+    RUN_TEST(a_held_straight_key_stays_down_through_a_change);
+    RUN_TEST(the_key_delay_holds_right_after_a_release);
     return UNITY_END();
 }

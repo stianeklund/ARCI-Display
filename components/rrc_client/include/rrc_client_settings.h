@@ -1,0 +1,114 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+// The stored settings of the client, for whoever shows and changes them
+
+namespace rrc {
+
+inline constexpr size_t kProfiles = 5;
+inline constexpr size_t kProfileNameMax = 16;  // Bytes, as all the lengths here
+inline constexpr size_t kHostMax = 32;
+inline constexpr size_t kUserMax = 32;
+inline constexpr size_t kPasswordMax = 10;
+
+// One radio unit. Without a host the profile is empty. Texts are zero terminated
+struct Profile {
+    std::array<char, kProfileNameMax + 1> name{};
+    std::array<char, kHostMax + 1> host{};  // DNS name or dotted address
+    std::array<char, kUserMax + 1> user{"1258"};
+    uint16_t sip_port = 13000;  // Used here and at the radio unit
+    uint16_t audio_port = 13001;
+    uint16_t data_port = 13002;
+    bool password_set = false;  // Told when read, ignored when written
+
+    bool empty() const { return host.front() == '\0'; }
+};
+
+struct ProfileUpdate {
+    Profile profile;
+    const char *password = nullptr;  // nullptr: the stored one stays. "": none
+};
+
+// What holds for all profiles
+struct CommonSettings {
+    uint8_t selected_profile = 0;
+    bool connect_at_start = false;
+    uint8_t speaker_volume = 12;  // 0 (off) to 20, in steps of 2.5 dB
+    uint8_t sidetone_volume = 12;
+    uint8_t key_delay_ms = 50;  // The radio unit keys this long after the key here
+    bool paddle_reverse = false;
+    uint8_t mic_gain_db = 24;
+    uint16_t tx_limit_s = 300;
+    uint8_t jitter_ms = 60;  // Received sound that is buffered before it is played
+
+    bool operator==(const CommonSettings &) const = default;
+};
+
+// The common settings that are changed one at a time. The profile is selected with its own function
+enum class Setting : uint8_t {
+    kConnectAtStart,
+    kSpeakerVolume,
+    kSidetoneVolume,
+    kKeyDelayMs,
+    kPaddleReverse,
+    kMicGainDb,
+    kTxLimitS,
+    kJitterMs,
+};
+inline constexpr size_t kSettings = 8;
+
+// The values a setting takes: min, min + step and so on up to max. Booleans are 0 and 1
+struct SettingRange {
+    uint16_t min;
+    uint16_t max;
+    uint16_t step;
+
+    constexpr bool holds(int value) const { return value >= min && value <= max && (value - min) % step == 0; }
+};
+
+constexpr SettingRange setting_range(Setting setting) {
+    switch (setting) {
+    case Setting::kConnectAtStart:
+    case Setting::kPaddleReverse:
+        return {0, 1, 1};
+    case Setting::kSpeakerVolume:
+    case Setting::kSidetoneVolume:
+        return {0, 20, 1};
+    case Setting::kKeyDelayMs:
+        return {0, 250, 10};
+    case Setting::kMicGainDb:
+        return {0, 42, 6};
+    case Setting::kTxLimitS:
+        return {30, 600, 30};
+    case Setting::kJitterMs:
+        return {40, 160, 20};
+    }
+    return {0, 0, 1};
+}
+
+constexpr int setting_value(const CommonSettings &settings, Setting setting) {
+    switch (setting) {
+    case Setting::kConnectAtStart:
+        return settings.connect_at_start;
+    case Setting::kSpeakerVolume:
+        return settings.speaker_volume;
+    case Setting::kSidetoneVolume:
+        return settings.sidetone_volume;
+    case Setting::kKeyDelayMs:
+        return settings.key_delay_ms;
+    case Setting::kPaddleReverse:
+        return settings.paddle_reverse;
+    case Setting::kMicGainDb:
+        return settings.mic_gain_db;
+    case Setting::kTxLimitS:
+        return settings.tx_limit_s;
+    case Setting::kJitterMs:
+        return settings.jitter_ms;
+    }
+    return 0;
+}
+
+}  // namespace rrc

@@ -42,7 +42,8 @@ set(TEST_WARNINGS -fno-exceptions -fno-rtti -Wall -Wextra -Werror)
 add_library(client_rig STATIC
   ${UNIT_DIR}/session.cpp ${UNIT_DIR}/call.cpp ${UNIT_DIR}/radio_link.cpp ${UNIT_DIR}/voice.cpp ${UNIT_DIR}/keyer.cpp
   ${UNIT_DIR}/mute_memory.cpp ${UNIT_DIR}/stream_meter.cpp ${UNIT_DIR}/cat_guard.cpp ${UNIT_DIR}/rate_converter.cpp
-  ${UNIT_DIR}/cw_sequence.cpp client_rig.cpp sim_network.cpp radio_unit.c)
+  ${UNIT_DIR}/cw_sequence.cpp ${UNIT_DIR}/settings_model.cpp
+  ${UNIT_DIR}/settings_codec.cpp ${UNIT_DIR}/settings_book.cpp client_rig.cpp sim_network.cpp radio_unit.c)
 target_include_directories(client_rig PUBLIC ${CMAKE_SOURCE_DIR} ${UNIT_DIR} ${UNIT_DIR}/include
   ${COMPONENTS_DIR}/board_audio/include)
 target_link_libraries(client_rig PUBLIC openrrc unity)
@@ -66,9 +67,12 @@ foreach(test ${TESTS})
   target_include_directories(${name} PRIVATE ${UNIT_DIR} ${UNIT_DIR}/include ${COMPONENTS_DIR}/board_audio/include)
   target_link_libraries(${name} PRIVATE unity)
   target_compile_options(${name} PRIVATE ${TEST_WARNINGS})
+  target_compile_definitions(${name} PRIVATE _CRT_SECURE_NO_WARNINGS)
   add_test(NAME ${name} COMMAND ${name})
   set_tests_properties(${name} PROPERTIES TIMEOUT 120)
 endforeach()
 target_link_libraries(test_keyer PRIVATE openrrc_keyer)
+target_sources(test_settings_codec PRIVATE ${UNIT_DIR}/settings_model.cpp)
+target_sources(test_settings_book PRIVATE ${UNIT_DIR}/settings_codec.cpp ${UNIT_DIR}/settings_model.cpp)
 target_sources(test_keyer_runner PRIVATE ${UNIT_DIR}/keyer.cpp)
 target_link_libraries(test_keyer_runner PRIVATE openrrc_keyer)

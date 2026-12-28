@@ -84,7 +84,7 @@ struct ReceiveStats {
 
 class ClientListener {
 public:
-    virtual void status(ClientState state, ClientReason reason) = 0;
+    virtual void status(const ConnectionStatus &status) = 0;  // At each change of any of it
     // At each change of who holds PTT
     virtual void ptt(PttState state) = 0;
     // One line of OpenRRC's log. Never holds the password

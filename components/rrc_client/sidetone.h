@@ -20,6 +20,7 @@ public:
     // False if there is no memory. Call before the other functions.
     bool init();
 
+    void set_volume(uint8_t step);  // 0 (off) to 20, in steps of 2.5 dB
     void start(uint16_t hz, uint8_t db, uint16_t duration_ms);
     void release(uint16_t release_ms);
     void render(board_audio::Block &block);

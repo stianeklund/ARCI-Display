@@ -12,18 +12,21 @@
 
 namespace rrc {
 
+class SettingsStore;
+
 // Takes what the client tells out of the engine task: the status for any task to read, its changes as events, and
-// the log lines through a queue to a task of low priority, because writing the log may take long.
+// the log lines through a queue to a task of low priority, because writing the log may take long. The settings store
+// hears of the state and of PTT, which decide what may be changed and when it is written.
 class StatusRelay final : public ClientListener {
 public:
-    StatusRelay() = default;
+    explicit StatusRelay(SettingsStore &settings) : settings_(settings) {}
     StatusRelay(const StatusRelay &) = delete;
     StatusRelay &operator=(const StatusRelay &) = delete;
 
     esp_err_t start();
 
     // Engine task
-    void status(ClientState state, ClientReason reason) override;
+    void status(const ConnectionStatus &status) override;
     void ptt(PttState state) override;  // A line of its own tag, RRC_TX, with the log's time
     void log(const char *text) override;
 
@@ -44,7 +47,11 @@ private:
     static void task_entry(void *relay);
     void run();
 
-    std::atomic<uint16_t> status_{0};  // State and reason, read together
+    SettingsStore &settings_;
+    // State, reason, last error and the coding's kHz, a byte each, read together
+    std::atomic<uint32_t> status_{0};
+    ClientState logged_state_ = ClientState::kIdle;  // Engine task
+    ClientReason logged_reason_ = ClientReason::kNone;
     std::atomic<uint32_t> log_drops_{0};
     std::atomic<uint32_t> event_drops_{0};
     TaskHandle_t task_ = nullptr;

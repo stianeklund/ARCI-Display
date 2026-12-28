@@ -4,15 +4,17 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "rrc_client_settings.h"
+
 namespace rrc {
 
 // Text fields are zero terminated. The lengths are the ones the radio unit can hold
 struct ClientSettings {
-    static constexpr size_t kPasswordMax = 10;
+    static constexpr size_t kPasswordMax = rrc::kPasswordMax;
 
-    std::array<char, 33> host{};         // Radio unit: DNS name or dotted address
-    std::array<char, 33> user{"1258"};   // Digest user name
-    std::array<char, 33> caller_user{};  // From user, may stay empty
+    std::array<char, kHostMax + 1> host{};         // Radio unit: DNS name or dotted address
+    std::array<char, kUserMax + 1> user{"1258"};   // Digest user name
+    std::array<char, kUserMax + 1> caller_user{};  // From user, may stay empty
     std::array<char, kPasswordMax + 1> password{};
 
     uint16_t sip_port = 13000;  // OpenRRC's ports, used here and at the radio unit
@@ -36,6 +38,12 @@ struct ClientSettings {
     // False: the radio unit's sound stays on while we transmit, to hear the radio's transmit monitor. The radio unit
     // sends it only with its "RTP Tx mode" set to Continuous
     bool mute_on_transmit = true;
+
+    // True if both call the same radio unit in the same way: what may differ is the time limit and the jitter buffer
+    bool same_radio_unit(const ClientSettings &other) const {
+        return host == other.host && user == other.user && password == other.password && sip_port == other.sip_port &&
+               audio_port == other.audio_port && data_port == other.data_port;
+    }
 };
 
 }  // namespace rrc

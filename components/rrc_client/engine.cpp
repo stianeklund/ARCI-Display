@@ -20,8 +20,27 @@ uint32_t wait_for_events(TickType_t ticks) {
 
 }  // namespace
 
-esp_err_t Engine::start(const KeyerSettings &settings) {
-    ESP_RETURN_ON_FALSE(keyer_.init(settings, *this), ESP_ERR_NO_MEM, TAG, "No memory for the keyer");
+// Speed and pitch as the radio has them, the rest as set
+KeyerSettings Engine::keyer_settings() const {
+    const CommonSettings common = settings_.common();
+    const SettingsStore::Cw cw = settings_.cw();
+    return {.speed_wpm = cw.speed_wpm,
+            .sidetone_hz = cw.pitch_hz,
+            .paddle_reverse = common.paddle_reverse,
+            .key_delay_ms = common.key_delay_ms};
+}
+
+void Engine::apply_settings() {
+    const CommonSettings common = settings_.common();
+    keyer_.configure(keyer_settings());
+    sidetone_.set_volume(common.sidetone_volume);
+    if (connection_ != nullptr) {
+        connection_->apply(common);
+    }
+}
+
+esp_err_t Engine::start() {
+    ESP_RETURN_ON_FALSE(keyer_.init(keyer_settings(), *this), ESP_ERR_NO_MEM, TAG, "No memory for the keyer");
 
     esp_timer_create_args_t timer = {};
     timer.callback = on_timer;
@@ -59,6 +78,7 @@ void Engine::run() {
         pending |= wait_for_events(portMAX_DELAY);
     }
     pending &= ~engine_event::kStart;
+    apply_settings();
     after_ticks(runner_.start(esp_timer_get_time()));
 
     while (true) {
@@ -75,6 +95,9 @@ void Engine::run() {
         } else if ((pending & engine_event::kKey) != 0) {
             pending &= ~engine_event::kKey;
             tick_keyer();
+        } else if ((pending & engine_event::kSettings) != 0) {
+            pending &= ~engine_event::kSettings;
+            apply_settings();
         } else {
             pending = connection_ != nullptr ? connection_->step(pending) : 0;
         }
@@ -110,6 +133,7 @@ void Engine::set_timer(bool on) {
         return;
     }
     timer_on_ = on;
+    settings_.keying(on);  // No write to flash while somebody keys
     if (on) {
         ESP_ERROR_CHECK_WITHOUT_ABORT(esp_timer_start_periodic(timer_, TickSchedule::kPeriodUs));
     } else {

@@ -13,6 +13,7 @@
 #include "keyer.h"
 #include "keyer_runner.h"
 #include "keying_probe.h"
+#include "settings_store.h"
 #include "sidetone.h"
 
 namespace rrc {
@@ -21,12 +22,13 @@ namespace rrc {
 // (engine_events.h), and while somebody keys a 1 ms timer wakes it for each tick.
 class Engine final : private KeyerOutput {
 public:
-    Engine(Sidetone &sidetone, KeyingProbe &probe) : sidetone_(sidetone), probe_(probe) {}
+    Engine(Sidetone &sidetone, KeyingProbe &probe, SettingsStore &settings)
+        : sidetone_(sidetone), probe_(probe), settings_(settings) {}
     Engine(const Engine &) = delete;
     Engine &operator=(const Engine &) = delete;
 
     // Sets up the key pins and the task, which waits for run_with()
-    esp_err_t start(const KeyerSettings &settings);
+    esp_err_t start();
     // The engine then runs for good, with the connection or, with nullptr, for the local keying alone
     void run_with(Connection *connection);
 
@@ -59,6 +61,8 @@ private:
     static void task_entry(void *engine);
     static void on_timer(void *engine);
     void run();
+    KeyerSettings keyer_settings() const;
+    void apply_settings();
     void tick_keyer();
     void report_closures(const KeyLatch::Edges &edges);
     void after_ticks(const TickSchedule::Due &due);
@@ -70,6 +74,7 @@ private:
 
     Sidetone &sidetone_;
     KeyingProbe &probe_;
+    SettingsStore &settings_;
     Connection *connection_ = nullptr;  // Set before the start notification
     KeyLatch latch_;
     KeyInputs inputs_;

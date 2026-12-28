@@ -4,7 +4,6 @@
 #include <atomic>
 #include <cinttypes>
 #include <cstring>
-#include <optional>
 
 #include "audio_loop.h"
 #include "board_audio.h"
@@ -19,6 +18,8 @@
 #include "keying_probe.h"
 #include "keying_self_test.h"
 #include "sdkconfig.h"
+#include "settings_model.h"
+#include "settings_store.h"
 #include "sidetone.h"
 #include "transmit_test.h"
 
@@ -51,23 +52,36 @@ constexpr bool kTransmitTest = true;
 constexpr bool kTransmitTest = false;
 #endif
 
-constexpr uint8_t kSidetoneDb = 12;  // The tone's attenuation below full scale
-
 constexpr uint32_t kReportStackBytes = 4096;
 constexpr UBaseType_t kReportPriority = 2;  // Writing the log may take long
 constexpr BaseType_t kCore = 0;
 constexpr TickType_t kReportTicks = pdMS_TO_TICKS(10'000);
 
+// The options of the menu "OpenRRC client": what a board with nothing stored starts with
+SettingsData default_options() {
+    return default_settings({.host = CONFIG_RRC_HOST,
+                             .user = CONFIG_RRC_USER,
+                             .password = CONFIG_RRC_PASSWORD,
+                             .connect_at_start = kConnectAtStart,
+                             .speaker_percent = CONFIG_RRC_SPEAKER_VOLUME,
+                             .paddle_reverse = kPaddleReverse,
+                             .mic_gain_db = CONFIG_RRC_MIC_GAIN_DB,
+                             .tx_limit_s = CONFIG_RRC_TX_LIMIT_S});
+}
+
 struct Client {
+    SettingsStore settings{default_options(),
+                           {.speed_wpm = CONFIG_RRC_KEYER_SPEED_WPM, .pitch_hz = CONFIG_RRC_SIDETONE_HZ}};
     board_audio::Codec codec;
     Sidetone sidetone;
     KeyingProbe probe;
-    Engine engine{sidetone, probe};
+    Engine engine{sidetone, probe, settings};
     AudioLoop audio{codec, sidetone, probe};
-    Connection connection{sidetone};
+    Connection connection{sidetone, settings};
     StaticTask_t report_task_memory{};
     StackType_t report_stack[kReportStackBytes]{};
-    std::atomic<bool> online{false};  // A radio unit is set up and the connection runs
+    std::atomic<bool> ready{false};   // The settings are read
+    std::atomic<bool> online{false};  // The connection runs
     bool started = false;
 };
 
@@ -113,37 +127,15 @@ void report_task(void *context) {
     }
 }
 
-template <size_t N>
-bool copy_text(std::array<char, N> &to, const char *from) {
-    const size_t length = std::strlen(from);
-    if (length >= N) {
-        return false;
-    }
-    std::memcpy(to.data(), from, length + 1);
-    return true;
-}
-
-// The settings of the menu "OpenRRC client", until there is a settings page. Nothing without a radio unit
-std::optional<Connection::Config> configured_radio_unit() {
-    if (CONFIG_RRC_HOST[0] == '\0' || CONFIG_RRC_PASSWORD[0] == '\0') {
-        ESP_LOGW(TAG, "No radio unit: its address or password is not set (menu OpenRRC client). Local keying only");
-        return std::nullopt;
-    }
+// What the settings store does not hold
+Connection::Config board_config() {
     Connection::Config config;
-    ClientSettings &settings = config.settings;
-    if (!copy_text(settings.host, CONFIG_RRC_HOST) || !copy_text(settings.user, CONFIG_RRC_USER) ||
-        !copy_text(settings.password, CONFIG_RRC_PASSWORD)) {
-        ESP_LOGE(TAG, "No radio unit: address and user take %u characters at most, the password %u",
-                 static_cast<unsigned>(settings.host.size() - 1),
-                 static_cast<unsigned>(ClientSettings::kPasswordMax));
-        return std::nullopt;
-    }
+    ClientSettings &base = config.base;
     // The radio unit is told the MAC address; zeros do if it cannot be read
-    (void)esp_wifi_get_mac(WIFI_IF_STA, settings.mac.data());
-    settings.cat_baud = CONFIG_RRC_CAT_BAUD;
-    settings.transmit = kTransmit;
-    settings.tx_limit_s = CONFIG_RRC_TX_LIMIT_S;
-    settings.mute_on_transmit = !kTransmitTest;  // The test's operator listens to the radio's monitor
+    (void)esp_wifi_get_mac(WIFI_IF_STA, base.mac.data());
+    base.cat_baud = CONFIG_RRC_CAT_BAUD;
+    base.transmit = kTransmit;
+    base.mute_on_transmit = !kTransmitTest;  // The test's operator listens to the radio's monitor
     config.cat = {.uart = CONFIG_RRC_CAT_UART,
                   .tx_pin = CONFIG_RRC_CAT_TX_PIN,
                   .rx_pin = CONFIG_RRC_CAT_RX_PIN,
@@ -153,34 +145,44 @@ std::optional<Connection::Config> configured_radio_unit() {
 
 // A failure leaves the local keying
 void start_connection(Client &client) {
-    const std::optional<Connection::Config> config = configured_radio_unit();
-    if (!config) {
-        return;
-    }
-    const esp_err_t ret = client.connection.start(*config, client.engine.keyer(), client.engine.task());
+    const Connection::Config config = board_config();
+    const esp_err_t ret = client.connection.start(config, client.engine.keyer(), client.engine.task());
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "No connection to a radio unit: %s", esp_err_to_name(ret));
         return;
     }
     client.online = true;
-    ESP_LOGI(TAG, "Radio unit %s. CAT on UART%d, TX GPIO%d, RX GPIO%d, %d baud. %s", config->settings.host.data(),
-             config->cat.uart, config->cat.tx_pin, config->cat.rx_pin, config->cat.baud,
-             kTransmit ? "TRANSMITTING IS ON" : "Receive only");
+    ESP_LOGI(TAG, "CAT on UART%d, TX GPIO%d, RX GPIO%d, %d baud. %s", config.cat.uart, config.cat.tx_pin,
+             config.cat.rx_pin, config.cat.baud, kTransmit ? "TRANSMITTING IS ON" : "Receive only");
     if (kTransmit) {
-        ESP_LOGI(TAG, "PTT on GPIO%d, released after %d s", kPttPin, CONFIG_RRC_TX_LIMIT_S);
+        ESP_LOGI(TAG, "PTT on GPIO%d, released after %u s", kPttPin,
+                 static_cast<unsigned>(client.settings.common().tx_limit_s));
+    }
+    const CommonSettings common = client.settings.common();
+    const Profile profile = client.settings.read_profile(common.selected_profile);
+    if (profile.empty()) {
+        ESP_LOGW(TAG, "Profile %u has no host: local keying only until one is set", common.selected_profile + 1u);
+    } else {
+        ESP_LOGI(TAG, "Radio unit %s, profile %u", profile.host.data(), common.selected_profile + 1u);
     }
 }
 
 esp_err_t start(Client &client, i2c_master_bus_handle_t i2c_bus) {
-    ESP_RETURN_ON_ERROR(client.codec.open(i2c_bus, CONFIG_RRC_SPEAKER_VOLUME, CONFIG_RRC_MIC_GAIN_DB), TAG, "Codec");
+    // An option that does not fit is left out of profile 1, and would be missed without a word
+    if (std::strlen(CONFIG_RRC_HOST) > kHostMax || std::strlen(CONFIG_RRC_USER) > kUserMax ||
+        std::strlen(CONFIG_RRC_PASSWORD) > kPasswordMax) {
+        ESP_LOGE(TAG, "Options too long: address and user take %u characters at most, the password %u",
+                 static_cast<unsigned>(kHostMax), static_cast<unsigned>(kPasswordMax));
+    }
+    client.settings.load();
+    ESP_RETURN_ON_ERROR(client.codec.open(i2c_bus, client.settings.common().mic_gain_db), TAG, "Codec");
+    client.settings.start(client.codec);
     ESP_RETURN_ON_FALSE(client.sidetone.init(), ESP_ERR_NO_MEM, TAG, "No memory for the sidetone");
     ESP_RETURN_ON_ERROR(client.probe.start(), TAG, "Keying test");
 
-    const KeyerSettings settings = {.speed_wpm = CONFIG_RRC_KEYER_SPEED_WPM,
-                                    .sidetone_hz = CONFIG_RRC_SIDETONE_HZ,
-                                    .sidetone_db = kSidetoneDb,
-                                    .paddle_reverse = kPaddleReverse};
-    ESP_RETURN_ON_ERROR(client.engine.start(settings), TAG, "Engine");
+    ESP_RETURN_ON_ERROR(client.engine.start(), TAG, "Engine");
+    client.settings.attach(client.engine.task());
+    client.ready = true;
     start_connection(client);
     Connection *connection = client.online ? &client.connection : nullptr;
     client.engine.run_with(connection);
@@ -195,7 +197,7 @@ esp_err_t start(Client &client, i2c_master_bus_handle_t i2c_bus) {
                          .audio = client.audio.task()});
         transmit_test_start({.connection = client.connection, .microphone = client.audio.microphone_level()});
         cw_test_start({.connection = client.connection, .engine = client.engine});
-        if (kConnectAtStart) {
+        if (client.settings.common().connect_at_start && client.settings.profile_set()) {
             (void)client.connection.request(Connection::Request::kConnect);  // The queue is empty
         }
     }
@@ -212,6 +214,12 @@ esp_err_t request(Connection::Request what) {
     return client.connection.request(what) ? ESP_OK : ESP_ERR_NO_MEM;
 }
 
+// The settings, once they are read
+SettingsStore *settings_store() {
+    Client &client = instance();
+    return client.ready ? &client.settings : nullptr;
+}
+
 }  // namespace
 }  // namespace rrc
 
@@ -225,6 +233,10 @@ esp_err_t rrc_client_start(i2c_master_bus_handle_t i2c_bus) {
 }
 
 esp_err_t rrc_client_connect() {
+    const rrc::SettingsStore *store = rrc::settings_store();
+    if (store == nullptr || !store->profile_set()) {
+        return ESP_ERR_INVALID_STATE;
+    }
     return rrc::request(rrc::Connection::Request::kConnect);
 }
 
@@ -234,4 +246,48 @@ esp_err_t rrc_client_disconnect() {
 
 rrc::ConnectionStatus rrc_client_status() {
     return rrc::instance().connection.status();
+}
+
+esp_err_t rrc_client_read_settings(rrc::CommonSettings *settings) {
+    const rrc::SettingsStore *store = rrc::settings_store();
+    if (store == nullptr) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (settings == nullptr) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    *settings = store->common();
+    return ESP_OK;
+}
+
+esp_err_t rrc_client_set(rrc::Setting setting, int value) {
+    rrc::SettingsStore *store = rrc::settings_store();
+    return store != nullptr ? store->set(setting, value) : ESP_ERR_INVALID_STATE;
+}
+
+esp_err_t rrc_client_read_profile(size_t index, rrc::Profile *profile) {
+    const rrc::SettingsStore *store = rrc::settings_store();
+    if (store == nullptr) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (index >= rrc::kProfiles || profile == nullptr) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    *profile = store->read_profile(index);
+    return ESP_OK;
+}
+
+esp_err_t rrc_client_write_profile(size_t index, const rrc::ProfileUpdate &update) {
+    rrc::SettingsStore *store = rrc::settings_store();
+    return store != nullptr ? store->write_profile(index, update) : ESP_ERR_INVALID_STATE;
+}
+
+esp_err_t rrc_client_select_profile(size_t index) {
+    rrc::SettingsStore *store = rrc::settings_store();
+    return store != nullptr ? store->select_profile(index) : ESP_ERR_INVALID_STATE;
+}
+
+esp_err_t rrc_client_set_cw(uint8_t speed_wpm, uint16_t pitch_hz) {
+    rrc::SettingsStore *store = rrc::settings_store();
+    return store != nullptr ? store->set_cw(speed_wpm, pitch_hz) : ESP_ERR_INVALID_STATE;
 }
