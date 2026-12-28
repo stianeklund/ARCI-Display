@@ -169,7 +169,7 @@ menu "OpenRRC client"
         int "Sidetone pitch (Hz) until the radio tells"
         depends on RRC_CLIENT
         range 300 1200
-        default 700
+        default 600
 
     config RRC_SPEAKER_VOLUME
         int "Speaker and sidetone volume (percent)"

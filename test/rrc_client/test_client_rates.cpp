@@ -162,9 +162,9 @@ void the_sidetone_goes_on_through_a_change_of_rate() {
         peak = std::max(peak, std::abs(static_cast<int>(sample)));
     }
     TEST_ASSERT_GREATER_THAN(200, peak);
-    // A sine of 700 Hz moves no faster than this from one sample to the next
-    const double steepest = peak * 2 * 3.14159265358979 * 700 / kSpeakerRate * 1.05 + 2;
-    constexpr size_t kPeriod = kSpeakerRate / 700 + 1;
+    // A sine of 600 Hz, the keyer's, moves no faster than this from one sample to the next
+    const double steepest = peak * 2 * 3.14159265358979 * 600 / kSpeakerRate * 1.05 + 2;
+    constexpr size_t kPeriod = kSpeakerRate / 600 + 1;
     for (size_t i = 1; i < sound.size(); ++i) {
         TEST_ASSERT_LESS_THAN_MESSAGE(steepest, std::abs(sound[i] - sound[i - 1]), "click in the sidetone");
     }

@@ -29,6 +29,7 @@ static void every_default_is_a_value_of_its_range() {
     }
     TEST_ASSERT_EQUAL_UINT8(50, settings.key_delay_ms);
     TEST_ASSERT_EQUAL_UINT8(60, settings.jitter_ms);
+    TEST_ASSERT_EQUAL_UINT16(rrc::kSidetonePitchOfRadio, settings.sidetone_pitch_hz);
     TEST_ASSERT_EQUAL_UINT8(0, settings.selected_profile);
 }
 
@@ -97,6 +98,54 @@ static void every_setting_takes_every_value_of_its_range_and_gives_it_back() {
     }
 }
 
+static void the_sidetone_pitch_is_the_radios_or_a_fixed_one_from_300_to_1000() {
+    rrc::CommonSettings settings;
+    TEST_ASSERT_EQUAL_UINT16(250, rrc::kSidetonePitchOfRadio);  // Stored like this: must not change
+    for (const int taken : {250, 300, 600, 1000}) {
+        TEST_ASSERT_TRUE(rrc::set_value(settings, Setting::kSidetonePitchHz, taken));
+    }
+    for (const int refused : {0, 200, 325, 1050, 1200}) {
+        TEST_ASSERT_FALSE(rrc::set_value(settings, Setting::kSidetonePitchHz, refused));
+    }
+    TEST_ASSERT_EQUAL_UINT16(1000, settings.sidetone_pitch_hz);
+}
+
+static void the_radio_tells_speed_and_pitch_each_by_itself() {
+    rrc::Cw cw = {.speed_wpm = 20, .pitch_hz = 600};
+    TEST_ASSERT_TRUE(rrc::take_radio_cw(cw, 25, 0));  // No pitch told
+    TEST_ASSERT_EQUAL_UINT8(25, cw.speed_wpm);
+    TEST_ASSERT_EQUAL_UINT16(600, cw.pitch_hz);
+    TEST_ASSERT_TRUE(rrc::take_radio_cw(cw, 0, 700));  // No speed told
+    TEST_ASSERT_EQUAL_UINT8(25, cw.speed_wpm);
+    TEST_ASSERT_EQUAL_UINT16(700, cw.pitch_hz);
+    TEST_ASSERT_TRUE(rrc::take_radio_cw(cw, 4, 300));  // Below the keyer's speed
+    TEST_ASSERT_EQUAL_UINT8(10, cw.speed_wpm);
+    TEST_ASSERT_TRUE(rrc::take_radio_cw(cw, 60, 1200));
+    TEST_ASSERT_EQUAL_UINT8(40, cw.speed_wpm);
+    TEST_ASSERT_EQUAL_UINT16(1200, cw.pitch_hz);
+    TEST_ASSERT_FALSE(rrc::take_radio_cw(cw, 3, 700));
+    TEST_ASSERT_FALSE(rrc::take_radio_cw(cw, 61, 0));
+    TEST_ASSERT_FALSE(rrc::take_radio_cw(cw, 25, 299));
+    TEST_ASSERT_FALSE(rrc::take_radio_cw(cw, 25, 1201));
+    TEST_ASSERT_EQUAL_UINT8(40, cw.speed_wpm);
+    TEST_ASSERT_EQUAL_UINT16(1200, cw.pitch_hz);
+}
+
+static void the_keyer_takes_the_radios_pitch_or_the_set_one() {
+    rrc::CommonSettings settings;
+    settings.paddle_reverse = true;
+    settings.key_delay_ms = 80;
+    rrc::KeyerSettings keyer = rrc::keyer_settings(settings, {.speed_wpm = 28, .pitch_hz = 700});
+    TEST_ASSERT_EQUAL_UINT8(28, keyer.speed_wpm);
+    TEST_ASSERT_EQUAL_UINT16(700, keyer.sidetone_hz);
+    TEST_ASSERT_TRUE(keyer.paddle_reverse);
+    TEST_ASSERT_EQUAL_UINT8(80, keyer.key_delay_ms);
+    TEST_ASSERT_TRUE(rrc::set_value(settings, Setting::kSidetonePitchHz, 600));
+    keyer = rrc::keyer_settings(settings, {.speed_wpm = 28, .pitch_hz = 300});
+    TEST_ASSERT_EQUAL_UINT8(28, keyer.speed_wpm);  // The speed is still the radio's
+    TEST_ASSERT_EQUAL_UINT16(600, keyer.sidetone_hz);
+}
+
 static void profile_texts() {
     TEST_ASSERT_TRUE(rrc::valid_profile(profile_with("10.0.0.2")));
     TEST_ASSERT_TRUE(rrc::valid_profile({}));
@@ -139,6 +188,9 @@ int main() {
     RUN_TEST(texts_of_the_options_that_do_not_fit_are_left_out);
     RUN_TEST(a_value_that_is_not_taken_changes_nothing);
     RUN_TEST(every_setting_takes_every_value_of_its_range_and_gives_it_back);
+    RUN_TEST(the_sidetone_pitch_is_the_radios_or_a_fixed_one_from_300_to_1000);
+    RUN_TEST(the_radio_tells_speed_and_pitch_each_by_itself);
+    RUN_TEST(the_keyer_takes_the_radios_pitch_or_the_set_one);
     RUN_TEST(profile_texts);
     RUN_TEST(jitter_buffer_of_so_much_sound);
     return UNITY_END();

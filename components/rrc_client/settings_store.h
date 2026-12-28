@@ -24,12 +24,7 @@ namespace rrc {
 // changes or PTT and keying start or end.
 class SettingsStore {
 public:
-    // What the radio tells with rrc_client_set_cw(), not stored
-    struct Cw {
-        uint8_t speed_wpm;
-        uint16_t pitch_hz;
-    };
-
+    // `cw` holds until the radio tells
     SettingsStore(const SettingsData &defaults, Cw cw);
     SettingsStore(const SettingsStore &) = delete;
     SettingsStore &operator=(const SettingsStore &) = delete;
@@ -53,7 +48,7 @@ public:
     // These two: ESP_ERR_INVALID_STATE while the connection is wanted or up
     esp_err_t write_profile(size_t index, const ProfileUpdate &update);
     esp_err_t select_profile(size_t index);
-    // Speed 4 to 60 as the radio has it, limited to the keyer's 10 to 40; pitch 300 to 1200
+    // What the radio tells of CW, see take_radio_cw()
     esp_err_t set_cw(uint8_t speed_wpm, uint16_t pitch_hz);
     void connect_requested();
 

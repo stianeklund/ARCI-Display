@@ -20,7 +20,8 @@ rrc::CommonSettings changed_common() {
             .paddle_reverse = true,
             .mic_gain_db = 6,
             .tx_limit_s = 570,
-            .jitter_ms = 140};
+            .jitter_ms = 140,
+            .sidetone_pitch_hz = 650};
 }
 
 rrc::StoredProfile full_profile() {
@@ -98,11 +99,46 @@ static void cut_off_data_gives_the_whole_items_before_the_cut() {
         const rrc::CommonSettings whole = changed_common();
         TEST_ASSERT_TRUE(read.jitter_ms == defaults.jitter_ms || read.jitter_ms == whole.jitter_ms);
         TEST_ASSERT_TRUE(read.tx_limit_s == defaults.tx_limit_s || read.tx_limit_s == whole.tx_limit_s);
+        TEST_ASSERT_TRUE(read.sidetone_pitch_hz == defaults.sidetone_pitch_hz ||
+                         read.sidetone_pitch_hz == whole.sidetone_pitch_hz);
     }
     rrc::CommonSettings read;
     rrc::decode_common({blob.data(), length - 1}, read);
     TEST_ASSERT_EQUAL_UINT8(17, read.speaker_volume);  // An early item
-    TEST_ASSERT_EQUAL_UINT8(60, read.jitter_ms);       // The last one is cut
+    TEST_ASSERT_EQUAL_UINT16(rrc::kSidetonePitchOfRadio, read.sidetone_pitch_hz);  // The last one is cut
+}
+
+// As firmware before the sidetone pitch wrote it: tags 1 to 9
+static void data_from_before_the_sidetone_pitch_gives_the_radios() {
+    std::vector<uint8_t> blob = {rrc::kSettingsVersion};
+    add(blob, 1, {3});
+    add(blob, 2, {1});
+    add(blob, 3, {17});
+    add(blob, 4, {0});
+    add(blob, 5, {120});
+    add(blob, 6, {1});
+    add(blob, 7, {6});
+    add(blob, 8, {0x3a, 2});
+    add(blob, 9, {140});
+    rrc::CommonSettings read;
+    rrc::decode_common(blob, read);
+    TEST_ASSERT_EQUAL_UINT16(rrc::kSidetonePitchOfRadio, read.sidetone_pitch_hz);
+    TEST_ASSERT_EQUAL_UINT16(570, read.tx_limit_s);
+    TEST_ASSERT_EQUAL_UINT8(140, read.jitter_ms);
+}
+
+static void the_sidetone_pitch_is_two_bytes_under_its_own_tag() {
+    std::vector<uint8_t> blob = {rrc::kSettingsVersion};
+    add(blob, 10, {0x58, 2});  // 600
+    rrc::CommonSettings read;
+    rrc::decode_common(blob, read);
+    TEST_ASSERT_EQUAL_UINT16(600, read.sidetone_pitch_hz);
+    for (const uint16_t refused : {0, 200, 275, 1050}) {
+        blob = {rrc::kSettingsVersion};
+        add(blob, 10, {static_cast<uint8_t>(refused), static_cast<uint8_t>(refused >> 8)});
+        rrc::decode_common(blob, read);
+        TEST_ASSERT_EQUAL_UINT16(600, read.sidetone_pitch_hz);
+    }
 }
 
 static void a_value_out_of_range_falls_back_alone() {
@@ -177,6 +213,8 @@ int main() {
     RUN_TEST(the_longest_profile_comes_back_and_fits);
     RUN_TEST(nothing_stored_leaves_the_defaults);
     RUN_TEST(cut_off_data_gives_the_whole_items_before_the_cut);
+    RUN_TEST(data_from_before_the_sidetone_pitch_gives_the_radios);
+    RUN_TEST(the_sidetone_pitch_is_two_bytes_under_its_own_tag);
     RUN_TEST(a_value_out_of_range_falls_back_alone);
     RUN_TEST(a_text_that_is_not_taken_falls_back_alone);
     RUN_TEST(a_newer_version_still_gives_what_is_known);

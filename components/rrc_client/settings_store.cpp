@@ -1,6 +1,5 @@
 #include "settings_store.h"
 
-#include <algorithm>
 #include <optional>
 
 #include "engine_events.h"
@@ -23,13 +22,6 @@ constexpr uint32_t kChanged = 1u << 0;
 constexpr uint32_t kActivity = 1u << 1;  // PTT or keying started or ended
 constexpr uint32_t kMicGain = 1u << 2;
 
-constexpr uint8_t kMinRadioWpm = 4;
-constexpr uint8_t kMaxRadioWpm = 60;
-constexpr uint8_t kMinKeyerWpm = 10;
-constexpr uint8_t kMaxKeyerWpm = 40;
-constexpr uint16_t kMinPitchHz = 300;
-constexpr uint16_t kMaxPitchHz = 1200;
-
 class Lock {
 public:
     explicit Lock(SemaphoreHandle_t mutex) : mutex_(mutex) { xSemaphoreTake(mutex_, portMAX_DELAY); }
@@ -45,7 +37,7 @@ uint32_t now_ms() {
     return static_cast<uint32_t>(esp_timer_get_time() / 1000);
 }
 
-uint32_t packed(SettingsStore::Cw cw) {
+uint32_t packed(Cw cw) {
     return static_cast<uint32_t>(cw.speed_wpm) << 16 | cw.pitch_hz;
 }
 
@@ -98,7 +90,7 @@ CommonSettings SettingsStore::common() const {
     return book_.data().common;
 }
 
-SettingsStore::Cw SettingsStore::cw() const {
+Cw SettingsStore::cw() const {
     const uint32_t cw = cw_.load();
     return {.speed_wpm = static_cast<uint8_t>(cw >> 16), .pitch_hz = static_cast<uint16_t>(cw)};
 }
@@ -161,12 +153,16 @@ esp_err_t SettingsStore::select_profile(size_t index) {
 }
 
 esp_err_t SettingsStore::set_cw(uint8_t speed_wpm, uint16_t pitch_hz) {
-    if (speed_wpm < kMinRadioWpm || speed_wpm > kMaxRadioWpm || pitch_hz < kMinPitchHz || pitch_hz > kMaxPitchHz) {
-        return ESP_ERR_INVALID_ARG;
+    bool changed = false;
+    {
+        const Lock lock(mutex_);  // One writer at a time: what is not told stays
+        Cw told = cw();
+        if (!take_radio_cw(told, speed_wpm, pitch_hz)) {
+            return ESP_ERR_INVALID_ARG;
+        }
+        changed = cw_.exchange(packed(told)) != packed(told);
     }
-    const uint32_t cw =
-        packed({.speed_wpm = std::clamp(speed_wpm, kMinKeyerWpm, kMaxKeyerWpm), .pitch_hz = pitch_hz});
-    if (cw_.exchange(cw) != cw) {
+    if (changed) {
         wake_engine();
     }
     return ESP_OK;

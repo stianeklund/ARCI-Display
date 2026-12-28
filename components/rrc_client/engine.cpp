@@ -20,19 +20,9 @@ uint32_t wait_for_events(TickType_t ticks) {
 
 }  // namespace
 
-// Speed and pitch as the radio has them, the rest as set
-KeyerSettings Engine::keyer_settings() const {
-    const CommonSettings common = settings_.common();
-    const SettingsStore::Cw cw = settings_.cw();
-    return {.speed_wpm = cw.speed_wpm,
-            .sidetone_hz = cw.pitch_hz,
-            .paddle_reverse = common.paddle_reverse,
-            .key_delay_ms = common.key_delay_ms};
-}
-
 void Engine::apply_settings() {
     const CommonSettings common = settings_.common();
-    keyer_.configure(keyer_settings());
+    keyer_.configure(keyer_settings(common, settings_.cw()));
     sidetone_.set_volume(common.sidetone_volume);
     if (connection_ != nullptr) {
         connection_->apply(common);
@@ -40,7 +30,8 @@ void Engine::apply_settings() {
 }
 
 esp_err_t Engine::start() {
-    ESP_RETURN_ON_FALSE(keyer_.init(keyer_settings(), *this), ESP_ERR_NO_MEM, TAG, "No memory for the keyer");
+    const KeyerSettings keying = keyer_settings(settings_.common(), settings_.cw());
+    ESP_RETURN_ON_FALSE(keyer_.init(keying, *this), ESP_ERR_NO_MEM, TAG, "No memory for the keyer");
 
     esp_timer_create_args_t timer = {};
     timer.callback = on_timer;

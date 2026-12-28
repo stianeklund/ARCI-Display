@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <string_view>
 
+#include "keyer.h"
 #include "rrc_client_settings.h"
 
 namespace rrc {
@@ -39,6 +40,19 @@ bool set_value(CommonSettings &settings, Setting setting, int value);
 // Terminated, without control characters. A host has no spaces either, a user name no quotation mark
 bool valid_profile(const Profile &profile);
 bool valid_password(std::string_view password);
+
+// The CW speed and pitch as the radio has them, for the keyer. Not stored
+struct Cw {
+    uint8_t speed_wpm;  // The keyer's 10 to 40
+    uint16_t pitch_hz;
+};
+
+// What the radio tells: speed 4 to 60, pitch 300 to 1200, or 0 for one it has not told, which leaves what `cw` holds.
+// False, and nothing changed, for any other value
+bool take_radio_cw(Cw &cw, uint8_t speed_wpm, uint16_t pitch_hz);
+
+// Speed of the radio, the sidetone at the set pitch or else at the radio's, and the rest as set
+KeyerSettings keyer_settings(const CommonSettings &settings, const Cw &cw);
 
 // The jitter buffer for this much sound, in packets of `packet_ms`: playing starts at `start`, and `size` leaves room
 // for a third more

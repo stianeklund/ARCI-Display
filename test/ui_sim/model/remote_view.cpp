@@ -97,7 +97,9 @@ constexpr float kRight = kWidth - 16, kUnit = 127;
 constexpr int kItems = static_cast<int>(ui::kSectionCount) + 1;  // With Remote
 
 void tap_menu(Section section) { tap({80, 56 + (static_cast<int>(section) + 0.5f) * (480 - 56) / kItems}); }
-float row_y(int row, int rows) { return 52 + (static_cast<float>(row) + 0.5f) * (rows > 6 ? 60.5f : 70); }
+float row_y(int row, int rows) {
+    return 52 + (static_cast<float>(row) + 0.5f) * (rows > 7 ? 53.5f : rows > 6 ? 60.5f : 70);
+}
 Point option(int row, int rows, int number) { return {kRight - (1.5f - number) * kUnit - (1 - number) * 4, row_y(row, rows)}; }
 Point plus(int row, int rows) { return {kRight - 20, row_y(row, rows)}; }
 
@@ -243,6 +245,29 @@ void test_editor() {
 
 int setting(RemoteSetting which) { return client.data.value(which); }
 
+Point minus(int row, int rows) { return {kRight - 2 * kUnit + 16, row_y(row, rows)}; }
+
+// On the CW page, which is open
+void test_sidetone_pitch() {
+    const Point down = minus(5, 8), up = plus(5, 8);
+    tap(down);
+    CHECK(setting(RemoteSetting::SidetonePitchHz) == ui::kRemotePitchOfRadio, "nothing below the radio's: %d",
+          setting(RemoteSetting::SidetonePitchHz));
+    tap(up);
+    CHECK(setting(RemoteSetting::SidetonePitchHz) == 300, "%d", setting(RemoteSetting::SidetonePitchHz));
+    run(420);
+    finger(true, up);
+    run(900);
+    finger(false, up);
+    CHECK(setting(RemoteSetting::SidetonePitchHz) >= 450, "held, the key repeats: %d",
+          setting(RemoteSetting::SidetonePitchHz));
+    for (int i = 0; i < 20; i++) tap(up);
+    CHECK(setting(RemoteSetting::SidetonePitchHz) == 1000, "%d", setting(RemoteSetting::SidetonePitchHz));
+    for (int i = 0; i < 20; i++) tap(down);
+    CHECK(setting(RemoteSetting::SidetonePitchHz) == ui::kRemotePitchOfRadio, "back to the radio's: %d",
+          setting(RemoteSetting::SidetonePitchHz));
+}
+
 void test_rows_reach_the_client() {
     open_page(Section::Remote);
     tap(option(3, 7, 1));
@@ -256,13 +281,14 @@ void test_rows_reach_the_client() {
 
     device.power = false;  // The rows of the display work without the radio
     open_page(Section::Cw);
-    tap(plus(4, 7));
-    tap(plus(5, 7));
-    tap(option(6, 7, 1));
+    tap(plus(4, 8));
+    tap(plus(6, 8));
+    tap(option(7, 8, 1));
     CHECK(setting(RemoteSetting::SidetoneVolume) == 6 && setting(RemoteSetting::KeyDelayMs) == 90 &&
               setting(RemoteSetting::PaddleReverse) == 1,
           "sidetone %d, delay %d, paddle %d", setting(RemoteSetting::SidetoneVolume), setting(RemoteSetting::KeyDelayMs),
           setting(RemoteSetting::PaddleReverse));
+    test_sidetone_pitch();
     open_page(Section::Audio);
     tap(plus(0, 6));
     CHECK(setting(RemoteSetting::SpeakerVolume) == 9, "speaker %d", setting(RemoteSetting::SpeakerVolume));
@@ -278,23 +304,24 @@ void test_rows_reach_the_client() {
 }
 
 void test_cw_to_the_client() {
-    CHECK(client.cw_calls == 0, "nothing is handed over before both are known");
+    CHECK(client.cw_calls == 1 && client.speed_wpm == 0 && client.pitch_hz > 0,
+          "the pitch does not wait for the speed: %d: %d wpm %d Hz", client.cw_calls, client.speed_wpm, client.pitch_hz);
     lv_subject_set_int(&radio_cw_pitch_hz_subject, -1);
+    CHECK(client.cw_calls == 1, "nothing is handed over while neither is known");
     device.console = {radio::ConsoleMessage::Kind::Value, radio::Control::KeyingSpeed, 22};
     run(500);
-    CHECK(client.cw_calls == 0, "the speed waits for the pitch");
+    CHECK(client.cw_calls == 2 && client.speed_wpm == 22 && client.pitch_hz == 0,
+          "the speed does not wait for the pitch: %d: %d wpm %d Hz", client.cw_calls, client.speed_wpm, client.pitch_hz);
     lv_subject_set_int(&radio_cw_pitch_hz_subject, 700);
-    CHECK(client.cw_calls == 1 && client.speed_wpm == 22 && client.pitch_hz == 700, "%d: %d wpm %d Hz", client.cw_calls,
+    CHECK(client.cw_calls == 3 && client.speed_wpm == 22 && client.pitch_hz == 700, "%d: %d wpm %d Hz", client.cw_calls,
           client.speed_wpm, client.pitch_hz);
     lv_subject_set_int(&radio_cw_pitch_hz_subject, 700);
     lv_subject_set_int(&radio_cw_speed_subject, 22);
-    CHECK(client.cw_calls == 1, "only a change is handed over");
+    CHECK(client.cw_calls == 3, "only a change is handed over");
     device.console = {radio::ConsoleMessage::Kind::Value, radio::Control::KeyingSpeed, 25};
     run(500);
-    CHECK(client.cw_calls == 2 && client.speed_wpm == 25, "%d: %d wpm", client.cw_calls, client.speed_wpm);
+    CHECK(client.cw_calls == 4 && client.speed_wpm == 25, "%d: %d wpm", client.cw_calls, client.speed_wpm);
 }
-
-Point minus(int row, int rows) { return {kRight - 2 * kUnit + 16, row_y(row, rows)}; }
 
 void test_keyer_speed() {
     device.keyer_wpm = 50;  // Faster than the keyer of the display
@@ -305,25 +332,25 @@ void test_keyer_speed() {
     CHECK(device.sent.find(radio::kCwClientQuestions) != std::string::npos, "the page asks %s", device.sent.c_str());
     CHECK(shows("50 WPM") && client.speed_wpm == 50, "shown as the radio has it: %s", letters().c_str());
     device.sent.clear();
-    tap(plus(3, 7));
+    tap(plus(3, 8));
     run(1000);
     CHECK(device.sent.find("KS") == std::string::npos, "no faster than 50: %s", device.sent.c_str());
-    tap(minus(3, 7));
+    tap(minus(3, 8));
     run(2000);
     CHECK(device.sent.find("KS040;") != std::string::npos && device.keyer_wpm == 40, "one step down: %s",
           device.sent.c_str());
     CHECK(shows("40 WPM") && client.speed_wpm == 40, "the display keys with it: %d wpm", client.speed_wpm);
-    tap(minus(3, 7));
+    tap(minus(3, 8));
     run(2000);
     CHECK(device.keyer_wpm == 39 && shows("39 WPM") && client.speed_wpm == 39, "%d wpm", device.keyer_wpm);
-    tap(plus(3, 7));
+    tap(plus(3, 8));
     run(2000);
     CHECK(device.keyer_wpm == 40, "%d wpm", device.keyer_wpm);
 
     lv_subject_set_int(&radio_lock_subject, 1);
     run(200);
     device.sent.clear();
-    tap(minus(3, 7));
+    tap(minus(3, 8));
     run(1000);
     CHECK(device.sent.find("KS0") == std::string::npos && device.keyer_wpm == 40, "locked: %s", device.sent.c_str());
     CHECK(shows("LOCKED"), "the refusal is shown: %s", letters().c_str());
@@ -536,9 +563,9 @@ void test_settings_while_lost() {
     open_page(Section::Cw);
     const int delay = setting(RemoteSetting::KeyDelayMs);
     device.sent.clear();
-    tap(plus(0, 7));
-    tap(plus(3, 7));  // The keyer speed is the radio's
-    tap(plus(5, 7));
+    tap(plus(0, 8));
+    tap(plus(3, 8));  // The keyer speed is the radio's
+    tap(plus(6, 8));
     CHECK(device.sent.empty() && setting(RemoteSetting::KeyDelayMs) != delay, "CW: %s", device.sent.c_str());
 
     open_page(Section::Antennas);
@@ -633,7 +660,7 @@ int main() {
     CHECK(radio_subjects_init() == ESP_OK, "the subjects");
     device.saved = {.ai_mode = AI_MODE_ON, .meters_at_top = ui::MetersAtTop::Three, .brightness = 200,
                     .screensaver_timeout = SCREENSAVER_5_MIN};
-    client.data.settings = {0, 8, 5, 80, 0, 12, 300, 80};
+    client.data.settings = {0, 8, 5, 80, 0, 12, 300, 80, ui::kRemotePitchOfRadio};
     ui_init();
     s_main = lv_screen_active();
     remote_cw_follow();

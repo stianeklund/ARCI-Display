@@ -1,15 +1,17 @@
 #include "remote/remote_cw.h"
 
+#include <algorithm>
+
 #include "lvgl.h"
 #include "radio/radio_subjects.h"
 #include "remote/remote_client.h"
 
 namespace {
-// The client takes both together, so the first of the two waits for the other one
+// Neither waits for the other: a radio may tell only one of them. The client keeps what it had for the one not known
 void hand_over(lv_observer_t *, lv_subject_t *) {
-    const int speed_wpm = lv_subject_get_int(&radio_cw_speed_subject);
-    const int pitch_hz = lv_subject_get_int(&radio_cw_pitch_hz_subject);
-    if (speed_wpm > 0 && pitch_hz > 0) remote_set_cw(speed_wpm, pitch_hz);
+    const int speed_wpm = std::max<int>(lv_subject_get_int(&radio_cw_speed_subject), 0);
+    const int pitch_hz = std::max<int>(lv_subject_get_int(&radio_cw_pitch_hz_subject), 0);
+    if (speed_wpm > 0 || pitch_hz > 0) remote_set_cw(speed_wpm, pitch_hz);
 }
 }  // namespace
 

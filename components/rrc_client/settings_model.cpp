@@ -38,6 +38,13 @@ void copy_if_it_fits(std::array<char, N> &to, std::string_view from) {
 
 constexpr int kPercentPerVolumeStep = 100 / 20;
 
+constexpr uint8_t kMinRadioWpm = 4;
+constexpr uint8_t kMaxRadioWpm = 60;
+constexpr uint8_t kMinKeyerWpm = 10;
+constexpr uint8_t kMaxKeyerWpm = 40;
+constexpr uint16_t kMinRadioPitchHz = 300;
+constexpr uint16_t kMaxRadioPitchHz = 1200;
+
 }  // namespace
 
 bool set_value(CommonSettings &settings, Setting setting, int value) {
@@ -68,6 +75,9 @@ bool set_value(CommonSettings &settings, Setting setting, int value) {
         break;
     case Setting::kJitterMs:
         settings.jitter_ms = static_cast<uint8_t>(value);
+        break;
+    case Setting::kSidetonePitchHz:
+        settings.sidetone_pitch_hz = static_cast<uint16_t>(value);
         break;
     }
     return true;
@@ -114,6 +124,28 @@ bool valid_password(std::string_view password) {
     return password.size() <= kPasswordMax && std::all_of(password.begin(), password.end(), [](char c) {
                return static_cast<uint8_t>(c) >= 0x20 && c != 0x7f;
            });
+}
+
+bool take_radio_cw(Cw &cw, uint8_t speed_wpm, uint16_t pitch_hz) {
+    if ((speed_wpm != 0 && (speed_wpm < kMinRadioWpm || speed_wpm > kMaxRadioWpm)) ||
+        (pitch_hz != 0 && (pitch_hz < kMinRadioPitchHz || pitch_hz > kMaxRadioPitchHz))) {
+        return false;
+    }
+    if (speed_wpm != 0) {
+        cw.speed_wpm = std::clamp(speed_wpm, kMinKeyerWpm, kMaxKeyerWpm);
+    }
+    if (pitch_hz != 0) {
+        cw.pitch_hz = pitch_hz;
+    }
+    return true;
+}
+
+KeyerSettings keyer_settings(const CommonSettings &settings, const Cw &cw) {
+    const bool of_radio = settings.sidetone_pitch_hz == kSidetonePitchOfRadio;
+    return {.speed_wpm = cw.speed_wpm,
+            .sidetone_hz = of_radio ? cw.pitch_hz : settings.sidetone_pitch_hz,
+            .paddle_reverse = settings.paddle_reverse,
+            .key_delay_ms = settings.key_delay_ms};
 }
 
 JitterPackets jitter_packets(uint8_t jitter_ms, uint8_t packet_ms) {

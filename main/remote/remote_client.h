@@ -21,5 +21,5 @@ void remote_set(ui::RemoteSetting setting, int value);
 bool remote_select_profile(int index);
 bool remote_save_profile(int index, const ui::RemoteProfile &profile, const char *password);
 
-// The CW speed and pitch of the radio, for the keyer and the sidetone of the display
+// The CW speed and pitch of the radio, for the keyer and the sidetone of the display. 0: not known
 void remote_set_cw(int speed_wpm, int pitch_hz);

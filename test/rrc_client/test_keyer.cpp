@@ -219,7 +219,7 @@ static void a_new_speed_and_pitch_hold_from_the_next_element() {
     TEST_ASSERT_EQUAL_UINT32(bench.out.downs, bench.out.ups);
     for (size_t i = 0; i < elements.size(); ++i) {
         TEST_ASSERT_EQUAL_UINT32(i < 2 ? kDot : 40, elements[i].end - elements[i].start);
-        TEST_ASSERT_EQUAL_UINT16(i < 2 ? 700 : 500, bench.out.pitches[i]);
+        TEST_ASSERT_EQUAL_UINT16(i < 2 ? 600 : 500, bench.out.pitches[i]);
     }
     TEST_ASSERT_EQUAL_UINT32(kDot, elements[2].start - elements[1].end);  // The gap of the element before the change
     TEST_ASSERT_EQUAL_UINT32(40, elements[3].start - elements[2].end);

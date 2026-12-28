@@ -85,7 +85,7 @@ All can be changed while the radio is in use. The volumes are kept in NVS.
 |---|---|
 | Speaker volume | The radio's sound in the speaker, down to off. Does not change the sidetone or USB |
 | Sidetone volume | The sidetone in the speaker, down to off. Does not change the radio's sound |
-| Sidetone pitch | The tone in Hz. It follows the radio's CW pitch and is no setting of its own |
+| Sidetone pitch | The tone in Hz: the radio's CW pitch, or a fixed one of the display, for a radio whose menu 040 is not the pitch |
 | USB volume | The level of the radio's sound to the PC. Does not follow the speaker volume |
 
 The mixer sets the levels, because the volume of the codec chip works on everything in the speaker. The chip stays at one fixed volume. Level changes are ramped, so they do not click. A volume is a step from 0 (off) to 20, 2.5 dB each.
@@ -151,7 +151,7 @@ Decided:
 - **All settings are made on the display's screen.** No web server: everything needed fits on the screen.
 - **Five profiles,** for example the radio unit at home and the main one: name, host, user, password and the three ports (13000 to 13002, not on the screen yet). A profile without a host is empty.
 - **No setting for the program mode or the audio coding.** The mode stays 20, and the radio unit decides the coding. The coding in force is shown.
-- **The keyer follows the radio's CW speed and CW pitch.** It has no settings of its own for them.
+- **The keyer follows the radio's CW speed and CW pitch.** It has no setting of its own for the speed. For the pitch of the display's sidetone there is one, as menu 040 of another radio than the TS-590SG is something else.
 - **A wrong password stops the connection,** as before.
 - A profile is selected or edited only while disconnected, so PTT cannot end up at another radio.
 
@@ -161,6 +161,7 @@ Common to all profiles, each a minus, a value and a plus on the screen. The `RRC
 |---|---|---|
 | Speaker volume | 0 (off) to 20 | at once |
 | Sidetone volume | 0 (off) to 20 | at once |
+| Sidetone pitch | the radio's (as at first), or 300 to 1000 Hz in steps of 50 | at once, from the next element |
 | Key delay | 0 to 250 ms in steps of 10, 50 at first | at once, the paddle keyer from its next rest |
 | Paddle reverse | off, on | at once |
 | Microphone gain | 0 to 42 dB in steps of 6 | at once |
@@ -173,7 +174,7 @@ The jitter buffer is the sound that is collected before playing starts. The buff
 Pages (step 9b):
 
 - Settings > Remote, the editor of a radio unit, and the rows that CW and audio levels get: see section 8 of `docs/design/ui-specification.md`. The screens have their own types (`main/ui/settings/remote_data.h`); `main/remote` puts them on `rrc_client.h`, the simulator on a made-up client.
-- ARCI asks `KS;` after all its other questions, takes the speed of a knob turned at the console, and hands speed and pitch to the client when both are known. The pitch is menu 040 of the TS-590SG.
+- ARCI asks `KS;` after all its other questions, takes the speed of a knob turned at the console, and hands speed and pitch to the client, each as soon as it is known. The pitch is menu 040 of the TS-590SG.
 - Status comes from `RRC_CLIENT_EVENT`; a page that opens reads it once.
 
 Marks on the main screen (step 9c):

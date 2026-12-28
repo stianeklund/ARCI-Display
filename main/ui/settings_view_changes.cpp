@@ -204,6 +204,7 @@ Reason change_cat(ui::CatRow row, int value) {
         switch (static_cast<ui::CwClientRow>(row)) {
             case ui::CwClientRow::KeyerSpeed: return change(RadioSetting::KeyingSpeed, value);
             case ui::CwClientRow::DisplaySidetone: remote_set(ui::RemoteSetting::SidetoneVolume, value); break;
+            case ui::CwClientRow::SidetonePitch: remote_set(ui::RemoteSetting::SidetonePitchHz, value); break;
             case ui::CwClientRow::KeyDelay: remote_set(ui::RemoteSetting::KeyDelayMs, value); break;
             case ui::CwClientRow::Paddle: remote_set(ui::RemoteSetting::PaddleReverse, value); break;
         }

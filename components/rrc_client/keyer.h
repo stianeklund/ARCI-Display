@@ -19,7 +19,7 @@ struct Contacts {
 
 struct KeyerSettings {
     uint8_t speed_wpm = 20;  // 10 to 40
-    uint16_t sidetone_hz = 700;
+    uint16_t sidetone_hz = 600;
     uint8_t sidetone_db = 12;  // Attenuation, 0 is loudest
     bool paddle_reverse = false;
     // The radio unit plays each element this long after it happened, to even out the network. OpenRRC's default

@@ -18,12 +18,19 @@ void format_ms(int value, char *out, size_t size) { std::snprintf(out, size, "%d
 
 void format_wpm(int value, char *out, size_t size) { std::snprintf(out, size, "%d WPM", value); }
 
+void format_pitch(int value, char *out, size_t size) {
+    if (value == kRemotePitchOfRadio) std::snprintf(out, size, "Radio");
+    else std::snprintf(out, size, "%d Hz", value);
+}
+
 // In the order of CwClientRow
 constexpr RowSpec kCwRows[] = {
     {.label = "Keyer speed", .note = "Speed of the radio and the display", .type = RowType::Step,
      .range = kKeyerSpeed, .format = format_wpm},
     {.label = "Display sidetone", .note = "Volume of the key on the display", .type = RowType::Step,
      .range = remote_range(RemoteSetting::SidetoneVolume), .format = format_volume},
+    {.label = "Sidetone pitch", .note = "Tone of the key on the display", .type = RowType::Step,
+     .range = remote_range(RemoteSetting::SidetonePitchHz), .format = format_pitch},
     {.label = "Key delay", .note = "Longer for an uneven network", .type = RowType::Step,
      .range = remote_range(RemoteSetting::KeyDelayMs), .format = format_ms},
     {.label = "Paddle", .options = kPaddle},
@@ -35,8 +42,8 @@ constexpr RowSpec kSpeaker = {.label = "Speaker volume", .note = "Speaker of the
 }  // namespace
 
 std::span<const RowSpec> cw_client_specs() {
-    static const std::array<RowSpec, 7> rows = [] {
-        std::array<RowSpec, 7> all = {};
+    static const std::array<RowSpec, 8> rows = [] {
+        std::array<RowSpec, 8> all = {};
         const auto next = std::ranges::copy(cw_specs(), all.begin()).out;
         std::ranges::copy(kCwRows, next);
         return all;
@@ -44,7 +51,7 @@ std::span<const RowSpec> cw_client_specs() {
     return rows;
 }
 
-std::array<RowValue, 7> cw_client_rows(const CwValues &radio, const RemoteData &client) {
+std::array<RowValue, 8> cw_client_rows(const CwValues &radio, const RemoteData &client) {
     const auto of_radio = cw_rows(radio);
     return {{
         of_radio[0],
@@ -52,6 +59,7 @@ std::array<RowValue, 7> cw_client_rows(const CwValues &radio, const RemoteData &
         of_radio[2],
         level_row(radio.speed_wpm, radio.radio),
         {.value = client.value(RemoteSetting::SidetoneVolume)},
+        {.value = client.value(RemoteSetting::SidetonePitchHz)},
         {.value = client.value(RemoteSetting::KeyDelayMs)},
         {.value = client.value(RemoteSetting::PaddleReverse)},
     }};

@@ -78,8 +78,11 @@ enum class RemoteSetting : uint8_t {
     MicGainDb,
     TxLimitS,
     JitterMs,
+    SidetonePitchHz,
 };
-inline constexpr size_t kRemoteSettings = 8;
+inline constexpr size_t kRemoteSettings = 9;
+// Of SidetonePitchHz: the display's sidetone follows the radio's CW pitch. One step below the lowest fixed pitch
+inline constexpr int kRemotePitchOfRadio = 250;
 
 // What the pages offer. The client may accept more
 constexpr SliderRange remote_range(RemoteSetting setting) {
@@ -92,6 +95,7 @@ constexpr SliderRange remote_range(RemoteSetting setting) {
         case RemoteSetting::MicGainDb: return {0, 42, 6};
         case RemoteSetting::TxLimitS: return {60, 600, 60};
         case RemoteSetting::JitterMs: return {40, 160, 20};
+        case RemoteSetting::SidetonePitchHz: return {kRemotePitchOfRadio, 1000, 50};
     }
     return {0, 0, 1};
 }
@@ -100,7 +104,7 @@ struct RemoteData {
     RemoteStatus status;
     std::array<RemoteProfile, kRemoteProfiles> profiles;
     int selected = 0;
-    std::array<int, kRemoteSettings> settings = {-1, -1, -1, -1, -1, -1, -1, -1};  // -1: not known
+    std::array<int, kRemoteSettings> settings = {-1, -1, -1, -1, -1, -1, -1, -1, -1};  // -1: not known
 
     int value(RemoteSetting setting) const { return settings[static_cast<size_t>(setting)]; }
     int &value(RemoteSetting setting) { return settings[static_cast<size_t>(setting)]; }

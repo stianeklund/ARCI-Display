@@ -69,7 +69,7 @@ key, `Second_always_` the second frequency also without split, `Names_off_` and 
 | `model/large_filter_touch.cpp` | The same with fingers: every line can be taken and every step reached, and the commands for the radio are compared |
 | `model/screensaver.cpp` | The screensaver: requests of the console, touches, the time without touch, the brightness of the settings |
 | `model/macros_page.cpp` | The macros page of the settings on top of the real `radio::MacroStore`: typing, limits, moving, deleting, and what ARCI is told |
-| `model/remote_view.cpp` | The same in a build with the client of a radio unit, on top of a made-up client: the Remote page, the editor, the added CW and audio rows with the keyer speed, the CW speed and pitch handed to the client |
+| `model/remote_view.cpp` | The same in a build with the client of a radio unit, on top of a made-up client: the Remote page, the editor, the added CW and audio rows with the keyer speed and the sidetone pitch, the CW speed and pitch handed to the client |
 | `model/settings_view.cpp` | The settings from the gear to CLOSE, with the real settings, subjects, macros, screensaver and main screen: every row, touches that wake a dark display, values of the radio, a lost link, transmitting, macros, memory after opening 50 times. `made_up_device.cpp` plays the radio, ARCI, the antenna switch and the board. Saves `settings_view_*.png` |
 | `sim/` | Display in memory, simulated time and finger, counters for drawing work |
 | `reference/` | The design, from the mockup with `import_reference.py` |
