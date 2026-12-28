@@ -13,9 +13,8 @@ namespace {
 
 constexpr const char *TAG = "RRC_KEYS";
 
-// The pins of this board that have another job. The PTT pin is chosen in the configuration and must be none of them
+// The pins of this board that have another job. The contacts' pins are chosen in the configuration
 constexpr std::array kOtherJobs = {
-    int{kDotPin}, int{kDashPin}, int{kStraightKeyPin},
     // The two CAT ports: the display's, and ARCI's radio side
     CONFIG_CAT_UART_TX_PIN, CONFIG_CAT_UART_RX_PIN, CONFIG_RRC_CAT_TX_PIN, CONFIG_RRC_CAT_RX_PIN,
     // Codec and amplifier
@@ -34,8 +33,19 @@ constexpr std::array kOtherJobs = {
     // USB, and the UART of the log
     24, 25, 37, 38,
 };
-static_assert(std::ranges::find(kOtherJobs, CONFIG_RRC_PTT_PIN) == kOtherJobs.end(),
-              "RRC_PTT_PIN: this pin has another job on the board");
+constexpr std::array kContactPins = {CONFIG_RRC_PTT_PIN, CONFIG_RRC_DOT_PIN, CONFIG_RRC_DASH_PIN,
+                                     CONFIG_RRC_STRAIGHT_KEY_PIN};
+
+// True if the pin has no other job, another contact's included
+consteval bool pin_is_free(int pin) {
+    return std::ranges::find(kOtherJobs, pin) == kOtherJobs.end() && std::ranges::count(kContactPins, pin) == 1;
+}
+
+static_assert(pin_is_free(CONFIG_RRC_PTT_PIN), "RRC_PTT_PIN: this pin has another job on the board");
+static_assert(pin_is_free(CONFIG_RRC_DOT_PIN), "RRC_DOT_PIN: this pin has another job on the board");
+static_assert(pin_is_free(CONFIG_RRC_DASH_PIN), "RRC_DASH_PIN: this pin has another job on the board");
+static_assert(pin_is_free(CONFIG_RRC_STRAIGHT_KEY_PIN),
+              "RRC_STRAIGHT_KEY_PIN: this pin has another job on the board");
 
 }  // namespace
 
