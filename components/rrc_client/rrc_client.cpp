@@ -201,8 +201,9 @@ esp_err_t start(Client &client, i2c_master_bus_handle_t i2c_bus) {
             (void)client.connection.request(Connection::Request::kConnect);  // The queue is empty
         }
     }
-    ESP_LOGI(TAG, "Local keying: %d wpm, %d Hz. Dot GPIO%d, dash GPIO%d, straight key GPIO%d",
-             CONFIG_RRC_KEYER_SPEED_WPM, CONFIG_RRC_SIDETONE_HZ, kDotPin, kDashPin, kStraightKeyPin);
+    const KeyerSettings keying = keyer_settings(client.settings.common(), client.settings.cw());
+    ESP_LOGI(TAG, "Local keying: %d wpm, %u Hz. Dot GPIO%d, dash GPIO%d, straight key GPIO%d", keying.speed_wpm,
+             static_cast<unsigned>(keying.sidetone_hz), kDotPin, kDashPin, kStraightKeyPin);
     return ESP_OK;
 }
 

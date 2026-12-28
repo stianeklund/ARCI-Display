@@ -124,10 +124,11 @@ void test_client_rows() {
     RemoteData data;
     data.value(RemoteSetting::SpeakerVolume) = 7;
     data.value(RemoteSetting::SidetoneVolume) = 0;
+    data.value(RemoteSetting::SidetonePitchHz) = 600;
     data.value(RemoteSetting::KeyDelayMs) = 80;
     data.value(RemoteSetting::PaddleReverse) = 1;
     const auto cw = cw_client_rows({.sidetone = 5, .speed_wpm = 50, .radio = {.locked = true}}, data);
-    CHECK(cw_client_specs().size() == 7 && audio_client_specs().size() == 6, "seven and six rows");
+    CHECK(cw_client_specs().size() == 8 && audio_client_specs().size() == 6, "eight and six rows");
     CHECK(std::strcmp(cw_client_specs()[0].label, cw_specs()[0].label) == 0, "the radio's rows first");
     CHECK(std::strcmp(cw_client_specs()[3].label, "Keyer speed") == 0 &&
               std::strcmp(cw_client_specs()[4].label, "Display sidetone") == 0, "the speed before the display's rows");
@@ -137,7 +138,17 @@ void test_client_rows() {
     char speed[16];
     cw_client_specs()[3].format(20, speed, sizeof speed);
     CHECK(std::strcmp(speed, "20 WPM") == 0, "%s", speed);
-    CHECK(cw[4].value == 0 && cw[5].value == 80 && cw[6].value == 1, "the settings of the display");
+    CHECK(cw[4].value == 0 && cw[5].value == 600 && cw[6].value == 80 && cw[7].value == 1,
+          "the settings of the display");
+    const RowSpec &pitch = cw_client_specs()[5];
+    CHECK(std::strcmp(pitch.label, "Sidetone pitch") == 0, "after the volume of the sidetone: %s", pitch.label);
+    CHECK(pitch.range.min == kRemotePitchOfRadio && pitch.range.min + pitch.range.step == 300 &&
+              pitch.range.max == 1000 && pitch.range.step == 50, "the radio's, one step below the fixed pitches");
+    char hz[16];
+    pitch.format(kRemotePitchOfRadio, hz, sizeof hz);
+    CHECK(std::strcmp(hz, "Radio") == 0, "%s", hz);
+    pitch.format(600, hz, sizeof hz);
+    CHECK(std::strcmp(hz, "600 Hz") == 0, "%s", hz);
     CHECK(cw[0].reason == Reason::Locked && cw[3].reason == Reason::Locked && cw[4].reason == Reason::None,
           "the lock of ARCI is for the radio, not for the display");
     const auto off = cw_client_rows({.speed_wpm = 20, .radio = {.power = false}}, data);

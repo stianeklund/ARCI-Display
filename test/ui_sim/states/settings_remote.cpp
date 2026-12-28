@@ -33,6 +33,7 @@ RemoteData set_up() {
     set_up.value(RemoteSetting::ConnectAtStart) = 1;
     set_up.value(RemoteSetting::SpeakerVolume) = 12;
     set_up.value(RemoteSetting::SidetoneVolume) = 8;
+    set_up.value(RemoteSetting::SidetonePitchHz) = 600;
     set_up.value(RemoteSetting::KeyDelayMs) = 50;
     set_up.value(RemoteSetting::PaddleReverse) = 0;
     set_up.value(RemoteSetting::MicGainDb) = 24;

@@ -45,7 +45,9 @@ static_assert(same(ui::RemoteSetting::ConnectAtStart, rrc::Setting::kConnectAtSt
               same(ui::RemoteSetting::PaddleReverse, rrc::Setting::kPaddleReverse) &&
               same(ui::RemoteSetting::MicGainDb, rrc::Setting::kMicGainDb) &&
               same(ui::RemoteSetting::TxLimitS, rrc::Setting::kTxLimitS) &&
-              same(ui::RemoteSetting::JitterMs, rrc::Setting::kJitterMs));
+              same(ui::RemoteSetting::JitterMs, rrc::Setting::kJitterMs) &&
+              same(ui::RemoteSetting::SidetonePitchHz, rrc::Setting::kSidetonePitchHz));
+static_assert(ui::kRemotePitchOfRadio == rrc::kSidetonePitchOfRadio);
 
 // Every value that a page offers is one the client takes
 constexpr bool ranges_fit() {

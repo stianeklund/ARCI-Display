@@ -14,6 +14,13 @@ inline constexpr size_t kHostMax = 32;
 inline constexpr size_t kUserMax = 32;
 inline constexpr size_t kPasswordMax = 10;
 
+// The pitch of the display's sidetone in Hz: a fixed one, or the radio's CW pitch. "The radio's" is one step below the
+// lowest fixed pitch, so that the setting is a range like the others and the minus key gets there from 300 Hz
+inline constexpr uint16_t kSidetonePitchStepHz = 50;
+inline constexpr uint16_t kSidetonePitchMinHz = 300;
+inline constexpr uint16_t kSidetonePitchMaxHz = 1000;
+inline constexpr uint16_t kSidetonePitchOfRadio = kSidetonePitchMinHz - kSidetonePitchStepHz;
+
 // One radio unit. Without a host the profile is empty. Texts are zero terminated
 struct Profile {
     std::array<char, kProfileNameMax + 1> name{};
@@ -43,11 +50,13 @@ struct CommonSettings {
     uint8_t mic_gain_db = 24;
     uint16_t tx_limit_s = 300;
     uint8_t jitter_ms = 60;  // Received sound that is buffered before it is played
+    uint16_t sidetone_pitch_hz = kSidetonePitchOfRadio;  // Or a fixed one
 
     bool operator==(const CommonSettings &) const = default;
 };
 
-// The common settings that are changed one at a time. The profile is selected with its own function
+// The common settings that are changed one at a time. The profile is selected with its own function. The order is that
+// of the stored tags, so a new one goes at the end
 enum class Setting : uint8_t {
     kConnectAtStart,
     kSpeakerVolume,
@@ -57,8 +66,9 @@ enum class Setting : uint8_t {
     kMicGainDb,
     kTxLimitS,
     kJitterMs,
+    kSidetonePitchHz,
 };
-inline constexpr size_t kSettings = 8;
+inline constexpr size_t kSettings = 9;
 
 // The values a setting takes: min, min + step and so on up to max. Booleans are 0 and 1
 struct SettingRange {
@@ -85,6 +95,8 @@ constexpr SettingRange setting_range(Setting setting) {
         return {30, 600, 30};
     case Setting::kJitterMs:
         return {40, 160, 20};
+    case Setting::kSidetonePitchHz:
+        return {kSidetonePitchOfRadio, kSidetonePitchMaxHz, kSidetonePitchStepHz};
     }
     return {0, 0, 1};
 }
@@ -107,6 +119,8 @@ constexpr int setting_value(const CommonSettings &settings, Setting setting) {
         return settings.tx_limit_s;
     case Setting::kJitterMs:
         return settings.jitter_ms;
+    case Setting::kSidetonePitchHz:
+        return settings.sidetone_pitch_hz;
     }
     return 0;
 }

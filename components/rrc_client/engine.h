@@ -61,7 +61,6 @@ private:
     static void task_entry(void *engine);
     static void on_timer(void *engine);
     void run();
-    KeyerSettings keyer_settings() const;
     void apply_settings();
     void tick_keyer();
     void report_closures(const KeyLatch::Edges &edges);

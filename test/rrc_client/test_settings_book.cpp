@@ -66,6 +66,7 @@ static void what_was_written_is_read_at_the_next_start() {
     std::array<Blob, rrc::SettingsBook::kBlobs> flash{};
     std::array<size_t, rrc::SettingsBook::kBlobs> lengths{};
     TEST_ASSERT_TRUE(book.set(Setting::kJitterMs, 100) == SettingsResult::kOk);
+    TEST_ASSERT_TRUE(book.set(Setting::kSidetonePitchHz, 600) == SettingsResult::kOk);
     TEST_ASSERT_TRUE(book.write_profile(4, profile("main.example", "secret-x"), ClientState::kIdle) ==
                      SettingsResult::kOk);
     TEST_ASSERT_TRUE(book.select_profile(4, ClientState::kIdle) == SettingsResult::kOk);
@@ -76,6 +77,7 @@ static void what_was_written_is_read_at_the_next_start() {
         next.load(i, {flash[i].data(), lengths[i]});
     }
     TEST_ASSERT_EQUAL_UINT8(100, next.data().common.jitter_ms);
+    TEST_ASSERT_EQUAL_UINT16(600, next.data().common.sidetone_pitch_hz);
     TEST_ASSERT_EQUAL_UINT8(4, next.data().common.selected_profile);
     TEST_ASSERT_EQUAL_STRING("main.example", next.data().profiles[4].profile.host.data());
     TEST_ASSERT_EQUAL_STRING("secret-x", next.data().profiles[4].password.data());
