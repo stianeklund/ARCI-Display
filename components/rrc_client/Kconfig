@@ -96,7 +96,7 @@ menu "OpenRRC client"
         int "CAT for ARCI's radio side: baud rate"
         depends on RRC_CLIENT
         range 4800 115200
-        default 115200
+        default 57600
 
     config RRC_CALL_TEST
         bool "Call test"
