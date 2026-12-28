@@ -1,0 +1,20 @@
+// The client of the radio unit, as the screens use it. Only a build with the client (remote_built.h) calls this:
+// the firmware then has remote_rrc.cpp, the simulator a made-up client. LVGL task only.
+#pragma once
+
+#include "settings/remote_data.h"
+
+// The status as the client last told it, and the settings and profiles as they are stored
+void remote_read(ui::RemoteData &data);
+// Asks the client for its status. For when a page opens: an event can be lost
+void remote_refresh_status();
+
+// false: the client does not do it
+bool remote_connect(bool on);
+void remote_set(ui::RemoteSetting setting, int value);
+// These two need the connection to be off. password nullptr: the stored one stays
+bool remote_select_profile(int index);
+bool remote_save_profile(int index, const ui::RemoteProfile &profile, const char *password);
+
+// The CW speed and pitch of the radio, for the keyer and the sidetone of the display
+void remote_set_cw(int speed_wpm, int pitch_hz);

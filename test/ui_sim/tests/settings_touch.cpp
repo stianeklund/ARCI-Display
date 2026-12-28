@@ -85,6 +85,7 @@ struct Owner {
                 frame.show_message(antennas_message(antennas));
                 break;
             case Section::Macros: show_rows({}); break;
+            case Section::Remote: break;  // Not in this menu
         }
     }
 

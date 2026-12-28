@@ -340,7 +340,7 @@ The whole screen. The settings are a list, not an overview with pages behind it.
 | Menu | width 212, eight items of 53 each, symbol of 24 with its middle at x 28, name in size 18 from x 48. The longest name leaves 18 free at the right |
 | Open item | Key background with an amber bar of 5 at the left |
 | Header | 56 high, title in size 26, messages at the right |
-| Rows | from y 52; 96 high for up to four rows, 84 for five, 70 for six |
+| Rows | from y 52; 96 high for up to four rows, 84 for five, 70 for six. Seven, only with the client of a radio unit, are 60.5 |
 | Row | name in size 20, a grey note in size 16 below it, the control at the right |
 | Keys | up to 56 high, in a control of 258, or 389 for long texts and sliders; gap 4; text in size 18 |
 
@@ -367,6 +367,45 @@ Meter segments mean "this is a reading" and are never a control.
 | Audio levels | TX audio (into the radio) and RX audio (out of it) of both audio connections (0 to 9), FM microphone gain (1 to 3) |
 | Macros | See section 9 |
 | Radio link | Link state, AI mode, polling, console updates, transverter offset (off, added by the display, added by the console so that the PC gets it too) |
+
+### With the client of a radio unit
+
+Only a build with the client (`CONFIG_RRC_CLIENT`) has what follows. All other builds look as described above.
+
+| Part | Difference |
+|---|---|
+| Menu | A ninth item, `Remote`, with a globe and a line above it. The items are 47 high |
+| Remote | Seven rows of 60.5, see below |
+| CW | Also Display sidetone (0 to 20), Key delay (0 to 250 ms) and Paddle (normal, reverse) |
+| Audio levels | Speaker volume (0 to 20) as the first row |
+
+The rows of the display work without the radio and without the console, and the lock of the console does not stop them.
+
+| Row | Control | Note below the name |
+|---|---|---|
+| Connection | Off, on | What the connection does, see below. An error is red |
+| Profile | Arrows; the name of the profile, or `Profile 1` to `Profile 5` | `Connection must be off` while it is on, and the row is dim |
+| Radio unit | `EDIT` | The address, or `Not set up`. Dim while the connection is on |
+| Connect at start | Off, on | |
+| Mic gain | 0 to 42 dB in steps of 6 | |
+| Jitter buffer | 40 to 160 ms in steps of 20 | Longer for an uneven network |
+| TX time limit | 1 to 10 min | Releases PTT |
+
+| Connection | Note |
+|---|---|
+| Off | `Not connected`, or why it ended (red), or `No address, set up the radio unit` |
+| On, no call yet | `Looking up the address`, `Calling`, or what failed and that it is tried again (red) |
+| In a call | `Connected, audio 16 kHz` with the rate in use, or why PTT was released (red) |
+
+- A wrong password switches the connection off, and the note stays.
+- Switching on without an address does nothing but the message `NO ADDRESS`.
+
+The editor of a radio unit uses the whole screen: NAME (16 characters), ADDRESS (32), USER (32), PASSWORD (10), `CANCEL` and `SAVE`, and its own keyboard with small letters, capitals and signs.
+
+- `SHIFT` stays on until it is touched again. Among the signs its key is the space.
+- Keys that the field does not take are dim: an address has no space, a user name no quotation mark.
+- The password is readable only while its field is in use, and only what was typed: a stored one is stars, and stays when nothing is typed.
+- A write that is refused leaves the editor open, with the message `NOT SAVED`.
 
 ### Choices for the main screen
 
@@ -434,7 +473,7 @@ Do not bring these back without a new reason.
 | 6.1 Strips | `main/ui/main_screen/strip*.cpp`, `main/radio/choices.*` |
 | 6.2 Large filter | `main/ui/main_screen/large_filter*.cpp`, `main/radio/filter_scale.*` |
 | 7 Touch rules | `main/radio/touch_policy.*`, `main/ui/widgets/touch_pause.h` |
-| 8 Settings | `main/ui/settings/` |
+| 8 Settings | `main/ui/settings/`, with the client of a radio unit also `main/remote/` |
 | 9 Macros | `main/radio/macro_store.*`, `main/ui/settings/macro*` |
 
 The simulator in `test/ui_sim` runs the same code on a PC and draws every state at both sizes. It is the quickest way to see the design.

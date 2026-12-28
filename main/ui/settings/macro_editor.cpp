@@ -14,12 +14,6 @@ constexpr Rect kNameBox = {kMargin, 64, kPlaceX - kMargin - 8, TextField::kHeigh
 constexpr Rect kCommandBox = {kMargin, 132, kWidth - 2 * kMargin, TextField::kHeight};
 constexpr Rect kPlaceBox = {kPlaceX, 64, kWidth - kMargin - kPlaceX, TextField::kHeight};
 
-void create_key(Key &key, lv_obj_t *parent, float x, float width, const char *text, Action action) {
-    key.create(parent, {x, 4, width, 48}, {x, 0, width, 56});
-    key.set_text(text);
-    key.set_action(Trigger::Press, action);
-}
-
 }  // namespace
 
 void MacroEditor::create(lv_obj_t *screen, const MacroDraft &draft, Callback<Press> action) {
@@ -29,9 +23,9 @@ void MacroEditor::create(lv_obj_t *screen, const MacroDraft &draft, Callback<Pre
     char title[32] = "New macro";
     if (!is_new()) std::snprintf(title, sizeof title, "Edit macro #%d", draft.id);
     create_cover(screen, title, (is_new() ? kCancelX : kDeleteX) - 16);
-    if (!is_new()) create_key(delete_, obj(), kDeleteX, 104, "DELETE", {on_key<Press::Delete>, this});
-    create_key(cancel_, obj(), kCancelX, 112, "CANCEL", {on_key<Press::Cancel>, this});
-    create_key(save_, obj(), kSaveX, 128, "SAVE", {on_key<Press::Save>, this});
+    if (!is_new()) create_head_key(delete_, kDeleteX, 104, "DELETE", {on_key<Press::Delete>, this});
+    create_head_key(cancel_, kCancelX, 112, "CANCEL", {on_key<Press::Cancel>, this});
+    create_head_key(save_, kSaveX, 128, "SAVE", {on_key<Press::Save>, this});
     name_.create(obj(), kNameBox, "NAME", {on_field<MacroField::Name>, this});
     command_.create(obj(), kCommandBox, "CAT COMMANDS", {on_field<MacroField::Command>, this});
     place_.create(obj(), kPlaceBox, {on_place_box, this});

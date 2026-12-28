@@ -1,0 +1,89 @@
+// The settings of a build with the client of a radio unit: its own page, its editor, and the rows it adds. All names,
+// addresses and passwords here are made up
+#include <cstdio>
+#include <cstring>
+
+#include "settings/remote_editor.h"
+#include "settings/section_remote.h"
+#include "settings/section_remote_levels.h"
+#include "settings/setting_rows.h"
+#include "settings/settings_frame.h"
+#include "states.h"
+
+using namespace ui;
+
+namespace {
+
+SettingsFrame frame;
+SettingRows rows;
+RemoteEditor editor;
+RemoteData data;  // The rows point into it
+
+void show_page(lv_obj_t *screen, Section section, std::span<const RowSpec> specs, std::span<const RowValue> values) {
+    frame.create(screen, {}, {[](void *) {}}, true);
+    frame.show_section(section);
+    frame.show_message(message_for(values));
+    rows.open(screen, specs, {});
+    rows.show(values);
+}
+
+RemoteData set_up() {
+    RemoteData set_up;
+    set_up.profiles[0] = {.name = "Home", .host = "radio.example.net", .user = "operator", .password_set = true};
+    set_up.value(RemoteSetting::ConnectAtStart) = 1;
+    set_up.value(RemoteSetting::SpeakerVolume) = 12;
+    set_up.value(RemoteSetting::SidetoneVolume) = 8;
+    set_up.value(RemoteSetting::KeyDelayMs) = 50;
+    set_up.value(RemoteSetting::PaddleReverse) = 0;
+    set_up.value(RemoteSetting::MicGainDb) = 24;
+    set_up.value(RemoteSetting::TxLimitS) = 300;
+    set_up.value(RemoteSetting::JitterMs) = 60;
+    return set_up;
+}
+
+}  // namespace
+
+bool show_remote(lv_obj_t *screen, const char *state) {
+    const auto is = [state](const char *name) { return std::strcmp(state, name) == 0; };
+    const auto page = [&](const RemoteStatus &status, int selected = 0) {
+        data = set_up();
+        data.status = status;
+        data.selected = selected;
+        show_page(screen, Section::Remote, remote_specs(), remote_rows(data));
+    };
+    const auto edit = [&](RemoteField field, KeyboardLayer layer, const char *typed_password) {
+        RemoteDraft draft = draft_of(0, set_up().profiles[0]);
+        std::snprintf(draft.password, sizeof draft.password, "%s", typed_password);
+        use_field(draft, field, static_cast<int>(kRemoteHostMax));
+        draft.layer = layer;
+        editor.create(screen, draft, {});
+    };
+    const RadioAccess radio;
+
+    if (is("Settings_remote_connected")) {
+        page({.state = RemoteState::Connected, .coding_rate_hz = 16000});
+    } else if (is("Settings_remote_wrong_password")) {
+        page({.last_error = RemoteReason::WrongPassword});
+    } else if (is("Settings_remote_no_answer")) {
+        page({.state = RemoteState::Error, .reason = RemoteReason::NoAnswer, .last_error = RemoteReason::NoAnswer});
+    } else if (is("Settings_remote_off")) {
+        page({});
+    } else if (is("Settings_remote_no_address")) {
+        page({}, 1);
+    } else if (is("Settings_remote_CW")) {
+        const CwValues cw = {.sidetone = 5, .pitch_hz = 700, .filter_follows = true, .radio = radio};
+        show_page(screen, Section::Cw, cw_client_specs(), cw_client_rows(cw, set_up()));
+    } else if (is("Settings_remote_audio")) {
+        const AudioValues audio = {.usb_input = 5, .usb_output = 5, .acc2_input = 5, .acc2_output = 5, .fm_mic_gain = 2};
+        show_page(screen, Section::Audio, audio_client_specs(), audio_client_rows(audio, set_up()));
+    } else if (is("Settings_radio_unit_address")) {
+        edit(RemoteField::Address, KeyboardLayer::Lower, "");
+    } else if (is("Settings_radio_unit_password")) {
+        edit(RemoteField::Password, KeyboardLayer::Upper, "Example7");
+    } else if (is("Settings_radio_unit_symbols")) {
+        edit(RemoteField::Password, KeyboardLayer::Symbols, "Example7");
+    } else {
+        return false;
+    }
+    return true;
+}

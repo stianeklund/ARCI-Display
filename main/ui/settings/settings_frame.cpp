@@ -1,9 +1,11 @@
 #include "settings/settings_frame.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
+#include "remote_built.h"
 #include "settings/layout.h"
 
 namespace ui {
@@ -19,7 +21,7 @@ struct SectionInfo {
 };
 
 // In the order of Section
-constexpr SectionInfo kSections[kSectionCount] = {
+constexpr SectionInfo kSections[] = {
     {"Main screen", Symbol::MainScreen, color::kValue},
     {"Meters", Symbol::Meters, color::kMeasure},
     {"Display", Symbol::Display, color::kMeasure},
@@ -28,12 +30,16 @@ constexpr SectionInfo kSections[kSectionCount] = {
     {"Audio levels", Symbol::Audio, color::kReceive},
     {"Macros", Symbol::Macros, color::kOn, true},
     {"CAT & transverter", Symbol::Cat, color::kReceive},
+    {"Remote", Symbol::Cat, color::kMeasure, true},  // A globe is drawn instead of the symbol
 };
+static_assert(std::size(kSections) == kSectionCount + 1);
 
 constexpr const SectionInfo &info(Section section) { return kSections[static_cast<size_t>(section)]; }
 
-constexpr float kItemHeight = (kHeight - kHeaderHeight) / kSectionCount;
-constexpr float item_y(Section section) { return kHeaderHeight + static_cast<float>(section) * kItemHeight; }
+constexpr float item_height(size_t items) { return (kHeight - kHeaderHeight) / items; }
+constexpr float item_y(Section section, size_t items) {
+    return kHeaderHeight + static_cast<float>(section) * item_height(items);
+}
 
 constexpr float kSymbolX = 28, kNameX = 48;  // The centre of the symbol, the start of the name
 constexpr Rect kMark = {16, 13, 50, 30};
@@ -43,6 +49,31 @@ constexpr Rect kCloseTouch = {kMenuWidth - 116, 0, 116, kHeaderHeight - 2};
 constexpr Rect kHeader = {kContentX, 0, kContentWidth, 50};
 constexpr float kRight = kContentX + kContentWidth;
 constexpr float kMessageGap = 20;
+
+constexpr float kGlobeRadius = 10;
+
+// Its circle, one meridian and the equator
+void draw_globe(Painter &painter, float cx, float cy, lv_color_t color) {
+    constexpr int kSteps = 16;
+    constexpr float kOuter = 5.4f, kInner = 3.6f, kPi = 3.14159f;
+    static ShapeMask globe;  // The item does not move, so it is made once. Drawing needs it after the return
+    if (globe.empty()) {
+        globe.reset({cx - kGlobeRadius - 2, cy - kGlobeRadius - 2, 2 * kGlobeRadius + 4, 2 * kGlobeRadius + 4});
+        globe.add_ring({cx, cy}, kGlobeRadius, 2);
+        for (const float side : {-1.0f, 1.0f}) {
+            Point half[2 * (kSteps + 1)];
+            for (int i = 0; i <= kSteps; i++) {
+                const float angle = (static_cast<float>(i) / kSteps - 0.5f) * kPi;
+                const float y = cy + (kGlobeRadius - 0.6f) * std::sin(angle);
+                half[i] = {cx + side * kOuter * std::cos(angle), y};
+                half[2 * kSteps + 1 - i] = {cx + side * kInner * std::cos(angle), y};
+            }
+            globe.add_polygon(half, std::size(half));
+        }
+    }
+    painter.mask(globe, color);
+    painter.rect({cx - kGlobeRadius + 1, cy - 0.9f, 2 * kGlobeRadius - 2, 1.8f}, color);
+}
 
 constexpr Weight message_weight(MessageKind kind) { return kind == MessageKind::Toast ? Weight::Wide : Weight::Medium; }
 
@@ -74,18 +105,20 @@ Message message_for(std::span<const RowValue> rows) {
             case Reason::TransmitUnknown: return {"TX unknown: dim keys cannot be changed", MessageKind::Warning};
             case Reason::LinkLost: return {"Link lost: dim keys cannot be changed", MessageKind::Warning};
             case Reason::RadioOff: return {"Radio off: dim keys cannot be changed", MessageKind::Note};
+            case Reason::ConnectionOn: break;
         }
     }
     return {};
 }
 
-void SettingsFrame::create(lv_obj_t *screen, Callback<Section> open, Action close) {
+void SettingsFrame::create(lv_obj_t *screen, Callback<Section> open, Action close, bool with_remote) {
     open_ = open;
     menu_head_.create(screen);
     close_.create(screen, kCloseKey, kCloseTouch);
     close_.set_text("CLOSE");
     close_.set_action(Trigger::Press, close);
-    for (size_t i = 0; i < items_.size(); i++) items_[i].create(screen, static_cast<Section>(i), open_);
+    const size_t items = kSectionCount + (kRemoteBuilt && with_remote ? 1 : 0);
+    for (size_t i = 0; i < items; i++) items_[i].create(screen, static_cast<Section>(i), items, open_);
     header_.create(screen);
 }
 
@@ -111,10 +144,11 @@ void SettingsFrame::MenuHead::draw(Painter &painter) const {
     draw_state_mark(painter, mark_);
 }
 
-void SettingsFrame::MenuItem::create(lv_obj_t *screen, Section section, const Callback<Section> &open) {
+void SettingsFrame::MenuItem::create(lv_obj_t *screen, Section section, size_t items, const Callback<Section> &open) {
     section_ = section;
+    items_ = static_cast<uint8_t>(items);
     action_ = &open;
-    create_part(screen, {0, item_y(section), kMenuWidth, kItemHeight});
+    create_part(screen, {0, item_y(section, items), kMenuWidth, item_height(items)});
     set_action(Trigger::Press, {on_press, this});
 }
 
@@ -130,17 +164,21 @@ void SettingsFrame::MenuItem::show(bool open) {
 }
 
 void SettingsFrame::MenuItem::draw(Painter &painter) const {
-    const float y = item_y(section_);
-    painter.rect({0, y, kMenuWidth, kItemHeight}, open_ ? color::kKey : color::kPanel);
-    if (open_) painter.rect({0, y, 5, kItemHeight}, color::kOn);
+    const float y = item_y(section_, items_), height = item_height(items_);
+    painter.rect({0, y, kMenuWidth, height}, open_ ? color::kKey : color::kPanel);
+    if (open_) painter.rect({0, y, 5, height}, color::kOn);
     // A line above an item covers the last pixel of the item before it, so both draw their share of it
     const size_t next = static_cast<size_t>(section_) + 1;
     if (info(section_).line_above) painter.rect({16, y - 1, kMenuWidth - 32, kLineHeight}, color::kLine);
-    if (next < kSectionCount && kSections[next].line_above) {
-        painter.rect({16, y + kItemHeight - 1, kMenuWidth - 32, kLineHeight}, color::kLine);
+    if (next < items_ && kSections[next].line_above) {
+        painter.rect({16, y + height - 1, kMenuWidth - 32, kLineHeight}, color::kLine);
     }
-    painter.symbol(info(section_).symbol, kSymbolX, y + kItemHeight / 2, SymbolSize::k24, info(section_).symbol_color);
-    painter.text(info(section_).name, kNameX, y + kItemHeight / 2,
+    if (kRemoteBuilt && section_ == Section::Remote) {
+        draw_globe(painter, kSymbolX, y + height / 2, info(section_).symbol_color);
+    } else {
+        painter.symbol(info(section_).symbol, kSymbolX, y + height / 2, SymbolSize::k24, info(section_).symbol_color);
+    }
+    painter.text(info(section_).name, kNameX, y + height / 2,
                  {.size = TextSize::k18, .color = open_ ? color::kValue : color::kIdle, .weight = Weight::Wide});
 }
 

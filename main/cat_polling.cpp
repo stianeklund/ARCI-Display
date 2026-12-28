@@ -3,6 +3,7 @@
 #include "radio/all_questions.h"
 #include "radio/radio_subjects.h"
 #include "uart.h"
+#include "ui/remote_built.h"
 #include "esp_log.h"
 #include "lvgl.h"
 #include "esp_lvgl_port.h"
@@ -444,6 +445,8 @@ static void boot_seq_timer_cb(lv_timer_t *timer) {
     if (boot_seq_index >= std::size(radio::kAllQuestions)) {
         lv_timer_pause(timer);
         boot_seq_done = true;
+        // Only the keyer of the display needs the CW speed. Turns of the knob arrive by themselves
+        if constexpr (kRemoteBuilt) uart_write_message("KS;");
         ESP_LOGI(TAG, "CAT boot sequence completed");
         return;
     }

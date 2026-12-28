@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <functional>
 
+#include "remote_built.h"
 #include "settings/layout.h"
 
 namespace ui {
@@ -192,6 +193,8 @@ int SettingRow::stepped(int direction) const {
 void SettingRow::format_value(char *out, size_t size) const {
     if (value_.value == kNotKnown) {
         std::snprintf(out, size, "\u2013");
+    } else if (kRemoteBuilt && spec_->type == RowType::List && value_.text[0] != 0) {  // A name the user gave
+        std::snprintf(out, size, "%s", value_.text);
     } else if (spec_->type == RowType::List) {
         const bool known = value_.value >= 0 && value_.value < static_cast<int>(spec_->options.size());
         std::snprintf(out, size, "%s", known ? spec_->options[value_.value] : "");

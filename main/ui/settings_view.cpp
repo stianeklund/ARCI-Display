@@ -10,6 +10,9 @@
 #include "radio/radio_subjects.h"
 #include "radio/section_questions.h"
 #include "radio_settings.h"
+#include "remote/remote_client.h"
+#include "remote/remote_view.h"
+#include "remote_built.h"
 #include "settings/section_display.h"
 #include "settings_storage.h"
 #include "settings_view_changes.h"
@@ -70,7 +73,7 @@ std::unique_ptr<SettingsView> &settings_view() {
 }
 
 SettingsView::SettingsView() {
-    lv_obj_t *screen = screen_.create(actions());
+    lv_obj_t *screen = screen_.create(actions(), kRemoteBuilt);
     open(section_);
     timer_ = lv_timer_create(
         [](lv_timer_t *timer) {
@@ -93,7 +96,7 @@ SettingsView::SettingsView() {
 SettingsView::~SettingsView() { lv_timer_delete(timer_); }
 
 ui::SettingsScreen::Actions SettingsView::actions() {
-    return {
+    ui::SettingsScreen::Actions actions = {
         .open = {[](void *view, Section section) { static_cast<SettingsView *>(view)->open(section); }, this},
         .change = {[](void *view, int row, int value) { static_cast<SettingsView *>(view)->change(row, value); }, this},
         .restart = {[](void *view) { static_cast<SettingsView *>(view)->restart(); }, this},
@@ -117,6 +120,14 @@ ui::SettingsScreen::Actions SettingsView::actions() {
                                    static_cast<SettingsView *>(view)->screen_.show_refusal(Reason::LinkLost);
                                }, this}},
     };
+    if constexpr (kRemoteBuilt) {
+        actions.save_remote = {[](void *context, const ui::RemoteDraft &draft) {
+                                   auto &view = *static_cast<SettingsView *>(context);
+                                   remote_save(view.screen_, draft);
+                                   view.show();
+                               }, this};
+    }
+    return actions;
 }
 
 void SettingsView::open(Section section) {
@@ -125,6 +136,9 @@ void SettingsView::open(Section section) {
     screen_.open(section);
     radio_settings().open_section(questions_of(section));
     if (section == Section::Macros) macro_library_ask();  // Not every ARCI announces what is changed at a PC
+    if constexpr (kRemoteBuilt) {
+        if (section == Section::Remote) remote_refresh_status();
+    }
     show();
 }
 
@@ -138,6 +152,13 @@ void SettingsView::change(int row, int value) {
         if (radio_access().transmitting) screen_.show_refusal(Reason::OnAir);
         else screen_.ask_restart();
         return;
+    }
+    if constexpr (kRemoteBuilt) {
+        if (section_ == Section::Remote) {
+            remote_row_touched(screen_, static_cast<ui::RemoteRow>(row), value);
+            show();
+            return;
+        }
     }
     if (const Reason reason = change_setting(section_, row, value); reason != Reason::None) screen_.show_refusal(reason);
     show();

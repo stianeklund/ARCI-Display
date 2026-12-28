@@ -9,8 +9,9 @@
 
 namespace ui {
 
-enum class Section : uint8_t { MainScreen, Meters, Display, Antennas, Cw, Audio, Macros, Cat };
-inline constexpr size_t kSectionCount = 8;
+// Remote is last: only a build with the client of a radio unit has it
+enum class Section : uint8_t { MainScreen, Meters, Display, Antennas, Cw, Audio, Macros, Cat, Remote };
+inline constexpr size_t kSectionCount = 8;  // Without Remote
 
 // Replaces the word "Settings" above the menu
 enum class StateMark : uint8_t { None, Transmit, LinkLost };
@@ -32,7 +33,7 @@ Message message_for(std::span<const RowValue> rows);
 
 class SettingsFrame {
 public:
-    void create(lv_obj_t *screen, Callback<Section> open, Action close);
+    void create(lv_obj_t *screen, Callback<Section> open, Action close, bool with_remote = false);
     void show_section(Section section);
     void show_mark(StateMark mark) { menu_head_.show(mark); }
     void show_message(const Message &message) { header_.show(message); }
@@ -50,7 +51,7 @@ private:
 
     class MenuItem final : public Part {
     public:
-        void create(lv_obj_t *screen, Section section, const Callback<Section> &open);
+        void create(lv_obj_t *screen, Section section, size_t items, const Callback<Section> &open);
         void show(bool open);
 
     private:
@@ -58,6 +59,7 @@ private:
         static void on_press(void *item);
 
         Section section_ = Section::MainScreen;
+        uint8_t items_ = kSectionCount;  // In the menu, which shares the height among them
         bool open_ = false;
         const Callback<Section> *action_ = nullptr;
     };
@@ -82,7 +84,7 @@ private:
     Callback<Section> open_;
     MenuHead menu_head_;
     Key close_;
-    std::array<MenuItem, kSectionCount> items_;
+    std::array<MenuItem, kSectionCount + 1> items_;
     Header header_;
 };
 

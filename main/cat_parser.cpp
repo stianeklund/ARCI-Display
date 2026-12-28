@@ -26,6 +26,7 @@
 #include "cat_polling.h" // For AI mode updates
 #include "cat_state.hpp"  // For radio_set_ssb_filter_mode, etc.
 #include "screensaver.h"
+#include "ui/remote_built.h"
 
 #ifndef CAT_PARSER_DEBUG
 #define CAT_PARSER_DEBUG 0
@@ -562,6 +563,10 @@ int parse_cw_speed(const char *response) {
     if (response[2] == '\0' || response[4] == '\0') return -1;
     int cw_speed = parse_int(response + 2, 3);
     ESP_LOGV(TAG, "Parsed CW Speed: %d", cw_speed);
+    // For the keyer of the display. The specification: 4 to 60 WPM
+    if constexpr (kRemoteBuilt) {
+        if (cw_speed >= 4 && cw_speed <= 60) radio_subject_set_int_async(&radio_cw_speed_subject, cw_speed);
+    }
     return cw_speed;
 }
 

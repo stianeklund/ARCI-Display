@@ -28,7 +28,7 @@
 #include "sdkconfig.h"
 #include "gfx/lcd_config.h"
 #if CONFIG_RRC_CLIENT
-#include "rrc_client.h"
+#include "remote/remote_rrc.h"
 #endif
 
 static const char *TAG = "MAIN";
@@ -379,10 +379,7 @@ extern "C" void app_main(void) {
     }
 #if CONFIG_RRC_CLIENT
     // After the UI is up. The audio codec is on the touch controller's I2C bus.
-    ret = rrc_client_start(touch_get_i2c_bus());
-    if (ret != ESP_OK) {
-        ESP_LOGW(TAG, "Failed to start the OpenRRC client: %s", esp_err_to_name(ret));
-    }
+    remote_start(touch_get_i2c_bus());
 #endif
 
     log_heap_status("After task creation");

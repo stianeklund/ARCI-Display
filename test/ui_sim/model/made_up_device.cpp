@@ -175,7 +175,7 @@ CatPowerReport cat_take_power_report(void) {
     if (!device.link || !device.updates) return CatPowerReport::None;
     return device.power ? CatPowerReport::On : CatPowerReport::Off;
 }
-radio::ConsoleMessage cat_take_console_message(void) { return {}; }
+radio::ConsoleMessage cat_take_console_message(void) { return std::exchange(device.console, {}); }
 void radio_set_xvtr_offset_mix_enabled(bool enabled) { device.offset_by_display = enabled; }
 
 esp_err_t cat_polling_set_ai_mode(cat_ai_mode_t mode) {

@@ -40,6 +40,11 @@ if(CONFIG_CAT_SHARES_LOG_PORT)
     list(APPEND SOURCES "log_over_cat.cpp")
 endif()
 
+# The screens of the client of a radio unit, and the client behind them
+if(CONFIG_RRC_CLIENT)
+    list(APPEND SOURCES "remote/remote_rrc.cpp" "remote/remote_view.cpp" "remote/remote_cw.cpp")
+endif()
+
 # Define include directories for the main component.
 # These paths are relative to this CMakeLists.txt file.
 set(INCLUDE_DIRS

@@ -1,0 +1,95 @@
+// What the settings pages show of the client of a radio unit, and what they change. No types of the client itself,
+// so the screens also build without it.
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+#include "widgets/slider.h"
+
+namespace ui {
+
+inline constexpr int kRemoteProfiles = 5;
+inline constexpr size_t kRemoteNameMax = 16;  // Bytes, as all the lengths here
+inline constexpr size_t kRemoteHostMax = 32;
+inline constexpr size_t kRemoteUserMax = 32;
+inline constexpr size_t kRemotePasswordMax = 10;
+
+// In the order of the client
+enum class RemoteState : uint8_t { Off, Resolving, Calling, Connected, Error };
+enum class RemoteReason : uint8_t {
+    None,
+    NameNotFound,
+    NoAnswer,
+    Rejected,
+    WrongPassword,
+    HungUp,
+    NetworkDown,
+    AudioLost,
+    Stalled,
+    TxLimit,
+};
+
+struct RemoteStatus {
+    RemoteState state = RemoteState::Off;
+    RemoteReason reason = RemoteReason::None;      // Of the state as it is now
+    RemoteReason last_error = RemoteReason::None;  // Kept until the next call is up
+    uint32_t coding_rate_hz = 0;                   // 0: not known
+
+    // A connection is up or being made
+    bool wanted() const { return state != RemoteState::Off; }
+};
+
+// The client calls no more after a wrong password, but it takes no changes until it is told to disconnect
+constexpr bool must_disconnect(const RemoteStatus &status) {
+    return status.state == RemoteState::Error && status.reason == RemoteReason::WrongPassword;
+}
+
+// One radio unit. Without a host there is none
+struct RemoteProfile {
+    char name[kRemoteNameMax + 1] = {};
+    char host[kRemoteHostMax + 1] = {};
+    char user[kRemoteUserMax + 1] = {};
+    bool password_set = false;  // The password itself cannot be read
+};
+
+// The settings that are changed one at a time, in the order of the client. Switches are 0 and 1
+enum class RemoteSetting : uint8_t {
+    ConnectAtStart,
+    SpeakerVolume,
+    SidetoneVolume,
+    KeyDelayMs,
+    PaddleReverse,
+    MicGainDb,
+    TxLimitS,
+    JitterMs,
+};
+inline constexpr size_t kRemoteSettings = 8;
+
+// What the pages offer. The client may accept more
+constexpr SliderRange remote_range(RemoteSetting setting) {
+    switch (setting) {
+        case RemoteSetting::ConnectAtStart:
+        case RemoteSetting::PaddleReverse: return {0, 1, 1};
+        case RemoteSetting::SpeakerVolume:
+        case RemoteSetting::SidetoneVolume: return {0, 20, 1};
+        case RemoteSetting::KeyDelayMs: return {0, 250, 10};
+        case RemoteSetting::MicGainDb: return {0, 42, 6};
+        case RemoteSetting::TxLimitS: return {60, 600, 60};
+        case RemoteSetting::JitterMs: return {40, 160, 20};
+    }
+    return {0, 0, 1};
+}
+
+struct RemoteData {
+    RemoteStatus status;
+    std::array<RemoteProfile, kRemoteProfiles> profiles;
+    int selected = 0;
+    std::array<int, kRemoteSettings> settings = {-1, -1, -1, -1, -1, -1, -1, -1};  // -1: not known
+
+    int value(RemoteSetting setting) const { return settings[static_cast<size_t>(setting)]; }
+    int &value(RemoteSetting setting) { return settings[static_cast<size_t>(setting)]; }
+};
+
+}  // namespace ui

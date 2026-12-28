@@ -168,9 +168,14 @@ Common to all profiles, each a minus, a value and a plus on the screen. The `RRC
 
 The jitter buffer is the sound that is collected before playing starts. The buffer takes a third more. At 24 kHz it ends at about 100 ms, because OpenRRC holds 16 packets and these are short.
 
+Pages (step 9b):
+
+- Settings > Remote, the editor of a radio unit, and the rows that CW and audio levels get: see section 8 of `docs/design/ui-specification.md`. The screens have their own types (`main/ui/settings/remote_data.h`); `main/remote` puts them on `rrc_client.h`, the simulator on a made-up client.
+- ARCI asks `KS;` after all its other questions, takes the speed of a knob turned at the console, and hands speed and pitch to the client when both are known. The pitch is menu 040 of the TS-590SG.
+- Status comes from `RRC_CLIENT_EVENT`; a page that opens reads it once.
+
 Still to do:
 
-- A new page "Remote" in Settings: profiles, connect and disconnect, connect at start, last error.
 - On the main screen a short message and a mark that stays: WRONG PASSWORD, NO ANSWER, LINK LOST, NO WIFI.
 - A picture for approval comes before the code.
 
@@ -269,8 +274,8 @@ If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of 
   - [ ] e. A short cut towards the radio unit only: the display still hears it, so a held PTT transmits again when the link is back. In memory only
   - [ ] f. A real paddle and key, and WinKeyer
 - [ ] 9. Settings and call status on the screen
-  - [ ] a. **Store:** profiles and settings in NVS, and the functions the screen uses (`rrc_client.h`). Passed in memory and builds. Open: on the board, and what writing to flash does to the sound
-  - [ ] b. **Pages** for the settings, and ARCI hands the client the radio's CW speed and pitch (`rrc_client_set_cw`)
+  - [ ] a. **Store:** profiles and settings in NVS, and the functions the screen uses (`rrc_client.h`). Passed in memory, builds and on the board (receive only): profile, password and settings are there after a restart, connect at start calls by itself, a profile cannot be written while connected. Ten changes saved in two calls at 16 kHz lost no packets, but the speaker ran dry 3 times in each call, 2 ms each time, against none in a call without saving. Open: whether that can be heard, and saving around keying
+  - [ ] b. **Pages** for the settings, and ARCI hands the client the radio's CW speed and pitch (`rrc_client_set_cw`). Passed in the simulator: the Remote page, the editor of a radio unit, the added CW and audio rows. Open: on the board, with a real connection, and that the keyer follows the radio
   - [ ] c. **Marks** on the main screen
 - [ ] 10. The audio board in the ARCI box
 - [ ] 11. **USB audio.** Low priority: only when the steps above are done

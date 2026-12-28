@@ -26,6 +26,11 @@ There are two sets of pictures, because the top panel and the place of the frequ
   Every pixel must be the same; `<build>/pictures/<state>_<size>_approved.png` shows a difference. After a change that is
   wanted, look at the new pictures, then save them with `--approve`.
 
+The pages that only a build with the client of a radio unit has (`Settings_remote_*`, `Settings_radio_unit_*`) have no
+pictures of the mockup: their pictures in `reference/` are our own renders, approved by looking at them, so every pixel
+must be the same. The screens are compiled with `CONFIG_RRC_CLIENT`; a menu only gets the ninth section when it is asked
+for, so all other states are as in a build without the client. Their names, addresses and passwords are made up.
+
 The choices of the user stand before the name of a state: `Large_` one large meter, `Antenna_key_` the antenna as a touch
 key, `Second_always_` the second frequency also without split, `Names_off_` and `Names_held_` the names of the F-keys.
 `Large_Antenna_key_SSB_receive` has two of them.
@@ -42,6 +47,7 @@ key, `Second_always_` the second frequency also without split, `Names_off_` and 
 | `tests/strip_choices.cpp` | The strips with choices and the keys to type a frequency: every key pressed, held and slid onto, the 400 ms, keys that are not available, what is drawn |
 | `tests/word_places.cpp` | The ink of the function words and the bottom row: every word with its triangle at its own bar, and room between the widest values |
 | `tests/meter_dots.cpp` | Every meter of both arrangements with 0 to 30 dots: the segments that are lit and their colour, and the room between the figures of the scales |
+| `tests/remote_logic.cpp` | The rules of the client settings without drawing: what the connection row says, which rows can be used, what the editor takes, what becomes of the password |
 | `tests/settings_touch.cpp` | The same for the settings pages: every key, holding, sliding |
 | `model/` | `RadioModel`, the state of the radio behind the screens: transmissions, lost link, memory channels, turned values. The parser and the sending of commands are replaced, `esp/` holds small stand-ins for ESP-IDF headers |
 | `model/main_view.cpp` | The main screen on top of that, with the real screensaver: messages of the radio in, touches out as CAT commands. Each result must be the same picture as its state in `states/`, which is saved as `main_view_*.png` |
@@ -59,6 +65,7 @@ key, `Second_always_` the second frequency also without split, `Names_off_` and 
 | `model/large_filter_touch.cpp` | The same with fingers: every line can be taken and every step reached, and the commands for the radio are compared |
 | `model/screensaver.cpp` | The screensaver: requests of the console, touches, the time without touch, the brightness of the settings |
 | `model/macros_page.cpp` | The macros page of the settings on top of the real `radio::MacroStore`: typing, limits, moving, deleting, and what ARCI is told |
+| `model/remote_view.cpp` | The same in a build with the client of a radio unit, on top of a made-up client: the Remote page, the editor, the added CW and audio rows, the CW speed and pitch handed to the client |
 | `model/settings_view.cpp` | The settings from the gear to CLOSE, with the real settings, subjects, macros, screensaver and main screen: every row, touches that wake a dark display, values of the radio, a lost link, transmitting, macros, memory after opening 50 times. `made_up_device.cpp` plays the radio, ARCI, the antenna switch and the board. Saves `settings_view_*.png` |
 | `sim/` | Display in memory, simulated time and finger, counters for drawing work |
 | `reference/` | The design, from the mockup with `import_reference.py` |

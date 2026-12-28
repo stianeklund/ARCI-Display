@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "remote_built.h"
 #include "settings/layout.h"
 
 namespace ui {
@@ -10,7 +11,8 @@ void SettingRows::open(lv_obj_t *parent, std::span<const RowSpec> specs, RowActi
     close();  // First, so that two sections never need memory at the same time
     count_ = specs.size();
     rows_ = std::make_unique<SettingRow[]>(count_);
-    const float height = count_ > 5 ? 70 : count_ > 4 ? 84 : 96;
+    // The page of the client has seven
+    const float height = kRemoteBuilt && count_ > 6 ? 60.5f : count_ > 5 ? 70 : count_ > 4 ? 84 : 96;
     for (size_t i = 0; i < count_; i++) {
         const float y = settings_layout::kRowsY + static_cast<float>(i) * height;
         rows_[i].create(parent, y, height, specs[i], static_cast<int>(i), action);

@@ -11,12 +11,15 @@
 #include "radio/radio_subjects.h"
 #include "radio_model.h"
 #include "radio_settings.h"
+#include "remote/remote_view.h"
+#include "remote_built.h"
 #include "settings/section_audio.h"
 #include "settings/section_cat.h"
 #include "settings/section_cw.h"
 #include "settings/section_display.h"
 #include "settings/section_main_screen.h"
 #include "settings/section_meters.h"
+#include "settings/section_remote_levels.h"
 #include "settings_boot.h"
 #include "settings_view_changes.h"
 #include "websocket_client.h"
@@ -166,9 +169,18 @@ void show_section(ui::SettingsScreen &screen, ui::Section section) {
         case Section::Meters: screen.show(meters_rows(meters_values())); break;
         case Section::Display: screen.show(display_rows(display_values())); break;
         case Section::Antennas: screen.show(antennas_values()); break;
-        case Section::Cw: screen.show(cw_rows(cw_values())); break;
-        case Section::Audio: screen.show(audio_rows(audio_values())); break;
+        case Section::Cw:
+            if constexpr (kRemoteBuilt) screen.show(cw_client_rows(cw_values(), remote_now()));
+            else screen.show(cw_rows(cw_values()));
+            break;
+        case Section::Audio:
+            if constexpr (kRemoteBuilt) screen.show(audio_client_rows(audio_values(), remote_now()));
+            else screen.show(audio_rows(audio_values()));
+            break;
         case Section::Macros: screen.show(macros_data()); break;
         case Section::Cat: screen.show(cat_rows(cat_values())); break;
+        case Section::Remote:
+            if constexpr (kRemoteBuilt) screen.show(remote_rows(remote_now()));
+            break;
     }
 }
