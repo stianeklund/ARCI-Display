@@ -6,6 +6,7 @@
 #include "cat_polling.h"
 #include "esp_log.h"
 #include "radio/radio_subjects.h"
+#include "remote/remote_client.h"
 #include "remote_built.h"
 #include "uart.h"
 
@@ -299,6 +300,10 @@ void RadioModel::check_link() {
             lv_timer_resume(meter_timer_);
         }
         notify(Part::Link);
+    }
+    // Also with the radio off and with the updates of ARCI off: the value is for ARCI itself
+    if constexpr (kRemoteBuilt) {
+        remote_follow_arci(after == State::Connected || after == State::RadioOff, cat_take_arci_started());
     }
 
     if (updates_off()) return;

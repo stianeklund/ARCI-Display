@@ -47,6 +47,7 @@ void cat_request_transverter_display_refresh(void);
 enum class CatPowerReport : uint8_t { None, Off, On };  // The last PS answer
 bool cat_check_and_reset_activity_flag(void);           // Any message
 CatPowerReport cat_take_power_report(void);
+bool cat_take_arci_started(void);                       // It asked UIPT;, which it only does when it starts
 radio::ConsoleMessage cat_take_console_message(void);   // The newest value turned at the console
 
 // Initialize CAT parser subsystem (call early in app_main)

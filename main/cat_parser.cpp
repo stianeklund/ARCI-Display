@@ -60,6 +60,7 @@ static const char *TAG = "CAT_PARSER";
 // Taken by the LVGL task about once a second
 static std::atomic<bool> s_message_received{false};
 static std::atomic<CatPowerReport> s_power_report{CatPowerReport::None};
+static std::atomic<bool> s_arci_started{false};
 // The newest message replaces one that was not read yet, so a close cannot get lost behind older values
 static std::atomic<radio::ConsoleMessage> s_console_message{};
 
@@ -1945,6 +1946,10 @@ CatPowerReport cat_take_power_report(void) {
     return s_power_report.exchange(CatPowerReport::None);
 }
 
+bool cat_take_arci_started(void) {
+    return s_arci_started.exchange(false);
+}
+
 radio::ConsoleMessage cat_take_console_message(void) {
     return s_console_message.exchange({});
 }
@@ -2239,6 +2244,7 @@ void parse_cat_command(const char *response) {
                 snprintf(reply, sizeof(reply), "UIPT%d;", timeout_min);
                 (void) uart_write_raw(reply, strlen(reply));
                 ESP_LOGI(TAG, "UIPT query answered: %s", reply);
+                s_arci_started.store(true);
             } else if (response[2] == 'D' && response[3] == 'E') {
                 // UIDE - Display Communication Enable/Disable
                 // UIDE;  = query current state

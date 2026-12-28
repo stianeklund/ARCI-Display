@@ -41,6 +41,8 @@ struct MadeUpClient {
     std::string password = "Old-one 7";  // As last stored
     bool password_passed = false;        // By the last save
     int cw_calls = 0, speed_wpm = 0, pitch_hz = 0;
+    bool arci_heard = false;
+    int arci_starts = 0;
 } client;
 
 // The status as the screens have been told it
@@ -468,6 +470,24 @@ void test_which_mark() {
     device.power = true;
 }
 
+// The client hears of ARCI, which needs the TX time limit, also with the radio off
+void test_arci_is_followed() {
+    device.link = device.power = true;
+    run(15'000);
+    const int starts = client.arci_starts;
+    device.arci_started = true;
+    run(1100);
+    CHECK(client.arci_heard && client.arci_starts == starts + 1, "a start of ARCI");
+    device.link = false;
+    run(40'000);
+    CHECK(!client.arci_heard, "ARCI is lost");
+    device.link = true;
+    device.power = false;
+    run(15'000);
+    CHECK(client.arci_heard, "ARCI is back, with the radio off");
+    device.power = true;
+}
+
 // Every touch of the screen but the gear
 void touch_everywhere() {
     for (float y = 30; y < 480; y += 45) {
@@ -631,6 +651,11 @@ bool remote_connect(bool on) {
 
 void remote_set(RemoteSetting setting, int value) { client.data.value(setting) = value; }
 
+void remote_follow_arci(bool heard, bool started) {
+    client.arci_heard = heard;
+    if (started) client.arci_starts++;
+}
+
 bool remote_select_profile(int index) {
     client.selects_asked++;
     client.data.selected = index;
@@ -677,6 +702,7 @@ int main() {
     test_no_touch_reaches_the_radio();
     test_an_open_filter_closes();
     test_settings_while_lost();
+    test_arci_is_followed();
 
     if (s_failures == 0) std::printf("ok\n");
     return s_failures == 0 ? 0 : 1;
