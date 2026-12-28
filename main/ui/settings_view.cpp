@@ -30,7 +30,7 @@ constexpr uint32_t kShowMs = 50;
 const char *questions_of(Section section) {
     switch (section) {
         case Section::Antennas: return radio::kAntennaQuestions;
-        case Section::Cw: return radio::kCwQuestions;
+        case Section::Cw: return kRemoteBuilt ? radio::kCwClientQuestions : radio::kCwQuestions;
         case Section::Audio: return radio::kAudioQuestions;
         case Section::Cat: return radio::kCatQuestions;
         default: return nullptr;

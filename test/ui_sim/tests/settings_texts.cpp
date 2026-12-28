@@ -15,6 +15,7 @@
 #include "settings/section_display.h"
 #include "settings/section_main_screen.h"
 #include "settings/section_meters.h"
+#include "settings/section_remote_levels.h"
 #include "theme/typography.h"
 
 using namespace ui;
@@ -122,6 +123,8 @@ int main(int count, char **) {
     for (const bool on : {false, true}) check_rows(meters_specs(), meters_rows({.peak_hold = on}));
     check_rows(cw_specs(), cw_rows({}));
     check_rows(audio_specs(), audio_rows({}));
+    check_rows(cw_client_specs(), cw_client_rows({}, {}));
+    check_rows(audio_client_specs(), audio_client_rows({}, {}));
     for (const ScreenOff time : {ScreenOff::After5, ScreenOff::Never}) check_rows(display_specs(), display_rows({.screen_off = time}));
     for (const bool use : {false, true}) {
         for (const bool answers : {false, true}) {

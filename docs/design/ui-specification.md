@@ -381,7 +381,7 @@ Only a build with the client (`CONFIG_RRC_CLIENT`) has what follows. All other b
 |---|---|
 | Menu | A ninth item, `Remote`, with a globe and a line above it. The items are 47 high |
 | Remote | Seven rows of 60.5, see below |
-| CW | Also Display sidetone (0 to 20), Key delay (0 to 250 ms) and Paddle (normal, reverse) |
+| CW | Also Keyer speed (10 to 40 WPM, of the radio and the display), Display sidetone (0 to 20), Key delay (0 to 250 ms) and Paddle (normal, reverse). Seven rows of 60.5 |
 | Audio levels | Speaker volume (0 to 20) as the first row |
 
 The rows of the display work without the radio and without the console, and the lock of the console does not stop them.

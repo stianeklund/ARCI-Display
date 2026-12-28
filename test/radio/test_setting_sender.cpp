@@ -64,7 +64,11 @@ void test_each_setting_is_sent_as_the_radio_or_arci_expects_and_asked_back() {
                           Case{Setting::TransverterByArci, 0, "UIXD0;", "UIXD;"},
                           Case{Setting::UpdatesFromArci, 1, "UIDE1;", "UIDE;"},
                           Case{Setting::AntennaConnector, 0, "AN099;", "AN;"},
-                          Case{Setting::AntennaConnector, 1, "AN199;", "AN;"}}) {
+                          Case{Setting::AntennaConnector, 1, "AN199;", "AN;"},
+                          // KS counts the speed itself, not a position in its range
+                          Case{Setting::KeyingSpeed, 4, "KS004;", "KS;"},
+                          Case{Setting::KeyingSpeed, 20, "KS020;", "KS;"},
+                          Case{Setting::KeyingSpeed, 60, "KS060;", "KS;"}}) {
         SettingSender sender;
         TEST_ASSERT_TRUE(sender.idle());
         TEST_ASSERT_TRUE(sender.change(c.setting, c.value, kReceiving) == Refusal::None);
@@ -82,8 +86,14 @@ void test_values_outside_the_range_are_never_sent() {
     sender.change(Setting::CwPitch, 0, kReceiving);
     sender.change(Setting::UsbInput, -3, kReceiving);
     sender.change(Setting::FilterFollowsVfo, 7, kReceiving);
-    run(sender, 400);
-    expect_sent({"EX006000020;", "EX040000000;", "EX07100000;", "UIFF1;"});
+    sender.change(Setting::KeyingSpeed, 99, kReceiving);
+    TEST_ASSERT_EQUAL_INT(60, sender.wanted(Setting::KeyingSpeed).value_or(-1));
+    run(sender, 500);
+    expect_sent({"EX006000020;", "EX040000000;", "EX07100000;", "UIFF1;", "KS060;"});
+    SettingSender slow;
+    slow.change(Setting::KeyingSpeed, 0, kReceiving);
+    run(slow, 100);
+    expect_sent({"KS004;"});
 }
 
 // A slider gives a new value each 10 ms
@@ -203,10 +213,10 @@ void expect_refusal(Setting setting, Refusal locked, Refusal on_air, Refusal rad
     TEST_ASSERT_TRUE(refusal(setting, {.remote_lost = true}) == both);
 }
 
-// As in the mockup: menu levels can be set on transmit
+// As in the mockup: menu levels can be set on transmit. So can the keying speed
 void test_refusals() {
     for (const Setting menu : {Setting::Sidetone, Setting::CwPitch, Setting::FmMicGain, Setting::UsbInput,
-                               Setting::UsbOutput, Setting::Acc2Input, Setting::Acc2Output}) {
+                               Setting::UsbOutput, Setting::Acc2Input, Setting::Acc2Output, Setting::KeyingSpeed}) {
         expect_refusal(menu, Refusal::Locked, Refusal::None, Refusal::RadioOff, Refusal::RemoteLost);
     }
     // These three are ARCI's own

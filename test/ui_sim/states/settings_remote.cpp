@@ -71,7 +71,7 @@ bool show_remote(lv_obj_t *screen, const char *state) {
     } else if (is("Settings_remote_no_address")) {
         page({}, 1);
     } else if (is("Settings_remote_CW")) {
-        const CwValues cw = {.sidetone = 5, .pitch_hz = 700, .filter_follows = true, .radio = radio};
+        const CwValues cw = {.sidetone = 5, .pitch_hz = 700, .filter_follows = true, .speed_wpm = 22, .radio = radio};
         show_page(screen, Section::Cw, cw_client_specs(), cw_client_rows(cw, set_up()));
     } else if (is("Settings_remote_audio")) {
         const AudioValues audio = {.usb_input = 5, .usb_output = 5, .acc2_input = 5, .acc2_output = 5, .fm_mic_gain = 2};

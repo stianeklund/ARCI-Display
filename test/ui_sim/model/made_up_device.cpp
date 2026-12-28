@@ -122,6 +122,10 @@ void MadeUpDevice::answer() {
         if (frame.starts_with("MX")) answer_macros(frame);
         if (!power) continue;
         if (frame.starts_with("EX")) answer_menu(frame);
+        if (frame.starts_with("KS")) {
+            if (frame.size() > 3) keyer_wpm = std::stoi(frame.substr(2, 3));
+            lv_subject_set_int(&radio_cw_speed_subject, keyer_wpm);
+        }
         if (frame.starts_with("AN")) {
             if (frame.size() > 3) connector = frame[2] - '0';
             lv_subject_set_int(&radio_antenna_select_subject, connector);

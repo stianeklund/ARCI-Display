@@ -1,6 +1,7 @@
 #include "settings_view_changes.h"
 
 #include <algorithm>
+#include <optional>
 
 #include "antenna_link.h"
 #include "cat_parser.h"
@@ -197,30 +198,31 @@ Reason change_cat(ui::CatRow row, int value) {
     return Reason::None;
 }
 
-// The rows that only the client has, on the pages of the radio. false: one of the radio, with its number there
-[[maybe_unused]] bool change_display_level(ui::Section section, int &row, int value) {
-    if (section == ui::Section::Cw && row >= static_cast<int>(ui::CwClientRow::DisplaySidetone)) {
+// The rows that only the client has, on the pages of the radio. Nothing: one of the radio, with its number there
+[[maybe_unused]] std::optional<Reason> change_client_row(ui::Section section, int &row, int value) {
+    if (section == ui::Section::Cw && row >= static_cast<int>(ui::CwClientRow::KeyerSpeed)) {
         switch (static_cast<ui::CwClientRow>(row)) {
+            case ui::CwClientRow::KeyerSpeed: return change(RadioSetting::KeyingSpeed, value);
             case ui::CwClientRow::DisplaySidetone: remote_set(ui::RemoteSetting::SidetoneVolume, value); break;
             case ui::CwClientRow::KeyDelay: remote_set(ui::RemoteSetting::KeyDelayMs, value); break;
             case ui::CwClientRow::Paddle: remote_set(ui::RemoteSetting::PaddleReverse, value); break;
         }
-        return true;
+        return Reason::None;
     }
-    if (section != ui::Section::Audio) return false;
+    if (section != ui::Section::Audio) return std::nullopt;
     if (row == ui::kSpeakerRow) {
         remote_set(ui::RemoteSetting::SpeakerVolume, value);
-        return true;
+        return Reason::None;
     }
     row--;
-    return false;
+    return std::nullopt;
 }
 }  // namespace
 
 ui::Reason change_setting(ui::Section section, int row, int value) {
     using ui::Section;
     if constexpr (kRemoteBuilt) {
-        if (change_display_level(section, row, value)) return Reason::None;
+        if (const std::optional<Reason> done = change_client_row(section, row, value)) return *done;
     }
     switch (section) {
         case Section::MainScreen: change_main_screen(static_cast<ui::MainScreenRow>(row), value); break;
