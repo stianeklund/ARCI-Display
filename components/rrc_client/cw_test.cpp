@@ -20,7 +20,9 @@ constexpr const char *TAG = "RRC_CW";
 
 // The BOOT button of the board, pressed is GND. It is not the PTT contact in this build
 constexpr gpio_num_t kButtonPin = GPIO_NUM_35;
-static_assert(CONFIG_RRC_PTT_PIN != int{kButtonPin}, "The CW test has the BOOT button: PTT needs another pin");
+static_assert(CONFIG_RRC_PTT_PIN != int{kButtonPin} && kDotPin != kButtonPin && kDashPin != kButtonPin &&
+                  kStraightKeyPin != kButtonPin,
+              "The CW test has the BOOT button: the contacts need other pins");
 constexpr uint32_t kButtonHoldMs = 30;
 constexpr uint32_t kButtonBit = 1;
 

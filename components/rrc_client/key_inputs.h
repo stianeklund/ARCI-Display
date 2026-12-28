@@ -12,15 +12,9 @@
 namespace rrc {
 
 // On the header. Each contact closes to GND, with the pull-up of the chip.
-#if CONFIG_P4_BOARD_GUITION_M3_DEV
-constexpr gpio_num_t kDotPin = GPIO_NUM_32;
-constexpr gpio_num_t kDashPin = GPIO_NUM_33;
-constexpr gpio_num_t kStraightKeyPin = GPIO_NUM_20;
-#else
-constexpr gpio_num_t kDotPin = GPIO_NUM_28;
-constexpr gpio_num_t kDashPin = GPIO_NUM_29;
-constexpr gpio_num_t kStraightKeyPin = GPIO_NUM_30;
-#endif
+constexpr gpio_num_t kDotPin = static_cast<gpio_num_t>(CONFIG_RRC_DOT_PIN);
+constexpr gpio_num_t kDashPin = static_cast<gpio_num_t>(CONFIG_RRC_DASH_PIN);
+constexpr gpio_num_t kStraightKeyPin = static_cast<gpio_num_t>(CONFIG_RRC_STRAIGHT_KEY_PIN);
 constexpr gpio_num_t kPttPin = static_cast<gpio_num_t>(CONFIG_RRC_PTT_PIN);
 
 constexpr gpio_num_t line_pin(KeyLine line) {

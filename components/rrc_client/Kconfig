@@ -65,6 +65,36 @@ menu "OpenRRC client"
             not compile. 35 is the BOOT button, a strapping pin: held down at reset it starts the
             download mode.
 
+    config RRC_DOT_PIN
+        int "Dot paddle, or the straight key of the KEY jack: pin"
+        depends on RRC_CLIENT
+        range 0 54
+        default 32 if P4_BOARD_GUITION_M3_DEV
+        default 28
+        help
+            Closes to GND, with the pull-up of the chip. With "KEY jack" set to straight, the straight key is here.
+            A pin that has another job on the board does not compile.
+
+    config RRC_DASH_PIN
+        int "Dash paddle: pin"
+        depends on RRC_CLIENT
+        range 0 54
+        default 33 if P4_BOARD_GUITION_M3_DEV
+        default 29
+        help
+            Closes to GND, with the pull-up of the chip. Not read with "KEY jack" set to straight.
+            A pin that has another job on the board does not compile.
+
+    config RRC_STRAIGHT_KEY_PIN
+        int "Separate straight key: pin"
+        depends on RRC_CLIENT
+        range 0 54
+        default 20 if P4_BOARD_GUITION_M3_DEV
+        default 30
+        help
+            Closes to GND, with the pull-up of the chip. A straight key input of its own, with either setting of "KEY jack".
+            A pin that has another job on the board does not compile.
+
     config RRC_MIC_GAIN_DB
         int "Microphone gain (dB)"
         depends on RRC_CLIENT
