@@ -10,7 +10,7 @@ constexpr const char *kNoiseBlanker[] = {"OFF", "NB1", "NB2", "NB3"};
 constexpr const char *kBands[] = {"160", "80", "60", "40", "30", "20", "17", "15", "12", "10", "6"};
 constexpr const char *kConnectors[] = {"ANT 1", "ANT 2"};
 constexpr const char *kFKeyNames[kFKeys] = {"F1", "F2", "F3", "F4", "F5", "F6"};
-constexpr const char *kFrequencyKeys[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ".", "DEL", "SET"};
+constexpr const char *kFrequencyKeys[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ".", "BKSP", "SET"};
 
 StripData strip(const char *name, std::span<const char *const> labels, int chosen) {
     StripData data = {.name = name};

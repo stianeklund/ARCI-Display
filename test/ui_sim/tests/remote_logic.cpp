@@ -197,7 +197,7 @@ void test_password() {
     CHECK(shown_password(draft)[0] == 0 && std::strcmp(password_note(draft), "Empty: the old one stays") == 0,
           "the stored one cannot be shown");
     erase_letter(draft);
-    CHECK(draft.new_password() == nullptr, "DEL on nothing changes nothing");
+    CHECK(draft.new_password() == nullptr, "BKSP on nothing changes nothing");
     type_all(draft, "Made-up 1!");
     CHECK(std::strcmp(shown_password(draft), "Made-up 1!") == 0, "readable while typed");
     CHECK(std::strcmp(password_note(draft), "Up to 10 characters") == 0, "%s", password_note(draft));
@@ -213,6 +213,23 @@ void test_password() {
     CHECK(shown_password(draft)[0] == 0, "no stars without a password");
     use_field(draft, RemoteField::Password, 0);
     CHECK(std::strcmp(password_note(draft), "Up to 10 characters") == 0, "%s", password_note(draft));
+}
+
+void test_shift_is_for_one_letter() {
+    RemoteDraft draft = draft_of(0, {});
+    use_field(draft, RemoteField::Name, 0);
+    draft.layer = KeyboardLayer::Upper;
+    type_letter(draft, 'H');
+    CHECK(draft.layer == KeyboardLayer::Lower, "small letters after a capital");
+    draft.layer = KeyboardLayer::Symbols;
+    type_letter(draft, '#');
+    CHECK(draft.layer == KeyboardLayer::Symbols, "the signs stay");
+    use_field(draft, RemoteField::Address, 0);
+    draft.layer = KeyboardLayer::Upper;
+    type_letter(draft, ' ');
+    erase_letter(draft);
+    move_caret(draft, 1);
+    CHECK(draft.layer == KeyboardLayer::Upper, "nothing was typed, so the capital is still to come");
 }
 
 // Every printable character of ASCII can be typed, with the space on the key that is SHIFT among the letters
@@ -303,6 +320,7 @@ int main() {
     test_client_rows();
     test_editor_limits();
     test_password();
+    test_shift_is_for_one_letter();
     test_keyboard_has_all_characters();
     std::printf(s_failures == 0 ? "OK\n" : "%d failures\n", s_failures);
     return s_failures == 0 ? 0 : 1;
