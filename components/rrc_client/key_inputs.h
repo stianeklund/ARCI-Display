@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 
 #include "driver/gpio.h"
 #include "esp_err.h"
@@ -8,6 +9,7 @@
 #include "freertos/task.h"
 #include "keyer_runner.h"
 #include "sdkconfig.h"
+#include "start_check.h"
 
 namespace rrc {
 
@@ -22,8 +24,8 @@ constexpr gpio_num_t line_pin(KeyLine line) {
     return pins[static_cast<size_t>(line)];
 }
 
-// The key pins: an interrupt on both edges for each line that keys
-class KeyInputs final : public KeyPins {
+// The key pins: an interrupt on both edges for each line that keys, and for the start check also on PTT
+class KeyInputs final : public KeyPins, public StartPins {
 public:
     KeyInputs() = default;
     KeyInputs(const KeyInputs &) = delete;
@@ -37,6 +39,13 @@ public:
     void arm(KeyLine line) override;
     void disarm(KeyLine line) override;
 
+    // For the start check
+    uint8_t closed() override;
+    void arm(uint8_t contacts) override;
+    bool take_ptt_edge() { return ptt_edge_.exchange(false); }
+    // After the check: the interrupt of the PTT pin is free for who follows the contact
+    void release_ptt();
+
 private:
     struct Line {
         KeyLatch *latch = nullptr;
@@ -45,8 +54,11 @@ private:
     };
 
     static void on_edge(void *line);
+    static void on_ptt_edge(void *inputs);
 
     std::array<Line, kKeyLines> lines_{};
+    TaskHandle_t engine_ = nullptr;
+    std::atomic<bool> ptt_edge_{false};
 };
 
 }  // namespace rrc

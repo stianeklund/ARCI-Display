@@ -15,6 +15,7 @@
 #include "keying_probe.h"
 #include "settings_store.h"
 #include "sidetone.h"
+#include "start_check.h"
 
 namespace rrc {
 
@@ -63,6 +64,9 @@ private:
     void run();
     void apply_settings();
     void restart_ticks();
+    void check_contacts();
+    void after_check(const StartCheck::Result &result);
+    void start_keying();
     void tick_keyer();
     void report_closures(const KeyLatch::Edges &edges);
     void after_ticks(const TickSchedule::Due &due);
@@ -80,6 +84,8 @@ private:
     KeyInputs inputs_;
     Keyer keyer_;
     KeyerRunner runner_{keyer_, inputs_};
+    StartCheck check_{inputs_};  // Until it passed, the runner does not start and nothing transmits
+    esp_timer_handle_t check_timer_ = nullptr;
     esp_timer_handle_t timer_ = nullptr;
     bool timer_on_ = false;
     TaskHandle_t task_ = nullptr;

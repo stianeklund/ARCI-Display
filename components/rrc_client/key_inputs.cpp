@@ -71,6 +71,8 @@ esp_err_t KeyInputs::init(KeyLatch &latch, TaskHandle_t engine) {
 
         ESP_RETURN_ON_ERROR(gpio_isr_handler_add(pin, on_edge, &line), TAG, "Interrupt of GPIO%d", pin);
     }
+    engine_ = engine;
+    ESP_RETURN_ON_ERROR(gpio_isr_handler_add(kPttPin, on_ptt_edge, this), TAG, "Interrupt of GPIO%d", kPttPin);
     return ESP_OK;
 }
 
@@ -86,6 +88,39 @@ void KeyInputs::on_edge(void *context) {
     BaseType_t woken = pdFALSE;
     xTaskNotifyFromISR(line.engine, engine_event::kKey, eSetBits, &woken);
     portYIELD_FROM_ISR(woken);
+}
+
+// As on_edge(): one interrupt, then none until armed again
+void KeyInputs::on_ptt_edge(void *context) {
+    KeyInputs &inputs = *static_cast<KeyInputs *>(context);
+    gpio_set_intr_type(kPttPin, GPIO_INTR_DISABLE);
+    inputs.ptt_edge_.store(true);
+    BaseType_t woken = pdFALSE;
+    xTaskNotifyFromISR(inputs.engine_, engine_event::kKey, eSetBits, &woken);
+    portYIELD_FROM_ISR(woken);
+}
+
+uint8_t KeyInputs::closed() {
+    const Contacts now = read();
+    return static_cast<uint8_t>((now.dot ? line_bit(KeyLine::kDot) : 0) | (now.dash ? line_bit(KeyLine::kDash) : 0) |
+                                (now.straight ? line_bit(KeyLine::kStraight) : 0) | (now.ptt ? kPttContactBit : 0));
+}
+
+void KeyInputs::arm(uint8_t contacts) {
+    for (size_t i = 0; i < kKeyLines; ++i) {
+        const auto line = static_cast<KeyLine>(i);
+        if ((contacts & line_bit(line)) != 0) {
+            arm(line);
+        }
+    }
+    if ((contacts & kPttContactBit) != 0) {
+        gpio_set_intr_type(kPttPin, GPIO_INTR_ANYEDGE);
+    }
+}
+
+void KeyInputs::release_ptt() {
+    gpio_set_intr_type(kPttPin, GPIO_INTR_DISABLE);
+    ESP_ERROR_CHECK_WITHOUT_ABORT(gpio_isr_handler_remove(kPttPin));
 }
 
 Contacts KeyInputs::read() {

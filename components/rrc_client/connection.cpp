@@ -3,6 +3,7 @@
 #include "contact_debounce.h"
 #include "engine_events.h"
 #include "esp_check.h"
+#include "esp_log.h"
 #include "key_inputs.h"
 
 namespace rrc {
@@ -47,15 +48,21 @@ esp_err_t Connection::start(const Config &config, Keyer &keyer, TaskHandle_t eng
     ESP_RETURN_ON_ERROR(network_.start(ports_of(settings), engine), TAG, "Network");
     ESP_RETURN_ON_ERROR(cat_.start(config.cat, engine), TAG, "CAT port");
     ESP_RETURN_ON_ERROR(wifi_.start(engine), TAG, "WiFi events");
+    return ESP_OK;
+}
+
+void Connection::allow_transmit() {
+    session_.allow_transmit();
     if (transmit_) {
         // The pin is set up with the key pins (KeyInputs::init)
-        ESP_RETURN_ON_ERROR(ptt_.init({.pin = kPttPin,
-                                       .task = engine,
-                                       .wake_bits = engine_event::kPtt,
-                                       .hold_ms = ContactDebounce::kHoldMs}),
-                            TAG, "PTT input");
+        const esp_err_t ret = ptt_.init({.pin = kPttPin,
+                                         .task = engine_,
+                                         .wake_bits = engine_event::kPtt,
+                                         .hold_ms = ContactDebounce::kHoldMs});
+        if (ret != ESP_OK) {
+            ESP_LOGE(TAG, "No PTT input: %s", esp_err_to_name(ret));
+        }
     }
-    return ESP_OK;
 }
 
 // One thing at a time, so that the engine can look at the keyer in between

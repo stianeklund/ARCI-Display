@@ -7,7 +7,7 @@ endif()
 # CONFIG_ options choose source files only. The requirements must not depend on them.
 set(SRCS)
 if(CONFIG_RRC_CLIENT)
-    list(APPEND SRCS "rrc_client.cpp" "engine.cpp" "keyer_runner.cpp" "audio_loop.cpp" "key_inputs.cpp" "keyer.cpp"
+    list(APPEND SRCS "rrc_client.cpp" "engine.cpp" "keyer_runner.cpp" "audio_loop.cpp" "key_inputs.cpp" "keyer.cpp" "start_check.cpp"
          "sidetone.cpp"
          "level_meter.cpp" "contact_input.cpp" "session.cpp" "call.cpp" "radio_link.cpp" "voice.cpp" "rate_converter.cpp" "stream_meter.cpp" "mute_memory.cpp" "cat_guard.cpp"
          "connection.cpp" "network_port.cpp" "resolver.cpp" "wifi_watch.cpp" "cat_port.cpp" "cat_probe.cpp"

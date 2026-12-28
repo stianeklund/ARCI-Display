@@ -71,6 +71,8 @@ public:
     // Ends what is being keyed, at once, and ignores the contacts that are closed until they have opened
     void release();
 
+    bool straight_key() const { return straight_key_; }
+
     // False for DASH while the KEY jack holds a straight key
     bool used(KeyLine line) const { return !straight_key_ || line != KeyLine::kDash; }
 

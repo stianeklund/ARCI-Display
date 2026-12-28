@@ -58,6 +58,7 @@ struct Session::State {
     ProtocolClock clock;
     scheduler schedule;
     CatGuard guard;
+    bool may_transmit;  // The start check has passed
 
     uint32_t now_ms;
     PttState keyed;           // As the listener knows it
@@ -304,6 +305,8 @@ struct Session::State {
             }
         } else if (!settings.transmit) {
             log_dropped("TX");
+        } else if (!may_transmit) {
+            listener->log("CAT TX dropped: the start check has not passed");
         } else if (!in_call() || audio_lost || stalled) {
             listener->log("CAT TX dropped: no call that hears the radio unit");
         } else if (ptt.request(true)) {
@@ -467,6 +470,10 @@ void Session::set_call_options(uint16_t tx_limit_s, JitterPackets jitter, uint32
     state.finish();
 }
 
+void Session::allow_transmit() {
+    state_->may_transmit = true;
+}
+
 void Session::set_speaker_volume(uint8_t step) {
     state_->voice.set_speaker_volume(step);
 }
@@ -581,6 +588,9 @@ void Session::cat_input(std::span<const uint8_t> data, uint32_t now_ms) {
 void Session::ptt_contact(bool closed, uint32_t now_ms) {
     State &state = *state_;
     state.enter(now_ms);
+    if (!state.may_transmit) {
+        return;  // The gate stays blocked: the contact must be told open afterwards
+    }
     const PttState before = state.ptt.state();
     state.ptt.set(closed && state.settings.transmit);
     if (state.audio_lost) {
@@ -594,7 +604,7 @@ void Session::ptt_contact(bool closed, uint32_t now_ms) {
 
 bool Session::key_event(bool down, const KeyEventWire &wire, uint32_t now_ms) {
     State &state = *state_;
-    if (!state.settings.transmit) {
+    if (!state.settings.transmit || !state.may_transmit) {
         return false;
     }
     // A key that goes down after a stall is stale, and one with nothing heard is blind. Up always goes out
