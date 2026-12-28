@@ -1,5 +1,18 @@
 menu "ARCI-Display"
 
+    choice P4_BOARD
+        prompt "ESP32-P4 board"
+        depends on IDF_TARGET_ESP32P4
+        default P4_BOARD_WAVESHARE_WIFI6
+        help
+            The boards differ in the pins of sound, touch reset, paddle, key and PTT. Both take the
+            Waveshare 5-DSI-TOUCH-A display.
+        config P4_BOARD_WAVESHARE_WIFI6
+            bool "Waveshare ESP32-P4-WIFI6"
+        config P4_BOARD_GUITION_M3_DEV
+            bool "Guition JC-ESP32P4-M3-DEV"
+    endchoice
+
     menu "WiFi Configuration"
 
         config ESP_WIFI_SSID

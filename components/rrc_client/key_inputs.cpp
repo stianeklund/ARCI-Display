@@ -23,6 +23,10 @@ constexpr std::array kOtherJobs = {
     board_audio::kDataInPin, board_audio::kAmplifierPin,
     // I2C of codec and touch, touch reset and backlight (main/gfx/lcd_config.h), and the board's RS485
     7, 8, 23, 26, 27,
+#if CONFIG_P4_BOARD_GUITION_M3_DEV
+    // Ethernet, which also has 35, the BOOT button. The board's own touch connector, and its battery voltage
+    28, 29, 30, 31, 34, 49, 50, 51, 52, 21, 22, 53,
+#endif
     // WiFi: the ESP32-C6 over SDIO
     CONFIG_ESP_HOSTED_HOST_SDIO_PIN_CMD, CONFIG_ESP_HOSTED_HOST_SDIO_PIN_CLK, CONFIG_ESP_HOSTED_HOST_SDIO_PIN_D0,
     CONFIG_ESP_HOSTED_HOST_SDIO_PIN_D1, CONFIG_ESP_HOSTED_HOST_SDIO_PIN_D2, CONFIG_ESP_HOSTED_HOST_SDIO_PIN_D3,

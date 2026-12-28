@@ -81,7 +81,7 @@
 
 #elif CONFIG_IDF_TARGET_ESP32P4
 // ============================================================
-// ESP32-P4: Waveshare ESP32-P4-WIFI6 + 5-DSI-TOUCH-A (HX8394, 720x1280)
+// ESP32-P4: Waveshare ESP32-P4-WIFI6 or Guition JC-ESP32P4-M3-DEV, + 5-DSI-TOUCH-A (HX8394, 720x1280)
 // ============================================================
 
 // Touch I2C (GT911, same as S3 but different pins)
@@ -90,7 +90,11 @@
 #define TOUCH_SCL_PULLUP false
 #define TOUCH_SDA_PIN 7
 #define TOUCH_SDA_PULLUP false
+#if CONFIG_P4_BOARD_GUITION_M3_DEV
+#define TOUCH_RST_PIN GPIO_NUM_NC      // Not on the display cable. GPIO23 switches the board's own backlight supply
+#else
 #define TOUCH_RST_PIN GPIO_NUM_23      // Waveshare BSP: BSP_LCD_TOUCH_RST
+#endif
 #define TOUCH_RST_ON_LEVEL 0
 #define TOUCH_INT_PIN GPIO_NUM_NC
 #define TOUCH_INT_ON_LEVEL 0
