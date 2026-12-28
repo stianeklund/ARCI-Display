@@ -22,12 +22,21 @@ uint32_t wait_for_events(TickType_t ticks) {
 
 void Engine::apply_settings() {
     const CommonSettings common = settings_.common();
-    keyer_.configure(keyer_settings(common, settings_.cw()));
+    if (keyer_.configure(keyer_settings(common, settings_.cw()))) {
+        restart_ticks();
+    }
     sidetone_.set_volume(common.sidetone_volume);
     sidetone_.set_pc_volume(common.sidetone_to_pc);
     if (connection_ != nullptr) {
         connection_->apply(common);
     }
+}
+
+// Another KEY jack: a tick at once, which sees the open contacts and arms the lines anew
+void Engine::restart_ticks() {
+    (void)latch_.take();  // Edges of before the change
+    set_timer(false);
+    after_ticks(runner_.start(esp_timer_get_time()));
 }
 
 esp_err_t Engine::start() {

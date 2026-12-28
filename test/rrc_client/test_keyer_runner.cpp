@@ -65,6 +65,15 @@ public:
     }
 
     void arm(KeyLine line) override { armed_ |= line_bit(line); }
+    void disarm(KeyLine line) override { armed_ &= static_cast<uint8_t>(~line_bit(line)); }
+
+    // The setting "KEY jack", as Engine::apply_settings() takes it
+    void jack(bool straight_key) {
+        if (keyer.configure({.straight_key = straight_key})) {
+            timer_on = false;
+            after(runner.start(now_us));
+        }
+    }
 
     // A pulse that is over before the interrupt reads the pin
     void spike(KeyLine line) { interrupt(line, false); }
@@ -346,8 +355,67 @@ static void squeeze_through_the_runner_keeps_iambic_b_timing() {
     }
 }
 
+static void a_short_press_of_a_straight_key_on_dot_is_not_lost() {
+    Board board;
+    board.jack(true);
+    board.advance(100 * kMs);
+    board.set(KeyLine::kDot, true);  // Over before the engine runs
+    board.now_us += 300;
+    board.set(KeyLine::kDot, false);
+    board.advance(1000 * kMs);
+    TEST_ASSERT_EQUAL_size_t(2, board.out.events.size());
+    TEST_ASSERT_FALSE(board.timer_on);
+}
+
+static void in_straight_mode_dash_neither_wakes_nor_holds_the_engine_awake() {
+    Board board;
+    board.advance(100 * kMs);
+    board.jack(true);
+    board.advance(100 * kMs);
+    TEST_ASSERT_FALSE(board.timer_on);
+    const uint32_t ticks = board.ticks;
+    board.set(KeyLine::kDash, true);
+    board.advance(1000 * kMs);
+    TEST_ASSERT_EQUAL_UINT32(0, board.interrupts);
+    TEST_ASSERT_EQUAL_UINT32(ticks, board.ticks);
+    board.change(KeyLine::kDot, true);  // And with DASH closed the ticks still stop after the key
+    board.advance(50 * kMs);
+    board.change(KeyLine::kDot, false);
+    board.advance(1000 * kMs);
+    TEST_ASSERT_FALSE(board.timer_on);
+    TEST_ASSERT_EQUAL_size_t(1, board.out.starts.size());
+}
+
+static void a_mono_plug_and_a_change_to_paddle_send_nothing() {
+    Board board(5 * kMs, {.dash = true});
+    board.jack(true);
+    board.advance(1000 * kMs);
+    board.jack(false);
+    board.advance(1000 * kMs);
+    TEST_ASSERT_EQUAL_size_t(0, board.out.starts.size());
+    TEST_ASSERT_EQUAL_size_t(0, board.out.events.size());
+    TEST_ASSERT_FALSE(board.timer_on);
+    board.change(KeyLine::kDash, false);  // DASH interrupts again
+    board.advance(100 * kMs);
+    board.change(KeyLine::kDash, true);
+    TEST_ASSERT_EQUAL_size_t(1, board.out.starts.size());
+}
+
+static void the_first_press_after_a_change_counts() {
+    Board board;
+    board.advance(100 * kMs);
+    board.jack(true);
+    board.advance(100 * kMs);
+    board.change(KeyLine::kDot, true);
+    TEST_ASSERT_EQUAL_size_t(1, board.out.starts.size());
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(a_short_press_of_a_straight_key_on_dot_is_not_lost);
+    RUN_TEST(in_straight_mode_dash_neither_wakes_nor_holds_the_engine_awake);
+    RUN_TEST(a_mono_plug_and_a_change_to_paddle_send_nothing);
+    RUN_TEST(the_first_press_after_a_change_counts);
     RUN_TEST(at_rest_there_are_no_ticks);
     RUN_TEST(a_press_from_rest_starts_at_once_and_the_ticks_stop_again);
     RUN_TEST(a_press_shorter_than_a_tick_gives_one_element);

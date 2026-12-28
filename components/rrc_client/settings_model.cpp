@@ -82,6 +82,9 @@ bool set_value(CommonSettings &settings, Setting setting, int value) {
     case Setting::kSidetoneToPc:
         settings.sidetone_to_pc = static_cast<uint8_t>(value);
         break;
+    case Setting::kStraightKey:
+        settings.straight_key = value != 0;
+        break;
     }
     return true;
 }
@@ -148,7 +151,8 @@ KeyerSettings keyer_settings(const CommonSettings &settings, const Cw &cw) {
     return {.speed_wpm = cw.speed_wpm,
             .sidetone_hz = of_radio ? cw.pitch_hz : settings.sidetone_pitch_hz,
             .paddle_reverse = settings.paddle_reverse,
-            .key_delay_ms = settings.key_delay_ms};
+            .key_delay_ms = settings.key_delay_ms,
+            .straight_key = settings.straight_key};
 }
 
 JitterPackets jitter_packets(uint8_t jitter_ms, uint8_t packet_ms) {

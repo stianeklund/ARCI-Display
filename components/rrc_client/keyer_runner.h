@@ -15,6 +15,8 @@ public:
     virtual Contacts read() = 0;
     // The interrupt of the line fires on its next edge again
     virtual void arm(KeyLine line) = 0;
+    // It does not fire until armed again
+    virtual void disarm(KeyLine line) = 0;
 
 protected:
     ~KeyPins() = default;
@@ -27,7 +29,8 @@ public:
     KeyerRunner(Keyer &keyer, KeyPins &pins) : keyer_(keyer), pins_(pins) {}
 
     // The first tick: arms the lines and sees which contacts are open. A contact that is closed now is ignored
-    // until it has opened.
+    // until it has opened. Again after Keyer::configure() returned true: the lines the keyer now uses are armed, the
+    // others disarmed.
     TickSchedule::Due start(int64_t now_us);
 
     // For every wake-up, by the timer or by an edge. `edges` are the lines that had one, now disarmed, and `closed`

@@ -3,6 +3,9 @@
 namespace rrc {
 
 TickSchedule::Due KeyerRunner::start(int64_t now_us) {
+    latched_ = 0;
+    fresh_ = 0;
+    arm_in_ = {};
     disarmed_ = kAllLines;
     running_ = true;
     schedule_.start(now_us - TickSchedule::kPeriodUs);  // Due now
@@ -55,7 +58,10 @@ void KeyerRunner::rearm() {
         if ((disarmed_ & line_bit(line)) == 0) {
             continue;
         }
-        if (arm_in_[i] > 0) {
+        if (!keyer_.used(line)) {
+            disarmed_ &= static_cast<uint8_t>(~line_bit(line));
+            pins_.disarm(line);
+        } else if (arm_in_[i] > 0) {
             --arm_in_[i];
         } else if (keyer_.settled(line)) {
             disarmed_ &= static_cast<uint8_t>(~line_bit(line));

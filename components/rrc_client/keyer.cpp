@@ -70,13 +70,21 @@ bool Keyer::init(const KeyerSettings &settings, KeyerOutput &output) {
 
     cw_keyer_init(&state_->keyer, &config, &hal);
     output_ = &output;
+    straight_key_ = settings.straight_key;
     return true;
 }
 
-void Keyer::configure(const KeyerSettings &settings) {
+bool Keyer::configure(const KeyerSettings &settings) {
     waiting_ = settings;
     waits_ = true;
+    const bool jack_changed = settings.straight_key != straight_key_;
+    if (jack_changed) {
+        release();
+        contacts_ = {};  // None counts before it is seen open, whatever it meant until now
+        straight_key_ = settings.straight_key;
+    }
     apply_waiting();
+    return jack_changed;
 }
 
 // Between two elements. OpenRRC itself takes the key delay over in idle without contacts, so it is only set here when
@@ -133,9 +141,13 @@ void Keyer::release() {
 void Keyer::tick(const Contacts &contacts, uint32_t now_ms) {
     apply_waiting();  // Before the contacts: a keyer that was at rest still is
     cw_keyer &keyer = state_->keyer;
-    keyer.in.paddle_tip_closed = contact(KeyLine::kDot).update(contacts.dot);
-    keyer.in.paddle_ring_closed = contact(KeyLine::kDash).update(contacts.dash);
-    keyer.in.straight_key_closed = contact(KeyLine::kStraight).update(contacts.straight);
+    const bool dot = contact(KeyLine::kDot).update(contacts.dot);
+    // An unused DASH is left as it is: at rest, and not seen open
+    const bool dash = used(KeyLine::kDash) && contact(KeyLine::kDash).update(contacts.dash);
+    const bool straight = contact(KeyLine::kStraight).update(contacts.straight);
+    keyer.in.paddle_tip_closed = dot && !straight_key_;
+    keyer.in.paddle_ring_closed = dash;
+    keyer.in.straight_key_closed = straight || (dot && straight_key_);
     now_ms_ = now_ms;
     keyer.cp_tick = now_ms - 1;  // The keyer counts up before it uses the value
     cw_keyer_tick_1ms(&keyer);

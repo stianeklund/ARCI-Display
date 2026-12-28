@@ -6,7 +6,7 @@
 namespace ui {
 namespace {
 
-constexpr const char *kPaddle[] = {"NORMAL", "REVERSE"};
+constexpr const char *kKeyJack[] = {"PADDLE", "REVERSE", "STRAIGHT"};  // In the order of KeyJack
 constexpr SliderRange kKeyerSpeed = {10, 40, 1};  // The keyer of the display does no more
 
 void format_volume(int value, char *out, size_t size) {
@@ -17,6 +17,12 @@ void format_volume(int value, char *out, size_t size) {
 void format_ms(int value, char *out, size_t size) { std::snprintf(out, size, "%d ms", value); }
 
 void format_wpm(int value, char *out, size_t size) { std::snprintf(out, size, "%d WPM", value); }
+
+// A straight key, or else the paddle's direction
+int key_jack(const RemoteData &client) {
+    if (client.value(RemoteSetting::StraightKey) == 1) return static_cast<int>(KeyJack::Straight);
+    return client.value(RemoteSetting::PaddleReverse);  // Or not known
+}
 
 void format_pitch(int value, char *out, size_t size) {
     if (value == kRemotePitchOfRadio) std::snprintf(out, size, "Radio");
@@ -35,7 +41,7 @@ constexpr RowSpec kCwRows[] = {
      .range = remote_range(RemoteSetting::SidetoneToPc), .format = format_volume},
     {.label = "Key delay", .note = "Longer for an uneven network", .type = RowType::Step,
      .range = remote_range(RemoteSetting::KeyDelayMs), .format = format_ms},
-    {.label = "Paddle", .options = kPaddle},
+    {.label = "KEY jack", .options = kKeyJack},
 };
 
 constexpr RowSpec kSpeaker = {.label = "Speaker volume", .note = "Speaker of the display", .type = RowType::Step,
@@ -72,7 +78,7 @@ CwClientRows cw_client_rows(const CwValues &radio, const RemoteData &client) {
         {.value = client.value(RemoteSetting::SidetonePitchHz)},
         {.value = client.value(RemoteSetting::SidetoneToPc)},
         {.value = client.value(RemoteSetting::KeyDelayMs)},
-        {.value = client.value(RemoteSetting::PaddleReverse)},
+        {.value = key_jack(client)},
     }};
     CwClientRows rows;
     rows.count = cw_client_specs(client.usb_sound).size();

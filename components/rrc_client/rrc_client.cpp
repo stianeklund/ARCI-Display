@@ -210,8 +210,9 @@ esp_err_t start(Client &client, i2c_master_bus_handle_t i2c_bus) {
         }
     }
     const KeyerSettings keying = keyer_settings(client.settings.common(), client.settings.cw());
-    ESP_LOGI(TAG, "Local keying: %d wpm, %u Hz. Dot GPIO%d, dash GPIO%d, straight key GPIO%d", keying.speed_wpm,
-             static_cast<unsigned>(keying.sidetone_hz), kDotPin, kDashPin, kStraightKeyPin);
+    ESP_LOGI(TAG, "Local keying: %d wpm, %u Hz. Dot GPIO%d, dash GPIO%d, straight key GPIO%d. KEY jack: %s",
+             keying.speed_wpm, static_cast<unsigned>(keying.sidetone_hz), kDotPin, kDashPin, kStraightKeyPin,
+             keying.straight_key ? "straight key on dot, dash ignored" : "paddle");
     return ESP_OK;
 }
 

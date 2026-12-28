@@ -23,8 +23,8 @@ esp_err_t rrc_client_disconnect();
 // written to flash by itself, about a second later and not while PTT or a key is active.
 esp_err_t rrc_client_read_settings(rrc::CommonSettings *settings);
 // ESP_ERR_INVALID_ARG for a value outside rrc::setting_range(). Speaker volume, sidetone volume and pitch, key delay,
-// paddle reverse, microphone gain, transmit time limit and the sidetone to the PC hold at once, also in a call; the
-// jitter buffer from the next call
+// paddle reverse, the KEY jack, microphone gain, transmit time limit and the sidetone to the PC hold at once, also in a
+// call; the jitter buffer from the next call
 esp_err_t rrc_client_set(rrc::Setting setting, int value);
 // ESP_ERR_INVALID_ARG for an index of rrc::kProfiles or more
 esp_err_t rrc_client_read_profile(size_t index, rrc::Profile *profile);
