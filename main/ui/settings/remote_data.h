@@ -39,11 +39,25 @@ struct RemoteStatus {
 
     // A connection is up or being made
     bool wanted() const { return state != RemoteState::Off; }
+
+    bool operator==(const RemoteStatus &) const = default;
 };
 
 // The client calls no more after a wrong password, but it takes no changes until it is told to disconnect
 constexpr bool must_disconnect(const RemoteStatus &status) {
     return status.state == RemoteState::Error && status.reason == RemoteReason::WrongPassword;
+}
+
+// The call to the radio unit is wanted but down. Not while it is made for the first time
+constexpr bool remote_lost(const RemoteStatus &status) {
+    switch (status.state) {
+        case RemoteState::Off: break;  // Also after a wrong password: the client was told to disconnect
+        case RemoteState::Resolving:
+        case RemoteState::Calling: return status.last_error != RemoteReason::None;
+        case RemoteState::Connected: return status.reason == RemoteReason::AudioLost;
+        case RemoteState::Error: return true;
+    }
+    return false;
 }
 
 // One radio unit. Without a host there is none

@@ -39,7 +39,8 @@ enum class Reason : uint8_t {
     Locked,
     OnAir,
     TransmitUnknown,
-    LinkLost,
+    NoArci,      // Nothing is heard from ARCI
+    RemoteLost,  // The call to the radio unit is down
     RadioOff,
     ConnectionOn,  // To a radio unit. The header does not tell it, the row's neighbours do
 };

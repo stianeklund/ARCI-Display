@@ -174,10 +174,10 @@ Pages (step 9b):
 - ARCI asks `KS;` after all its other questions, takes the speed of a knob turned at the console, and hands speed and pitch to the client when both are known. The pitch is menu 040 of the TS-590SG.
 - Status comes from `RRC_CLIENT_EVENT`; a page that opens reads it once.
 
-Still to do:
+Marks on the main screen (step 9c):
 
-- On the main screen a short message and a mark that stays: WRONG PASSWORD, NO ANSWER, LINK LOST, NO WIFI.
-- A picture for approval comes before the code.
+- `NO ARCI`: nothing is heard from ARCI. `REMOTE LOST`: the call is wanted but down, but not on its first try. REMOTE LOST comes first. While either is shown, nothing is sent to the radio for a touch.
+- A short message says why, once: WRONG PASSWORD, NO ANSWER, NAME NOT FOUND, REJECTED, RADIO UNIT HUNG UP, NO NETWORK or NOTHING HEARD. A stalled connection and the transmit time limit have none yet.
 
 ## 4. Staying in sync
 
@@ -276,7 +276,7 @@ If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of 
 - [ ] 9. Settings and call status on the screen
   - [ ] a. **Store:** profiles and settings in NVS, and the functions the screen uses (`rrc_client.h`). Passed in memory, builds and on the board (receive only): profile, password and settings are there after a restart, connect at start calls by itself, a profile cannot be written while connected. Ten changes saved in two calls at 16 kHz lost no packets, but the speaker ran dry 3 times in each call, 2 ms each time, against none in a call without saving. Open: whether that can be heard, and saving around keying
   - [ ] b. **Pages** for the settings, and ARCI hands the client the radio's CW speed and pitch (`rrc_client_set_cw`). Passed in the simulator: the Remote page, the editor of a radio unit, the added CW and audio rows. Open: on the board, with a real connection, and that the keyer follows the radio
-  - [ ] c. **Marks** on the main screen
+  - [ ] c. **Marks** on the main screen: `NO ARCI` and `REMOTE LOST`, with a message that says why. Passed in the simulator. Open: on the board
 - [ ] 10. The audio board in the ARCI box
 - [ ] 11. **USB audio.** Low priority: only when the steps above are done
   - [ ] a. A separate test program: Windows finds the speaker and the microphone, sound both ways for 60 minutes without gaps

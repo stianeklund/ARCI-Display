@@ -49,6 +49,7 @@ struct MadeUpDevice {
     bool switch_used = false;
     bool switch_answers = true;
     int switch_wanted = 0;
+    bool switching_allowed = false;  // As the screen last said
 
     void answer();
     void set_macro(int id, int place, const char *name, const char *command);

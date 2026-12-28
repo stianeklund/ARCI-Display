@@ -8,6 +8,7 @@
 #include "cat_polling.h"
 #include "gfx/lcd_init.h"
 #include "macro_library.h"
+#include "link_fault.h"
 #include "radio/radio_subjects.h"
 #include "radio_model.h"
 #include "radio_settings.h"
@@ -153,12 +154,13 @@ ui::RadioAccess radio_access() {
             .link = link == Link::Connected || link == Link::RadioOff,
             .power = link != Link::RadioOff,
             .transmitting = transmit.transmitting() || transmit.tuner_active(),
-            .transmit_known = radio_model().transmit_known()};
+            .transmit_known = radio_model().transmit_known(),
+            .remote_lost = link_fault() == LinkFault::RemoteLost};
 }
 
 ui::StateMark state_mark() {
     const ui::RadioAccess radio = radio_access();
-    if (!radio.link) return ui::StateMark::LinkLost;
+    if (!radio.link || radio.remote_lost) return ui::StateMark::LinkLost;
     return radio.power && radio.transmitting ? ui::StateMark::Transmit : ui::StateMark::None;
 }
 

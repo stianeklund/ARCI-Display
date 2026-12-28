@@ -32,7 +32,7 @@ std::array<RowValue, 3> cw_rows(const CwValues &values) {
     return {{
         level_row(values.sidetone, values.radio),
         level_row(values.pitch_hz, values.radio),
-        {.value = values.filter_follows, .reason = why_locked(values.radio)},
+        {.value = values.filter_follows, .reason = why_locked(of_arci(values.radio))},
     }};
 }
 

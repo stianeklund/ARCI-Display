@@ -25,16 +25,8 @@ Pick refuse(const ChoiceState &state, const char *message) {
 }
 
 std::optional<Pick> refused(Touch key, const ChoiceState &state) {
-    using Kind = TouchResult::Kind;
-    Kind kind = Kind::Nothing;
-    if (!state.touch.link) {
-        kind = Kind::LinkLost;
-    } else if (state.touch.locked) {
-        kind = Kind::Locked;
-    } else {
-        kind = refused_on_air(key, state.touch);
-    }
-    if (kind == Kind::Nothing) return {};
+    const TouchResult::Kind kind = refused_now(key, state.touch);
+    if (kind == TouchResult::Kind::Nothing) return {};
     Pick result = refuse(state, refusal_text(kind));
     result.kind = kind;
     return result;

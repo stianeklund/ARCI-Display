@@ -257,13 +257,18 @@ void test_macros() {
     expect_refused(Kind::OnAir, "ON AIR", pick(Touch::Macros, 0, state));
 }
 
-void test_locked_and_without_a_link_all_is_refused() {
+void test_locked_without_arci_and_with_remote_lost_all_is_refused() {
     for (const Touch key : kKeys) {
         ChoiceState state = receiving();
         state.touch.locked = true;
         expect_refused(Kind::Locked, "LOCKED", pick(key, 0, state));
         state.touch.link = false;
-        expect_refused(Kind::LinkLost, "LINK LOST", pick(key, 0, state));
+        expect_refused(Kind::NoArci, "NO ARCI", pick(key, 0, state));
+        state.touch.remote_lost = true;
+        expect_refused(Kind::RemoteLost, "REMOTE LOST", pick(key, 0, state));
+        state.touch.link = true;
+        state.touch.locked = false;
+        expect_refused(Kind::RemoteLost, "REMOTE LOST", pick(key, 0, state));
     }
 }
 
@@ -319,7 +324,7 @@ int main() {
     RUN_TEST(test_antenna);
     RUN_TEST(test_macros);
     RUN_TEST(test_on_the_air_mode_data_and_band_are_refused);
-    RUN_TEST(test_locked_and_without_a_link_all_is_refused);
+    RUN_TEST(test_locked_without_arci_and_with_remote_lost_all_is_refused);
     RUN_TEST(test_nothing_here_transmits_or_is_cut);
     return UNITY_END();
 }

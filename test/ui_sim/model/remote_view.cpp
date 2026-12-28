@@ -1,12 +1,19 @@
 // The settings of a build with the client of a radio unit: the real pages, editor, controller and subjects, touched as
-// a finger does it, on top of a made-up client and the made-up rest (made_up_device). Passwords here are made up
+// a finger does it, on top of a made-up client and the made-up rest (made_up_device). And what the main screen does
+// while that client tells that its call is lost. Passwords here are made up
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "made_up_device.h"
+#include "main_screen/function_word.h"
+#include "main_screen/layout.h"
+#include "main_screen/top_layout.h"
+#include "radio/radio_subject_updater.h"
 #include "radio/radio_subjects.h"
 #include "remote/remote_client.h"
 #include "remote/remote_cw.h"
@@ -34,6 +41,23 @@ struct MadeUpClient {
     bool password_passed = false;        // By the last save
     int cw_calls = 0, speed_wpm = 0, pitch_hz = 0;
 } client;
+
+// The status as the screens have been told it
+ui::RemoteStatus s_told;
+lv_subject_t s_status_subject;
+
+void init_status_subject() {
+    static bool done = false;
+    if (done) return;
+    lv_subject_init_pointer(&s_status_subject, &s_told);
+    done = true;
+}
+
+void tell(const ui::RemoteStatus &status) {
+    init_status_subject();
+    client.data.status = s_told = status;
+    lv_subject_notify(&s_status_subject);
+}
 
 int s_failures = 0;
 lv_obj_t *s_main = nullptr;
@@ -100,6 +124,25 @@ void open_page(Section section) {
     if (lv_screen_active() == s_main) tap({kWidth - 20, 20});
     tap_menu(section);
     run(400);
+}
+
+// The letters of the screen, line by line and without spaces
+std::string letters() {
+    sim_letter_count = 0;
+    lv_obj_invalidate(lv_screen_active());
+    sim_refresh_us();
+    std::vector<sim_letter_t> all(sim_letters, sim_letters + sim_letter_count);
+    std::ranges::sort(all, {}, [](const sim_letter_t &letter) { return std::pair(letter.at.y, letter.at.x); });
+    std::string text;
+    for (const sim_letter_t &letter : all) {
+        if (letter.code > ' ' && letter.code < 128) text += static_cast<char>(letter.code);
+    }
+    return text;
+}
+
+bool shows(std::string text) {
+    std::erase(text, ' ');
+    return letters().find(text) != std::string::npos;
 }
 
 // ---- Tests
@@ -249,12 +292,269 @@ void test_cw_to_the_client() {
     run(500);
     CHECK(client.cw_calls == 2 && client.speed_wpm == 25, "%d: %d wpm", client.cw_calls, client.speed_wpm);
 }
+
+// ---- The call is lost
+
+using ui::RemoteReason;
+using ui::RemoteStatus;
+
+constexpr RemoteStatus kCallUp = {.state = RemoteState::Connected};
+constexpr RemoteStatus kSilent = {.state = RemoteState::Connected, .reason = RemoteReason::AudioLost};
+constexpr RemoteStatus kFirstCall = {.state = RemoteState::Calling};
+constexpr RemoteStatus failed(RemoteReason reason) { return {.state = RemoteState::Error, .reason = reason, .last_error = reason}; }
+constexpr RemoteStatus calling_after(RemoteReason reason) { return {.state = RemoteState::Calling, .last_error = reason}; }
+
+constexpr Point kSettingsClose = {150, 28};
+constexpr float kRulerY = ui::main_layout::kBottomRowY + 60;
+const Point kFilter = {ui::top_layout::kFilterX + 40, 50};
+const Point kAttenuator = {ui::main_layout::column_x(static_cast<int>(ui::FunctionKey::Attenuator)) +
+                               ui::main_layout::kColumnPitch / 2,
+                           ui::main_layout::kWordsTouchY + 20};
+
+bool filter_open() { return !lv_obj_is_hidden(lv_obj_get_child(s_main, -2)); }
+bool strip_open() { return !lv_obj_is_hidden(lv_obj_get_child(s_main, -3)); }
+
+// SSB with a filter of 200 to 2800 Hz
+void receive_ssb() {
+    kenwood_if_data_t data = {};
+    data.mode = 2;
+    radio_subject_set_pointer_async(&radio_if_data_subject, &data, sizeof data);
+    lv_subject_set_int(&radio_sh_filter_subject, 9);
+    lv_subject_set_int(&radio_sl_filter_subject, 3);
+    lv_subject_set_int(&radio_filter_subject, 1);
+    device.event(radio::RadioEvent::Kind::MainMeter, 21);
+    run(2000);
+}
+
+void show_main_screen() {
+    if (lv_screen_active() != s_main) tap(kSettingsClose);
+    run(400);
+    device.link = device.power = true;
+    tell(kCallUp);
+    run(6000);  // Until a message is gone
+    receive_ssb();
+    CHECK(lv_screen_active() == s_main && !shows("REMOTE LOST") && !shows("NO ARCI"), "no mark to begin with");
+}
+
+void test_mark_and_messages() {
+    show_main_screen();
+    tell({});
+    tell(kFirstCall);
+    run(200);
+    CHECK(!shows("REMOTE LOST"), "the first call is not a loss");
+    tell(failed(RemoteReason::NoAnswer));
+    run(200);
+    CHECK(shows("REMOTE LOST") && shows("NO ANSWER") && !shows("NO ARCI"), "%s", letters().c_str());
+    run(6000);
+    CHECK(shows("REMOTE LOST") && !shows("NO ANSWER"), "the mark stays, the message goes");
+    tell(calling_after(RemoteReason::NoAnswer));
+    run(200);
+    tell(failed(RemoteReason::NoAnswer));
+    run(200);
+    CHECK(shows("REMOTE LOST") && !shows("NO ANSWER"), "no message again when it calls again");
+    tell(failed(RemoteReason::Rejected));
+    run(200);
+    CHECK(shows("REJECTED"), "another reason has its message");
+    tell(kCallUp);
+    run(6000);
+    CHECK(!shows("REMOTE LOST"), "the mark is gone with the call up");
+    tell(kSilent);
+    run(200);
+    CHECK(shows("REMOTE LOST") && shows("NOTHING HEARD"), "nothing heard: %s", letters().c_str());
+    tell(kCallUp);
+    run(6000);
+    tell(failed(RemoteReason::HungUp));
+    run(200);
+    CHECK(shows("RADIO UNIT HUNG UP"), "the longest message is whole: %s", letters().c_str());
+
+    // The client gives up
+    show_main_screen();
+    tell(failed(RemoteReason::WrongPassword));
+    tell({.reason = RemoteReason::WrongPassword, .last_error = RemoteReason::WrongPassword});
+    run(200);
+    CHECK(shows("WRONG PASSWORD") && !shows("REMOTE LOST"), "a wrong password: %s", letters().c_str());
+
+    // What the page asks for reaches the main screen too
+    show_main_screen();
+    client.data.status = failed(RemoteReason::NetworkDown);
+    remote_refresh_status();
+    run(200);
+    CHECK(shows("REMOTE LOST") && shows("NO NETWORK"), "a status that was asked for");
+}
+
+void test_which_mark() {
+    show_main_screen();
+    device.link = false;
+    run(40'000);
+    CHECK(shows("NO ARCI") && !shows("REMOTE LOST"), "without ARCI: %s", letters().c_str());
+    tell(failed(RemoteReason::NoAnswer));
+    run(200);
+    CHECK(shows("REMOTE LOST") && !shows("NO ARCI"), "a lost call comes first");
+    tell(kCallUp);
+    run(200);
+    CHECK(shows("NO ARCI") && !shows("REMOTE LOST"), "ARCI is still not heard");
+
+    show_main_screen();
+    device.power = false;
+    run(4000);
+    tell(failed(RemoteReason::NoAnswer));
+    run(200);
+    CHECK(shows("REMOTE LOST"), "what the radio said before is not known any more");
+    device.power = true;
+}
+
+// Every touch of the screen but the gear
+void touch_everywhere() {
+    for (float y = 30; y < 480; y += 45) {
+        for (float x = 30; x < kWidth; x += 74) {
+            if (y < 80 && x > kWidth - 180) continue;
+            tap({x, y});
+        }
+    }
+}
+
+void test_no_touch_reaches_the_radio() {
+    show_main_screen();
+    tell(failed(RemoteReason::NoAnswer));
+    tell(kCallUp);
+    run(6000);
+    CHECK(device.switching_allowed, "the antenna may be switched");
+    device.sent.clear();
+    tap(kAttenuator);
+    run(500);
+    CHECK(!device.sent.empty(), "with the call up the key sends: %s", letters().c_str());
+
+    tell(failed(RemoteReason::NoAnswer));
+    CHECK(!device.switching_allowed, "no antenna switching while the call is lost");
+    run(6000);
+    device.sent.clear();
+    tap(kAttenuator);
+    run(200);
+    CHECK(device.sent.empty(), "sent while the call is lost: %s", device.sent.c_str());
+    touch_everywhere();
+    CHECK(lv_screen_active() == s_main && !filter_open() && !strip_open(), "something opens while the call is lost");
+    CHECK(device.sent.empty(), "sent while the call is lost: %s", device.sent.c_str());
+}
+
+void pull(float x, float distance) {
+    finger(true, {x, kRulerY});
+    for (int step = 1; step <= 5; step++) finger(true, {x + distance * step / 5, kRulerY});
+}
+
+void test_an_open_filter_closes() {
+    show_main_screen();
+    tap(kFilter);
+    run(1000);
+    CHECK(filter_open() && strip_open(), "the small filter opens the large one");
+
+    // A handle, wherever it is
+    float handle = 0;
+    for (float x = 40; x < kWidth - 80 && handle == 0; x += 20) {
+        run(500);
+        device.sent.clear();
+        pull(x, 60);
+        finger(false, {x + 60, kRulerY});
+        if (device.sent.find("SL") != std::string::npos) handle = x;
+    }
+    CHECK(handle != 0, "no handle found");
+    receive_ssb();
+    device.sent.clear();
+    pull(handle, 60);
+    CHECK(device.sent.find("SL") != std::string::npos, "a drag sends: %s", device.sent.c_str());
+
+    device.sent.clear();
+    tell(failed(RemoteReason::NoAnswer));
+    for (int step = 1; step <= 5; step++) finger(true, {handle + 60 + 30 * step, kRulerY});
+    finger(false, {handle + 210, kRulerY});
+    run(1000);
+    CHECK(!filter_open() && !strip_open(), "the large filter stays open");
+    CHECK(device.sent.find("SL") == std::string::npos && device.sent.find("SH") == std::string::npos,
+          "a drag that was cut off sends %s", device.sent.c_str());
+}
+
+// Of pages with five rows, where three options share the width of two
+float cat_row_y(int row) { return 52 + (static_cast<float>(row) + 0.5f) * 84; }
+Point cat_short(int row, int number) {
+    const float width = (2 * kUnit + 4 - 8) / 3;
+    return {kRight - 2 * kUnit - 4 + number * (width + 4) + width / 2, cat_row_y(row)};
+}
+Point cat_option(int row, int number) { return {kRight - (1.5f - number) * kUnit - (1 - number) * 4, cat_row_y(row)}; }
+const Point kConnector2 = {232 + (kRight - 240) * 3 / 4 + 8, 104};
+
+void test_settings_while_lost() {
+    show_main_screen();
+    open_page(Section::Audio);
+    run(2000);
+    tell(failed(RemoteReason::NoAnswer));
+    run(500);
+    device.sent.clear();
+    tap(plus(1, 6));  // Of the radio
+    CHECK(shows("Remote lost: dim keys cannot be changed"), "the page says why: %s", letters().c_str());
+    CHECK(device.sent.empty(), "a row of the radio sends %s", device.sent.c_str());
+    const int volume = setting(RemoteSetting::SpeakerVolume);
+    tap(plus(0, 6));
+    CHECK(setting(RemoteSetting::SpeakerVolume) == volume + 1, "the client's own row works");
+
+    open_page(Section::Cw);
+    const int delay = setting(RemoteSetting::KeyDelayMs);
+    device.sent.clear();
+    tap(plus(0, 6));
+    tap(plus(4, 6));
+    CHECK(device.sent.empty() && setting(RemoteSetting::KeyDelayMs) != delay, "CW: %s", device.sent.c_str());
+
+    open_page(Section::Antennas);
+    run(2000);
+    device.sent.clear();
+    const int connector = device.connector;
+    tap(kConnector2);
+    run(500);
+    CHECK(device.sent.empty() && device.connector == connector, "a connector sends %s", device.sent.c_str());
+
+    open_page(Section::Cat);
+    const cat_ai_mode_t mode = device.ai_mode;
+    tap(cat_short(1, 0));
+    CHECK(device.ai_mode == mode, "the AI mode is the radio's");
+    device.sent.clear();
+    tap(cat_short(4, 2));  // ARCI's own
+    run(500);
+    CHECK(device.sent.find("UIXD1;") != std::string::npos, "the offset of ARCI: %s", device.sent.c_str());
+    tap(cat_short(4, 0));
+    run(500);
+    device.sent.clear();
+    tap(cat_option(3, 0));
+    run(500);
+    CHECK(device.sent.find("UIDE0;") != std::string::npos, "the updates of ARCI: %s", device.sent.c_str());
+    tap(cat_option(3, 1));
+    run(500);
+
+    // The questions of a page wait for the call
+    open_page(Section::Audio);
+    run(15'000);
+    device.sent.clear();
+    open_page(Section::Antennas);
+    open_page(Section::Audio);
+    run(3000);
+    CHECK(device.sent.find("EX") == std::string::npos, "asked while the call is lost: %s", device.sent.c_str());
+    tell(kCallUp);
+    run(3000);
+    CHECK(device.sent.find("EX071") != std::string::npos, "not asked after the call is back: %s", device.sent.c_str());
+    tap(kSettingsClose);
+    run(400);
+}
 }  // namespace
 
 // ---- remote_client.h
 
 void remote_read(ui::RemoteData &data) { data = client.data; }
-void remote_refresh_status() { client.refreshes++; }
+void remote_refresh_status() {
+    client.refreshes++;
+    if (s_told != client.data.status) tell(client.data.status);
+}
+ui::RemoteStatus remote_status() { return s_told; }
+void remote_observe(lv_observer_cb_t callback, lv_obj_t *owner) {
+    init_status_subject();
+    lv_subject_add_observer_obj(&s_status_subject, callback, owner, nullptr);
+}
 
 bool remote_connect(bool on) {
     (on ? client.connects_asked : client.disconnects_asked)++;
@@ -305,6 +605,11 @@ int main() {
     test_connection();
     test_editor();
     test_rows_reach_the_client();
+    test_mark_and_messages();
+    test_which_mark();
+    test_no_touch_reaches_the_radio();
+    test_an_open_filter_closes();
+    test_settings_while_lost();
 
     if (s_failures == 0) std::printf("ok\n");
     return s_failures == 0 ? 0 : 1;

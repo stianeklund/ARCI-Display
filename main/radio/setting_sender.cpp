@@ -41,12 +41,18 @@ static_assert(std::size(kCommands) == kRadioSettingCount);
 
 const Command &command_of(RadioSetting setting) { return kCommands[static_cast<size_t>(setting)]; }
 
+// A message for it can get there. What needs the radio goes through the call to the radio unit
+bool reachable(const Command &command, const RadioAvailability &now) {
+    return now.link && !(now.remote_lost && command.needs_radio);
+}
+
 }  // namespace
 
 Refusal refusal(RadioSetting setting, const RadioAvailability &now) {
     const Command &command = command_of(setting);
     if (now.locked && !command.keeps_working_when_locked) return Refusal::Locked;
-    if (!now.link) return Refusal::LinkLost;
+    if (now.remote_lost && command.needs_radio) return Refusal::RemoteLost;
+    if (!now.link) return Refusal::NoArci;
     if (now.transmitting && command.only_on_receive) return Refusal::OnAir;
     if (!now.transmit_known && command.only_on_receive) return Refusal::TransmitUnknown;
     if (!now.power && command.needs_radio) return Refusal::RadioOff;
@@ -74,6 +80,7 @@ bool SettingSender::stop(Entry &entry) {
 }
 
 bool SettingSender::due(const Entry &entry, RadioSetting setting, uint32_t now_ms, const RadioAvailability &now) {
+    if (!reachable(command_of(setting), now)) return false;
     if (entry.step == Step::Send) return true;
     return entry.step == Step::Ask && now_ms - entry.since_ms >= kAskAfterMs &&
            (now.updates || setting == RadioSetting::UpdatesFromArci);
@@ -85,8 +92,8 @@ bool SettingSender::tick(uint32_t now_ms, const RadioAvailability &now, Send sen
         Entry &entry = entries_[i];
         if (refusal(static_cast<RadioSetting>(i), now) != Refusal::None) ended |= stop(entry);
         if (entry.step != Step::WaitForAnswer) continue;
-        if (!now.link) {
-            entry.step = Step::Ask;  // The answer can be lost with the link
+        if (!reachable(command_of(static_cast<RadioSetting>(i)), now)) {
+            entry.step = Step::Ask;  // The answer can be lost on the way
         } else if (now_ms - entry.since_ms >= kAnswerMs) {
             entry = {};
             ended = true;

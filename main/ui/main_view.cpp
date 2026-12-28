@@ -6,6 +6,7 @@
 
 #include "antenna_link.h"
 #include "esp_log.h"
+#include "link_fault.h"
 #include "macro_library.h"
 #include "main_view_filter.h"
 #include "main_view_keys.h"
@@ -16,6 +17,9 @@
 #include "radio/choices.h"
 #include "radio/radio_subjects.h"
 #include "radio_model.h"
+#include "remote/remote_client.h"
+#include "remote_built.h"
+#include "remote_notice.h"
 #include "uart.h"
 #include "ui.h"
 
@@ -102,6 +106,7 @@ private:
     void end_strip();
     void check_strip();
     void on_link();
+    void on_remote(const ui::RemoteStatus &status);
     void tell_antenna_link();
     void strip_changed();
     bool filter_may_change();
@@ -118,6 +123,8 @@ private:
     bool rest_waits_ = false;  // The first half of a large change is on the screen
 
     radio::LinkMonitor::State link_ = radio::LinkMonitor::State::Unknown;
+    bool remote_lost_ = false;
+    ui::RemoteNotice remote_notice_;
     time_t shown_time_ = 0;
     AntennaSwitch shown_switch_;
 
@@ -190,6 +197,9 @@ void MainView::observe(lv_obj_t *screen) {
         },
         screen, nullptr);
     radio_model().observe(Part::Link, [](lv_observer_t *, lv_subject_t *) { main_view().on_link(); }, screen);
+    if constexpr (kRemoteBuilt) {
+        remote_observe([](lv_observer_t *, lv_subject_t *) { main_view().on_remote(remote_status()); }, screen);
+    }
 }
 
 ui::MainScreen::Actions MainView::actions() {
@@ -256,10 +266,20 @@ void MainView::on_link() {
     changed(kAllParts);
 }
 
+// The call to the radio unit came up or went down, or the client tells why it failed
+void MainView::on_remote(const ui::RemoteStatus &status) {
+    if (const char *message = remote_notice_.take(status)) screen_.show_message(message);
+    if (const bool lost = ui::remote_lost(status); lost != std::exchange(remote_lost_, lost)) {
+        tell_antenna_link();
+        changed(kAllParts);
+    }
+}
+
 // It sends in another task, which cannot ask the model
 void MainView::tell_antenna_link() {
     const radio::TouchState state = touch_state(split());
-    antenna_link_allow_switching(state.link && state.transmit_known && !state.transmitting && !state.tuning);
+    antenna_link_allow_switching(state.link && !state.remote_lost && state.transmit_known && !state.transmitting &&
+                                 !state.tuning);
 }
 
 void MainView::on_clock_tick() {
@@ -291,7 +311,8 @@ void MainView::on_touch(radio::Touch touch) {
         case Kind::Locked:
         case Kind::OnAir:
         case Kind::TransmitUnknown:
-        case Kind::LinkLost: screen_.show_message(radio::refusal_text(result.kind)); return;
+        case Kind::NoArci:
+        case Kind::RemoteLost: screen_.show_message(radio::refusal_text(result.kind)); return;
         case Kind::CloseCarrier: radio_model().close_turned_value(); return;
         case Kind::Send: break;
     }

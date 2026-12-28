@@ -223,14 +223,29 @@ void test_keys_that_need_the_mode_wait_for_it() {
     }
 }
 
-void test_everything_is_refused_when_locked_or_without_link() {
+void test_everything_is_refused_when_locked_or_without_arci() {
     for (const Touch key : kAll) {
         TouchState state = receiving();
         state.locked = true;
         expect_no_commands(Kind::Locked, state, key);
         state.link = false;
         state.transmitting = true;
-        expect_no_commands(Kind::LinkLost, state, key);
+        expect_no_commands(Kind::NoArci, state, key);
+    }
+}
+
+// Before everything else: what the radio said before is no longer known
+void test_everything_is_refused_while_remote_is_lost() {
+    for (const Touch key : kAll) {
+        TouchState state = receiving();
+        state.remote_lost = true;
+        expect_no_commands(Kind::RemoteLost, state, key);
+        TEST_ASSERT_FALSE(choice_stays_open(key, state));
+        state.locked = true;
+        state.transmitting = true;
+        expect_no_commands(Kind::RemoteLost, state, key);
+        state.link = false;
+        expect_no_commands(Kind::RemoteLost, state, key);
     }
 }
 
@@ -285,7 +300,8 @@ void test_refusals_have_a_text() {
     TEST_ASSERT_EQUAL_STRING("LOCKED", refusal_text(Kind::Locked));
     TEST_ASSERT_EQUAL_STRING("ON AIR", refusal_text(Kind::OnAir));
     TEST_ASSERT_EQUAL_STRING("TX UNKNOWN", refusal_text(Kind::TransmitUnknown));
-    TEST_ASSERT_EQUAL_STRING("LINK LOST", refusal_text(Kind::LinkLost));
+    TEST_ASSERT_EQUAL_STRING("NO ARCI", refusal_text(Kind::NoArci));
+    TEST_ASSERT_EQUAL_STRING("REMOTE LOST", refusal_text(Kind::RemoteLost));
     for (const Kind kind : {Kind::Nothing, Kind::Send, Kind::CloseCarrier, Kind::Open}) {
         TEST_ASSERT_EQUAL_STRING("", refusal_text(kind));
     }
@@ -314,7 +330,8 @@ int main() {
     RUN_TEST(test_a_choice_closes_when_its_reason_is_gone);
     RUN_TEST(test_a_value_that_is_not_known_is_only_asked_for);
     RUN_TEST(test_keys_that_need_the_mode_wait_for_it);
-    RUN_TEST(test_everything_is_refused_when_locked_or_without_link);
+    RUN_TEST(test_everything_is_refused_when_locked_or_without_arci);
+    RUN_TEST(test_everything_is_refused_while_remote_is_lost);
     RUN_TEST(test_refused_on_air);
     RUN_TEST(test_only_tune_starts_the_tuner);
     RUN_TEST(test_refusals_have_a_text);

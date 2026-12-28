@@ -3,7 +3,9 @@
 namespace ui {
 
 Reason why_locked(const RadioAccess &radio) {
-    return radio.locked ? Reason::Locked : radio.link ? Reason::None : Reason::LinkLost;
+    if (radio.locked) return Reason::Locked;
+    if (radio.remote_lost) return Reason::RemoteLost;
+    return radio.link ? Reason::None : Reason::NoArci;
 }
 
 Reason why_no_change(const RadioAccess &radio) {
@@ -16,7 +18,7 @@ RowValue level_row(int value, const RadioAccess &radio) {
     const Reason locked = why_locked(radio);
     return {.value = value,
             .reason = locked == Reason::None && !radio.power ? Reason::RadioOff : locked,
-            .dead = !radio.link || !radio.power};
+            .dead = !radio.link || radio.remote_lost || !radio.power};
 }
 
 }  // namespace ui

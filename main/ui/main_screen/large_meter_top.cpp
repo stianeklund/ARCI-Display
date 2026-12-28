@@ -46,7 +46,7 @@ void LargeMeterTop::set(const TopPanelData &data) {
 void LargeMeterTop::set_left(const TopPanelData &data) {
     const bool lost = data.radio == RadioState::NoLink, transmit = data.radio == RadioState::Transmit;
     const MeterUse use = lost ? MeterUse::NoLink : MeterUse::Measuring;
-    mark_.set(data.radio);
+    mark_.set(data.radio, data.remote_lost);
     lv_obj_set_hidden(clock_.obj(), lost);  // The mark needs its place
     clock_.set(data.clock);
     lv_obj_set_hidden(macros_.obj(), !data.macros_key);

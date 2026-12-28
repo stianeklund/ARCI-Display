@@ -103,7 +103,8 @@ Message message_for(std::span<const RowValue> rows) {
             case Reason::Locked: return {"Locked: dim keys cannot be changed", MessageKind::Note};
             case Reason::OnAir: return {"On air: dim keys cannot be changed", MessageKind::Warning};
             case Reason::TransmitUnknown: return {"TX unknown: dim keys cannot be changed", MessageKind::Warning};
-            case Reason::LinkLost: return {"Link lost: dim keys cannot be changed", MessageKind::Warning};
+            case Reason::NoArci: return {"No ARCI: dim keys cannot be changed", MessageKind::Warning};
+            case Reason::RemoteLost: return {"Remote lost: dim keys cannot be changed", MessageKind::Warning};
             case Reason::RadioOff: return {"Radio off: dim keys cannot be changed", MessageKind::Note};
             case Reason::ConnectionOn: break;
         }

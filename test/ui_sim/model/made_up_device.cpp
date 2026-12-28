@@ -221,5 +221,5 @@ bool settings_save_pending(void) { return device.save_pending; }
 
 void antenna_link_set_enabled(bool enabled) { device.switch_used = enabled; }
 void antenna_link_select(uint8_t antenna) { device.switch_wanted = antenna; }
-void antenna_link_allow_switching(bool) {}
+void antenna_link_allow_switching(bool allowed) { device.switching_allowed = allowed; }
 bool websocket_client_is_connected(void) { return device.switch_used && device.switch_answers; }

@@ -52,7 +52,8 @@ set(MAIN ${CMAKE_SOURCE_DIR}/../../main)
 file(GLOB RADIO_UNITS CONFIGURE_DEPENDS ${MAIN}/radio/*.cpp)
 list(FILTER RADIO_UNITS EXCLUDE REGEX radio_subject_updater)
 add_executable(radio_model model/radio_model.cpp ${UI}/radio_model.cpp ${RADIO_UNITS} sim/sim.c)
-add_executable(radio_settings model/radio_settings.cpp ${UI}/radio_settings.cpp ${UI}/radio_model.cpp ${RADIO_UNITS} sim/sim.c)
+add_executable(radio_settings model/radio_settings.cpp ${UI}/radio_settings.cpp ${UI}/link_fault.cpp ${UI}/radio_model.cpp
+  ${RADIO_UNITS} sim/sim.c)
 add_executable(settings_storage model/settings_storage.cpp ${MAIN}/settings_storage.cpp)
 add_executable(screensaver model/screensaver.cpp ${MAIN}/screensaver.cpp ${MAIN}/radio/radio_subjects.cpp sim/sim.c)
 add_executable(antenna_control model/antenna_control.cpp ${MAIN}/antenna_control.cpp ${MAIN}/radio/radio_subjects.cpp)
@@ -69,7 +70,8 @@ endforeach()
 
 # The main screen on top of that state
 set(MAIN_VIEW ${UI}/main_view.cpp ${UI}/main_view_parts.cpp ${UI}/main_view_values.cpp ${UI}/main_view_strip.cpp
-  ${UI}/main_view_filter.cpp ${UI}/main_view_keys.cpp ${UI}/large_filter_data.cpp ${MAIN}/macro_library.cpp)
+  ${UI}/main_view_filter.cpp ${UI}/main_view_keys.cpp ${UI}/large_filter_data.cpp ${UI}/link_fault.cpp
+  ${MAIN}/macro_library.cpp)
 foreach(size 800x480 1280x720)
   foreach(name main_view main_view_strips main_view_choices main_view_filter main_view_knobs main_view_macros)
     set(test ${name}_${size})

@@ -12,6 +12,7 @@ namespace ui {
 
 struct TopPanelData {
     RadioState radio = RadioState::Off;
+    bool remote_lost = false;  // Why there is no link: the call to the radio unit, not ARCI
     MetersAtTop meters_at_top = MetersAtTop::Three;
     bool processor = false;  // Adds the COMP meter on transmit
     MeterBlock::Values meters;

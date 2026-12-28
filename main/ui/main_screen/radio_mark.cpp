@@ -1,32 +1,51 @@
 #include "main_screen/radio_mark.h"
 
 #include "main_screen/layout.h"
+#include "theme/typography.h"
 
 namespace ui {
 
-Rect RadioMark::box(RadioState state) const { return {x_, main_layout::kFirstLineY - 15, state == RadioState::NoLink ? 114.0f : 44.0f, 30}; }
+const char *RadioMark::text_of(Mark mark) {
+    switch (mark) {
+        case Mark::Receive: return "RX";
+        case Mark::Transmit: return "TX";
+        case Mark::NoArci: return "NO ARCI";
+        case Mark::RemoteLost: break;
+    }
+    return "REMOTE LOST";
+}
+
+// RX and TX share one width. The marks without a link are as wide as their text needs
+Rect RadioMark::box(Mark mark) const {
+    const bool radio = mark == Mark::Receive || mark == Mark::Transmit;
+    const float width = radio ? 44 : text_width(text_of(mark), TextSize::k20) + 30;
+    return {x_, main_layout::kFirstLineY - 15, width, 30};
+}
 
 void RadioMark::create(lv_obj_t *parent, float x) {
     x_ = x;
-    create_part(parent, box(RadioState::NoLink));
+    create_part(parent, box(Mark::RemoteLost));  // The widest
 }
 
-void RadioMark::set(RadioState state) {
-    if (state == state_) return;
-    const bool any_long = state == RadioState::NoLink || state_ == RadioState::NoLink;
-    state_ = state;
-    redraw(box(any_long ? RadioState::NoLink : state));
+void RadioMark::set(RadioState state, bool remote_lost) {
+    const Mark mark = state == RadioState::NoLink    ? (remote_lost ? Mark::RemoteLost : Mark::NoArci)
+                      : state == RadioState::Receive ? Mark::Receive
+                                                     : Mark::Transmit;
+    if (mark == mark_) return;
+    const Rect old = box(mark_), now = box(mark);
+    mark_ = mark;
+    redraw(old.w > now.w ? old : now);
 }
 
 void RadioMark::draw(Painter &painter) const {
-    const bool receive = state_ == RadioState::Receive, lost = state_ == RadioState::NoLink;
-    const Rect mark = box(state_);
+    const bool receive = mark_ == Mark::Receive;
+    const Rect mark = box(mark_);
     if (receive) {
         painter.frame(mark, color::kReceive);
     } else {
         painter.rect(mark, color::kTransmit);
     }
-    painter.text(lost ? "LINK LOST" : receive ? "RX" : "TX", mark.x + mark.w / 2, main_layout::kFirstLineY,
+    painter.text(text_of(mark_), mark.x + mark.w / 2, main_layout::kFirstLineY,
                  {.size = TextSize::k20, .color = receive ? color::kReceive : color::kValue, .align = Align::Center});
 }
 

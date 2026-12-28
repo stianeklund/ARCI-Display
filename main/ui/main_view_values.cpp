@@ -1,5 +1,6 @@
 #include "main_view_values.h"
 
+#include "link_fault.h"
 #include "lvgl.h"
 #include "macro_library.h"
 #include "main_screen/strip_choices.h"
@@ -75,6 +76,7 @@ radio::TouchState touch_state(std::optional<bool> split) {
     const auto &turned = model.turned_value();
     radio::TouchState state = {
         .link = model.link() == radio::LinkMonitor::State::Connected,
+        .remote_lost = link_fault() == LinkFault::RemoteLost,
         .transmitting = model.transmit().transmitting(),
         .transmit_known = model.transmit_known(),
         .tuning = model.transmit().tuner_active(),

@@ -507,6 +507,9 @@ void Session::connect(uint32_t now_ms) {
     if (state.settings.host.front() == '\0') {
         return;  // No radio unit
     }
+    if (!state.wanted) {
+        state.last_error = ClientReason::kNone;  // A new connection has no fault yet
+    }
     state.wanted = true;
     state.refused = false;
     if (!state.in_call()) {

@@ -116,25 +116,29 @@ Kind refused_on_air(Touch key, const TouchState &state) {
     return on_air ? Kind::OnAir : Kind::TransmitUnknown;
 }
 
-bool choice_stays_open(Touch key, const TouchState &state) {
-    return state.link && !state.locked && refused_on_air(key, state) == Kind::Nothing;
+Kind refused_now(Touch key, const TouchState &state) {
+    if (state.remote_lost) return Kind::RemoteLost;
+    if (!state.link) return Kind::NoArci;
+    if (state.locked) return Kind::Locked;
+    return refused_on_air(key, state);
 }
+
+bool choice_stays_open(Touch key, const TouchState &state) { return refused_now(key, state) == Kind::Nothing; }
 
 const char *refusal_text(Kind kind) {
     switch (kind) {
         case Kind::Locked: return "LOCKED";
         case Kind::OnAir: return "ON AIR";
         case Kind::TransmitUnknown: return "TX UNKNOWN";
-        case Kind::LinkLost: return "LINK LOST";
+        case Kind::NoArci: return "NO ARCI";
+        case Kind::RemoteLost: return "REMOTE LOST";
         default: return "";
     }
 }
 
 TouchResult touch(Touch touch, const TouchState &state) {
     const RadioValues &values = state.values;
-    if (!state.link) return {.kind = Kind::LinkLost, .values = values};
-    if (state.locked) return {.kind = Kind::Locked, .values = values};
-    if (const Kind refused = refused_on_air(touch, state); refused != Kind::Nothing) return {.kind = refused, .values = values};
+    if (const Kind refused = refused_now(touch, state); refused != Kind::Nothing) return {.kind = refused, .values = values};
 
     switch (touch) {
         case Touch::Vox: return step(values, &RadioValues::vox, kVox, "VX;");

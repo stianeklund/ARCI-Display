@@ -14,7 +14,8 @@ namespace {
 constexpr RadioAvailability kReceiving = {.link = true, .power = true};
 constexpr RadioAvailability kOnAir = {.link = true, .power = true, .transmitting = true};
 constexpr RadioAvailability kLocked = {.link = true, .power = true, .locked = true};
-constexpr RadioAvailability kLinkLost = {};
+constexpr RadioAvailability kNoArci = {};
+constexpr RadioAvailability kRemoteLost = {.link = true, .power = true, .remote_lost = true};
 constexpr RadioAvailability kRadioOff = {.link = true};
 constexpr RadioAvailability kNoUpdates = {.link = true, .power = true, .updates = false};
 
@@ -188,26 +189,31 @@ void test_a_change_after_the_question_starts_again() {
     expect_sent({"EX040000010;", "EX0400000;", "EX040000009;", "EX0400000;"});
 }
 
-void expect_refusal(Setting setting, Refusal locked, Refusal on_air, Refusal radio_off) {
+void expect_refusal(Setting setting, Refusal locked, Refusal on_air, Refusal radio_off, Refusal remote_lost) {
     TEST_ASSERT_TRUE(refusal(setting, kReceiving) == Refusal::None);
     TEST_ASSERT_TRUE(refusal(setting, kLocked) == locked);
     TEST_ASSERT_TRUE(refusal(setting, kOnAir) == on_air);
     const Refusal unknown = on_air == Refusal::OnAir ? Refusal::TransmitUnknown : Refusal::None;
     TEST_ASSERT_TRUE(refusal(setting, {.link = true, .power = true, .transmit_known = false}) == unknown);
     TEST_ASSERT_TRUE(refusal(setting, kRadioOff) == radio_off);
-    TEST_ASSERT_TRUE(refusal(setting, kLinkLost) == Refusal::LinkLost);
+    TEST_ASSERT_TRUE(refusal(setting, kNoArci) == Refusal::NoArci);
+    TEST_ASSERT_TRUE(refusal(setting, kRemoteLost) == remote_lost);
+    // Both at once: what is for the radio says that the call is down
+    const Refusal both = remote_lost == Refusal::None ? Refusal::NoArci : remote_lost;
+    TEST_ASSERT_TRUE(refusal(setting, {.remote_lost = true}) == both);
 }
 
 // As in the mockup: menu levels can be set on transmit
 void test_refusals() {
     for (const Setting menu : {Setting::Sidetone, Setting::CwPitch, Setting::FmMicGain, Setting::UsbInput,
                                Setting::UsbOutput, Setting::Acc2Input, Setting::Acc2Output}) {
-        expect_refusal(menu, Refusal::Locked, Refusal::None, Refusal::RadioOff);
+        expect_refusal(menu, Refusal::Locked, Refusal::None, Refusal::RadioOff, Refusal::RemoteLost);
     }
-    expect_refusal(Setting::FilterFollowsVfo, Refusal::Locked, Refusal::None, Refusal::None);
-    expect_refusal(Setting::TransverterByArci, Refusal::Locked, Refusal::OnAir, Refusal::None);
-    expect_refusal(Setting::UpdatesFromArci, Refusal::None, Refusal::None, Refusal::None);
-    expect_refusal(Setting::AntennaConnector, Refusal::Locked, Refusal::OnAir, Refusal::RadioOff);
+    // These three are ARCI's own
+    expect_refusal(Setting::FilterFollowsVfo, Refusal::Locked, Refusal::None, Refusal::None, Refusal::None);
+    expect_refusal(Setting::TransverterByArci, Refusal::Locked, Refusal::OnAir, Refusal::None, Refusal::None);
+    expect_refusal(Setting::UpdatesFromArci, Refusal::None, Refusal::None, Refusal::None, Refusal::None);
+    expect_refusal(Setting::AntennaConnector, Refusal::Locked, Refusal::OnAir, Refusal::RadioOff, Refusal::RemoteLost);
     TEST_ASSERT_TRUE(refusal(Setting::UsbInput, {.locked = true}) == Refusal::Locked);
 }
 
@@ -246,15 +252,37 @@ void test_a_refusal_in_the_middle_asks_what_the_radio_has() {
     TEST_ASSERT_TRUE(sender.idle());
 }
 
-void test_nothing_is_sent_without_the_link_and_the_question_follows_later() {
+void test_nothing_is_sent_without_arci_and_the_question_follows_later() {
     SettingSender sender;
     sender.change(Setting::UsbInput, 3, kReceiving);
     run(sender, 400);
     sender.change(Setting::Sidetone, 9, kReceiving);
     s_sent.clear();
-    run(sender, 30'000, kLinkLost);
+    run(sender, 30'000, kNoArci);
     expect_sent({});
     TEST_ASSERT_FALSE(sender.wanted(Setting::Sidetone).has_value());
+    run(sender, 3000);
+    expect_sent({"EX0710000;"});
+    TEST_ASSERT_TRUE(sender.idle());
+}
+
+void test_nothing_for_the_radio_is_sent_while_remote_is_lost() {
+    SettingSender sender;
+    sender.change(Setting::UsbInput, 3, kReceiving);
+    run(sender, 400);
+    expect_sent({"EX07100003;", "EX0710000;"});
+    s_queue_full = true;
+    sender.change(Setting::FmMicGain, 2, kReceiving);
+    run(sender, 50);
+    s_queue_full = false;
+    TEST_ASSERT_TRUE(sender.change(Setting::UsbInput, 5, kRemoteLost) == Refusal::RemoteLost);
+    TEST_ASSERT_TRUE(run(sender, 30'000, kRemoteLost));  // What did not leave never does
+    expect_sent({});
+    TEST_ASSERT_FALSE(sender.wanted(Setting::FmMicGain).has_value());
+    // ARCI is still told what is its own
+    TEST_ASSERT_TRUE(sender.change(Setting::UpdatesFromArci, 0, kRemoteLost) == Refusal::None);
+    run(sender, 2000, kRemoteLost);
+    expect_sent({"UIDE0;", "UIDE;"});
     run(sender, 3000);
     expect_sent({"EX0710000;"});
     TEST_ASSERT_TRUE(sender.idle());
@@ -308,7 +336,8 @@ int main() {
     RUN_TEST(test_a_refused_change_is_not_kept);
     RUN_TEST(test_a_waiting_change_ends_when_it_becomes_refused);
     RUN_TEST(test_a_refusal_in_the_middle_asks_what_the_radio_has);
-    RUN_TEST(test_nothing_is_sent_without_the_link_and_the_question_follows_later);
+    RUN_TEST(test_nothing_is_sent_without_arci_and_the_question_follows_later);
+    RUN_TEST(test_nothing_for_the_radio_is_sent_while_remote_is_lost);
     RUN_TEST(test_questions_wait_for_the_updates);
     RUN_TEST(test_the_clock_can_start_again);
     return UNITY_END();

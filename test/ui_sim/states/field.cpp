@@ -68,6 +68,7 @@ constexpr State kStates[] = {
     {"Refused_on_air", {.radio = Transmit, .main_hz = 14195000, .second_hz = 14200000}},
     {"Refused_without_link", {.radio = RadioState::NoLink, .main_hz = 14195000, .second_hz = 14200000}},
     {"Link_lost", {.radio = RadioState::NoLink, .main_hz = 14195000, .second_hz = 14200000}},
+    {"Remote_lost", {.radio = RadioState::NoLink, .main_hz = 14195000, .second_hz = 14200000}},
     {"Radio_off", {}},
     {"Nothing_known", {.radio = Receive, .second_shown = false}},
 };

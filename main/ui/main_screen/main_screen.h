@@ -52,7 +52,7 @@ public:
     void show_large_filter(const LargeFilterData &data) { large_filter_.show(data); }  // After the strip it lies in
     const LargeFilter &large_filter() const { return large_filter_; }
 
-    // A few words in the field for 1.4 s: LOCKED, ON AIR, LINK LOST
+    // A few words in the field for 1.4 s: LOCKED, ON AIR, NO ARCI
     void show_message(const char *text);
 
 private:

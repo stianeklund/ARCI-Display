@@ -201,7 +201,7 @@ void check_nothing_old_stays() {
     for (int step = 0; step < 400; step++) {
         for (int changes = 1 + random(3); changes > 0; changes--) {
             switch (random(13)) {
-                case 0: data.radio = static_cast<Radio>(random(4)); break;
+                case 0: data.radio = static_cast<Radio>(random(4)); data.remote_lost = random(2) != 0; break;
                 case 1: data.radio = random(2) != 0 ? Radio::Transmit : Radio::Receive; break;
                 case 2: data.processor = random(2) != 0; break;
                 case 3: data.meters = {random(101) / 100.0f, random(101) / 100.0f, random(101) / 100.0f, random(101) / 100.0f,

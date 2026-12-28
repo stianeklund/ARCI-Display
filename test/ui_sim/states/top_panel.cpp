@@ -87,6 +87,7 @@ constexpr State kStates[] = {
     {"Choose_tuner_split_transmit", Radio::Transmit, kVoice},
     {"Refused_without_link", Radio::NoLink, {}},
     {"Link_lost", Radio::NoLink, {}},
+    {"Remote_lost", Radio::NoLink, {}},
     {"Radio_off", Radio::Off, {}},
     {"Nothing_known", Radio::Receive, {}, {"", {}}},
     {"Equal_cuts", Radio::Receive, signal(0.7f), kEqualCuts},
@@ -142,6 +143,7 @@ ui::TopPanelData top_panel_state(const char *name) {
     if (state == nullptr) state = kStates;
     const bool known = std::strcmp(name, "Nothing_known") != 0;
     return {.radio = state->radio,
+            .remote_lost = std::strcmp(name, "Remote_lost") == 0,
             .processor = state->processor,
             .meters = state->meters,
             .clock = "11:26:34",
