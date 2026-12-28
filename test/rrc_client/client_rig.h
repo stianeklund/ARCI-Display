@@ -39,6 +39,7 @@ struct Options {
     bool transmit = true;
     uint16_t tx_limit_s = 300;
     bool mute_on_transmit = true;
+    bool start_check_passed = true;  // False: as right after the start of the board
 };
 
 // The client core with everything around it, and the radio unit at the other end of a simulated network.

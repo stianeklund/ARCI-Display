@@ -75,6 +75,9 @@ Rig::Rig(const Options &options)
         fail("init");
     }
     replace_unit(kPassword);
+    if (options.start_check_passed) {
+        session.allow_transmit();
+    }
     session.ptt_contact(false, now);
 }
 
@@ -94,6 +97,7 @@ void Rig::restart_client() {
     if (!session.init(settings_, {*this, *this, *this, *this, *this, keyer})) {
         fail("init");
     }
+    session.allow_transmit();
     session.ptt_contact(false, now);
     network_ = false;
 }

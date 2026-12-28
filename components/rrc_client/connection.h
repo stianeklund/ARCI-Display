@@ -74,6 +74,8 @@ public:
     // Before the engine uses the connection. `keyer` is set up, `engine` is the engine task
     esp_err_t start(const Config &config, Keyer &keyer, TaskHandle_t engine);
 
+    // Engine task, once: the start check has passed. The PTT contact is followed from here on
+    void allow_transmit();
     // Engine task: does one of the things that `pending` (engine_event bits) names, and returns what is left
     uint32_t step(uint32_t pending);
     bool key_event(bool down, const KeyEventWire &wire);  // True if it went to the radio link

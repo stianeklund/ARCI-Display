@@ -47,6 +47,10 @@ public:
     void set_call_options(uint16_t tx_limit_s, JitterPackets jitter, uint32_t now_ms);
     void set_speaker_volume(uint8_t step);  // 0 (off) to 20, in steps of 2.5 dB
 
+    // The start check has passed (StartCheck). Until then, after init(), the PTT contact is not taken, TX; is dropped
+    // and no key event goes out
+    void allow_transmit();
+
     void network_up(const Ipv4 &own_address, uint32_t now_ms);
     void network_down(uint32_t now_ms);
     void connect(uint32_t now_ms);

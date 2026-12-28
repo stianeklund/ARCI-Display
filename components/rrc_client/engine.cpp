@@ -2,6 +2,7 @@
 
 #include "engine_events.h"
 #include "esp_check.h"
+#include "esp_log.h"
 
 namespace rrc {
 namespace {
@@ -23,7 +24,11 @@ uint32_t wait_for_events(TickType_t ticks) {
 void Engine::apply_settings() {
     const CommonSettings common = settings_.common();
     if (keyer_.configure(keyer_settings(common, settings_.cw()))) {
-        restart_ticks();
+        if (check_.passed()) {
+            restart_ticks();
+        } else if (check_.started()) {  // It asks other contacts now
+            after_check(check_.start(esp_timer_get_time(), keyer_.straight_key()));
+        }
     }
     sidetone_.set_volume(common.sidetone_volume);
     sidetone_.set_pc_volume(common.sidetone_to_pc);
@@ -39,6 +44,40 @@ void Engine::restart_ticks() {
     after_ticks(runner_.start(esp_timer_get_time()));
 }
 
+// Before the check has passed: the edges and the check's timer
+void Engine::check_contacts() {
+    const uint8_t edges =
+        static_cast<uint8_t>(latch_.take().lines | (inputs_.take_ptt_edge() ? kPttContactBit : 0));
+    after_check(check_.wake(esp_timer_get_time(), edges));
+}
+
+void Engine::after_check(const StartCheck::Result &result) {
+    (void)esp_timer_stop(check_timer_);  // It may not be running
+    if (result.blocked != 0) {
+        const auto name = [&result](uint8_t contact, const char *text) {
+            return (result.blocked & contact) != 0 ? text : "";
+        };
+        ESP_LOGW(TAG, "No keying or transmitting until these are open:%s%s%s%s",
+                 name(kPttContactBit, " PTT"), name(line_bit(KeyLine::kDot), " DOT"),
+                 name(line_bit(KeyLine::kDash), " DASH"), name(line_bit(KeyLine::kStraight), " straight-key"));
+    }
+    if (check_.passed()) {
+        start_keying();
+    } else if (result.wait_us > 0) {
+        ESP_ERROR_CHECK_WITHOUT_ABORT(esp_timer_start_once(check_timer_, static_cast<uint64_t>(result.wait_us)));
+    }
+}
+
+// Once
+void Engine::start_keying() {
+    ESP_LOGI(TAG, "Start check passed: contacts were open");
+    inputs_.release_ptt();
+    if (connection_ != nullptr) {
+        connection_->allow_transmit();
+    }
+    restart_ticks();
+}
+
 esp_err_t Engine::start() {
     const KeyerSettings keying = keyer_settings(settings_.common(), settings_.cw());
     ESP_RETURN_ON_FALSE(keyer_.init(keying, *this), ESP_ERR_NO_MEM, TAG, "No memory for the keyer");
@@ -49,6 +88,9 @@ esp_err_t Engine::start() {
     timer.name = "rrc_tick";
     timer.skip_unhandled_events = true;  // The schedule counts the time itself
     ESP_RETURN_ON_ERROR(esp_timer_create(&timer, &timer_), TAG, "Tick timer");
+    timer.name = "rrc_start";
+    timer.skip_unhandled_events = false;
+    ESP_RETURN_ON_ERROR(esp_timer_create(&timer, &check_timer_), TAG, "Start check timer");
 
     // A static stack: nothing to fail on
     task_ = xTaskCreateStaticPinnedToCore(task_entry, "rrc_engine", kStackBytes, this, kPriority, stack_,
@@ -80,7 +122,8 @@ void Engine::run() {
     }
     pending &= ~engine_event::kStart;
     apply_settings();
-    after_ticks(runner_.start(esp_timer_get_time()));
+    // The pull-ups are on since start()
+    after_check(check_.start(esp_timer_get_time(), keyer_.straight_key()));
 
     while (true) {
         if (pending == 0) {
@@ -95,7 +138,7 @@ void Engine::run() {
             keyer_.release();
         } else if ((pending & engine_event::kKey) != 0) {
             pending &= ~engine_event::kKey;
-            tick_keyer();
+            check_.passed() ? tick_keyer() : check_contacts();
         } else if ((pending & engine_event::kSettings) != 0) {
             pending &= ~engine_event::kSettings;
             apply_settings();
