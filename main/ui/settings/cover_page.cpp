@@ -19,6 +19,12 @@ void CoverPage::create_cover(lv_obj_t *screen, const char *title, float right) {
     head_.create(obj(), title, right);
 }
 
+void CoverPage::create_head_key(Key &key, float x, float width, const char *text, Action action) {
+    key.create(obj(), {x, 4, width, 48}, {x, 0, width, 56});
+    key.set_text(text);
+    key.set_action(Trigger::Press, action);
+}
+
 void CoverPage::Head::create(lv_obj_t *parent, const char *title, float right) {
     std::snprintf(title_, sizeof title_, "%s", title);
     right_ = right;

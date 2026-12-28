@@ -33,6 +33,8 @@ foreach(size 800x480 1280x720)
   if(size STREQUAL 1280x720)
     target_compile_definitions(ui_${size} PUBLIC CONFIG_IDF_TARGET_ESP32P4=1)
   endif()
+  # The screens of the client of a radio unit are built here too. A menu only has them when it is asked to
+  target_compile_definitions(ui_${size} PRIVATE CONFIG_RRC_CLIENT=1)
   target_compile_options(ui_${size} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti -Wall -Wextra -Werror>)
   foreach(test ${TESTS})
     get_filename_component(name ${test} NAME_WE)
@@ -103,13 +105,20 @@ foreach(size 800x480 1280x720)
 endforeach()
 
 # The settings with all that they change, from the start of the UI on
+set(SETTINGS_VIEW model/made_up_device.cpp ${UI}/ui.cpp ${UI}/filter_choice.cpp ${UI}/settings_view.cpp
+  ${UI}/settings_view_values.cpp ${UI}/settings_view_changes.cpp ${UI}/radio_settings.cpp ${MAIN_VIEW} ${UI}/radio_model.cpp
+  ${MAIN}/settings_boot.cpp ${MAIN}/screensaver.cpp ${RADIO_UNITS})
 foreach(size 800x480 1280x720)
-  add_executable(settings_view_${size} model/settings_view.cpp model/made_up_device.cpp ${UI}/ui.cpp ${UI}/filter_choice.cpp ${UI}/settings_view.cpp
-    ${UI}/settings_view_values.cpp ${UI}/settings_view_changes.cpp ${UI}/radio_settings.cpp ${MAIN_VIEW} ${UI}/radio_model.cpp
-    ${MAIN}/settings_boot.cpp ${MAIN}/screensaver.cpp ${RADIO_UNITS})
-  target_include_directories(settings_view_${size} PRIVATE model model/esp tests ${MAIN})
-  target_link_libraries(settings_view_${size} PRIVATE ui_${size})
-  target_compile_options(settings_view_${size} PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Werror
-    -Wno-deprecated-declarations -Wno-missing-field-initializers -Wno-missing-braces -Wno-return-type-c-linkage)
-  add_test(NAME settings_view_${size} COMMAND settings_view_${size})
+  add_executable(settings_view_${size} model/settings_view.cpp ${SETTINGS_VIEW})
+  # The same in a build with the client of a radio unit, on top of a made-up one
+  add_executable(remote_view_${size} model/remote_view.cpp ${SETTINGS_VIEW}
+    ${MAIN}/remote/remote_view.cpp ${MAIN}/remote/remote_cw.cpp)
+  target_compile_definitions(remote_view_${size} PRIVATE CONFIG_RRC_CLIENT=1)
+  foreach(name settings_view remote_view)
+    target_include_directories(${name}_${size} PRIVATE model model/esp tests ${MAIN})
+    target_link_libraries(${name}_${size} PRIVATE ui_${size})
+    target_compile_options(${name}_${size} PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Werror
+      -Wno-deprecated-declarations -Wno-missing-field-initializers -Wno-missing-braces -Wno-return-type-c-linkage)
+    add_test(NAME ${name}_${size} COMMAND ${name}_${size})
+  endforeach()
 endforeach()

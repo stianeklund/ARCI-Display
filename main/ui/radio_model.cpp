@@ -6,6 +6,7 @@
 #include "cat_polling.h"
 #include "esp_log.h"
 #include "radio/radio_subjects.h"
+#include "remote_built.h"
 #include "uart.h"
 
 namespace {
@@ -332,7 +333,14 @@ void RadioModel::on_rf_gain() {
 
 void RadioModel::on_console_tick() {
     const uint32_t now = lv_tick_get();
-    adjust_.console(cat_take_console_message(), now);
+    const radio::ConsoleMessage turned = cat_take_console_message();
+    // The keyer of the display follows the speed knob at the console
+    if constexpr (kRemoteBuilt) {
+        if (turned.kind == radio::ConsoleMessage::Kind::Value && turned.control == radio::Control::KeyingSpeed) {
+            lv_subject_set_int(&radio_cw_speed_subject, turned.value);
+        }
+    }
+    adjust_.console(turned, now);
     adjust_.tick(now);
     show_turned_value();
     ask_while_transmitting();

@@ -9,6 +9,7 @@
 #include "antenna_control.h"
 #include "cat_polling.h"
 #include "cat_shared_types.h"
+#include "radio/adjust_state.h"
 #include "radio/macro_store.h"
 #include "radio/radio_event.h"
 #include "settings_storage.h"
@@ -26,6 +27,7 @@ struct MadeUpDevice {
     std::string macro_answers_lost;     // The beginning of these, or empty: none
     std::string sent;                   // All commands and questions, except those of the link check
     std::vector<std::string> waiting;   // Not answered yet
+    radio::ConsoleMessage console;      // A knob turned at the console, told once
 
     // Board
     uint8_t backlight = 0, last_backlight = 0;  // The last one is not 0

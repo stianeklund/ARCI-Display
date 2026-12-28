@@ -44,3 +44,4 @@ extern const std::span<const char *const> kMainScreenStates;
 void show_main_screen(ui::MainScreen &screen, const char *state);  // With its message
 void show_settings(lv_obj_t *screen, const char *state);
 bool show_macros(lv_obj_t *screen, const char *state);  // False when it is another state
+bool show_remote(lv_obj_t *screen, const char *state);  // As above

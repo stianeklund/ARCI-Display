@@ -3,6 +3,7 @@
 #pragma once
 
 #include "settings/settings_frame.h"
+#include "widgets/key.h"
 
 namespace ui {
 
@@ -14,6 +15,8 @@ public:
 protected:
     // right: where the space for the title ends
     void create_cover(lv_obj_t *screen, const char *title, float right);
+    // A key in the line at the top, at the right of the title
+    void create_head_key(Key &key, float x, float width, const char *text, Action action);
 
 private:
     class Head final : public Part {

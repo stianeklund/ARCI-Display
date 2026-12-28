@@ -8,6 +8,8 @@
 #include "esp_log.h"
 #include "radio/radio_subjects.h"
 #include "radio_settings.h"
+#include "remote/remote_client.h"
+#include "remote_built.h"
 #include "settings/section_antennas.h"
 #include "settings/section_audio.h"
 #include "settings/section_cat.h"
@@ -15,6 +17,7 @@
 #include "settings/section_display.h"
 #include "settings/section_main_screen.h"
 #include "settings/section_meters.h"
+#include "settings/section_remote_levels.h"
 #include "settings_boot.h"
 #include "settings_view_values.h"
 
@@ -189,10 +192,32 @@ Reason change_cat(ui::CatRow row, int value) {
     }
     return Reason::None;
 }
+
+// The rows that only the client has, on the pages of the radio. false: one of the radio, with its number there
+[[maybe_unused]] bool change_display_level(ui::Section section, int &row, int value) {
+    if (section == ui::Section::Cw && row >= static_cast<int>(ui::CwClientRow::DisplaySidetone)) {
+        switch (static_cast<ui::CwClientRow>(row)) {
+            case ui::CwClientRow::DisplaySidetone: remote_set(ui::RemoteSetting::SidetoneVolume, value); break;
+            case ui::CwClientRow::KeyDelay: remote_set(ui::RemoteSetting::KeyDelayMs, value); break;
+            case ui::CwClientRow::Paddle: remote_set(ui::RemoteSetting::PaddleReverse, value); break;
+        }
+        return true;
+    }
+    if (section != ui::Section::Audio) return false;
+    if (row == ui::kSpeakerRow) {
+        remote_set(ui::RemoteSetting::SpeakerVolume, value);
+        return true;
+    }
+    row--;
+    return false;
+}
 }  // namespace
 
 ui::Reason change_setting(ui::Section section, int row, int value) {
     using ui::Section;
+    if constexpr (kRemoteBuilt) {
+        if (change_display_level(section, row, value)) return Reason::None;
+    }
     switch (section) {
         case Section::MainScreen: change_main_screen(static_cast<ui::MainScreenRow>(row), value); break;
         case Section::Meters: change_meters(static_cast<ui::MetersRow>(row), value); break;
@@ -201,7 +226,8 @@ ui::Reason change_setting(ui::Section section, int row, int value) {
         case Section::Cw: return change_cw(static_cast<ui::CwRow>(row), value);
         case Section::Audio: return change_audio(static_cast<ui::AudioRow>(row), value);
         case Section::Cat: return change_cat(static_cast<ui::CatRow>(row), value);
-        case Section::Macros: break;
+        case Section::Macros:
+        case Section::Remote: break;  // Its touches go to remote_view
     }
     return Reason::None;
 }

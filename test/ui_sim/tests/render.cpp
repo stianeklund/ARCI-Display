@@ -6,11 +6,14 @@
 #include <vector>
 
 #include "screen.h"
+#include "settings/keyboard_layout.h"
 #include "settings/macro_keyboard.h"
+#include "settings/remote_keyboard.h"
 #include "states.h"
 #include "widgets/part.h"
 
 static std::vector<ui::Rect> touch_areas;  // Logical units
+static const char *state_name = "";
 
 static bool is_same(const lv_area_t &a, const lv_area_t &b) {
     return a.x1 == b.x1 && a.y1 == b.y1 && a.x2 == b.x2 && a.y2 == b.y2;
@@ -38,8 +41,17 @@ static lv_obj_tree_walk_res_t find_touch(lv_obj_t *obj, void *main_screen) {
     lv_point_t middle = {(area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2};
     if (!lv_obj_is_clickable(obj) || lv_indev_search_obj(lv_obj_get_screen(obj), &middle) != obj) return LV_OBJ_TREE_WALK_NEXT;
     if (is_same(area, ui::to_px({0, 0, ui::kWidth, ui::kHeight}))) return LV_OBJ_TREE_WALK_NEXT;  // Only keeps touches away
-    static constexpr ui::Rect kKeyboard = {13, 201, ui::kWidth - 26, 270};  // The keyboard: one object with many keys
-    if (is_same(area, ui::to_px(kKeyboard))) {
+    // A keyboard is one object with many keys
+    const bool keyboard = is_same(area, ui::to_px(ui::keyboard_layout::kArea));
+    if (keyboard && std::strncmp(state_name, "Settings_radio_unit", 19) == 0) {
+        // The states show the layer of their last word: the signs, capital or small letters
+        const ui::KeyboardLayer layer = std::strstr(state_name, "_symbols") != nullptr ? ui::KeyboardLayer::Symbols
+                                        : std::strstr(state_name, "_password") != nullptr ? ui::KeyboardLayer::Upper
+                                                                                         : ui::KeyboardLayer::Lower;
+        for (int i = 0; i < ui::RemoteKeyboard::letter_count(layer); i++) {
+            touch_areas.push_back(ui::RemoteKeyboard::letter_area(layer, i));
+        }
+    } else if (keyboard) {
         for (int i = 0; i < ui::MacroKeyboard::kLetterCount; i++) {
             const ui::Rect key = ui::MacroKeyboard::letter_area(i);
             const uint16_t face = sim_pixels()[ui::px(key.y + 8) * LV_HOR_RES + ui::px(key.x + 8)];
@@ -54,11 +66,12 @@ static lv_obj_tree_walk_res_t find_touch(lv_obj_t *obj, void *main_screen) {
 
 int main(int argc, char **argv) {
     if (argc < 3) return 2;
+    state_name = argv[1];
     start_display();
     static ui::MainScreen main_screen;
     lv_obj_t *screen = nullptr;
     lv_obj_t *settings = ui::create_screen();
-    if (show_macros(settings, argv[1])) {
+    if (show_macros(settings, argv[1]) || show_remote(settings, argv[1])) {
         screen = settings;
     } else if (std::strncmp(argv[1], "Settings", 8) == 0) {
         screen = settings;

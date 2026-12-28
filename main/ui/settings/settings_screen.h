@@ -1,4 +1,4 @@
-// The settings: the menu, the open section, the macros, and the question before a restart.
+// The settings: the menu, the open section, the macros, the radio unit editor, and the question before a restart.
 // Plain data in, touches out. The owner deletes it, but not from one of its callbacks.
 #pragma once
 
@@ -6,6 +6,7 @@
 
 #include "settings/macros_page.h"
 #include "settings/question.h"
+#include "settings/remote_edit.h"
 #include "settings/section_antennas.h"
 #include "settings/setting_rows.h"
 #include "settings/settings_frame.h"
@@ -20,6 +21,7 @@ public:
         Action restart;          // The answer to ask_restart()
         Action close;
         MacrosActions macros;
+        Callback<const RemoteDraft &> save_remote;  // SAVE in the radio unit editor, which stays open
     };
 
     SettingsScreen() = default;
@@ -27,8 +29,8 @@ public:
     SettingsScreen(const SettingsScreen &) = delete;
     SettingsScreen &operator=(const SettingsScreen &) = delete;
 
-    // It is not shown yet, and no section is open
-    lv_obj_t *create(const Actions &actions);
+    // It is not shown yet, and no section is open. with_remote: the menu has the page of the client of a radio unit
+    lv_obj_t *create(const Actions &actions, bool with_remote = false);
 
     // Only the open section exists. It always starts from its front, and stays empty until show()
     void open(Section section);
@@ -37,6 +39,9 @@ public:
     void show(std::span<const RowValue> rows);
     void show(const AntennasValues &values);
     void show(const MacrosData &data);
+
+    // Over the page of the radio unit. CANCEL closes it
+    void edit_remote(const RemoteDraft &draft);
 
     void show_mark(StateMark mark);
     void show_toast(const char *text);  // In place of the message, for a short time
@@ -51,6 +56,7 @@ private:
 
     lv_obj_t *screen_ = nullptr;
     Actions actions_;
+    bool with_remote_ = false;
     StateMark mark_ = StateMark::None;
     Message message_;        // Its texts are constants
     const char *toast_ = "";  // As above. Empty: none
@@ -61,6 +67,8 @@ private:
     std::unique_ptr<AntennasPage> antennas_;
     MacrosPage macros_;
     std::unique_ptr<Question> question_;
+    // The radio unit editor. Held as its base, so that a build without the client has nothing of it
+    std::unique_ptr<CoverPage> remote_editor_;
 };
 
 }  // namespace ui

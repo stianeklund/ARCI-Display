@@ -143,6 +143,9 @@ extern lv_subject_t radio_cw_sidetone_volume_subject;
 /** CW TX pitch / sidetone frequency (Hz) */
 extern lv_subject_t radio_cw_pitch_hz_subject;
 
+/** CW keying speed (KS, WPM). -1 until the radio has told. Only set in a build with the client of a radio unit */
+extern lv_subject_t radio_cw_speed_subject;
+
 /** FM mic gain (1-3) */
 extern lv_subject_t radio_fm_mic_gain_subject;
 
