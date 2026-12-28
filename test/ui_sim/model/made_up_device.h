@@ -29,6 +29,7 @@ struct MadeUpDevice {
     std::string sent;                   // All commands and questions, except those of the link check
     std::vector<std::string> waiting;   // Not answered yet
     radio::ConsoleMessage console;      // A knob turned at the console, told once
+    bool arci_started = false;          // ARCI asked UIPT;, told once
 
     // Board
     uint8_t backlight = 0, last_backlight = 0;  // The last one is not 0

@@ -4,11 +4,13 @@
 
 #include "esp_log.h"
 #include "esp_lvgl_port.h"
+#include "radio/arci_tx_limit.h"
 #include "radio/radio_subject_updater.h"
 #include "remote/remote_client.h"
 #include "remote/remote_cw.h"
 #include "remote/remote_rrc.h"
 #include "rrc_client.h"
+#include "uart.h"
 
 namespace {
 constexpr char kTag[] = "REMOTE";
@@ -48,6 +50,8 @@ static_assert(same(ui::RemoteSetting::ConnectAtStart, rrc::Setting::kConnectAtSt
               same(ui::RemoteSetting::JitterMs, rrc::Setting::kJitterMs) &&
               same(ui::RemoteSetting::SidetonePitchHz, rrc::Setting::kSidetonePitchHz));
 static_assert(ui::kRemotePitchOfRadio == rrc::kSidetonePitchOfRadio);
+static_assert(rrc::setting_range(rrc::Setting::kTxLimitS).min >= radio::kArciTxLimitMinS &&
+              rrc::setting_range(rrc::Setting::kTxLimitS).max <= radio::kArciTxLimitMaxS);
 
 // Every value that a page offers is one the client takes
 constexpr bool ranges_fit() {
@@ -77,6 +81,15 @@ void init_status_subject() {
     if (done) return;
     lv_subject_init_pointer(&s_status_subject, &s_status);
     done = true;
+}
+
+radio::ArciTxLimit s_arci_tx_limit;  // LVGL task only
+
+// Also does nothing before the client has read its settings. The next call of remote_follow_arci() tries again
+void tell_arci_tx_limit() {
+    rrc::CommonSettings common;
+    if (!s_arci_tx_limit.due() || rrc_client_read_settings(&common) != ESP_OK) return;
+    s_arci_tx_limit.tell(common.tx_limit_s, [](const char *message) { return uart_write_message(message) == ESP_OK; });
 }
 
 // From the event task, and from the LVGL task when a page asks
@@ -149,7 +162,18 @@ bool remote_connect(bool on) { return (on ? rrc_client_connect() : rrc_client_di
 
 void remote_set(ui::RemoteSetting setting, int value) {
     const esp_err_t error = rrc_client_set(static_cast<rrc::Setting>(setting), value);
-    if (error != ESP_OK) ESP_LOGW(kTag, "Setting %d not stored: %s", static_cast<int>(setting), esp_err_to_name(error));
+    if (error != ESP_OK) {
+        ESP_LOGW(kTag, "Setting %d not stored: %s", static_cast<int>(setting), esp_err_to_name(error));
+    } else if (setting == ui::RemoteSetting::TxLimitS) {
+        s_arci_tx_limit.forgotten();
+        tell_arci_tx_limit();
+    }
+}
+
+void remote_follow_arci(bool heard, bool started) {
+    s_arci_tx_limit.link(heard);
+    if (started) s_arci_tx_limit.forgotten();
+    tell_arci_tx_limit();
 }
 
 bool remote_select_profile(int index) { return rrc_client_select_profile(index) == ESP_OK; }
@@ -187,6 +211,7 @@ void remote_start(i2c_master_bus_handle_t i2c_bus) {
     if (lvgl_port_lock(0)) {
         remote_refresh_status();
         remote_cw_follow();
+        tell_arci_tx_limit();  // ARCI can have been heard before the settings could be read
         lvgl_port_unlock();
     }
 }

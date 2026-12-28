@@ -17,6 +17,8 @@ void remote_observe(lv_observer_cb_t callback, lv_obj_t *owner);
 // false: the client does not do it
 bool remote_connect(bool on);
 void remote_set(ui::RemoteSetting setting, int value);
+// What is heard of ARCI, about once a second, so that it gets the TX time limit. started: it has just started
+void remote_follow_arci(bool heard, bool started);
 // These two need the connection to be off. password nullptr: the stored one stays
 bool remote_select_profile(int index);
 bool remote_save_profile(int index, const ui::RemoteProfile &profile, const char *password);

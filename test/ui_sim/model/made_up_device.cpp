@@ -179,6 +179,7 @@ CatPowerReport cat_take_power_report(void) {
     if (!device.link || !device.updates) return CatPowerReport::None;
     return device.power ? CatPowerReport::On : CatPowerReport::Off;
 }
+bool cat_take_arci_started(void) { return std::exchange(device.arci_started, false); }
 radio::ConsoleMessage cat_take_console_message(void) { return std::exchange(device.console, {}); }
 void radio_set_xvtr_offset_mix_enabled(bool enabled) { device.offset_by_display = enabled; }
 
