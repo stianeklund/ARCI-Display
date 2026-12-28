@@ -166,7 +166,7 @@ Common to all profiles, each a minus, a value and a plus on the screen. The `RRC
 | Sidetone to PC | 0 (off, as at first) to 20, only with the USB sound card | at once |
 | Sidetone pitch | the radio's (as at first), or 300 to 1000 Hz in steps of 50 | at once, from the next element |
 | Key delay | 0 to 250 ms in steps of 10, 50 at first | at once, the paddle keyer from its next rest |
-| Paddle reverse | off, on | at once |
+| KEY jack | paddle (as at first), paddle reversed, straight key | at once; what is keyed ends |
 | Microphone gain | 0 to 42 dB in steps of 6 | at once |
 | Transmit time limit | 30 to 600 s in steps of 30 | at once |
 | Jitter buffer | 40 to 160 ms in steps of 20, 60 at first | from the next call |
@@ -186,6 +186,14 @@ Marks on the main screen (step 9c):
 
 - `NO ARCI`: nothing is heard from ARCI. `REMOTE LOST`: the call is wanted but down, but not on its first try. REMOTE LOST comes first. While either is shown, nothing is sent to the radio for a touch.
 - A short message says why, once: WRONG PASSWORD, NO ANSWER, NAME NOT FOUND, REJECTED, RADIO UNIT HUNG UP, NO NETWORK or NOTHING HEARD. A stalled connection and the transmit time limit have none yet.
+
+### KEY jack, start check and pins (rear board rev 4S)
+
+**Not tested on hardware:** the rear board is not built, and the final pins are open. Tested on the PC only (`test/rrc_client`, `test/ui_sim`).
+
+- **KEY jack** (one row on Settings > CW over two stored settings: paddle reverse, and straight key). With a straight key, DOT is the key and DASH is ignored, as a mono plug holds it closed. The separate straight key input works with either. A change ends what is keyed, and each contact counts again only once it has been seen open.
+- **Start check** (`start_check.h`): after the pull-ups and 5 ms, PTT, DOT, DASH and the straight key input must be open for 50 ms without a break. Until then the keyer does not run (no sidetone), `TX;` is dropped and the PTT contact is not followed. With a straight key, DASH is not asked. A contact still closed after 1 s is named in the log, once. Once passed, it stays passed until restart. The straight key input counts too: a key that is down at start is as much a fault.
+- **Pins:** `RRC_DOT_PIN`, `RRC_DASH_PIN`, `RRC_STRAIGHT_KEY_PIN` and `RRC_PTT_PIN`. A pin with another job does not compile.
 
 ## 4. Staying in sync
 
