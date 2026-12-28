@@ -137,7 +137,7 @@ Peak hold, when it is on, leaves one lit segment at the highest S or power. It f
 | AF and RF gain | centre y 68 and 109 |
 
 - On receive the first row is S, on transmit PWR.
-- The receive mark is a 44 x 30 frame with green "RX". On transmit it is filled red with white "TX". Without a link it is red and 114 wide: "LINK LOST".
+- The receive mark is a 44 x 30 frame with green "RX". On transmit it is filled red with white "TX". Without a link it is red, its text in size 20 with 15 on each side: "NO ARCI" while nothing is heard from the console, "REMOTE LOST" while the call to the radio unit is down (section 7).
 - Without a link the filter, the gains and the clock are hidden.
 
 ### 5.3 Top panel with one large meter
@@ -323,12 +323,15 @@ It opens when FILTER or NOTCH is tapped, and also when a filter knob is turned. 
 
 | Message | When | What is refused |
 |---|---|---|
-| `LINK LOST` | No link to the radio | Everything |
+| `REMOTE LOST` | The call to the radio unit is wanted but down | Everything |
+| `NO ARCI` | Nothing is heard from the console | Everything |
 | `LOCKED` | The console is locked | Everything |
 | `ON AIR` | Transmitting or tuning | Band, mode, DATA, antenna, SPLIT, XIT, frequency, macros, TUNE |
 | `TX UNKNOWN` | It is not known whether the radio transmits | The same as on air |
 
 - A tap on TUNE while the tuner works means stop, and is allowed.
+- "The link is lost" means either of the first two messages, and `REMOTE LOST` comes first. It exists only with the client of a radio unit: when a call ends with a fault or is made again after one, and when nothing is heard in a call that is up. The first try of a call is not a loss. The mark also shows when the radio was last said to be off, because that is no longer known.
+- When the call is lost, or the client gives up, the message line says why, once: `NAME NOT FOUND`, `NO ANSWER`, `REJECTED`, `WRONG PASSWORD`, `RADIO UNIT HUNG UP`, `NO NETWORK` or `NOTHING HEARD`. It is not said again while the call is made again for the same reason. After a wrong password the connection is off, so there is no mark.
 - **Unknown is never treated as receive.** The state is unknown after a start or a lost link until the radio has answered.
 
 ## 8. Settings
@@ -347,6 +350,8 @@ The whole screen. The settings are a list, not an overview with pages behind it.
 The keys of a control have the same width. Only when a text would come closer than 8 to the edges of its key does that key take the room it needs from the others. Notes beside a wide control are short.
 
 A red `TX` or `LOST` stands in place of the word "Settings" only while it applies. There is no RX mark.
+
+While the link is lost, the rows of the radio are dim and the header says why: `No ARCI: dim keys cannot be changed` or `Remote lost: dim keys cannot be changed`. A lost call leaves the settings of the display, of the client and of the console as they are.
 
 | Kind of setting | Control |
 |---|---|

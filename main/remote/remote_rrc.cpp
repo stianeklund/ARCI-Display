@@ -1,5 +1,6 @@
 // remote_client.h on top of the client in components/rrc_client
 #include <cstring>
+#include <utility>
 
 #include "esp_log.h"
 #include "esp_lvgl_port.h"
@@ -11,6 +12,7 @@
 
 namespace {
 constexpr char kTag[] = "REMOTE";
+constexpr uint32_t kQueueWaitMs = 100;
 
 // The screens have their own types, so they also build without the client. These must say the same
 static_assert(ui::kRemoteProfiles == rrc::kProfiles && ui::kRemoteNameMax == rrc::kProfileNameMax &&
@@ -67,16 +69,27 @@ ui::RemoteStatus status_of(const rrc::ConnectionStatus &status) {
 ui::RemoteStatus s_status;
 lv_subject_t s_status_subject;
 
+// The screens observe the status before remote_start() runs, so who comes first sets it up. With the LVGL lock
+void init_status_subject() {
+    static bool done = false;
+    if (done) return;
+    lv_subject_init_pointer(&s_status_subject, &s_status);
+    done = true;
+}
+
 // From the event task, and from the LVGL task when a page asks
 void give_up_if_refused(const ui::RemoteStatus &status) {
     if (ui::must_disconnect(status)) rrc_client_disconnect();
 }
 
-// In the event task, which runs above the audio: only passes the news on
+// In the event task, which runs above the audio: only passes the news on. A status is told once, and a lost one would
+// leave the mark of the screen wrong, so it waits for a full queue
 void on_status(void *, esp_event_base_t, int32_t, void *data) {
     const ui::RemoteStatus status = status_of(*static_cast<const rrc::ConnectionStatus *>(data));
     give_up_if_refused(status);
-    radio_subject_set_pointer_async(&s_status_subject, &status, sizeof status);
+    if (!radio_subject_set_pointer_async_wait(&s_status_subject, &status, sizeof status, kQueueWaitMs)) {
+        ESP_LOGW(kTag, "A status of the call was not passed on");
+    }
 }
 
 template <size_t N, size_t M>
@@ -118,8 +131,16 @@ void remote_read(ui::RemoteData &data) {
 }
 
 void remote_refresh_status() {
-    s_status = status_of(rrc_client_status());
+    const ui::RemoteStatus before = std::exchange(s_status, status_of(rrc_client_status()));
     give_up_if_refused(s_status);
+    if (s_status != before) lv_subject_notify(&s_status_subject);
+}
+
+ui::RemoteStatus remote_status() { return s_status; }
+
+void remote_observe(lv_observer_cb_t callback, lv_obj_t *owner) {
+    init_status_subject();
+    lv_subject_add_observer_obj(&s_status_subject, callback, owner, nullptr);
 }
 
 bool remote_connect(bool on) { return (on ? rrc_client_connect() : rrc_client_disconnect()) == ESP_OK; }
@@ -150,7 +171,7 @@ void remote_set_cw(int speed_wpm, int pitch_hz) {
 
 void remote_start(i2c_master_bus_handle_t i2c_bus) {
     if (lvgl_port_lock(0)) {
-        lv_subject_init_pointer(&s_status_subject, &s_status);
+        init_status_subject();
         lvgl_port_unlock();
     }
     // Before the start, which may already connect

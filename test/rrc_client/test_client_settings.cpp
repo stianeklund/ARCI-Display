@@ -203,6 +203,23 @@ void the_status_tells_the_coding_and_keeps_the_last_error() {
     TEST_ASSERT_TRUE(rig.session.status().last_error == ClientReason::kNone);
 }
 
+// The display calls a connection lost while the client calls again, so a new one must not bring the fault before along
+void a_new_connection_starts_without_the_last_error() {
+    Rig rig;
+    TEST_ASSERT_TRUE(rig.connect_and_wait());
+    rig.network_down();
+    end_call(rig);
+    rig.network_up();
+    rig.run(1000);
+    TEST_ASSERT_TRUE(rig.session.status().last_error == ClientReason::kNetworkDown);  // Still told while off
+    rig.connect();
+    TEST_ASSERT_TRUE(rig.session.status().last_error == ClientReason::kNone);
+    // Asked for again while it is wanted, the fault stays
+    rig.network_down();
+    rig.connect();
+    TEST_ASSERT_TRUE(rig.session.status().last_error == ClientReason::kNetworkDown);
+}
+
 void a_shorter_time_limit_holds_at_once() {
     Rig rig;
     TEST_ASSERT_TRUE(rig.connect_and_wait());
@@ -249,6 +266,7 @@ int main() {
     RUN_TEST(settings_that_change_while_keying);
     RUN_TEST(the_speaker_volume_is_the_radios_sound_in_steps_of_2_5_db);
     RUN_TEST(the_status_tells_the_coding_and_keeps_the_last_error);
+    RUN_TEST(a_new_connection_starts_without_the_last_error);
     RUN_TEST(a_shorter_time_limit_holds_at_once);
     RUN_TEST(another_jitter_buffer_holds_from_the_next_call);
     return UNITY_END();

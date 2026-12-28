@@ -59,7 +59,8 @@ struct RadioValues {
 };
 
 struct TouchState {
-    bool link = false;
+    bool link = false;          // ARCI is heard
+    bool remote_lost = false;   // The call to the radio unit is down. Goes before the rest
     bool transmitting = false;
     bool transmit_known = true;  // False: it could be transmitting now
     bool tuning = false;
@@ -79,7 +80,8 @@ struct TouchResult {
         Locked,
         OnAir,
         TransmitUnknown,  // As on air
-        LinkLost,
+        NoArci,
+        RemoteLost,
     };
     Kind kind = Kind::Nothing;
     std::array<char, 64> commands = {};  // One message for uart_write_message(). Empty unless kind is Send
@@ -88,13 +90,16 @@ struct TouchResult {
 
 TouchResult touch(Touch touch, const TouchState &state);
 
+// Why this key may not work now: the call to the radio unit, ARCI, the lock or a transmission. Else Nothing
+TouchResult::Kind refused_now(Touch key, const TouchState &state);
+
 // OnAir or TransmitUnknown when this key must wait for the end of a transmission. Else Nothing
 TouchResult::Kind refused_on_air(Touch key, const TouchState &state);
 
 // Whether the choice behind this key can be open now
 bool choice_stays_open(Touch key, const TouchState &state);
 
-const char *refusal_text(TouchResult::Kind kind);  // LOCKED, ON AIR, TX UNKNOWN or LINK LOST. Empty when nothing was refused
+const char *refusal_text(TouchResult::Kind kind);  // The message for the screen. Empty when nothing was refused
 
 // The same rules for the lamps. All false while the mode is not known
 bool data_available(int cat_mode);

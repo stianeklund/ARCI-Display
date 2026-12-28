@@ -3,6 +3,7 @@
 #include <array>
 #include <utility>
 
+#include "link_fault.h"
 #include "radio/radio_subjects.h"
 #include "uart.h"
 
@@ -40,7 +41,8 @@ radio::RadioAvailability RadioSettings::availability() {
             .transmitting = transmit.transmitting() || transmit.tuner_active(),
             .transmit_known = radio_model().transmit_known(),
             .locked = lv_subject_get_int(&radio_lock_subject) > 0,
-            .updates = lv_subject_get_int(&radio_updates_from_arci_subject) != 0};
+            .updates = lv_subject_get_int(&radio_updates_from_arci_subject) != 0,
+            .remote_lost = link_fault() == LinkFault::RemoteLost};
 }
 
 int RadioSettings::value(radio::RadioSetting setting) const {
@@ -84,7 +86,9 @@ void RadioSettings::tick() {
     const Answers before = std::exchange(answers_, radio_model().answers());
     if (answers_ == Answers::None) ask_ = false;
     if (answers_ == Answers::ArciOnly && before == Answers::None) ask_ = questions_ != nullptr;
-    if (ask_) ask_ = !send(questions_);
+    // Some of the questions are for the radio. They wait for the call to the radio unit, and go out again after it
+    if (std::exchange(remote_lost_, now.remote_lost) && !now.remote_lost) ask_ = questions_ != nullptr;
+    if (ask_ && !now.remote_lost) ask_ = !send(questions_);
     if (sender_.tick(lv_tick_get(), now, send)) lv_subject_notify(&changed_);
     if (!questions_ && sender_.idle()) lv_timer_pause(timer_);
 }

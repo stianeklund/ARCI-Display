@@ -117,7 +117,7 @@ ui::SettingsScreen::Actions SettingsView::actions() {
                              }, this},
                    .refresh = {[](void *view) { static_cast<SettingsView *>(view)->refresh_macros(); }, this},
                    .refused = {[](void *view) {
-                                   static_cast<SettingsView *>(view)->screen_.show_refusal(Reason::LinkLost);
+                                   static_cast<SettingsView *>(view)->screen_.show_refusal(Reason::NoArci);
                                }, this}},
     };
     if constexpr (kRemoteBuilt) {

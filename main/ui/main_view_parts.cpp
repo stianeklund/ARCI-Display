@@ -5,6 +5,7 @@
 #include <optional>
 
 #include "antenna_control.h"
+#include "link_fault.h"
 #include "macro_library.h"
 #include "radio/choices.h"
 #include "radio/radio_subjects.h"
@@ -233,13 +234,10 @@ bool second_vfo_shown(std::optional<bool> split) {
 }  // namespace
 
 ui::RadioState radio_state() {
-    using Link = radio::LinkMonitor::State;
-    switch (radio_model().link()) {
-        case Link::RadioOff: return RadioState::Off;
-        case Link::Unknown:  // Nothing on the screen is true yet, as without a link
-        case Link::Lost: return RadioState::NoLink;
-        case Link::Connected: break;
-    }
+    // Also before ARCI is first heard: nothing on the screen is true then. And before a radio that is off: with the
+    // call to the radio unit down, what was said of it is no longer known
+    if (link_fault() != LinkFault::None) return RadioState::NoLink;
+    if (radio_model().link() == radio::LinkMonitor::State::RadioOff) return RadioState::Off;
     return radio_model().transmit().transmitting() ? RadioState::Transmit : RadioState::Receive;
 }
 
@@ -253,6 +251,7 @@ void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_o
 
     screen.show_top({
         .radio = radio_state(),
+        .remote_lost = link_fault() == LinkFault::RemoteLost,
         .meters_at_top = static_cast<ui::MetersAtTop>(value_of(radio_meters_at_top_subject)),
         .processor = processor_works() && is_on(radio_proc_subject),
         .meters = meters(),

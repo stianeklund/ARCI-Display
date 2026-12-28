@@ -37,7 +37,8 @@ Reason change(RadioSetting setting, int value) {
     switch (radio_settings().change(setting, value)) {
         case radio::Refusal::None: break;
         case radio::Refusal::Locked: return Reason::Locked;
-        case radio::Refusal::LinkLost: return Reason::LinkLost;
+        case radio::Refusal::NoArci: return Reason::NoArci;
+        case radio::Refusal::RemoteLost: return Reason::RemoteLost;
         case radio::Refusal::OnAir: return Reason::OnAir;
         case radio::Refusal::TransmitUnknown: return Reason::TransmitUnknown;
         case radio::Refusal::RadioOff: return Reason::RadioOff;
@@ -166,7 +167,7 @@ void change_auto_information(ui::AutoInformation wanted) {
 
 // One choice for two settings: only one of the two may add the offset
 Reason change_transverter(ui::TransverterOffset wanted) {
-    if (const Reason reason = why_no_change(radio_access()); reason != Reason::None) return reason;
+    if (const Reason reason = why_no_change(of_arci(radio_access())); reason != Reason::None) return reason;
     const Reason refused = change(RadioSetting::TransverterByArci, wanted == ui::TransverterOffset::AddedByArci);
     if (refused != Reason::None) return refused;
     const bool by_display = wanted == ui::TransverterOffset::AddedByDisplay;
@@ -181,7 +182,10 @@ Reason change_transverter(ui::TransverterOffset wanted) {
 Reason change_cat(ui::CatRow row, int value) {
     switch (row) {
         case ui::CatRow::RadioLink: break;
-        case ui::CatRow::AutoInformation: change_auto_information(static_cast<ui::AutoInformation>(value)); break;
+        case ui::CatRow::AutoInformation:
+            if (radio_access().remote_lost) return Reason::RemoteLost;
+            change_auto_information(static_cast<ui::AutoInformation>(value));
+            break;
         case ui::CatRow::Polling:
             settings_in_use().cat_polling_enabled = value != 0;
             cat_polling_set_user_override(value != 0);

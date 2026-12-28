@@ -739,7 +739,7 @@ void test_macro_refresh() {
     run(30'000);
     take_sent();
     later_tap(kRefresh);
-    CHECK(message_is("LINK LOST") && !was_sent("MXA;"), "REFRESH without the link");
+    CHECK(message_is("NO ARCI") && !was_sent("MXA;"), "REFRESH without the link");
     device.link = true;
     run(15'000);
     close_settings();

@@ -4,6 +4,7 @@
 #include <cstring>
 #include <string>
 
+#include "remote_notice.h"
 #include "screen.h"
 #include "settings/layout.h"
 #include "settings/remote_edit.h"
@@ -225,7 +226,76 @@ void test_keyboard_has_all_characters() {
 
 }  // namespace
 
+// The mark on the main screen: the call is wanted but down
+void test_remote_lost() {
+    using enum RemoteState;
+    static_assert(!remote_lost({}));
+    for (const RemoteReason reason : kReasons) {
+        for (const RemoteReason last : kReasons) {
+            const auto lost = [&](RemoteState state) {
+                return remote_lost({.state = state, .reason = reason, .last_error = last});
+            };
+            const bool again = last != RemoteReason::None, silent = reason == RemoteReason::AudioLost;
+            CHECK(!lost(Off), "no call is wanted, reason %d", static_cast<int>(reason));
+            CHECK(lost(Error), "after a fault, reason %d", static_cast<int>(reason));
+            CHECK(lost(Resolving) == again && lost(Calling) == again, "only after a fault, last %d", static_cast<int>(last));
+            CHECK(lost(Connected) == silent, "a call is up, reason %d", static_cast<int>(reason));
+        }
+    }
+}
+
+void expect_message(RemoteNotice &notice, const RemoteStatus &status, const char *text) {
+    const char *told = notice.take(status);
+    CHECK(text == nullptr ? told == nullptr : told != nullptr && std::strcmp(told, text) == 0,
+          "state %d reason %d: \"%s\", not \"%s\"", static_cast<int>(status.state), static_cast<int>(status.reason),
+          told == nullptr ? "" : told, text == nullptr ? "" : text);
+}
+
+void test_messages() {
+    using enum RemoteState;
+    using R = RemoteReason;
+    constexpr struct {
+        R reason;
+        const char *text;
+    } kTexts[] = {{R::NameNotFound, "NAME NOT FOUND"}, {R::NoAnswer, "NO ANSWER"},   {R::Rejected, "REJECTED"},
+                  {R::WrongPassword, "WRONG PASSWORD"}, {R::HungUp, "RADIO UNIT HUNG UP"},
+                  {R::NetworkDown, "NO NETWORK"},       {R::AudioLost, "NOTHING HEARD"}, {R::None, nullptr},
+                  {R::Stalled, nullptr},                {R::TxLimit, nullptr}};
+    for (const auto &[reason, text] : kTexts) {
+        RemoteNotice notice;
+        expect_message(notice, {.state = Error, .reason = reason}, text);
+    }
+
+    RemoteNotice notice;
+    const RemoteStatus good = {.state = Connected};
+    expect_message(notice, {}, nullptr);
+    expect_message(notice, {.state = Calling}, nullptr);
+    expect_message(notice, {.state = Error, .reason = R::NoAnswer, .last_error = R::NoAnswer}, "NO ANSWER");
+    // The client calls again and again
+    expect_message(notice, {.state = Calling, .reason = R::NoAnswer, .last_error = R::NoAnswer}, nullptr);
+    expect_message(notice, {.state = Resolving, .last_error = R::NoAnswer}, nullptr);
+    expect_message(notice, {.state = Error, .reason = R::NoAnswer, .last_error = R::NoAnswer}, nullptr);
+    expect_message(notice, {.state = Error, .reason = R::NetworkDown}, "NO NETWORK");
+    expect_message(notice, good, nullptr);
+    expect_message(notice, {.state = Error, .reason = R::NetworkDown}, "NO NETWORK");
+
+    // A wrong password ends the connection at once
+    const RemoteStatus refused = {.state = Error, .reason = R::WrongPassword, .last_error = R::WrongPassword};
+    expect_message(notice, refused, "WRONG PASSWORD");
+    expect_message(notice, {.last_error = R::WrongPassword}, nullptr);
+    expect_message(notice, {.state = Calling}, nullptr);
+    expect_message(notice, refused, "WRONG PASSWORD");
+
+    const RemoteStatus silent = {.state = Connected, .reason = R::AudioLost, .last_error = R::AudioLost};
+    expect_message(notice, silent, "NOTHING HEARD");
+    expect_message(notice, silent, nullptr);
+    expect_message(notice, {.state = Connected, .last_error = R::AudioLost}, nullptr);
+    expect_message(notice, silent, "NOTHING HEARD");
+}
+
 int main() {
+    test_remote_lost();
+    test_messages();
     start_display();
     test_notes();
     test_refused_password();

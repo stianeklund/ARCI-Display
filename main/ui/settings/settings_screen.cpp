@@ -42,7 +42,8 @@ const char *text_of(Reason reason) {
         case Reason::Locked: return "LOCKED";
         case Reason::OnAir: return "ON AIR";
         case Reason::TransmitUnknown: return "TX UNKNOWN";
-        case Reason::LinkLost: return "LINK LOST";
+        case Reason::NoArci: return "NO ARCI";
+        case Reason::RemoteLost: return "REMOTE LOST";
         case Reason::RadioOff: return "RADIO OFF";
         case Reason::ConnectionOn: return "CONNECTION IS ON";
     }

@@ -108,7 +108,7 @@ bool show_macros(lv_obj_t *screen, const char *state) {
     }
 
     const StateMark mark = no_link ? StateMark::LinkLost : on_air ? StateMark::Transmit : StateMark::None;
-    const char *message = is("Settings_all_macros_without_link") || is("Edit_macro_without_link") ? "LINK LOST"
+    const char *message = is("Settings_all_macros_without_link") || is("Edit_macro_without_link") ? "NO ARCI"
                           : updated ? "UPDATED" : "";
     frame.create(screen, {}, {[](void *) {}});
     frame.show_section(Section::Macros);

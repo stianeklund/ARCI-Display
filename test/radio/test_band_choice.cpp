@@ -217,7 +217,9 @@ void test_set_is_refused_like_the_other_keys() {
     state.touch.locked = true;
     expect_refused("LOCKED", set_frequency(typed("7.1"), state));
     state.touch.link = false;
-    expect_refused("LINK LOST", set_frequency(typed("7.1"), state));
+    expect_refused("NO ARCI", set_frequency(typed("7.1"), state));
+    state.touch.remote_lost = true;
+    expect_refused("REMOTE LOST", set_frequency(typed("7.1"), state));
 }
 
 void test_type_opens_the_keys() {

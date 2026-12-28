@@ -3,6 +3,7 @@
 #include <string_view>
 
 #include "large_filter_data.h"
+#include "link_fault.h"
 #include "main_view_values.h"
 #include "radio/bands.h"
 #include "radio/radio_subjects.h"
@@ -16,7 +17,10 @@ using radio::FilterControl;
 namespace {
 constexpr uint32_t kTickMs = 20;
 
-bool connected() { return radio_model().link() == radio::LinkMonitor::State::Connected; }
+// Whether a change of the filter can reach the radio, and what it says of it arrives
+bool connected() {
+    return radio_model().link() == radio::LinkMonitor::State::Connected && link_fault() != LinkFault::RemoteLost;
+}
 bool locked() { return lv_subject_get_int(&radio_lock_subject) > 0; }
 
 bool in_filter(const std::optional<radio::Adjustment> &turned) {

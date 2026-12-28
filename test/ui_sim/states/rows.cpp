@@ -75,6 +75,7 @@ constexpr const char *kSame[][2] = {
     {"Refused_on_air", "SSB_transmit"},
     {"Choose_tuner_refused_on_air", "SSB_transmit"},
     {"Refused_without_link", "Link_lost"},
+    {"Remote_lost", "Link_lost"},
     {"Choose_tuner_while_tuning", "Tuning"},
     {"Filter_by_touch_in_CW", "CW_with_RIT"},
     {"Turn_CW_width", "CW_with_RIT"},

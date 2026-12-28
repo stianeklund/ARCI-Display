@@ -51,14 +51,19 @@ std::span<const RowSpec> cat_specs() { return kRows; }
 std::array<RowValue, 5> cat_rows(const CatValues &values) {
     const RadioAccess &radio = values.radio;
     return {{
-        {.text = !radio.power ? "Radio off" : radio.link ? "Connected" : "Link lost", .alarm = radio.power && !radio.link},
-        {.value = option(values.auto_information), .note = auto_information_note(values)},
+        {.text = !radio.power ? "Radio off" : radio.link ? "Connected" : "No ARCI", .alarm = radio.power && !radio.link},
+        // The radio's own command
+        {.value = option(values.auto_information),
+         .note = auto_information_note(values),
+         .reason = radio.remote_lost ? Reason::RemoteLost : Reason::None},
         {.value = values.polling},
         // Also while locked: with the updates off, nothing else tells that the lock is gone
         {.value = option(values.arci_updates),
          .note = arci_updates_note(values.arci_updates),
-         .reason = radio.link ? Reason::None : Reason::LinkLost},
-        {.value = option(values.transverter), .note = transverter_note(values.transverter), .reason = why_no_change(radio)},
+         .reason = radio.link ? Reason::None : Reason::NoArci},
+        {.value = option(values.transverter),
+         .note = transverter_note(values.transverter),
+         .reason = why_no_change(of_arci(radio))},
     }};
 }
 

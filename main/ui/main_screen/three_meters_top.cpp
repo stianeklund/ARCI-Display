@@ -32,7 +32,7 @@ void ThreeMetersTop::set(const TopPanelData &data) {
     const bool lost = data.radio == RadioState::NoLink;
     lv_obj_set_hidden(connected_, lost);
     meters_.set(meter_mode(data), data.meters);
-    mark_.set(data.radio);
+    mark_.set(data.radio, data.remote_lost);
     clock_.set(data.clock);
     if (lost) return;
     lv_obj_set_clickable(filter_.obj(), !data.strip_open);

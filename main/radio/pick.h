@@ -62,7 +62,7 @@ Pick send_commands(const ChoiceState &state, std::string_view commands);
 Pick refuse(const ChoiceState &state, const char *message);
 void add_commands(Pick &pick, std::string_view commands);
 
-// Locked, on the air or without a link. Empty: this key may do its work
+// As refused_now(), with the message. Empty: this key may do its work
 std::optional<Pick> refused(Touch key, const ChoiceState &state);
 
 }  // namespace radio

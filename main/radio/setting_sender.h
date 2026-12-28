@@ -26,15 +26,16 @@ enum class RadioSetting : uint8_t {
 inline constexpr size_t kRadioSettingCount = static_cast<size_t>(RadioSetting::Count);
 
 struct RadioAvailability {
-    bool link = false;
+    bool link = false;  // ARCI is heard
     bool power = false;
     bool transmitting = false;
     bool transmit_known = true;  // False: it could be transmitting now
     bool locked = false;
     bool updates = true;  // False: ARCI only answers UIDE;
+    bool remote_lost = false;  // The call to the radio unit is down: nothing can be for the radio then
 };
 
-enum class Refusal : uint8_t { None, Locked, LinkLost, OnAir, TransmitUnknown, RadioOff };
+enum class Refusal : uint8_t { None, Locked, NoArci, RemoteLost, OnAir, TransmitUnknown, RadioOff };
 
 Refusal refusal(RadioSetting setting, const RadioAvailability &now);
 

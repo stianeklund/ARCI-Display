@@ -35,6 +35,7 @@ private:
     lv_timer_t *timer_ = nullptr;  // Stands still when no section is open and nothing is to be sent
     const char *questions_ = nullptr;
     bool ask_ = false;
+    bool remote_lost_ = false;
     RadioModel::Answers answers_ = RadioModel::Answers::None;
 };
 

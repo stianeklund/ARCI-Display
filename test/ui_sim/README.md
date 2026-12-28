@@ -31,6 +31,10 @@ pictures of the mockup: their pictures in `reference/` are our own renders, appr
 must be the same. The screens are compiled with `CONFIG_RRC_CLIENT`; a menu only gets the ninth section when it is asked
 for, so all other states are as in a build without the client. Their names, addresses and passwords are made up.
 
+The mockup still says LINK LOST. In the states without ARCI the changed words come from our own renders, and
+`Remote_lost` and `Large_Remote_lost` are copies of the link lost states with another mark. `import_reference.py` would
+undo this.
+
 The choices of the user stand before the name of a state: `Large_` one large meter, `Antenna_key_` the antenna as a touch
 key, `Second_always_` the second frequency also without split, `Names_off_` and `Names_held_` the names of the F-keys.
 `Large_Antenna_key_SSB_receive` has two of them.

@@ -58,7 +58,7 @@ void test_not_known_before_the_answer() {
         const Setting setting = static_cast<Setting>(i);
         if (setting != Setting::FilterFollowsVfo) check(settings().value(setting) == -1, "not known at the start");
     }
-    check(settings().change(Setting::UsbInput, 3) == Refusal::LinkLost, "nothing can be set before the first message");
+    check(settings().change(Setting::UsbInput, 3) == Refusal::NoArci, "nothing can be set before the first message");
     settings().open_section(radio::kAudioQuestions);
     sim_run(500);
     expect_sent("", "no questions without a link");

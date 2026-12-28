@@ -2,12 +2,17 @@
 // the firmware then has remote_rrc.cpp, the simulator a made-up client. LVGL task only.
 #pragma once
 
+#include "lvgl.h"
 #include "settings/remote_data.h"
 
 // The status as the client last told it, and the settings and profiles as they are stored
 void remote_read(ui::RemoteData &data);
 // Asks the client for its status. For when a page opens: an event can be lost
 void remote_refresh_status();
+// The status alone, as the client last told it
+ui::RemoteStatus remote_status();
+// Calls back at once, and then whenever the status is told, as long as owner lives
+void remote_observe(lv_observer_cb_t callback, lv_obj_t *owner);
 
 // false: the client does not do it
 bool remote_connect(bool on);
