@@ -258,6 +258,10 @@ rrc::ConnectionStatus rrc_client_status() {
     return rrc::instance().connection.status();
 }
 
+std::optional<uint16_t> rrc_client_audio_loss() {
+    return rrc::instance().connection.audio_loss();
+}
+
 esp_err_t rrc_client_read_settings(rrc::CommonSettings *settings) {
     const rrc::SettingsStore *store = rrc::settings_store();
     if (store == nullptr) {

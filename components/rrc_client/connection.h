@@ -18,6 +18,7 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 #include "keyer.h"
+#include "loss_window.h"
 #include "network_port.h"
 #include "session.h"
 #include "settings_store.h"
@@ -93,6 +94,11 @@ public:
     ReceiveStats received() const {
         return {.frames = frames_.load(), .lost = lost_.load(), .late = late_.load()};
     }
+    // LossWindow of those, at the same times
+    std::optional<uint16_t> audio_loss() const {
+        const int32_t permille = audio_loss_.load();
+        return permille < 0 ? std::nullopt : std::optional<uint16_t>(permille);
+    }
     Tasks tasks() const { return {.receive = network_.task(), .cat = cat_.task(), .log = relay_.task()}; }
 
     // One task, a test: ask the next CAT question through the same path as the serial port, and get the counters from
@@ -146,6 +152,8 @@ private:
     std::atomic<uint32_t> frames_{0};
     std::atomic<uint32_t> lost_{0};
     std::atomic<uint32_t> late_{0};
+    LossWindow loss_window_;              // Engine task
+    std::atomic<int32_t> audio_loss_{-1};  // -1: not known
     std::atomic<TaskHandle_t> snapshot_for_{nullptr};
     Snapshot snapshot_;
     board_audio::Block silence_{};

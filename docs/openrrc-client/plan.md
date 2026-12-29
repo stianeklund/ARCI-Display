@@ -179,6 +179,7 @@ The jitter buffer is the sound that is collected before playing starts. The buff
 Pages (step 9b):
 
 - Settings > Remote, the editor of a radio unit, and the rows that CW and audio levels get: see section 8 of `docs/design/ui-specification.md`. The screens have their own types (`main/ui/settings/remote_data.h`); `main/remote` puts them on `rrc_client.h`, the simulator on a made-up client.
+- The note under Connection also says how much of the radio's sound was lost in the last minute, late packets included (`loss_window.h`); not while too little is sent to judge, as when muted.
 - ARCI asks `KS;` after all its other questions, takes the speed of a knob turned at the console, and hands speed and pitch to the client, each as soon as it is known. The pitch is menu 040 of the TS-590SG.
 - Status comes from `RRC_CLIENT_EVENT`; a page that opens reads it once.
 

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include "driver/i2c_master.h"
 #include "esp_err.h"
@@ -42,6 +43,11 @@ esp_err_t rrc_client_set_cw(uint8_t speed_wpm, uint16_t pitch_hz);
 
 // From any task
 rrc::ConnectionStatus rrc_client_status();
+
+// From any task: how much of the radio's sound was lost in the last minute of the call, late frames included, in
+// tenths of a percent (0 to 1000). Nothing out of a call, and while too little is sent to judge, as when muted. Not
+// part of the status, and no event tells of a change
+std::optional<uint16_t> rrc_client_audio_loss();
 
 // Posted to the default event loop at each change of the status, with the rrc::ConnectionStatus as data. A post that
 // does not fit into the loop's queue is lost, so read rrc_client_status() for what holds now. Handlers run above the

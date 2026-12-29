@@ -82,6 +82,47 @@ void test_notes() {
     }
 }
 
+// The loss of the radio's sound, said of a call in which all is well
+void test_loss_notes() {
+    const RemoteStatus call = {.state = RemoteState::Connected, .coding_rate_hz = 16000};
+    const auto text = [&](uint16_t permille) { return std::string(connection_note(call, true, permille).text); };
+    const struct {
+        uint16_t permille;
+        const char *said;
+    } kTexts[] = {{0, "0 %"},     {1, "0.1 %"},  {3, "0.3 %"},  {10, "1.0 %"},  {99, "9.9 %"},
+                  {100, "10 %"},  {104, "10 %"}, {105, "11 %"}, {1000, "100 %"}};
+    for (const auto &[permille, said] : kTexts) {
+        const std::string wanted = std::string("Connected, audio 16 kHz, ") + said + " lost";
+        CHECK(text(permille) == wanted && !connection_note(call, true, permille).alarm, "%d: \"%s\"", permille,
+              text(permille).c_str());
+    }
+    CHECK(std::strcmp(connection_note({.state = RemoteState::Connected}, true, 3).text, "Connected, 0.3 % lost") == 0,
+          "without a rate");
+    CHECK(std::strcmp(connection_note(call, true).text, "Connected, audio 16 kHz") == 0, "not known");
+    CHECK(std::strcmp(connection_note({}, true, 3).text, "Not connected") == 0, "no call");
+    CHECK(std::strcmp(connection_note({.state = RemoteState::Connected, .reason = RemoteReason::TxLimit}, true, 3).text,
+                      "TX time limit, PTT released") == 0, "why PTT was released goes first");
+
+    RemoteData data;
+    data.status = call;
+    data.audio_loss = 3;
+    const RowValue first = remote_rows(data)[0];
+    CHECK(remote_rows(data)[0] == first, "the same number is the same row");
+    data.audio_loss = 4;
+    const RowValue changed = remote_rows(data)[0];
+    CHECK(!(changed == first), "another number is another row");
+    data.audio_loss = 3;
+    CHECK(!(remote_rows(data)[0] == changed), "and back");
+
+    const float room = kWidth - 16 - (2 * settings_layout::kUnit + settings_layout::kKeyGap) - settings_layout::kContentX;
+    for (const uint32_t rate : {0u, 8000u, 12000u, 16000u, 24000u}) {
+        for (uint16_t permille = 0; permille <= 1000; permille++) {
+            const char *note = connection_note({.state = RemoteState::Connected, .coding_rate_hz = rate}, true, permille).text;
+            CHECK(text_width(note, TextSize::k16, Weight::Medium) <= room, "\"%s\" does not fit", note);
+        }
+    }
+}
+
 void test_refused_password() {
     CHECK(must_disconnect({.state = RemoteState::Error, .reason = RemoteReason::WrongPassword}), "a wrong password");
     CHECK(!must_disconnect({.state = RemoteState::Error, .reason = RemoteReason::NoAnswer}), "calls go on");
@@ -367,6 +408,7 @@ int main() {
     test_messages();
     start_display();
     test_notes();
+    test_loss_notes();
     test_refused_password();
     test_rows();
     test_client_rows();

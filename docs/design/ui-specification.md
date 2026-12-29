@@ -408,7 +408,7 @@ The rows of the display work without the radio and without the console, and the 
 |---|---|
 | Off | `Not connected`, or why it ended (red), or `No address, set up the radio unit` |
 | On, no call yet | `Looking up the address`, `Calling`, or what failed and that it is tried again (red) |
-| In a call | `Connected, audio 16 kHz` with the rate in use, or why PTT was released (red) |
+| In a call | `Connected, audio 16 kHz, 0.3 % lost` with the rate in use and the sound lost or late in the last minute (left out while too little is sent to judge), or why PTT was released (red) |
 
 - A wrong password switches the connection off, and the note stays.
 - Switching on without an address does nothing but the message `NO ADDRESS`.

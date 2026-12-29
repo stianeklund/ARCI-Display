@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include "widgets/slider.h"
 
@@ -106,6 +107,8 @@ constexpr SliderRange remote_range(RemoteSetting setting) {
 
 struct RemoteData {
     RemoteStatus status;
+    // Of the radio's sound in the last minute, in tenths of a percent. Nothing: not known
+    std::optional<uint16_t> audio_loss;
     std::array<RemoteProfile, kRemoteProfiles> profiles;
     int selected = 0;
     bool usb_sound = false;  // The firmware is the PC's sound card too

@@ -65,6 +65,11 @@ bool show_remote(lv_obj_t *screen, const char *state) {
 
     if (is("Settings_remote_connected")) {
         page({.state = RemoteState::Connected, .coding_rate_hz = 16000});
+    } else if (is("Settings_remote_loss")) {
+        data = set_up();
+        data.status = {.state = RemoteState::Connected, .coding_rate_hz = 16000};
+        data.audio_loss = 3;
+        show_page(screen, Section::Remote, remote_specs(), remote_rows(data));
     } else if (is("Settings_remote_wrong_password")) {
         page({.last_error = RemoteReason::WrongPassword});
     } else if (is("Settings_remote_no_answer")) {
