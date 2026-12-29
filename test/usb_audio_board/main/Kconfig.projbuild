@@ -1,0 +1,13 @@
+menu "USB audio test"
+
+    # As in main/Kconfig.projbuild: board_audio_pins.h reads it
+    choice P4_BOARD
+        prompt "ESP32-P4 board"
+        default P4_BOARD_GUITION_M3_DEV
+        config P4_BOARD_WAVESHARE_WIFI6
+            bool "Waveshare ESP32-P4-WIFI6"
+        config P4_BOARD_GUITION_M3_DEV
+            bool "Guition JC-ESP32P4-M3-DEV"
+    endchoice
+
+endmenu
