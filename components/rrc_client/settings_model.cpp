@@ -79,6 +79,9 @@ bool set_value(CommonSettings &settings, Setting setting, int value) {
     case Setting::kSidetonePitchHz:
         settings.sidetone_pitch_hz = static_cast<uint16_t>(value);
         break;
+    case Setting::kSidetoneToPc:
+        settings.sidetone_to_pc = static_cast<uint8_t>(value);
+        break;
     }
     return true;
 }

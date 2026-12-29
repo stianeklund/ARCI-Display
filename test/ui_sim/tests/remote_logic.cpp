@@ -128,19 +128,19 @@ void test_client_rows() {
     data.value(RemoteSetting::KeyDelayMs) = 80;
     data.value(RemoteSetting::PaddleReverse) = 1;
     const auto cw = cw_client_rows({.sidetone = 5, .speed_wpm = 50, .radio = {.locked = true}}, data);
-    CHECK(cw_client_specs().size() == 8 && audio_client_specs().size() == 6, "eight and six rows");
-    CHECK(std::strcmp(cw_client_specs()[0].label, cw_specs()[0].label) == 0, "the radio's rows first");
-    CHECK(std::strcmp(cw_client_specs()[3].label, "Keyer speed") == 0 &&
-              std::strcmp(cw_client_specs()[4].label, "Display sidetone") == 0, "the speed before the display's rows");
+    CHECK(cw_client_specs(false).size() == 8 && cw_client_rows({}, data).size() == 8 && audio_client_specs().size() == 6, "eight and six rows");
+    CHECK(std::strcmp(cw_client_specs(false)[0].label, cw_specs()[0].label) == 0, "the radio's rows first");
+    CHECK(std::strcmp(cw_client_specs(false)[3].label, "Keyer speed") == 0 &&
+              std::strcmp(cw_client_specs(false)[4].label, "Display sidetone") == 0, "the speed before the display's rows");
     CHECK(cw[3].value == 50, "a speed above the range is shown as it is: %d", cw[3].value);
-    CHECK(cw_client_specs()[3].range.min == 10 && cw_client_specs()[3].range.max == 40 &&
-              cw_client_specs()[3].range.step == 1, "the range of the keyer");
+    CHECK(cw_client_specs(false)[3].range.min == 10 && cw_client_specs(false)[3].range.max == 40 &&
+              cw_client_specs(false)[3].range.step == 1, "the range of the keyer");
     char speed[16];
-    cw_client_specs()[3].format(20, speed, sizeof speed);
+    cw_client_specs(false)[3].format(20, speed, sizeof speed);
     CHECK(std::strcmp(speed, "20 WPM") == 0, "%s", speed);
     CHECK(cw[4].value == 0 && cw[5].value == 600 && cw[6].value == 80 && cw[7].value == 1,
           "the settings of the display");
-    const RowSpec &pitch = cw_client_specs()[5];
+    const RowSpec &pitch = cw_client_specs(false)[5];
     CHECK(std::strcmp(pitch.label, "Sidetone pitch") == 0, "after the volume of the sidetone: %s", pitch.label);
     CHECK(pitch.range.min == kRemotePitchOfRadio && pitch.range.min + pitch.range.step == 300 &&
               pitch.range.max == 1000 && pitch.range.step == 50, "the radio's, one step below the fixed pitches");
@@ -151,6 +151,23 @@ void test_client_rows() {
     CHECK(std::strcmp(hz, "600 Hz") == 0, "%s", hz);
     CHECK(cw[0].reason == Reason::Locked && cw[3].reason == Reason::Locked && cw[4].reason == Reason::None,
           "the lock of ARCI is for the radio, not for the display");
+    data.usb_sound = true;
+    data.value(RemoteSetting::SidetoneToPc) = 14;
+    const auto with_pc = cw_client_rows({.speed_wpm = 20}, data);
+    CHECK(cw_client_specs(true).size() == 9 && with_pc.size() == 9, "one row more with the USB sound card");
+    const RowSpec &to_pc = cw_client_specs(true)[6];
+    CHECK(std::strcmp(to_pc.label, "Sidetone to PC") == 0 && to_pc.type == RowType::Step && to_pc.range.min == 0 &&
+              to_pc.range.max == 20 && to_pc.range.step == 1, "a level after the pitch: %s", to_pc.label);
+    char level[16];
+    to_pc.format(0, level, sizeof level);
+    CHECK(std::strcmp(level, "Off") == 0, "%s", level);
+    CHECK(std::strcmp(cw_client_specs(true)[7].label, "Key delay") == 0 &&
+              std::strcmp(cw_client_specs(true)[8].label, "Paddle") == 0, "the rows behind it move down");
+    CHECK(with_pc[6].value == 14 && with_pc[7].value == 80 && with_pc[8].value == 1, "and their values");
+    CHECK(cw_client_row(6, true) == CwClientRow::SidetoneToPc && cw_client_row(6, false) == CwClientRow::KeyDelay &&
+              cw_client_row(7, false) == CwClientRow::Paddle && cw_client_row(5, false) == CwClientRow::SidetonePitch,
+          "the number of a row on the screen");
+    data.usb_sound = false;
     const auto off = cw_client_rows({.speed_wpm = 20, .radio = {.power = false}}, data);
     CHECK(off[3].dead && off[3].reason == Reason::RadioOff && !off[4].dead, "no speed without the radio");
     const auto audio = audio_client_rows({.usb_input = 3, .radio = {.power = false}}, data);

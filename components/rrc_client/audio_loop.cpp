@@ -49,14 +49,14 @@ void AudioLoop::run() {
 }
 
 void AudioLoop::fill_speaker(uint32_t blocks) {
-    board_audio::Block speaker;
     for (uint32_t i = 0; i < blocks; ++i) {
-        board_audio::Block radio{};  // Silence without a connection
+        board_audio::Block speaker{};  // Silence without a connection
+        board_audio::Block radio{};
         if (connection_ != nullptr) {
             const board_audio::Block microphone = next_microphone();
             connection_->audio_block(microphone, speaker, radio);
         } else {
-            sidetone_.render(speaker);
+            sidetone_.render(speaker, radio);
         }
         if (codec_.write(speaker) != ESP_OK) {
             errors_.fetch_add(1, std::memory_order_relaxed);

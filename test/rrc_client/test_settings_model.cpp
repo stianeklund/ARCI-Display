@@ -31,6 +31,7 @@ static void every_default_is_a_value_of_its_range() {
     TEST_ASSERT_EQUAL_UINT8(60, settings.jitter_ms);
     TEST_ASSERT_EQUAL_UINT16(rrc::kSidetonePitchOfRadio, settings.sidetone_pitch_hz);
     TEST_ASSERT_EQUAL_UINT8(0, settings.selected_profile);
+    TEST_ASSERT_EQUAL_UINT8(0, settings.sidetone_to_pc);
 }
 
 static void the_options_are_the_defaults_and_profile_1() {
@@ -108,6 +109,17 @@ static void the_sidetone_pitch_is_the_radios_or_a_fixed_one_from_300_to_1000() {
         TEST_ASSERT_FALSE(rrc::set_value(settings, Setting::kSidetonePitchHz, refused));
     }
     TEST_ASSERT_EQUAL_UINT16(1000, settings.sidetone_pitch_hz);
+}
+
+static void the_sidetone_to_the_pc_has_the_steps_of_the_displays() {
+    rrc::CommonSettings settings;
+    TEST_ASSERT_TRUE(rrc::set_value(settings, Setting::kSidetoneToPc, 20));
+    TEST_ASSERT_EQUAL_UINT8(20, settings.sidetone_to_pc);
+    TEST_ASSERT_EQUAL_UINT8(12, settings.sidetone_volume);
+    TEST_ASSERT_EQUAL_INT(20, rrc::setting_value(settings, Setting::kSidetoneToPc));
+    TEST_ASSERT_FALSE(rrc::set_value(settings, Setting::kSidetoneToPc, 21));
+    TEST_ASSERT_TRUE(rrc::set_value(settings, Setting::kSidetoneToPc, 0));
+    TEST_ASSERT_EQUAL_UINT8(0, settings.sidetone_to_pc);
 }
 
 static void the_radio_tells_speed_and_pitch_each_by_itself() {
@@ -189,6 +201,7 @@ int main() {
     RUN_TEST(a_value_that_is_not_taken_changes_nothing);
     RUN_TEST(every_setting_takes_every_value_of_its_range_and_gives_it_back);
     RUN_TEST(the_sidetone_pitch_is_the_radios_or_a_fixed_one_from_300_to_1000);
+    RUN_TEST(the_sidetone_to_the_pc_has_the_steps_of_the_displays);
     RUN_TEST(the_radio_tells_speed_and_pitch_each_by_itself);
     RUN_TEST(the_keyer_takes_the_radios_pitch_or_the_set_one);
     RUN_TEST(profile_texts);

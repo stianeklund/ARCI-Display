@@ -6,7 +6,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 
-#include "gain_ramp.h"
+#include "tone_outputs.h"
 
 extern "C" {
 #include "audio/tone_voice.h"
@@ -36,12 +36,18 @@ private:
 
 struct Sidetone::State {
     tone_voices voices;
-    GainRamp volume;
+    ToneOutputs outputs;
     StaticSemaphore_t mutex_memory;
     SemaphoreHandle_t mutex;
 
-    // No tone, and a volume that stays: the next samples are silence and change nothing
-    bool quiet() const { return !voices.local_active && !voices.remote_active && volume.settled(); }
+    // No tone, and volumes that stay: the next samples are silence and change nothing
+    bool quiet() const { return !voices.local_active && !voices.remote_active && outputs.settled(); }
+
+    ToneSample next() {
+        audio_tone_mix mix = {};
+        tone_voices_step(&voices, &mix);
+        return outputs.next(mix.local_active, mix.local);
+    }
 };
 
 Sidetone::Sidetone() = default;
@@ -60,7 +66,12 @@ bool Sidetone::init() {
 
 void Sidetone::set_volume(uint8_t step) {
     const Lock lock(state_->mutex);
-    state_->volume.aim(volume_gain(step));
+    state_->outputs.set_speaker(step);
+}
+
+void Sidetone::set_pc_volume(uint8_t step) {
+    const Lock lock(state_->mutex);
+    state_->outputs.set_pc(step);
 }
 
 void Sidetone::start(uint16_t hz, uint8_t db, uint16_t duration_ms) {
@@ -74,31 +85,26 @@ void Sidetone::release(uint16_t release_ms) {
     tone_voices_release(&state_->voices, TONE_SLOT_LOCAL, release_ms);
 }
 
-void Sidetone::render(board_audio::Block &block) {
+void Sidetone::render(board_audio::Block &speaker, board_audio::Block &pc) {
     const Lock lock(state_->mutex);
     if (state_->quiet()) {
-        block.fill(0);
-        return state_->to_pc;
+        return;
     }
-    for (int16_t &sample : block) {
-        audio_tone_mix mix = {};
-        tone_voices_step(&state_->voices, &mix);
-        sample = static_cast<int16_t>((mix.local >> 16) * state_->volume.next() >> 15);  // From Q31
+    for (size_t i = 0; i < speaker.size(); ++i) {
+        const ToneSample sample = state_->next();
+        sample.speaker.replace(speaker[i]);
+        sample.pc.replace(pc[i]);
     }
 }
 
 void Sidetone::render_tone(std::span<ToneSample> samples) {
     const Lock lock(state_->mutex);
     if (state_->quiet()) {
-        std::ranges::fill(samples, ToneSample{.active = false, .to_pc = state_->to_pc, .level = 0});
+        std::ranges::fill(samples, ToneSample{});
         return;
     }
     for (ToneSample &sample : samples) {
-        audio_tone_mix mix = {};
-        tone_voices_step(&state_->voices, &mix);
-        const int64_t level = static_cast<int64_t>(mix.local) * state_->volume.next() >> 15;
-        // A tone that is off leaves the radio's sound where it is
-        sample = {.active = mix.local_active && !state_->volume.silent(), .level = static_cast<int32_t>(level)};
+        sample = state_->next();
     }
 }
 

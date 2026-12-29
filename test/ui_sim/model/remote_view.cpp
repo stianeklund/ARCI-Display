@@ -100,7 +100,7 @@ constexpr int kItems = static_cast<int>(ui::kSectionCount) + 1;  // With Remote
 
 void tap_menu(Section section) { tap({80, 56 + (static_cast<int>(section) + 0.5f) * (480 - 56) / kItems}); }
 float row_y(int row, int rows) {
-    return 52 + (static_cast<float>(row) + 0.5f) * (rows > 7 ? 53.5f : rows > 6 ? 60.5f : 70);
+    return 52 + (static_cast<float>(row) + 0.5f) * (rows > 8 ? 428.0f / 9 : rows > 7 ? 53.5f : rows > 6 ? 60.5f : 70);
 }
 Point option(int row, int rows, int number) { return {kRight - (1.5f - number) * kUnit - (1 - number) * 4, row_y(row, rows)}; }
 Point plus(int row, int rows) { return {kRight - 20, row_y(row, rows)}; }
@@ -403,6 +403,28 @@ void show_main_screen() {
     CHECK(lv_screen_active() == s_main && !shows("REMOTE LOST") && !shows("NO ARCI"), "no mark to begin with");
 }
 
+// A firmware with the USB sound card has one row more. It is asked when the settings open
+void test_sidetone_to_pc() {
+    show_main_screen();
+    client.data.usb_sound = true;
+    open_page(Section::Cw);
+    const int to_pc = setting(RemoteSetting::SidetoneToPc), sidetone = setting(RemoteSetting::SidetoneVolume);
+    tap(plus(6, 9));
+    CHECK(setting(RemoteSetting::SidetoneToPc) == to_pc + 1, "one step up: %d", setting(RemoteSetting::SidetoneToPc));
+    run(420);
+    tap(minus(6, 9));
+    CHECK(setting(RemoteSetting::SidetoneToPc) == to_pc, "and down: %d", setting(RemoteSetting::SidetoneToPc));
+    CHECK(setting(RemoteSetting::SidetoneVolume) == sidetone, "that of the display stays");
+    const int delay = setting(RemoteSetting::KeyDelayMs);
+    tap(plus(7, 9));
+    tap(option(8, 9, 0));
+    CHECK(setting(RemoteSetting::KeyDelayMs) == delay + 10 && setting(RemoteSetting::PaddleReverse) == 0,
+          "the rows behind it: delay %d, paddle %d", setting(RemoteSetting::KeyDelayMs),
+          setting(RemoteSetting::PaddleReverse));
+    show_main_screen();
+    client.data.usb_sound = false;
+}
+
 void test_mark_and_messages() {
     show_main_screen();
     tell({});
@@ -685,7 +707,7 @@ int main() {
     CHECK(radio_subjects_init() == ESP_OK, "the subjects");
     device.saved = {.ai_mode = AI_MODE_ON, .meters_at_top = ui::MetersAtTop::Three, .brightness = 200,
                     .screensaver_timeout = SCREENSAVER_5_MIN};
-    client.data.settings = {0, 8, 5, 80, 0, 12, 300, 80, ui::kRemotePitchOfRadio};
+    client.data.settings = {0, 8, 5, 80, 0, 12, 300, 80, ui::kRemotePitchOfRadio, 0};
     ui_init();
     s_main = lv_screen_active();
     remote_cw_follow();
@@ -703,6 +725,7 @@ int main() {
     test_an_open_filter_closes();
     test_settings_while_lost();
     test_arci_is_followed();
+    test_sidetone_to_pc();
 
     if (s_failures == 0) std::printf("ok\n");
     return s_failures == 0 ? 0 : 1;

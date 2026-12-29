@@ -159,6 +159,69 @@ void the_tap_is_silent_without_a_call() {
     TEST_ASSERT_LESS_THAN(1.0, rig.radio_tone(250).rms);
 }
 
+// Four combinations of the display's sidetone and the PC's: each side has the tone at its own level, or what it had
+void the_speaker_and_the_pc_have_the_sidetone_each_by_itself() {
+    Rig rig;
+    TEST_ASSERT_TRUE(rig.connect_and_wait());
+    radio_unit_set_tone(rig.unit, 1500, kAmplitude);
+    rig.run(1500);
+    for (const bool speaker_on : {false, true}) {
+        for (const bool pc_on : {false, true}) {
+            rig.sidetone.set_speaker(speaker_on ? 20 : 0);
+            rig.sidetone.set_pc(pc_on ? 16 : 0);
+            rig.contacts.straight = false;
+            rig.run(3000);
+            TEST_ASSERT_DOUBLE_WITHIN(15.0, 1500.0, rig.speaker_tone(250).hz);  // No key: the radio alone
+            TEST_ASSERT_DOUBLE_WITHIN(15.0, 1500.0, rig.radio_tone(250).hz);
+            rig.contacts.straight = true;
+            rig.run(600);
+            TEST_ASSERT_DOUBLE_WITHIN(20.0, speaker_on ? 600.0 : 1500.0, rig.speaker_tone(250).hz);
+            TEST_ASSERT_DOUBLE_WITHIN(20.0, pc_on ? 600.0 : 1500.0, rig.radio_tone(250).hz);
+        }
+    }
+    // Both on: 4 steps are 10 dB
+    TEST_ASSERT_DOUBLE_WITHIN(0.01, 0.3162, rig.radio_tone(250).rms / rig.speaker_tone(250).rms);
+}
+
+void the_same_without_a_call() {
+    for (const bool speaker_on : {false, true}) {
+        for (const bool pc_on : {false, true}) {
+            Rig rig;
+            rig.sidetone.set_speaker(speaker_on ? 20 : 0);
+            rig.sidetone.set_pc(pc_on ? 20 : 0);
+            rig.run(50);
+            TEST_ASSERT_LESS_THAN(1.0, rig.radio_tone(20).rms);
+            rig.contacts.straight = true;
+            rig.run(600);
+            TEST_ASSERT_EQUAL(speaker_on, rig.speaker_tone(250).rms > 200.0);
+            TEST_ASSERT_EQUAL(pc_on, rig.radio_tone(250).rms > 200.0);
+            TEST_ASSERT_EQUAL(!speaker_on, rig.speaker_tone(250).rms < 1.0);
+            TEST_ASSERT_EQUAL(!pc_on, rig.radio_tone(250).rms < 1.0);
+        }
+    }
+}
+
+// Sample for sample what it is when the display's volume stays
+void the_displays_volume_leaves_the_sidetone_of_the_pc() {
+    Rig changed;
+    Rig same;
+    for (Rig *rig : {&changed, &same}) {
+        rig->sidetone.set_pc(16);
+        rig->run(50);
+        rig->contacts.straight = true;
+        rig->run(300);
+    }
+    for (const uint8_t volume : {uint8_t{8}, uint8_t{0}}) {
+        changed.sidetone.set_speaker(volume);
+        changed.run(300);
+        same.run(300);
+        const std::vector<int16_t> expected = same.radio_sound(300);
+        TEST_ASSERT_EQUAL_INT16_ARRAY(expected.data(), changed.radio_sound(300).data(), expected.size());
+    }
+    TEST_ASSERT_GREATER_THAN(200.0, changed.radio_tone(250).rms);
+    TEST_ASSERT_LESS_THAN(1.0, changed.speaker_tone(250).rms);
+}
+
 // For the USB log line, which must not take the longest gap away from the call test
 void reading_the_receive_counts_leaves_the_longest_gap() {
     Rig rig;
@@ -185,6 +248,9 @@ int main() {
     RUN_TEST(the_speaker_volume_does_not_reach_the_tap);
     RUN_TEST(the_tap_holds_no_sidetone);
     RUN_TEST(the_tap_is_silent_without_a_call);
+    RUN_TEST(the_speaker_and_the_pc_have_the_sidetone_each_by_itself);
+    RUN_TEST(the_same_without_a_call);
+    RUN_TEST(the_displays_volume_leaves_the_sidetone_of_the_pc);
     RUN_TEST(reading_the_receive_counts_leaves_the_longest_gap);
     return UNITY_END();
 }

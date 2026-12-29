@@ -123,7 +123,11 @@ int main(int count, char **) {
     for (const bool on : {false, true}) check_rows(meters_specs(), meters_rows({.peak_hold = on}));
     check_rows(cw_specs(), cw_rows({}));
     check_rows(audio_specs(), audio_rows({}));
-    check_rows(cw_client_specs(), cw_client_rows({}, {}));
+    for (const bool usb_sound : {false, true}) {
+        RemoteData client;
+        client.usb_sound = usb_sound;
+        check_rows(cw_client_specs(usb_sound), cw_client_rows({}, client));
+    }
     check_rows(audio_client_specs(), audio_client_rows({}, {}));
     for (const ScreenOff time : {ScreenOff::After5, ScreenOff::Never}) check_rows(display_specs(), display_rows({.screen_off = time}));
     for (const bool use : {false, true}) {

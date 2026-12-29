@@ -31,6 +31,8 @@ constexpr RowSpec kCwRows[] = {
      .range = remote_range(RemoteSetting::SidetoneVolume), .format = format_volume},
     {.label = "Sidetone pitch", .note = "Tone of the key on the display", .type = RowType::Step,
      .range = remote_range(RemoteSetting::SidetonePitchHz), .format = format_pitch},
+    {.label = "Sidetone to PC", .note = "How loud the PC hears the key", .type = RowType::Step,
+     .range = remote_range(RemoteSetting::SidetoneToPc), .format = format_volume},
     {.label = "Key delay", .note = "Longer for an uneven network", .type = RowType::Step,
      .range = remote_range(RemoteSetting::KeyDelayMs), .format = format_ms},
     {.label = "Paddle", .options = kPaddle},
@@ -41,28 +43,43 @@ constexpr RowSpec kSpeaker = {.label = "Speaker volume", .note = "Speaker of the
 
 }  // namespace
 
-std::span<const RowSpec> cw_client_specs() {
-    static const std::array<RowSpec, 8> rows = [] {
-        std::array<RowSpec, 8> all = {};
+std::span<const RowSpec> cw_client_specs(bool usb_sound) {
+    static const std::array<RowSpec, kCwClientRows> rows = [] {
+        std::array<RowSpec, kCwClientRows> all = {};
         const auto next = std::ranges::copy(cw_specs(), all.begin()).out;
         std::ranges::copy(kCwRows, next);
         return all;
     }();
-    return rows;
+    static const std::array<RowSpec, kCwClientRows - 1> without_pc = [] {
+        std::array<RowSpec, kCwClientRows - 1> some = {};
+        for (size_t i = 0; i < some.size(); i++) {
+            some[i] = rows[static_cast<size_t>(cw_client_row(static_cast<int>(i), false))];
+        }
+        return some;
+    }();
+    if (usb_sound) return rows;
+    return without_pc;
 }
 
-std::array<RowValue, 8> cw_client_rows(const CwValues &radio, const RemoteData &client) {
+CwClientRows cw_client_rows(const CwValues &radio, const RemoteData &client) {
     const auto of_radio = cw_rows(radio);
-    return {{
+    const std::array<RowValue, kCwClientRows> all = {{
         of_radio[0],
         of_radio[1],
         of_radio[2],
         level_row(radio.speed_wpm, radio.radio),
         {.value = client.value(RemoteSetting::SidetoneVolume)},
         {.value = client.value(RemoteSetting::SidetonePitchHz)},
+        {.value = client.value(RemoteSetting::SidetoneToPc)},
         {.value = client.value(RemoteSetting::KeyDelayMs)},
         {.value = client.value(RemoteSetting::PaddleReverse)},
     }};
+    CwClientRows rows;
+    rows.count = cw_client_specs(client.usb_sound).size();
+    for (size_t i = 0; i < rows.count; i++) {
+        rows.values[i] = all[static_cast<size_t>(cw_client_row(static_cast<int>(i), client.usb_sound))];
+    }
+    return rows;
 }
 
 std::span<const RowSpec> audio_client_specs() {

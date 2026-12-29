@@ -10,6 +10,7 @@
 #include "radio/radio_subjects.h"
 #include "radio_settings.h"
 #include "remote/remote_client.h"
+#include "remote/remote_view.h"
 #include "remote_built.h"
 #include "settings/section_antennas.h"
 #include "settings/section_audio.h"
@@ -201,10 +202,11 @@ Reason change_cat(ui::CatRow row, int value) {
 // The rows that only the client has, on the pages of the radio. Nothing: one of the radio, with its number there
 [[maybe_unused]] std::optional<Reason> change_client_row(ui::Section section, int &row, int value) {
     if (section == ui::Section::Cw && row >= static_cast<int>(ui::CwClientRow::KeyerSpeed)) {
-        switch (static_cast<ui::CwClientRow>(row)) {
+        switch (ui::cw_client_row(row, remote_now().usb_sound)) {
             case ui::CwClientRow::KeyerSpeed: return change(RadioSetting::KeyingSpeed, value);
             case ui::CwClientRow::DisplaySidetone: remote_set(ui::RemoteSetting::SidetoneVolume, value); break;
             case ui::CwClientRow::SidetonePitch: remote_set(ui::RemoteSetting::SidetonePitchHz, value); break;
+            case ui::CwClientRow::SidetoneToPc: remote_set(ui::RemoteSetting::SidetoneToPc, value); break;
             case ui::CwClientRow::KeyDelay: remote_set(ui::RemoteSetting::KeyDelayMs, value); break;
             case ui::CwClientRow::Paddle: remote_set(ui::RemoteSetting::PaddleReverse, value); break;
         }

@@ -29,8 +29,9 @@ public:
     SettingsScreen(const SettingsScreen &) = delete;
     SettingsScreen &operator=(const SettingsScreen &) = delete;
 
-    // It is not shown yet, and no section is open. with_remote: the menu has the page of the client of a radio unit
-    lv_obj_t *create(const Actions &actions, bool with_remote = false);
+    // It is not shown yet, and no section is open. with_remote: the menu has the page of the client of a radio unit.
+    // usb_sound: that client is the PC's sound card too
+    lv_obj_t *create(const Actions &actions, bool with_remote = false, bool usb_sound = false);
 
     // Only the open section exists. It always starts from its front, and stays empty until show()
     void open(Section section);
@@ -68,6 +69,7 @@ private:
     lv_obj_t *screen_ = nullptr;
     Actions actions_;
     bool with_remote_ = false;
+    bool usb_sound_ = false;
     StateMark mark_ = StateMark::None;
     Message message_;        // Its texts are constants
     const char *toast_ = "";  // As above. Empty: none

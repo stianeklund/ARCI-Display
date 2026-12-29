@@ -20,7 +20,7 @@ void SettingRows::open(lv_obj_t *parent, std::span<const RowSpec> specs, RowActi
     parent_ = parent;
     count_ = specs.size();
     rows_ = std::make_unique<SettingRow[]>(count_);
-    // Of the client, the Remote page has seven rows, and the CW page eight, which share all the height there is
+    // Of the client, the Remote page has seven rows, and the CW page eight or nine, which share all the height there is
     const float height = kRemoteBuilt && count_ > 7   ? (kHeight - settings_layout::kRowsY) / static_cast<float>(count_)
                          : kRemoteBuilt && count_ > 6 ? 60.5f
                          : count_ > 5                 ? 70

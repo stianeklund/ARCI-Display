@@ -83,7 +83,9 @@ std::unique_ptr<SettingsView> &settings_view() {
 SettingsView::SettingsView() {
     while (cat_take_knob_event().kind != radio::KnobEvent::Kind::None) {}  // From after the last time
     tell_open();
-    lv_obj_t *screen = screen_.create(actions(), kRemoteBuilt);
+    bool usb_sound = false;
+    if constexpr (kRemoteBuilt) usb_sound = remote_now().usb_sound;
+    lv_obj_t *screen = screen_.create(actions(), kRemoteBuilt, usb_sound);
     open(section_);
     timer_ = lv_timer_create(
         [](lv_timer_t *timer) {

@@ -21,7 +21,8 @@ rrc::CommonSettings changed_common() {
             .mic_gain_db = 6,
             .tx_limit_s = 570,
             .jitter_ms = 140,
-            .sidetone_pitch_hz = 650};
+            .sidetone_pitch_hz = 650,
+            .sidetone_to_pc = 14};
 }
 
 rrc::StoredProfile full_profile() {
@@ -105,7 +106,7 @@ static void cut_off_data_gives_the_whole_items_before_the_cut() {
     rrc::CommonSettings read;
     rrc::decode_common({blob.data(), length - 1}, read);
     TEST_ASSERT_EQUAL_UINT8(17, read.speaker_volume);  // An early item
-    TEST_ASSERT_EQUAL_UINT16(rrc::kSidetonePitchOfRadio, read.sidetone_pitch_hz);  // The last one is cut
+    TEST_ASSERT_EQUAL_UINT8(0, read.sidetone_to_pc);  // The last one is cut
 }
 
 // As firmware before the sidetone pitch wrote it: tags 1 to 9
@@ -139,6 +140,21 @@ static void the_sidetone_pitch_is_two_bytes_under_its_own_tag() {
         rrc::decode_common(blob, read);
         TEST_ASSERT_EQUAL_UINT16(600, read.sidetone_pitch_hz);
     }
+}
+
+// As firmware before "sidetone to PC" wrote it: tags 1 to 10
+static void data_from_before_the_sidetone_to_pc_has_it_off() {
+    std::vector<uint8_t> blob = {rrc::kSettingsVersion};
+    add(blob, 10, {0x58, 2});
+    rrc::CommonSettings read;
+    rrc::decode_common(blob, read);
+    TEST_ASSERT_EQUAL_UINT8(0, read.sidetone_to_pc);
+    add(blob, 11, {20});
+    rrc::decode_common(blob, read);
+    TEST_ASSERT_EQUAL_UINT8(20, read.sidetone_to_pc);
+    add(blob, 11, {21});
+    rrc::decode_common(blob, read);
+    TEST_ASSERT_EQUAL_UINT8(20, read.sidetone_to_pc);
 }
 
 static void a_value_out_of_range_falls_back_alone() {
@@ -215,6 +231,7 @@ int main() {
     RUN_TEST(cut_off_data_gives_the_whole_items_before_the_cut);
     RUN_TEST(data_from_before_the_sidetone_pitch_gives_the_radios);
     RUN_TEST(the_sidetone_pitch_is_two_bytes_under_its_own_tag);
+    RUN_TEST(data_from_before_the_sidetone_to_pc_has_it_off);
     RUN_TEST(a_value_out_of_range_falls_back_alone);
     RUN_TEST(a_text_that_is_not_taken_falls_back_alone);
     RUN_TEST(a_newer_version_still_gives_what_is_known);
