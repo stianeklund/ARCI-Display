@@ -47,7 +47,7 @@ Settings > Main screen changes what the main screen shows.
 | Settings | Antennas |
 |---|---|
 | ![Settings of the main screen](assets/ui/Settings_main_screen.png) | ![Antennas of the switch](assets/ui/Settings_antennas.png) |
-| Eight sections, and no page scrolls | The antennas of a network antenna switch. Without one: ANT 1 and ANT 2 of the radio |
+| Seven sections, and one more with the client of a radio unit. Tap a setting and change it at the bottom. No page scrolls | The antennas of a network antenna switch. Without one: ANT 1 and ANT 2 of the radio |
 
 | Macros | Macro editor |
 |---|---|
