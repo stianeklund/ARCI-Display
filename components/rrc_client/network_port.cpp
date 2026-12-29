@@ -134,8 +134,9 @@ void NetworkPort::run() {
                 FD_SET(socket, &readable);
             }
         }
-        // No time limit: nothing to do until a datagram comes
-        if (select(highest + 1, &readable, nullptr, nullptr, nullptr) < 0) {
+        // No time limit: nothing to do until a datagram comes. Of lwIP, because select() of the C library first asks
+        // every open file of the system
+        if (lwip_select(highest + 1, &readable, nullptr, nullptr, nullptr) < 0) {
             refused_.fetch_add(1, std::memory_order_relaxed);
             vTaskDelay(kErrorPause);  // So that a lasting error does not take the CPU
             continue;
