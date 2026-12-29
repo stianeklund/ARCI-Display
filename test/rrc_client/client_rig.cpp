@@ -121,17 +121,19 @@ void Rig::audio() {
     samples_due_ += kRate / 1000 * (1.0 + clock_ppm * 1e-6);
     while (samples_due_ >= kBlock) {
         samples_due_ -= kBlock;
-        std::array<int16_t, kBlock> microphone{}, out{};
+        std::array<int16_t, kBlock> microphone{}, out{}, radio{};
         for (int16_t &sample : microphone) {
             if (microphone_hz != 0) {
                 microphone_phase_ += 2 * kPi * microphone_hz / kRate;
                 sample = static_cast<int16_t>(std::sin(microphone_phase_) * microphone_amplitude);
             }
         }
-        const bool ready = session.audio_block(microphone, out);
+        const bool ready = session.audio_block(microphone, out, radio);
         speaker_.insert(speaker_.end(), out.begin(), out.end());
+        radio_.insert(radio_.end(), radio.begin(), radio.end());
         if (speaker_.size() >= 2 * kKept) {  // Not each block: that would move a second of sound each time
             speaker_.erase(speaker_.begin(), speaker_.end() - kKept);
+            radio_.erase(radio_.begin(), radio_.end() - kKept);
         }
         if (ready && !stalled_) {
             ++audio_wakes;
@@ -225,6 +227,11 @@ std::vector<int16_t> Rig::speaker_sound(uint32_t ms) const {
     return {speaker_.end() - static_cast<ptrdiff_t>(samples), speaker_.end()};
 }
 
+std::vector<int16_t> Rig::radio_sound(uint32_t ms) const {
+    const size_t samples = std::min({size_t{ms} * kRate / 1000, radio_.size(), kKept});
+    return {radio_.end() - static_cast<ptrdiff_t>(samples), radio_.end()};
+}
+
 std::vector<int16_t> Rig::unit_sound(uint32_t ms) const {
     std::vector<int16_t> sound(std::min<size_t>(size_t{ms} * radio_unit_rate_hz(unit) / 1000, RADIO_UNIT_HEARD_MAX));
     radio_unit_heard(unit, sound.data(), sound.size());
@@ -233,6 +240,10 @@ std::vector<int16_t> Rig::unit_sound(uint32_t ms) const {
 
 Rig::Tone Rig::speaker_tone(uint32_t ms) const {
     return measure(speaker_sound(ms), kRate);
+}
+
+Rig::Tone Rig::radio_tone(uint32_t ms) const {
+    return measure(radio_sound(ms), kRate);
 }
 
 Rig::Tone Rig::unit_heard(uint32_t ms) const {

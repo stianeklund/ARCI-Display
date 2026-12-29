@@ -91,10 +91,13 @@ public:
     };
     Tone speaker_tone(uint32_t ms = 500) const;
     Tone unit_heard(uint32_t ms = 500) const;
+    Tone radio_tone(uint32_t ms = 500) const;  // Of the tap for the PC
     // The latest `ms` (at most a second) of our speaker at the codec's rate, and of the radio's microphone input at
     // the radio unit's
     std::vector<int16_t> speaker_sound(uint32_t ms) const;
     std::vector<int16_t> unit_sound(uint32_t ms) const;
+    // As speaker_sound(), of the radio's sound alone, the tap for the PC
+    std::vector<int16_t> radio_sound(uint32_t ms) const;
 
     // rrc::Network
     bool open(rrc::SocketKind kind, uint16_t local_port, uint8_t tos) override;
@@ -149,6 +152,7 @@ private:
 
     std::string display_;
     std::vector<int16_t> speaker_;  // At least the last second
+    std::vector<int16_t> radio_;    // The same of the tap
     rrc::ClientSettings settings_;
     std::unique_ptr<tone_voices> voices_;
     bool open_[rrc::kSocketKinds] = {};

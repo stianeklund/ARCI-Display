@@ -17,11 +17,13 @@
 #include "key_inputs.h"
 #include "keying_probe.h"
 #include "keying_self_test.h"
+#include "load_test.h"
 #include "sdkconfig.h"
 #include "settings_model.h"
 #include "settings_store.h"
 #include "sidetone.h"
 #include "transmit_test.h"
+#include "usb_sound.h"
 
 namespace rrc {
 namespace {
@@ -76,7 +78,8 @@ struct Client {
     Sidetone sidetone;
     KeyingProbe probe;
     Engine engine{sidetone, probe, settings};
-    AudioLoop audio{codec, sidetone, probe};
+    UsbSound usb;
+    AudioLoop audio{codec, sidetone, probe, usb};
     Connection connection{sidetone, settings};
     StaticTask_t report_task_memory{};
     StackType_t report_stack[kReportStackBytes]{};
@@ -117,6 +120,9 @@ void report_task(void *context) {
                      losses.datagram_overflows, losses.datagram_refused, losses.send_errors, losses.cat_rx_overflows,
                      losses.cat_tx_drops, losses.log_drops, losses.event_drops);
         }
+        client.usb.report({.speaker_underruns = client.codec.speaker_underruns(),
+                           .mic_overruns = client.codec.mic_overruns(),
+                           .received = client.online ? client.connection.received() : ReceiveStats{}});
         client.probe.report({.dropped_ticks = dropped,
                              .key_events = client.engine.key_events(),
                              .speaker_underruns = client.codec.speaker_underruns(),
@@ -177,6 +183,7 @@ esp_err_t start(Client &client, i2c_master_bus_handle_t i2c_bus) {
     client.settings.load();
     ESP_RETURN_ON_ERROR(client.codec.open(i2c_bus, client.settings.common().mic_gain_db), TAG, "Codec");
     client.settings.start(client.codec);
+    client.usb.start();  // Without it the client runs all the same
     ESP_RETURN_ON_FALSE(client.sidetone.init(), ESP_ERR_NO_MEM, TAG, "No memory for the sidetone");
     ESP_RETURN_ON_ERROR(client.probe.start(), TAG, "Keying test");
 
@@ -190,6 +197,7 @@ esp_err_t start(Client &client, i2c_master_bus_handle_t i2c_bus) {
     xTaskCreateStaticPinnedToCore(report_task, "rrc_report", kReportStackBytes, &client, kReportPriority,
                                   client.report_stack, &client.report_task_memory, kCore);
     keying_self_test_start(client.engine);
+    load_test_start();
     if (connection != nullptr) {
         call_test_start({.connection = client.connection,
                          .engine = client.engine,

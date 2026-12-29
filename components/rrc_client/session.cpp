@@ -618,12 +618,16 @@ void Session::timer(uint32_t now_ms) {
     state_->finish();
 }
 
-bool Session::audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker) {
-    return state_->voice.block(microphone, speaker);
+bool Session::audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker, std::span<int16_t> radio) {
+    return state_->voice.block(microphone, speaker, radio);
 }
 
 bool Session::needs_timer() const {
     return state_->timing;
+}
+
+ReceiveStats Session::receive_counts() const {
+    return state_->voice.counts();
 }
 
 ReceiveStats Session::take_receive_stats() {

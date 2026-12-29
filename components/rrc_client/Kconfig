@@ -99,6 +99,25 @@ menu "OpenRRC client"
         range 4800 115200
         default 57600
 
+    config RRC_USB_AUDIO
+        bool "PC sound card over USB"
+        depends on RRC_CLIENT
+        default n
+        help
+            The display shows up on a PC, over the chip's own USB, as a speaker and a microphone. The
+            microphone gets the radio's sound, whatever the speaker volume, without the sidetone. What the
+            PC plays is read and thrown away: none of it reaches the radio. Log line every 10 s while a
+            stream is open, tag RRC_USB.
+
+    config RRC_LOAD_TEST
+        bool "Measure the load of the cores"
+        depends on RRC_CLIENT
+        default n
+        help
+            A task of low priority on each core times a loop of 20 ms once a second; what makes it take
+            longer is load, interrupts too. Logs mean and maximum in percent x10 every 10 s, tag RRC_LOAD.
+            It takes about 2 % of each core itself, which it does not count.
+
     config RRC_CALL_TEST
         bool "Call test"
         depends on RRC_CLIENT && !RRC_TRANSMIT

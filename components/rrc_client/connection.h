@@ -81,12 +81,16 @@ public:
     void apply(const CommonSettings &settings);
 
     // Audio task, a block of each
-    void audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker);
+    void audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker, std::span<int16_t> radio);
 
     // Any task, without waiting
     bool request(Request request);
     ConnectionStatus status() const { return relay_.read(); }
     Losses losses() const;
+    // Of the received sound: frames, lost and late, as of the engine's last protocol timer
+    ReceiveStats received() const {
+        return {.frames = frames_.load(), .lost = lost_.load(), .late = late_.load()};
+    }
     Tasks tasks() const { return {.receive = network_.task(), .cat = cat_.task(), .log = relay_.task()}; }
 
     // One task, a test: ask the next CAT question through the same path as the serial port, and get the counters from
@@ -106,6 +110,7 @@ private:
     uint32_t take_cat(uint32_t pending, uint32_t now_ms);
     void ask(uint32_t now_ms);
     void give_snapshot(uint32_t now_ms);
+    void publish_received();
     void set_protocol_timer(bool on);
     static void on_protocol_timer(void *connection);
 
@@ -136,6 +141,9 @@ private:
     StaticQueue_t requests_memory_{};
     std::array<uint8_t, kRequests * sizeof(Request)> requests_bytes_{};
 
+    std::atomic<uint32_t> frames_{0};
+    std::atomic<uint32_t> lost_{0};
+    std::atomic<uint32_t> late_{0};
     std::atomic<TaskHandle_t> snapshot_for_{nullptr};
     Snapshot snapshot_;
     board_audio::Block silence_{};

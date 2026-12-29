@@ -37,10 +37,20 @@ if(CONFIG_RRC_CLIENT)
     else()
         list(APPEND SRCS "cw_test_off.cpp")
     endif()
+    if(CONFIG_RRC_USB_AUDIO)
+        list(APPEND SRCS "usb_sound.cpp")
+    else()
+        list(APPEND SRCS "usb_sound_off.cpp")
+    endif()
+    if(CONFIG_RRC_LOAD_TEST)
+        list(APPEND SRCS "load_test.cpp")
+    else()
+        list(APPEND SRCS "load_test_off.cpp")
+    endif()
 endif()
 
 idf_component_register(SRCS ${SRCS}
                        INCLUDE_DIRS "include"
                        REQUIRES esp_driver_i2c esp_event
-                       PRIV_REQUIRES board_audio openrrc_core esp_driver_gpio esp_driver_uart esp_netif esp_ringbuf
+                       PRIV_REQUIRES board_audio usb_audio openrrc_core esp_driver_gpio esp_driver_uart esp_netif esp_ringbuf
                                      esp_rom esp_timer esp_wifi heap lwip nvs_flash)

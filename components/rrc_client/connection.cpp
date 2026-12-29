@@ -82,6 +82,7 @@ uint32_t Connection::step(uint32_t pending) {
         session_.audio_ready(now);
     } else if (take(engine_event::kProtocolTimer)) {
         session_.timer(now);
+        publish_received();
     } else if (take(engine_event::kResolved)) {
         if (const auto answer = network_.resolver().take()) {
             session_.name_resolved(answer->host.data(), answer->found ? &answer->address : nullptr, now);
@@ -229,9 +230,17 @@ bool Connection::key_event(bool down, const KeyEventWire &wire) {
     return transmit_ && session_.key_event(down, wire, now_ms());
 }
 
-void Connection::audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker) {
+void Connection::publish_received() {
+    const ReceiveStats counts = session_.receive_counts();
+    frames_ = counts.frames;
+    lost_ = counts.lost;
+    late_ = counts.late;
+}
+
+void Connection::audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker,
+                             std::span<int16_t> radio) {
     const std::span<const int16_t> to_radio = transmit_ ? microphone : std::span<const int16_t>(silence_);
-    if (session_.audio_block(to_radio, speaker)) {
+    if (session_.audio_block(to_radio, speaker, radio)) {
         notify_engine(engine_, engine_event::kAudio);
     }
 }
