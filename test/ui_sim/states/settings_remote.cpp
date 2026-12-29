@@ -34,6 +34,7 @@ RemoteData set_up() {
     set_up.value(RemoteSetting::SpeakerVolume) = 12;
     set_up.value(RemoteSetting::SidetoneVolume) = 8;
     set_up.value(RemoteSetting::SidetonePitchHz) = 600;
+    set_up.value(RemoteSetting::SidetoneToPc) = 14;
     set_up.value(RemoteSetting::KeyDelayMs) = 50;
     set_up.value(RemoteSetting::PaddleReverse) = 0;
     set_up.value(RemoteSetting::MicGainDb) = 24;
@@ -71,9 +72,13 @@ bool show_remote(lv_obj_t *screen, const char *state) {
         page({});
     } else if (is("Settings_remote_no_address")) {
         page({}, 1);
-    } else if (is("Settings_remote_CW")) {
+    } else if (is("Settings_remote_CW") || is("Settings_remote_CW_USB")) {
         const CwValues cw = {.sidetone = 5, .pitch_hz = 700, .filter_follows = true, .speed_wpm = 22, .radio = radio};
-        show_page(screen, Section::Cw, cw_client_specs(), cw_client_rows(cw, set_up()));
+        data = set_up();
+        data.usb_sound = is("Settings_remote_CW_USB");  // The firmware has the USB sound card
+        static CwClientRows values;  // The rows point into it
+        values = cw_client_rows(cw, data);
+        show_page(screen, Section::Cw, cw_client_specs(data.usb_sound), values);
     } else if (is("Settings_remote_audio")) {
         const AudioValues audio = {.usb_input = 5, .usb_output = 5, .acc2_input = 5, .acc2_output = 5, .fm_mic_gain = 2};
         show_page(screen, Section::Audio, audio_client_specs(), audio_client_rows(audio, set_up()));

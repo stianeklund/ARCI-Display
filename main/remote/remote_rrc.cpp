@@ -10,11 +10,17 @@
 #include "remote/remote_cw.h"
 #include "remote/remote_rrc.h"
 #include "rrc_client.h"
+#include "sdkconfig.h"
 #include "uart.h"
 
 namespace {
 constexpr char kTag[] = "REMOTE";
 constexpr uint32_t kQueueWaitMs = 100;
+#if CONFIG_RRC_USB_AUDIO
+constexpr bool kUsbSound = true;
+#else
+constexpr bool kUsbSound = false;
+#endif
 
 // The screens have their own types, so they also build without the client. These must say the same
 static_assert(ui::kRemoteProfiles == rrc::kProfiles && ui::kRemoteNameMax == rrc::kProfileNameMax &&
@@ -48,7 +54,8 @@ static_assert(same(ui::RemoteSetting::ConnectAtStart, rrc::Setting::kConnectAtSt
               same(ui::RemoteSetting::MicGainDb, rrc::Setting::kMicGainDb) &&
               same(ui::RemoteSetting::TxLimitS, rrc::Setting::kTxLimitS) &&
               same(ui::RemoteSetting::JitterMs, rrc::Setting::kJitterMs) &&
-              same(ui::RemoteSetting::SidetonePitchHz, rrc::Setting::kSidetonePitchHz));
+              same(ui::RemoteSetting::SidetonePitchHz, rrc::Setting::kSidetonePitchHz) &&
+              same(ui::RemoteSetting::SidetoneToPc, rrc::Setting::kSidetoneToPc));
 static_assert(ui::kRemotePitchOfRadio == rrc::kSidetonePitchOfRadio);
 static_assert(rrc::setting_range(rrc::Setting::kTxLimitS).min >= radio::kArciTxLimitMinS &&
               rrc::setting_range(rrc::Setting::kTxLimitS).max <= radio::kArciTxLimitMaxS);
@@ -122,6 +129,7 @@ void copy_text(std::array<char, N> &to, const char (&from)[M]) {
 
 void remote_read(ui::RemoteData &data) {
     data.status = s_status;
+    data.usb_sound = kUsbSound;
     rrc::CommonSettings common;
     if (rrc_client_read_settings(&common) == ESP_OK) {
         data.selected = common.selected_profile;

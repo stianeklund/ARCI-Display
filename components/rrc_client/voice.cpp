@@ -427,9 +427,8 @@ bool Voice::block(std::span<const int16_t> microphone, std::span<int16_t> speake
         }
         // It takes the place of the call's sound
         for (size_t i = 0; i < count; ++i) {
-            if (state.tone[i].active) {
-                speaker[done + i] = static_cast<int16_t>(state.tone[i].level >> 16);
-            }
+            state.tone[i].speaker.replace(speaker[done + i]);
+            state.tone[i].pc.replace(radio[done + i]);
         }
         done += count;
     }

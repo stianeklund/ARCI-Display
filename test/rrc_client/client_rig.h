@@ -12,6 +12,7 @@
 #include "radio_unit.h"
 #include "session.h"
 #include "sim_network.h"
+#include "tone_outputs.h"
 
 struct tone_voices;
 
@@ -137,6 +138,7 @@ public:
     unsigned timer_calls = 0;
 
     int microphone_hz = 0;
+    rrc::ToneOutputs sidetone;  // Told the volumes, as the firmware's sidetone is
     int microphone_amplitude = 8000;
     int clock_ppm = 0;     // Of our audio clock against the network
     bool verbose = false;  // Print the log lines of both ends

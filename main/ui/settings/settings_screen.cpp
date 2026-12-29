@@ -20,9 +20,9 @@ constexpr uint32_t kKnobRestMs = 150;
 
 constexpr char kUseTouch[] = "TOUCH ONLY";
 
-std::span<const RowSpec> specs_of(Section section, bool with_remote) {
+std::span<const RowSpec> specs_of(Section section, bool with_remote, bool usb_sound) {
     if constexpr (kRemoteBuilt) {
-        if (with_remote && section == Section::Cw) return cw_client_specs();
+        if (with_remote && section == Section::Cw) return cw_client_specs(usb_sound);
         if (with_remote && section == Section::Audio) return audio_client_specs();
         if (section == Section::Remote) return remote_specs();
     }
@@ -63,9 +63,10 @@ SettingsScreen::~SettingsScreen() {
     if (screen_ != nullptr) lv_obj_delete(screen_);
 }
 
-lv_obj_t *SettingsScreen::create(const Actions &actions, bool with_remote) {
+lv_obj_t *SettingsScreen::create(const Actions &actions, bool with_remote, bool usb_sound) {
     actions_ = actions;
     with_remote_ = with_remote;
+    usb_sound_ = usb_sound;
     screen_ = create_screen();
     frame_.create(screen_, actions.open, actions.close, with_remote);
     toast_end_ = lv_timer_create(
@@ -104,7 +105,7 @@ void SettingsScreen::open(Section section) {
     } else if (section == Section::Macros) {
         macros_.open(screen_, actions_.macros);
     } else {
-        rows_.open(screen_, specs_of(section, with_remote_), {on_row, this});
+        rows_.open(screen_, specs_of(section, with_remote_, usb_sound_), {on_row, this});
     }
 }
 

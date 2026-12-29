@@ -51,6 +51,7 @@ struct CommonSettings {
     uint16_t tx_limit_s = 300;
     uint8_t jitter_ms = 60;  // Received sound that is buffered before it is played
     uint16_t sidetone_pitch_hz = kSidetonePitchOfRadio;  // Or a fixed one
+    uint8_t sidetone_to_pc = 0;  // With the USB sound card: how loud the PC gets the sidetone, as sidetone_volume
 
     bool operator==(const CommonSettings &) const = default;
 };
@@ -67,8 +68,9 @@ enum class Setting : uint8_t {
     kTxLimitS,
     kJitterMs,
     kSidetonePitchHz,
+    kSidetoneToPc,
 };
-inline constexpr size_t kSettings = 9;
+inline constexpr size_t kSettings = 10;
 
 // The values a setting takes: min, min + step and so on up to max. Booleans are 0 and 1
 struct SettingRange {
@@ -86,6 +88,7 @@ constexpr SettingRange setting_range(Setting setting) {
         return {0, 1, 1};
     case Setting::kSpeakerVolume:
     case Setting::kSidetoneVolume:
+    case Setting::kSidetoneToPc:
         return {0, 20, 1};
     case Setting::kKeyDelayMs:
         return {0, 250, 10};
@@ -121,6 +124,8 @@ constexpr int setting_value(const CommonSettings &settings, Setting setting) {
         return settings.jitter_ms;
     case Setting::kSidetonePitchHz:
         return settings.sidetone_pitch_hz;
+    case Setting::kSidetoneToPc:
+        return settings.sidetone_to_pc;
     }
     return 0;
 }

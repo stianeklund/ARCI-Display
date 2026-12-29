@@ -59,9 +59,20 @@ private:
     AudioLock &lock_;
 };
 
+// The sidetone on the speaker and in the PC's sound, each with its own level
 struct ToneSample {
-    bool active = false;  // Replaces the received audio
-    int32_t level = 0;    // Q31
+    struct Side {
+        bool active = false;  // Replaces the sound that is there
+        int16_t level = 0;
+
+        void replace(int16_t &sound) const {
+            if (active) {
+                sound = level;
+            }
+        }
+    };
+    Side speaker;
+    Side pc;
 };
 
 // The sidetone, called from the audio task

@@ -79,8 +79,9 @@ enum class RemoteSetting : uint8_t {
     TxLimitS,
     JitterMs,
     SidetonePitchHz,
+    SidetoneToPc,
 };
-inline constexpr size_t kRemoteSettings = 9;
+inline constexpr size_t kRemoteSettings = 10;
 // Of SidetonePitchHz: the display's sidetone follows the radio's CW pitch. One step below the lowest fixed pitch
 inline constexpr int kRemotePitchOfRadio = 250;
 
@@ -90,7 +91,8 @@ constexpr SliderRange remote_range(RemoteSetting setting) {
         case RemoteSetting::ConnectAtStart:
         case RemoteSetting::PaddleReverse: return {0, 1, 1};
         case RemoteSetting::SpeakerVolume:
-        case RemoteSetting::SidetoneVolume: return {0, 20, 1};
+        case RemoteSetting::SidetoneVolume:
+        case RemoteSetting::SidetoneToPc: return {0, 20, 1};
         case RemoteSetting::KeyDelayMs: return {0, 250, 10};
         case RemoteSetting::MicGainDb: return {0, 42, 6};
         case RemoteSetting::TxLimitS: return {60, 600, 60};
@@ -104,7 +106,8 @@ struct RemoteData {
     RemoteStatus status;
     std::array<RemoteProfile, kRemoteProfiles> profiles;
     int selected = 0;
-    std::array<int, kRemoteSettings> settings = {-1, -1, -1, -1, -1, -1, -1, -1, -1};  // -1: not known
+    bool usb_sound = false;  // The firmware is the PC's sound card too
+    std::array<int, kRemoteSettings> settings = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};  // -1: not known
 
     int value(RemoteSetting setting) const { return settings[static_cast<size_t>(setting)]; }
     int &value(RemoteSetting setting) { return settings[static_cast<size_t>(setting)]; }

@@ -24,6 +24,7 @@ void Engine::apply_settings() {
     const CommonSettings common = settings_.common();
     keyer_.configure(keyer_settings(common, settings_.cw()));
     sidetone_.set_volume(common.sidetone_volume);
+    sidetone_.set_pc_volume(common.sidetone_to_pc);
     if (connection_ != nullptr) {
         connection_->apply(common);
     }
