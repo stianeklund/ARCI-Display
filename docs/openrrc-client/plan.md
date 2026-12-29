@@ -169,10 +169,10 @@ Common to all profiles, each a minus, a value and a plus on the screen. The `RRC
 | KEY jack | paddle (as at first), paddle reversed, straight key | at once; what is keyed ends |
 | Microphone gain | 0 to 42 dB in steps of 6 | at once |
 | Transmit time limit | 30 to 600 s in steps of 30 | at once |
-| Jitter buffer | 40 to 160 ms in steps of 20, 60 at first | from the next call |
+| RX jitter delay | 40 to 160 ms in steps of 20, 60 at first | from the next call |
 | Connect at start | off, on | at the next start |
 
-The jitter buffer is the sound that is collected before playing starts. The buffer takes a third more. At 24 kHz it ends at about 100 ms, because OpenRRC holds 16 packets and these are short.
+The RX jitter delay is the sound that is collected before playing starts, as "Receive jitter delay" in OpenRRC. The buffer takes a third more. At 24 kHz it ends at about 100 ms, because OpenRRC holds 16 packets and these are short.
 
 **ARCI gets the transmit time limit too**, as it limits a transmission that it commands by itself. A display with the client sends `UITLnnn;` (whole seconds, three digits, 030 to 600) when the limit is changed, when ARCI is heard (at the start, and again after `NO ARCI`), and when ARCI asks `UIPT;`, which it only does when it starts, as a restart can be too short for `NO ARCI`. A message that finds the send queue full is offered again a second later. ARCI confirms with the same message. An ARCI without the command says `?;`. The display takes no notice of either.
 

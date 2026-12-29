@@ -401,7 +401,7 @@ The rows of the display work without the radio and without the console, and the 
 | Radio unit | `EDIT` | The address, or `Not set up`. Dim while the connection is on |
 | Connect at start | Off, on | |
 | Mic gain | 0 to 42 dB in steps of 6 | |
-| Jitter buffer | 40 to 160 ms in steps of 20 | Longer for an uneven network |
+| RX jitter delay | 40 to 160 ms in steps of 20 | Radio's sound, from the next connection |
 | TX time limit | 1 to 10 min | Releases PTT |
 
 | Connection | Note |
