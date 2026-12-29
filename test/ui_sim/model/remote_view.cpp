@@ -20,7 +20,11 @@
 #include "remote/remote_cw.h"
 #include "screen.h"
 #include "settings/remote_keyboard.h"
+#include "settings/section_remote.h"
+#include "settings/section_remote_levels.h"
+#include "settings/layout.h"
 #include "settings/settings_frame.h"
+#include "settings/settings_screen.h"
 #include "settings_boot.h"
 #include "ui.h"
 
@@ -98,20 +102,61 @@ void tap(Point at) {
 constexpr float kRight = kWidth - 16, kUnit = 127;
 constexpr int kItems = static_cast<int>(ui::kSectionCount) + 1;  // With Remote
 
-void tap_menu(Section section) { tap({80, 56 + (static_cast<int>(section) + 0.5f) * (480 - 56) / kItems}); }
-float row_y(int row, int rows) {
-    return 52 + (static_cast<float>(row) + 0.5f) * (rows > 8 ? 428.0f / 9 : rows > 7 ? 53.5f : rows > 6 ? 60.5f : 70);
+constexpr float kEditorMiddle = ui::settings_layout::kEditorY + ui::settings_layout::kEditorHeight / 2;
+
+Section s_page = Section::Display;  // Where the last touch in the menu went
+void tap_menu(Section section) {
+    s_page = section;
+    tap({80, 56 + (static_cast<int>(section) + 0.5f) * (480 - 56) / kItems});
 }
-Point option(int row, int rows, int number) { return {kRight - (1.5f - number) * kUnit - (1 - number) * 4, row_y(row, rows)}; }
+
+ui::PageSpec page() { return ui::page_of(s_page, true, client.data.usb_sound); }
+// The middle of a row in the columns of the open page
+Point row_at(int row) {
+    using namespace ui::settings_layout;
+    const int left = static_cast<int>(page().left);
+    const float column = row < left ? 0 : 1, place = static_cast<float>(row < left ? row : row - left);
+    return {kContentX + column * (kColumnWidth + kColumnGap) + kColumnWidth / 2,
+            kFirstRowY + place * kRowPitch + kColumnRowHeight / 2};
+}
+// Gives a row the editor, by a finger. The points below do that first, and are then in the editor
+void choose(int row) { tap(row_at(row)); }
+
+Point option(int row, int number) {
+    choose(row);
+    return {kRight - (1.5f - number) * kUnit - (1 - number) * 4, kEditorMiddle};
+}
 // Of the three keys of "KEY jack", which take the long control
-Point jack(int row, int rows, int number) {
+Point jack(int row, int number) {
+    choose(row);
     const float width = (3 * kUnit + 8 - 8) / 3;
-    return {kRight - 3 * kUnit - 8 + static_cast<float>(number) * (width + 4) + width / 2, row_y(row, rows)};
+    return {kRight - 3 * kUnit - 8 + static_cast<float>(number) * (width + 4) + width / 2, kEditorMiddle};
 }
-Point plus(int row, int rows) { return {kRight - 20, row_y(row, rows)}; }
+Point plus(int row) {
+    choose(row);
+    return {kRight - 20, kEditorMiddle};
+}
+Point minus(int row) {
+    choose(row);
+    return {kRight - 2 * kUnit + 16, kEditorMiddle};
+}
+
+// The rows of the pages
+using ui::AudioClientRow;
+using ui::CwClientRow;
+using ui::RemoteRow;
+constexpr int at(RemoteRow row) { return static_cast<int>(row); }
+constexpr int at(CwClientRow row) { return static_cast<int>(row); }
+constexpr int at(AudioClientRow row) { return static_cast<int>(row); }
 
 // Of the Remote page
-const Point kOff = option(0, 7, 0), kOn = option(0, 7, 1), kProfileNext = plus(1, 7), kEdit = {kRight - 60, row_y(2, 7)};
+Point off() { return option(at(RemoteRow::Connection), 0); }
+Point on() { return option(at(RemoteRow::Connection), 1); }
+Point profile_next() { return plus(at(RemoteRow::Profile)); }
+Point edit() {
+    choose(at(RemoteRow::RadioUnit));
+    return {kRight - 60, kEditorMiddle};
+}
 // Of the editor
 constexpr Point kCancel = {kRight - 180, 28}, kSave = {kRight - 60, 28};
 constexpr Point kName = {120, 94}, kUser = {120, 162}, kPassword = {kWidth - 60, 162};
@@ -211,38 +256,40 @@ void test_audio_loss() {
 
 void test_connection() {
     client.data.profiles[0] = {};
-    tap(kOn);
+    tap(on());
     CHECK(client.connects_asked == 0, "no address, no call");
     std::strcpy(client.data.profiles[0].host, "radio.example.net");
     client.connects = false;
-    tap(kOn);
+    tap(on());
     CHECK(client.connects_asked == 1 && !client.data.status.wanted(), "refused by the client");
     client.connects = true;
-    tap(kOn);
+    tap(on());
     CHECK(client.connects_asked == 2 && client.data.status.wanted(), "on");
 
     run(5000);  // Until the message of the refusal is gone
+    choose(at(RemoteRow::Connection));
     const auto page = picture();
-    tap(kProfileNext);
+    tap(profile_next());
     CHECK(client.selects_asked == 0 && client.data.selected == 0, "the profile is fixed while connected");
     run(5000);
-    tap(kEdit);
+    tap(edit());
     run(500);
     tap(kSave);
     CHECK(client.saves_asked == 0, "no editor while connected");
     run(5000);
+    choose(at(RemoteRow::Connection));
     CHECK(picture() == page, "the page is as before");
 
-    tap(kOff);
+    tap(off());
     CHECK(client.disconnects_asked == 1 && !client.data.status.wanted(), "off");
-    tap(kProfileNext);
+    tap(profile_next());
     CHECK(client.data.selected == 1, "profile %d", client.data.selected);
 }
 
 void test_editor() {
     client.data.profiles[1] = {.name = "Cabin", .host = "cabin.example.net", .user = "operator", .password_set = true};
     run(200);
-    tap(kEdit);
+    tap(edit());
     type(".se");
     tap(kName);
     type("2");
@@ -252,16 +299,16 @@ void test_editor() {
               std::string(client.data.profiles[1].name) == "Cabin2",
           "stored \"%s\" \"%s\"", client.data.profiles[1].host, client.data.profiles[1].name);
     run(5000);
-    tap(option(3, 7, 1));  // The editor is gone: this is the page
+    tap(option(at(RemoteRow::ConnectAtStart), 1));  // The editor is gone: this is the page
     CHECK(client.data.value(RemoteSetting::ConnectAtStart) == 1, "the page is back after SAVE");
 
-    tap(kEdit);
+    tap(edit());
     tap(kPassword);
     type("new-one");
     tap(kSave);
     CHECK(client.saves_asked == 2 && client.password_passed && client.password == "new-one", "the new password is stored");
 
-    tap(kEdit);
+    tap(edit());
     tap(kUser);
     type("x");
     tap(kCancel);
@@ -269,7 +316,7 @@ void test_editor() {
     CHECK(client.saves_asked == 2 && std::string(client.data.profiles[1].user) == "operator", "CANCEL stores nothing");
 
     client.stores = false;
-    tap(kEdit);
+    tap(edit());
     tap(kUser);
     type("x");
     tap(kSave);
@@ -285,11 +332,9 @@ void test_editor() {
 
 int setting(RemoteSetting which) { return client.data.value(which); }
 
-Point minus(int row, int rows) { return {kRight - 2 * kUnit + 16, row_y(row, rows)}; }
-
 // On the CW page, which is open
 void test_sidetone_pitch() {
-    const Point down = minus(5, 8), up = plus(5, 8);
+    const Point down = minus(at(CwClientRow::SidetonePitch)), up = plus(at(CwClientRow::SidetonePitch));
     tap(down);
     CHECK(setting(RemoteSetting::SidetonePitchHz) == ui::kRemotePitchOfRadio, "nothing below the radio's: %d",
           setting(RemoteSetting::SidetonePitchHz));
@@ -310,46 +355,137 @@ void test_sidetone_pitch() {
 
 void test_rows_reach_the_client() {
     open_page(Section::Remote);
-    tap(option(3, 7, 1));
-    tap(plus(4, 7));
-    tap(plus(5, 7));
-    tap(plus(6, 7));
-    CHECK(setting(RemoteSetting::ConnectAtStart) == 1 && setting(RemoteSetting::MicGainDb) == 18 &&
-              setting(RemoteSetting::JitterMs) == 100 && setting(RemoteSetting::TxLimitS) == 360,
-          "at start %d, mic %d, jitter %d, limit %d", setting(RemoteSetting::ConnectAtStart),
-          setting(RemoteSetting::MicGainDb), setting(RemoteSetting::JitterMs), setting(RemoteSetting::TxLimitS));
+    tap(option(at(RemoteRow::ConnectAtStart), 1));
+    tap(plus(at(RemoteRow::JitterBuffer)));
+    tap(plus(at(RemoteRow::KeyDelay)));
+    tap(plus(at(RemoteRow::TxTimeLimit)));
+    CHECK(setting(RemoteSetting::ConnectAtStart) == 1 && setting(RemoteSetting::JitterMs) == 100 &&
+              setting(RemoteSetting::KeyDelayMs) == 90 && setting(RemoteSetting::TxLimitS) == 360,
+          "at start %d, jitter %d, delay %d, limit %d", setting(RemoteSetting::ConnectAtStart),
+          setting(RemoteSetting::JitterMs), setting(RemoteSetting::KeyDelayMs), setting(RemoteSetting::TxLimitS));
 
     device.power = false;  // The rows of the display work without the radio
     open_page(Section::Cw);
-    tap(plus(4, 8));
-    tap(plus(6, 8));
-    tap(jack(7, 8, 1));
-    CHECK(setting(RemoteSetting::SidetoneVolume) == 6 && setting(RemoteSetting::KeyDelayMs) == 90 &&
-              setting(RemoteSetting::PaddleReverse) == 1,
-          "sidetone %d, delay %d, paddle %d", setting(RemoteSetting::SidetoneVolume), setting(RemoteSetting::KeyDelayMs),
-          setting(RemoteSetting::PaddleReverse));
+    tap(plus(at(CwClientRow::DisplaySidetone)));
+    tap(jack(at(CwClientRow::KeyJack), 1));
+    CHECK(setting(RemoteSetting::SidetoneVolume) == 6 && setting(RemoteSetting::PaddleReverse) == 1,
+          "sidetone %d, paddle %d", setting(RemoteSetting::SidetoneVolume), setting(RemoteSetting::PaddleReverse));
     // A straight key leaves the paddle's direction as it was
-    tap(jack(7, 8, 2));
+    tap(jack(at(CwClientRow::KeyJack), 2));
     CHECK(setting(RemoteSetting::StraightKey) == 1 && setting(RemoteSetting::PaddleReverse) == 1,
           "straight %d, reverse %d", setting(RemoteSetting::StraightKey), setting(RemoteSetting::PaddleReverse));
-    tap(jack(7, 8, 0));
+    tap(jack(at(CwClientRow::KeyJack), 0));
     CHECK(setting(RemoteSetting::StraightKey) == 0 && setting(RemoteSetting::PaddleReverse) == 0,
           "a paddle: straight %d, reverse %d", setting(RemoteSetting::StraightKey),
           setting(RemoteSetting::PaddleReverse));
-    tap(jack(7, 8, 1));
+    tap(jack(at(CwClientRow::KeyJack), 1));
     test_sidetone_pitch();
     open_page(Section::Audio);
-    tap(plus(0, 6));
-    CHECK(setting(RemoteSetting::SpeakerVolume) == 9, "speaker %d", setting(RemoteSetting::SpeakerVolume));
+    tap(plus(at(AudioClientRow::MicGain)));
+    tap(plus(at(AudioClientRow::SpeakerVolume)));
+    CHECK(setting(RemoteSetting::MicGainDb) == 18 && setting(RemoteSetting::SpeakerVolume) == 9, "mic %d, speaker %d",
+          setting(RemoteSetting::MicGainDb), setting(RemoteSetting::SpeakerVolume));
+    // The mute delay has no meaning while full duplex is on
+    tap(plus(at(AudioClientRow::PttOffMute)));
+    CHECK(setting(RemoteSetting::PttOffMuteMs) == 150, "delay %d", setting(RemoteSetting::PttOffMuteMs));
+    tap(option(at(AudioClientRow::FullDuplex), 1));
+    tap(plus(at(AudioClientRow::PttOffMute)));
+    CHECK(setting(RemoteSetting::FullDuplex) == 1 && setting(RemoteSetting::PttOffMuteMs) == 150, "duplex %d, delay %d",
+          setting(RemoteSetting::FullDuplex), setting(RemoteSetting::PttOffMuteMs));
+    tap(option(at(AudioClientRow::FullDuplex), 0));
+    CHECK(setting(RemoteSetting::FullDuplex) == 0, "duplex off");
     device.power = true;
     run(4000);
     open_page(Section::Audio);
     run(1000);
+    choose(at(AudioClientRow::UsbInput));
     device.sent.clear();
-    tap(plus(1, 6));
+    tap(plus(at(AudioClientRow::UsbInput)));
     run(500);
-    CHECK(device.sent.find("EX07100006;") != std::string::npos, "the second row is the first of the radio: %s",
-          device.sent.c_str());
+    CHECK(device.sent.find("EX07100006;") != std::string::npos, "USB TX audio is the radio's: %s", device.sent.c_str());
+}
+
+// ---- The SHIFT/WIDTH knob
+
+void knob(radio::KnobEvent::Kind kind, int clicks = 0) {
+    device.knob.push_back({kind, static_cast<int8_t>(clicks), lv_tick_get()});
+    run(300);
+}
+
+// Into the open page, at its first row
+void enter_page() {
+    knob(radio::KnobEvent::Kind::Push);
+    choose(0);
+}
+void leave_page() { knob(radio::KnobEvent::Kind::Hold); }
+
+// SHIFT changes every setting of the client, but not the three that could drop the link by accident
+void test_knob_on_the_client_rows() {
+    using Kind = radio::KnobEvent::Kind;
+    const ui::RemoteData before = client.data;
+    client.data.status = {};
+    client.data.selected = 0;
+    open_page(Section::Remote);
+    run(3000);
+    enter_page();
+    for (const RemoteRow row : {RemoteRow::Connection, RemoteRow::Profile, RemoteRow::RadioUnit}) {
+        choose(at(row));
+        for (const Kind kind : {Kind::Shift, Kind::Push}) {
+            run(3000);
+            const auto page_before = picture();
+            const int asked = client.connects_asked + client.selects_asked + client.saves_asked;
+            knob(kind, 1);
+            CHECK(shows("TOUCH ONLY"), "row %d: %s", at(row), letters().c_str());
+            run(3000);
+            CHECK(picture() == page_before && client.connects_asked + client.selects_asked + client.saves_asked == asked,
+                  "row %d: the knob changed something", at(row));
+        }
+    }
+    // Every other row, reached by WIDTH from the one before
+    const struct {
+        Section section;
+        int row;
+        RemoteSetting setting;
+    } kRows[] = {
+        {Section::Remote, at(RemoteRow::ConnectAtStart), RemoteSetting::ConnectAtStart},
+        {Section::Remote, at(RemoteRow::JitterBuffer), RemoteSetting::JitterMs},
+        {Section::Remote, at(RemoteRow::KeyDelay), RemoteSetting::KeyDelayMs},
+        {Section::Remote, at(RemoteRow::TxTimeLimit), RemoteSetting::TxLimitS},
+        {Section::Audio, at(AudioClientRow::MicGain), RemoteSetting::MicGainDb},
+        {Section::Audio, at(AudioClientRow::SpeakerVolume), RemoteSetting::SpeakerVolume},
+        {Section::Audio, at(AudioClientRow::FullDuplex), RemoteSetting::FullDuplex},
+        {Section::Audio, at(AudioClientRow::PttOffMute), RemoteSetting::PttOffMuteMs},
+        {Section::Cw, at(CwClientRow::KeyJack), RemoteSetting::PaddleReverse},
+        {Section::Cw, at(CwClientRow::DisplaySidetone), RemoteSetting::SidetoneVolume},
+        {Section::Cw, at(CwClientRow::SidetonePitch), RemoteSetting::SidetonePitchHz},
+    };
+    for (const auto &row : kRows) {
+        leave_page();
+        open_page(row.section);
+        enter_page();
+        if (row.row > 0) {
+            choose(row.row - 1);
+            knob(Kind::Width, 1);
+        }
+        if (row.setting == RemoteSetting::PttOffMuteMs) client.data.value(RemoteSetting::FullDuplex) = 0;
+        run(500);
+        // "KEY jack" stands over two settings
+        const auto now = [&row] {
+            const bool jack_row = row.setting == RemoteSetting::PaddleReverse;
+            return std::pair(setting(row.setting), jack_row ? setting(RemoteSetting::StraightKey) : 0);
+        };
+        const auto value = now();
+        knob(Kind::Shift, 1);
+        if (now() == value) knob(Kind::Shift, -1);  // It was at the end
+        CHECK(now() != value, "section %d row %d: SHIFT changes nothing, %d", static_cast<int>(row.section), row.row,
+              value.first);
+    }
+    leave_page();
+    tap({150, 28});  // CLOSE
+    client.data.settings = before.settings;
+    client.data.status = before.status;
+    client.data.selected = before.selected;
+    run(1000);
 }
 
 void test_cw_to_the_client() {
@@ -381,25 +517,25 @@ void test_keyer_speed() {
     CHECK(device.sent.find(radio::kCwClientQuestions) != std::string::npos, "the page asks %s", device.sent.c_str());
     CHECK(shows("50 WPM") && client.speed_wpm == 50, "shown as the radio has it: %s", letters().c_str());
     device.sent.clear();
-    tap(plus(3, 8));
+    tap(plus(at(CwClientRow::KeyerSpeed)));
     run(1000);
     CHECK(device.sent.find("KS") == std::string::npos, "no faster than 50: %s", device.sent.c_str());
-    tap(minus(3, 8));
+    tap(minus(at(CwClientRow::KeyerSpeed)));
     run(2000);
     CHECK(device.sent.find("KS040;") != std::string::npos && device.keyer_wpm == 40, "one step down: %s",
           device.sent.c_str());
     CHECK(shows("40 WPM") && client.speed_wpm == 40, "the display keys with it: %d wpm", client.speed_wpm);
-    tap(minus(3, 8));
+    tap(minus(at(CwClientRow::KeyerSpeed)));
     run(2000);
     CHECK(device.keyer_wpm == 39 && shows("39 WPM") && client.speed_wpm == 39, "%d wpm", device.keyer_wpm);
-    tap(plus(3, 8));
+    tap(plus(at(CwClientRow::KeyerSpeed)));
     run(2000);
     CHECK(device.keyer_wpm == 40, "%d wpm", device.keyer_wpm);
 
     lv_subject_set_int(&radio_lock_subject, 1);
     run(200);
     device.sent.clear();
-    tap(minus(3, 8));
+    tap(minus(at(CwClientRow::KeyerSpeed)));
     run(1000);
     CHECK(device.sent.find("KS0") == std::string::npos && device.keyer_wpm == 40, "locked: %s", device.sent.c_str());
     CHECK(shows("LOCKED"), "the refusal is shown: %s", letters().c_str());
@@ -456,18 +592,12 @@ void test_sidetone_to_pc() {
     client.data.usb_sound = true;
     open_page(Section::Cw);
     const int to_pc = setting(RemoteSetting::SidetoneToPc), sidetone = setting(RemoteSetting::SidetoneVolume);
-    tap(plus(6, 9));
+    tap(plus(at(CwClientRow::SidetoneToPc)));
     CHECK(setting(RemoteSetting::SidetoneToPc) == to_pc + 1, "one step up: %d", setting(RemoteSetting::SidetoneToPc));
     run(420);
-    tap(minus(6, 9));
+    tap(minus(at(CwClientRow::SidetoneToPc)));
     CHECK(setting(RemoteSetting::SidetoneToPc) == to_pc, "and down: %d", setting(RemoteSetting::SidetoneToPc));
     CHECK(setting(RemoteSetting::SidetoneVolume) == sidetone, "that of the display stays");
-    const int delay = setting(RemoteSetting::KeyDelayMs);
-    tap(plus(7, 9));
-    tap(jack(8, 9, 0));
-    CHECK(setting(RemoteSetting::KeyDelayMs) == delay + 10 && setting(RemoteSetting::PaddleReverse) == 0,
-          "the rows behind it: delay %d, paddle %d", setting(RemoteSetting::KeyDelayMs),
-          setting(RemoteSetting::PaddleReverse));
     show_main_screen();
     client.data.usb_sound = false;
 }
@@ -626,13 +756,11 @@ void test_an_open_filter_closes() {
           "a drag that was cut off sends %s", device.sent.c_str());
 }
 
-// Of pages with five rows, where three options share the width of two
-float cat_row_y(int row) { return 52 + (static_cast<float>(row) + 0.5f) * 84; }
 Point cat_short(int row, int number) {
+    choose(row);
     const float width = (2 * kUnit + 4 - 8) / 3;
-    return {kRight - 2 * kUnit - 4 + number * (width + 4) + width / 2, cat_row_y(row)};
+    return {kRight - 2 * kUnit - 4 + number * (width + 4) + width / 2, kEditorMiddle};
 }
-Point cat_option(int row, int number) { return {kRight - (1.5f - number) * kUnit - (1 - number) * 4, cat_row_y(row)}; }
 const Point kConnector2 = {232 + (kRight - 240) * 3 / 4 + 8, 104};
 
 void test_settings_while_lost() {
@@ -642,20 +770,20 @@ void test_settings_while_lost() {
     tell(failed(RemoteReason::NoAnswer));
     run(500);
     device.sent.clear();
-    tap(plus(1, 6));  // Of the radio
+    tap(plus(at(AudioClientRow::UsbInput)));  // Of the radio
     CHECK(shows("Remote lost: dim keys cannot be changed"), "the page says why: %s", letters().c_str());
     CHECK(device.sent.empty(), "a row of the radio sends %s", device.sent.c_str());
     const int volume = setting(RemoteSetting::SpeakerVolume);
-    tap(plus(0, 6));
+    tap(plus(at(AudioClientRow::SpeakerVolume)));
     CHECK(setting(RemoteSetting::SpeakerVolume) == volume + 1, "the client's own row works");
 
     open_page(Section::Cw);
-    const int delay = setting(RemoteSetting::KeyDelayMs);
+    const int own = setting(RemoteSetting::SidetoneVolume);
     device.sent.clear();
-    tap(plus(0, 8));
-    tap(plus(3, 8));  // The keyer speed is the radio's
-    tap(plus(6, 8));
-    CHECK(device.sent.empty() && setting(RemoteSetting::KeyDelayMs) != delay, "CW: %s", device.sent.c_str());
+    tap(plus(at(CwClientRow::Sidetone)));
+    tap(plus(at(CwClientRow::KeyerSpeed)));  // The keyer speed is the radio's
+    tap(plus(at(CwClientRow::DisplaySidetone)));
+    CHECK(device.sent.empty() && setting(RemoteSetting::SidetoneVolume) != own, "CW: %s", device.sent.c_str());
 
     open_page(Section::Antennas);
     run(2000);
@@ -676,10 +804,10 @@ void test_settings_while_lost() {
     tap(cat_short(4, 0));
     run(500);
     device.sent.clear();
-    tap(cat_option(3, 0));
+    tap(option(3, 0));
     run(500);
     CHECK(device.sent.find("UIDE0;") != std::string::npos, "the updates of ARCI: %s", device.sent.c_str());
-    tap(cat_option(3, 1));
+    tap(option(3, 1));
     run(500);
 
     // The questions of a page wait for the call
@@ -754,7 +882,7 @@ int main() {
     CHECK(radio_subjects_init() == ESP_OK, "the subjects");
     device.saved = {.ai_mode = AI_MODE_ON, .meters_at_top = ui::MetersAtTop::Three, .brightness = 200,
                     .screensaver_timeout = SCREENSAVER_5_MIN};
-    client.data.settings = {0, 8, 5, 80, 0, 12, 300, 80, ui::kRemotePitchOfRadio, 0, 0};
+    client.data.settings = {0, 8, 5, 80, 0, 12, 300, 80, ui::kRemotePitchOfRadio, 0, 0, 0, 100};
     ui_init();
     s_main = lv_screen_active();
     remote_cw_follow();
@@ -767,6 +895,7 @@ int main() {
     test_editor();
     test_rows_reach_the_client();
     test_keyer_speed();
+    test_knob_on_the_client_rows();
     test_mark_and_messages();
     test_which_mark();
     test_no_touch_reaches_the_radio();

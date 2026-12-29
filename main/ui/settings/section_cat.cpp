@@ -46,7 +46,7 @@ const char *transverter_note(const std::optional<TransverterOffset> &now) {
 
 }  // namespace
 
-std::span<const RowSpec> cat_specs() { return kRows; }
+PageSpec cat_page() { return {kRows, {"CAT", "TRANSVERTER"}, 4}; }
 
 std::array<RowValue, 5> cat_rows(const CatValues &values) {
     const RadioAccess &radio = values.radio;

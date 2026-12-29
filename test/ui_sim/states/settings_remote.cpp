@@ -6,7 +6,7 @@
 #include "settings/remote_editor.h"
 #include "settings/section_remote.h"
 #include "settings/section_remote_levels.h"
-#include "settings/setting_rows.h"
+#include "settings/setting_columns.h"
 #include "settings/settings_frame.h"
 #include "states.h"
 
@@ -15,16 +15,17 @@ using namespace ui;
 namespace {
 
 SettingsFrame frame;
-SettingRows rows;
+SettingColumns columns;
 RemoteEditor editor;
 RemoteData data;  // The rows point into it
 
-void show_page(lv_obj_t *screen, Section section, std::span<const RowSpec> specs, std::span<const RowValue> values) {
+void show_page(lv_obj_t *screen, Section section, const PageSpec &page, std::span<const RowValue> values,
+               int chosen = 0) {
     frame.create(screen, {}, {[](void *) {}}, true);
     frame.show_section(section);
     frame.show_message(message_for(values));
-    rows.open(screen, specs, {});
-    rows.show(values);
+    columns.open(screen, page, chosen, {}, {[](void *, int) {}});
+    columns.show(values);
 }
 
 RemoteData set_up() {
@@ -41,6 +42,8 @@ RemoteData set_up() {
     set_up.value(RemoteSetting::MicGainDb) = 24;
     set_up.value(RemoteSetting::TxLimitS) = 300;
     set_up.value(RemoteSetting::JitterMs) = 60;
+    set_up.value(RemoteSetting::FullDuplex) = 0;
+    set_up.value(RemoteSetting::PttOffMuteMs) = 100;
     return set_up;
 }
 
@@ -48,11 +51,11 @@ RemoteData set_up() {
 
 bool show_remote(lv_obj_t *screen, const char *state) {
     const auto is = [state](const char *name) { return std::strcmp(state, name) == 0; };
-    const auto page = [&](const RemoteStatus &status, int selected = 0) {
+    const auto page = [&](const RemoteStatus &status, int selected = 0, RemoteRow chosen = RemoteRow::Connection) {
         data = set_up();
         data.status = status;
         data.selected = selected;
-        show_page(screen, Section::Remote, remote_specs(), remote_rows(data));
+        show_page(screen, Section::Remote, remote_page(), remote_rows(data), static_cast<int>(chosen));
     };
     const auto edit = [&](RemoteField field, KeyboardLayer layer, const char *typed_password) {
         RemoteDraft draft = draft_of(0, set_up().profiles[0]);
@@ -69,7 +72,7 @@ bool show_remote(lv_obj_t *screen, const char *state) {
         data = set_up();
         data.status = {.state = RemoteState::Connected, .coding_rate_hz = 16000};
         data.audio_loss = 3;
-        show_page(screen, Section::Remote, remote_specs(), remote_rows(data));
+        show_page(screen, Section::Remote, remote_page(), remote_rows(data));
     } else if (is("Settings_remote_wrong_password")) {
         page({.last_error = RemoteReason::WrongPassword});
     } else if (is("Settings_remote_no_answer")) {
@@ -78,16 +81,29 @@ bool show_remote(lv_obj_t *screen, const char *state) {
         page({});
     } else if (is("Settings_remote_no_address")) {
         page({}, 1);
-    } else if (is("Settings_remote_CW") || is("Settings_remote_CW_USB")) {
+    } else if (is("Settings_remote_profile")) {
+        page({}, 0, RemoteRow::Profile);
+    } else if (is("Settings_remote_jitter")) {
+        page({.state = RemoteState::Connected, .coding_rate_hz = 16000}, 0, RemoteRow::JitterBuffer);
+    } else if (std::strncmp(state, "Settings_remote_CW", 18) == 0) {
         const CwValues cw = {.sidetone = 5, .pitch_hz = 700, .filter_follows = true, .speed_wpm = 22, .radio = radio};
         data = set_up();
-        data.usb_sound = is("Settings_remote_CW_USB");  // The firmware has the USB sound card
+        data.usb_sound = !is("Settings_remote_CW");  // The firmware has the USB sound card
+        const CwClientRow chosen = is("Settings_remote_CW_KEY_jack")         ? CwClientRow::KeyJack
+                                   : is("Settings_remote_CW_display_volume") ? CwClientRow::DisplaySidetone
+                                                                             : CwClientRow::KeyerSpeed;
         static CwClientRows values;  // The rows point into it
         values = cw_client_rows(cw, data);
-        show_page(screen, Section::Cw, cw_client_specs(data.usb_sound), values);
-    } else if (is("Settings_remote_audio")) {
+        show_page(screen, Section::Cw, cw_client_page(data.usb_sound), values, static_cast<int>(chosen));
+    } else if (std::strncmp(state, "Settings_remote_audio", 21) == 0) {
         const AudioValues audio = {.usb_input = 5, .usb_output = 5, .acc2_input = 5, .acc2_output = 5, .fm_mic_gain = 2};
-        show_page(screen, Section::Audio, audio_client_specs(), audio_client_rows(audio, set_up()));
+        data = set_up();
+        data.value(RemoteSetting::FullDuplex) = is("Settings_remote_audio_full_duplex");
+        const AudioClientRow chosen = is("Settings_remote_audio_full_duplex")  ? AudioClientRow::FullDuplex
+                                      : is("Settings_remote_audio_mute_delay") ? AudioClientRow::PttOffMute
+                                                                               : AudioClientRow::MicGain;
+        show_page(screen, Section::Audio, audio_client_page(), audio_client_rows(audio, data),
+                  static_cast<int>(chosen));
     } else if (is("Settings_radio_unit_address")) {
         edit(RemoteField::Address, KeyboardLayer::Lower, "");
     } else if (is("Settings_radio_unit_password")) {

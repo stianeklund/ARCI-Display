@@ -1,4 +1,4 @@
-// Settings > Display
+// Settings > Brightness
 #pragma once
 
 #include <array>
@@ -19,7 +19,7 @@ struct DisplayValues {
     bool on_air = false;
 };
 
-std::span<const RowSpec> display_specs();
+PageSpec display_page();
 std::array<RowValue, 4> display_rows(const DisplayValues &values);
 
 }  // namespace ui

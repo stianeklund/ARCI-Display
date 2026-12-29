@@ -7,7 +7,8 @@
 
 namespace ui {
 
-enum class CwRow : uint8_t { Sidetone, Pitch, FilterFollows };
+// Left column: FilterFollows. Right column: the sidetone
+enum class CwRow : uint8_t { FilterFollows, Sidetone, Pitch };
 
 struct CwValues {
     int sidetone = kNotKnown;  // 0 to 20, 0 is off
@@ -17,7 +18,7 @@ struct CwValues {
     RadioAccess radio = {};
 };
 
-std::span<const RowSpec> cw_specs();
+PageSpec cw_page();
 std::array<RowValue, 3> cw_rows(const CwValues &values);
 
 }  // namespace ui

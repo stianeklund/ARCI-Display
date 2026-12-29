@@ -10,7 +10,12 @@ inline constexpr float kHeaderHeight = 56;
 inline constexpr float kTitleY = 28;
 inline constexpr float kContentX = kMenuWidth + 20;
 inline constexpr float kContentWidth = kWidth - kContentX - 16;
-inline constexpr float kRowsY = 52;
+// The two columns: their headings, then their rows
+inline constexpr float kColumnGap = 16, kColumnWidth = (kContentWidth - kColumnGap) / 2;
+inline constexpr float kHeadingY = 60, kFirstRowY = 72, kRowPitch = 58, kColumnRowHeight = 54;
+inline constexpr float kTextInset = 12, kLineInset = 8, kLeastGap = 8;
+// The editor of the chosen row, below a line
+inline constexpr float kEditorLineY = 372, kEditorY = 374, kEditorHeight = 104;
 inline constexpr float kLineHeight = 1.4f;  // One pixel on the Sunton, two on the 1280 board
 
 // All controls end at the right edge and share one grid: two units wide, or three for long texts

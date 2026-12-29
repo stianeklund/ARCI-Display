@@ -41,6 +41,12 @@ const char *questions_of(Section section) {
     }
 }
 
+// Kept until the next restart
+ui::SettingsMemory &memory() {
+    static ui::SettingsMemory memory;
+    return memory;
+}
+
 class SettingsView {
 public:
     SettingsView();
@@ -65,7 +71,7 @@ private:
     void tick();
 
     ui::SettingsScreen screen_;
-    Section section_ = Section::MainScreen;
+    Section section_ = memory().page;
     lv_timer_t *timer_ = nullptr;
     int antennas_not_switched_ = lv_subject_get_int(&radio_antenna_not_switched_subject);
     radio::KnobSpeed knob_speed_;
@@ -85,7 +91,7 @@ SettingsView::SettingsView() {
     tell_open();
     bool usb_sound = false;
     if constexpr (kRemoteBuilt) usb_sound = remote_now().usb_sound;
-    lv_obj_t *screen = screen_.create(actions(), kRemoteBuilt, usb_sound);
+    lv_obj_t *screen = screen_.create(actions(), memory(), kRemoteBuilt, usb_sound);
     open(section_);
     timer_ = lv_timer_create(
         [](lv_timer_t *timer) {

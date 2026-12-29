@@ -21,7 +21,7 @@ constexpr RowSpec kRows[] = {
 
 }  // namespace
 
-std::span<const RowSpec> display_specs() { return kRows; }
+PageSpec display_page() { return {kRows, {"BACKLIGHT", "SYSTEM"}, 3}; }
 
 std::array<RowValue, 4> display_rows(const DisplayValues &values) {
     const bool never = values.screen_off == ScreenOff::Never;

@@ -38,8 +38,8 @@ void remote_row_touched(ui::SettingsScreen &screen, RemoteRow row, int value) {
             break;
         case RemoteRow::RadioUnit: edit_profile(screen); break;
         case RemoteRow::ConnectAtStart: remote_set(RemoteSetting::ConnectAtStart, value); break;
-        case RemoteRow::MicGain: remote_set(RemoteSetting::MicGainDb, value); break;
         case RemoteRow::JitterBuffer: remote_set(RemoteSetting::JitterMs, value); break;
+        case RemoteRow::KeyDelay: remote_set(RemoteSetting::KeyDelayMs, value); break;
         case RemoteRow::TxTimeLimit: remote_set(RemoteSetting::TxLimitS, value); break;
     }
 }

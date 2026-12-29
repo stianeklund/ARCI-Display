@@ -1,4 +1,4 @@
-// Settings > Audio levels
+// Settings > Audio: the levels of the radio
 #pragma once
 
 #include <array>
@@ -7,7 +7,8 @@
 
 namespace ui {
 
-enum class AudioRow : uint8_t { UsbInput, UsbOutput, Acc2Input, Acc2Output, FmMicGain };
+// The left column is what goes into the radio, the right one what comes out of it
+enum class AudioRow : uint8_t { FmMicGain, UsbInput, Acc2Input, UsbOutput, Acc2Output };
 
 struct AudioValues {
     int usb_input = kNotKnown;  // The first four are 0 to 9
@@ -18,7 +19,7 @@ struct AudioValues {
     RadioAccess radio = {};
 };
 
-std::span<const RowSpec> audio_specs();
+PageSpec audio_page();
 std::array<RowValue, 5> audio_rows(const AudioValues &values);
 
 }  // namespace ui

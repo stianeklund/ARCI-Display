@@ -10,7 +10,6 @@
 #include "radio/radio_subjects.h"
 #include "radio_settings.h"
 #include "remote/remote_client.h"
-#include "remote/remote_view.h"
 #include "remote_built.h"
 #include "settings/section_antennas.h"
 #include "settings/section_audio.h"
@@ -18,7 +17,6 @@
 #include "settings/section_cw.h"
 #include "settings/section_display.h"
 #include "settings/section_main_screen.h"
-#include "settings/section_meters.h"
 #include "settings/section_remote_levels.h"
 #include "settings_boot.h"
 #include "settings_view_values.h"
@@ -71,26 +69,19 @@ void change_main_screen(ui::MainScreenRow row, int value) {
             settings.key_names_shown = static_cast<ui::KeyNamesShown>(value);
             lv_subject_set_int(&radio_key_names_shown_subject, value);
             break;
-    }
-    settings_in_use_save();
-}
-
-void change_meters(ui::MetersRow row, int value) {
-    user_settings_t &settings = settings_in_use();
-    switch (row) {
-        case ui::MetersRow::Smoothing:
+        case ui::MainScreenRow::Smoothing:
             settings.smeter_averaging_enabled = value != 0;
             lv_subject_set_int(&radio_smeter_averaging_subject, value);
             break;
-        case ui::MetersRow::PeakHold:
+        case ui::MainScreenRow::PeakHold:
             settings.peak_hold_enabled = value != 0;
             lv_subject_set_int(&radio_peak_hold_enabled_subject, value);
             break;
-        case ui::MetersRow::Pep:
+        case ui::MainScreenRow::Pep:
             settings.pep_enabled = value != 0;
             lv_subject_set_int(&radio_pep_enabled_subject, value);
             break;
-        case ui::MetersRow::PeakFallTime:
+        case ui::MainScreenRow::PeakFallTime:
             settings.peak_hold_duration_ms = static_cast<uint32_t>(value);
             lv_subject_set_int(&radio_peak_hold_duration_subject, value);
             break;
@@ -199,47 +190,55 @@ Reason change_cat(ui::CatRow row, int value) {
     return Reason::None;
 }
 
-// The rows that only the client has, on the pages of the radio. Nothing: one of the radio, with its number there
-[[maybe_unused]] std::optional<Reason> change_client_row(ui::Section section, int &row, int value) {
-    if (section == ui::Section::Cw && row >= static_cast<int>(ui::CwClientRow::KeyerSpeed)) {
-        switch (ui::cw_client_row(row, remote_now().usb_sound)) {
-            case ui::CwClientRow::KeyerSpeed: return change(RadioSetting::KeyingSpeed, value);
-            case ui::CwClientRow::DisplaySidetone: remote_set(ui::RemoteSetting::SidetoneVolume, value); break;
-            case ui::CwClientRow::SidetonePitch: remote_set(ui::RemoteSetting::SidetonePitchHz, value); break;
-            case ui::CwClientRow::SidetoneToPc: remote_set(ui::RemoteSetting::SidetoneToPc, value); break;
-            case ui::CwClientRow::KeyDelay: remote_set(ui::RemoteSetting::KeyDelayMs, value); break;
-            case ui::CwClientRow::KeyJack: {
-                const bool straight = value == static_cast<int>(ui::KeyJack::Straight);
-                // The paddle's direction first, so that it is there when the paddle holds again
-                if (!straight) remote_set(ui::RemoteSetting::PaddleReverse, value);
-                remote_set(ui::RemoteSetting::StraightKey, straight);
-                break;
-            }
+// The CW and audio pages of a build with the client: the radio's rows among the client's own
+[[maybe_unused]] Reason change_cw_client(ui::CwClientRow row, int value) {
+    switch (row) {
+        case ui::CwClientRow::KeyerSpeed: return change(RadioSetting::KeyingSpeed, value);
+        case ui::CwClientRow::KeyJack: {
+            const bool straight = value == static_cast<int>(ui::KeyJack::Straight);
+            // The paddle's direction first, so that it is there when the paddle holds again
+            if (!straight) remote_set(ui::RemoteSetting::PaddleReverse, value);
+            remote_set(ui::RemoteSetting::StraightKey, straight);
+            break;
         }
-        return Reason::None;
+        case ui::CwClientRow::FilterFollows: return change_cw(ui::CwRow::FilterFollows, value);
+        case ui::CwClientRow::Sidetone: return change_cw(ui::CwRow::Sidetone, value);
+        case ui::CwClientRow::Pitch: return change_cw(ui::CwRow::Pitch, value);
+        case ui::CwClientRow::DisplaySidetone: remote_set(ui::RemoteSetting::SidetoneVolume, value); break;
+        case ui::CwClientRow::SidetonePitch: remote_set(ui::RemoteSetting::SidetonePitchHz, value); break;
+        case ui::CwClientRow::SidetoneToPc: remote_set(ui::RemoteSetting::SidetoneToPc, value); break;
     }
-    if (section != ui::Section::Audio) return std::nullopt;
-    if (row == ui::kSpeakerRow) {
-        remote_set(ui::RemoteSetting::SpeakerVolume, value);
-        return Reason::None;
+    return Reason::None;
+}
+
+[[maybe_unused]] Reason change_audio_client(ui::AudioClientRow row, int value) {
+    switch (row) {
+        case ui::AudioClientRow::MicGain: remote_set(ui::RemoteSetting::MicGainDb, value); break;
+        case ui::AudioClientRow::FmMicGain: return change_audio(ui::AudioRow::FmMicGain, value);
+        case ui::AudioClientRow::UsbInput: return change_audio(ui::AudioRow::UsbInput, value);
+        case ui::AudioClientRow::Acc2Input: return change_audio(ui::AudioRow::Acc2Input, value);
+        case ui::AudioClientRow::SpeakerVolume: remote_set(ui::RemoteSetting::SpeakerVolume, value); break;
+        case ui::AudioClientRow::UsbOutput: return change_audio(ui::AudioRow::UsbOutput, value);
+        case ui::AudioClientRow::Acc2Output: return change_audio(ui::AudioRow::Acc2Output, value);
+        case ui::AudioClientRow::FullDuplex: remote_set(ui::RemoteSetting::FullDuplex, value); break;
+        case ui::AudioClientRow::PttOffMute: remote_set(ui::RemoteSetting::PttOffMuteMs, value); break;
     }
-    row--;
-    return std::nullopt;
+    return Reason::None;
 }
 }  // namespace
 
 ui::Reason change_setting(ui::Section section, int row, int value) {
     using ui::Section;
     if constexpr (kRemoteBuilt) {
-        if (const std::optional<Reason> done = change_client_row(section, row, value)) return *done;
+        if (section == Section::Cw) return change_cw_client(static_cast<ui::CwClientRow>(row), value);
+        if (section == Section::Audio) return change_audio_client(static_cast<ui::AudioClientRow>(row), value);
     }
     switch (section) {
-        case Section::MainScreen: change_main_screen(static_cast<ui::MainScreenRow>(row), value); break;
-        case Section::Meters: change_meters(static_cast<ui::MetersRow>(row), value); break;
         case Section::Display: change_display(static_cast<ui::DisplayRow>(row), value); break;
-        case Section::Antennas: return change_antennas(static_cast<ui::AntennasRow>(row), value);
-        case Section::Cw: return change_cw(static_cast<ui::CwRow>(row), value);
         case Section::Audio: return change_audio(static_cast<ui::AudioRow>(row), value);
+        case Section::Cw: return change_cw(static_cast<ui::CwRow>(row), value);
+        case Section::MainScreen: change_main_screen(static_cast<ui::MainScreenRow>(row), value); break;
+        case Section::Antennas: return change_antennas(static_cast<ui::AntennasRow>(row), value);
         case Section::Cat: return change_cat(static_cast<ui::CatRow>(row), value);
         case Section::Macros:
         case Section::Remote: break;  // Its touches go to remote_view

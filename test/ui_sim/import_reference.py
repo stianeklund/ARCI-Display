@@ -16,7 +16,8 @@ for size in SIZES:
     target = HERE / "reference" / size
     target.mkdir(parents=True, exist_ok=True)
     for picture in sorted((source / size).glob("*.png")):
-        if states and picture.stem not in states:
+        # The settings are no longer those of the mockup: their pictures are our own renders
+        if picture.stem.startswith("Settings_") or states and picture.stem not in states:
             continue
         Image.fromarray(screen_colors(load(picture)).astype(np.uint8)).save(target / picture.name, optimize=True)
         log = json.loads(picture.with_suffix(".json").read_text(encoding="utf8"))

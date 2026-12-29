@@ -6,8 +6,7 @@
 #include "settings/section_cw.h"
 #include "settings/section_display.h"
 #include "settings/section_main_screen.h"
-#include "settings/section_meters.h"
-#include "settings/setting_rows.h"
+#include "settings/setting_columns.h"
 #include "settings/settings_frame.h"
 #include "states.h"
 
@@ -16,17 +15,17 @@ using namespace ui;
 namespace {
 
 SettingsFrame frame;
-SettingRows rows;
+SettingColumns columns;
 AntennasPage antennas;
 
 constexpr RadioAccess kOnAir = {.transmitting = true}, kNoLink = {.link = false}, kLocked = {.locked = true},
                       kRadioOff = {.power = false};
 
-void show_section(lv_obj_t *screen, Section section, std::span<const RowSpec> specs, std::span<const RowValue> values) {
+void show_page(lv_obj_t *screen, Section section, const PageSpec &page, std::span<const RowValue> values, int chosen) {
     frame.show_section(section);
     frame.show_message(message_for(values));
-    rows.open(screen, specs, {});
-    rows.show(values);
+    columns.open(screen, page, chosen, {}, {[](void *, int) {}});
+    columns.show(values);
 }
 
 void show_antennas(lv_obj_t *screen, const AntennasValues &values) {
@@ -57,27 +56,33 @@ AudioValues audio_values(const RadioAccess &radio) {
 
 void show_settings(lv_obj_t *screen, const char *state) {
     const auto is = [state](const char *name) { return std::strcmp(state, name) == 0; };
-    const auto main_screen = [&](const MainScreenValues &values) {
-        show_section(screen, Section::MainScreen, main_screen_specs(), main_screen_rows(values));
+    const auto main_screen = [&](const MainScreenValues &values, int chosen = 0) {
+        show_page(screen, Section::MainScreen, main_screen_page(), main_screen_rows(values), chosen);
     };
-    const auto meters = [&](const MetersValues &values) {
-        show_section(screen, Section::Meters, meters_specs(), meters_rows(values));
+    const auto cw = [&](const CwValues &values, int chosen = 0) {
+        show_page(screen, Section::Cw, cw_page(), cw_rows(values), chosen);
     };
-    const auto cw = [&](const CwValues &values) { show_section(screen, Section::Cw, cw_specs(), cw_rows(values)); };
-    const auto audio = [&](const AudioValues &values) {
-        show_section(screen, Section::Audio, audio_specs(), audio_rows(values));
+    const auto audio = [&](const AudioValues &values, int chosen = 0) {
+        show_page(screen, Section::Audio, audio_page(), audio_rows(values), chosen);
     };
-    const auto cat = [&](const CatValues &values) { show_section(screen, Section::Cat, cat_specs(), cat_rows(values)); };
+    const auto cat = [&](const CatValues &values, int chosen = 0) {
+        show_page(screen, Section::Cat, cat_page(), cat_rows(values), chosen);
+    };
+    const auto brightness = [&](int chosen) {
+        show_page(screen, Section::Display, display_page(), display_rows({.brightness = 78}), chosen);
+    };
 
     frame.create(screen, {}, {[](void *) {}});
-    if (is("Settings_display")) show_section(screen, Section::Display, display_specs(), display_rows({.brightness = 78}));
+    if (is("Settings_display")) brightness(0);
+    if (is("Settings_display_restart")) brightness(static_cast<int>(DisplayRow::Restart));
 
     if (is("Settings_main_screen")) main_screen({});
     if (is("Settings_main_screen_other_choices")) {
         main_screen({.second_vfo_shown = SecondVfoShown::Always,
                      .antenna_touch = AntennaTouch::TouchKey,
                      .meters_at_top = MetersAtTop::OneLarge,
-                     .key_names_shown = KeyNamesShown::PressAndHold});
+                     .key_names_shown = KeyNamesShown::PressAndHold},
+                    static_cast<int>(MainScreenRow::KeyNames));
     }
     if (is("Settings_main_screen_no_key_names")) {
         main_screen({.solid_filter = false,
@@ -86,8 +91,11 @@ void show_settings(lv_obj_t *screen, const char *state) {
                      .key_names_shown = KeyNamesShown::Off});
     }
 
-    if (is("Settings_meters")) meters({});
-    if (is("Settings_meters_with_peak_hold")) meters({.smoothing = false, .peak_hold = true, .peak_fall_ms = 500});
+    if (is("Settings_main_screen_peak_decay_off")) main_screen({}, static_cast<int>(MainScreenRow::PeakFallTime));
+    if (is("Settings_main_screen_peak_hold")) {
+        main_screen({.smoothing = false, .peak_hold = true, .peak_fall_ms = 500},
+                    static_cast<int>(MainScreenRow::PeakFallTime));
+    }
 
     if (is("Settings_antennas")) show_antennas(screen, antennas_of_switch({}));
     if (is("Settings_antennas_when_locked")) show_antennas(screen, antennas_of_switch(kLocked));
@@ -105,6 +113,11 @@ void show_settings(lv_obj_t *screen, const char *state) {
     }
 
     if (is("Settings_CW")) cw(cw_values({}));
+    if (is("Settings_CW_knob")) {
+        cw(cw_values({}), static_cast<int>(CwRow::Pitch));
+        columns.mark(true);
+        frame.show_knob(Section::Cw, false);
+    }
     if (is("Settings_CW_when_locked")) cw({.sidetone = 0, .pitch_hz = 1000, .radio = kLocked});
     if (is("Settings_on_transmit_CW")) {
         frame.show_mark(StateMark::Transmit);
@@ -139,4 +152,8 @@ void show_settings(lv_obj_t *screen, const char *state) {
              .radio = kNoLink});
     }
     if (is("Settings_CAT_not_known")) cat({});  // Not in the design
+    if (is("Settings_CAT_transverter")) {
+        cat({.auto_information = AutoInformation::On, .arci_updates = true, .transverter = TransverterOffset::Off},
+            static_cast<int>(CatRow::Transverter));
+    }
 }
