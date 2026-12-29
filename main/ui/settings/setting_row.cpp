@@ -7,7 +7,7 @@
 #include <functional>
 
 #include "remote_built.h"
-#include "settings/knob_mark.h"
+#include "widgets/knob_mark.h"
 #include "settings/layout.h"
 
 namespace ui {

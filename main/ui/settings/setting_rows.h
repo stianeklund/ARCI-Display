@@ -1,7 +1,7 @@
 // The rows of the open section. Only one section exists in memory.
 #pragma once
 
-#include "settings/knob_mark.h"
+#include "widgets/knob_mark.h"
 #include "settings/setting_row.h"
 
 namespace ui {

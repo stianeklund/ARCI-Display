@@ -12,6 +12,7 @@ struct StripOption {
     bool transmits = false;       // Red frame, apart from the others, and it answers when the finger is lifted
     bool available = true;        // False: grey. It still answers, so that the caller can say why
     bool wide = false;            // Takes two columns
+    bool marked = false;          // The SHIFT/WIDTH knob of ARCI is here: a bar at the left
     const char *f_key = "";       // F1 to F6, in front of the name of its macro. It answers when the finger is lifted
 };
 
@@ -40,6 +41,7 @@ private:
     bool chosen_ = false;
     bool transmits_ = false;
     bool available_ = true;
+    bool marked_ = false;
 };
 
 }  // namespace ui

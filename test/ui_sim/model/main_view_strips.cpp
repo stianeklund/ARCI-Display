@@ -800,6 +800,7 @@ void test_nothing_grows() {
         open_keys();
         type("14.1");
         close_any();
+        s_knob_told = {};  // Of this test, not of the screen
     };
     round();
     ssb_again();

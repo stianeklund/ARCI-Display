@@ -25,6 +25,7 @@
 #include "radio/cat_replies.h"
 #include "radio/radio_subject_updater.h"
 #include "radio/radio_subjects.h"
+#include "radio/settings_knob.h"
 #include "radio_model.h"
 #include "screen.h"
 #include "screensaver.h"
@@ -50,6 +51,8 @@ bool s_hears_power = false;
 bool s_asking = false;  // The questions of the start run
 CatPowerReport s_power = CatPowerReport::None;
 radio::ConsoleMessage s_console;
+std::vector<radio::KnobEvent> s_knob;  // The SHIFT/WIDTH knob, the oldest first
+std::string s_knob_told;               // UISN, all that ARCI heard. Not in s_sent
 int s_asks = 0;  // For all values of the radio
 user_settings_t s_settings = {};
 bool s_switch_connected = true;
@@ -367,6 +370,10 @@ esp_err_t uart_write_message(const char *message) {
         return ESP_OK;
     }
     if (!s_can_send) return ESP_FAIL;
+    if (std::string_view(message).starts_with("UISN")) {
+        s_knob_told += message;
+        return ESP_OK;
+    }
     if (std::string_view(message).starts_with("MXA;") || std::string_view(message).starts_with("MXR")) {
         take_macro_questions(message);
         return ESP_OK;
@@ -384,6 +391,12 @@ bool cat_polling_is_asking(void) { return s_asking; }
 bool cat_check_and_reset_activity_flag(void) { return std::exchange(s_message, false); }
 CatPowerReport cat_take_power_report() { return std::exchange(s_power, CatPowerReport::None); }
 radio::ConsoleMessage cat_take_console_message() { return std::exchange(s_console, {}); }
+radio::KnobEvent cat_take_knob_event() {
+    if (s_knob.empty()) return {};
+    const radio::KnobEvent event = s_knob.front();
+    s_knob.erase(s_knob.begin());
+    return event;
+}
 bool radio_subject_set_pointer_async(lv_subject_t *subject, const void *data, size_t size) {
     std::memcpy(const_cast<void *>(lv_subject_get_pointer(subject)), data, size);
     lv_subject_notify(subject);

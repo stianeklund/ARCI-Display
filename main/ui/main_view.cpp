@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "antenna_link.h"
+#include "cat_parser.h"
 #include "esp_log.h"
 #include "link_fault.h"
 #include "macro_library.h"
@@ -16,10 +17,12 @@
 #include "radio/antenna_choice.h"
 #include "radio/choices.h"
 #include "radio/radio_subjects.h"
+#include "radio/settings_knob.h"
 #include "radio_model.h"
 #include "remote/remote_client.h"
 #include "remote_built.h"
 #include "remote_notice.h"
+#include "screensaver.h"
 #include "uart.h"
 #include "ui.h"
 
@@ -28,6 +31,7 @@ constexpr char kTag[] = "MAIN_VIEW";
 constexpr uint32_t kFrameMs = 33;
 constexpr uint32_t kClockMs = 200;          // The clock of the chip changes at any moment within a tick
 constexpr uint32_t kSplitAnswerMs = 1000;  // The radio answers within a tenth of this
+constexpr uint32_t kKnobRestMs = 150;      // As the menu of the settings: what the knob only passes is not sent
 
 using Parts = uint8_t;
 constexpr Parts kTop = 1, kField = 2, kFunctions = 4, kBottom = 8, kKeyNames = 16, kStrip = 32;
@@ -105,6 +109,10 @@ private:
     void close_strip();
     void end_strip();
     void check_strip();
+    void work_knob();
+    void take_knob(const radio::KnobEvent &event);
+    void choose_marked();
+    void open_level();
     void on_link();
     void on_remote(const ui::RemoteStatus &status);
     void tell_antenna_link();
@@ -132,6 +140,11 @@ private:
     MainViewFilter filter_;
     bool strip_changed_ = false;  // Since the last update
 
+    // The SHIFT/WIDTH knob of ARCI in the strip
+    lv_timer_t *knob_timer_ = nullptr;  // Paused without such a strip
+    bool knob_here_ = false;            // ARCI was told so
+    uint32_t told_knob_at_ = 0, knob_turned_at_ = 0;
+
     // The split as it was touched. The parser does not repeat an equal state, so a radio that refuses is only
     // seen by the time that went by
     std::optional<bool> touched_split_;
@@ -149,6 +162,8 @@ lv_obj_t *MainView::create() {
         [](lv_timer_t *timer) { of(lv_timer_get_user_data(timer)).update(); }, kFrameMs, this);
     lv_timer_create([](lv_timer_t *timer) { of(lv_timer_get_user_data(timer)).on_clock_tick(); },
                     kClockMs, this);
+    knob_timer_ = lv_timer_create([](lv_timer_t *timer) { of(lv_timer_get_user_data(timer)).work_knob(); }, kFrameMs, this);
+    lv_timer_pause(knob_timer_);
     filter_.create({[](void *view) { of(view).changed(kFilter); }, this});
     observe(screen);
     changed(kAllParts);
@@ -253,7 +268,9 @@ void MainView::update() {
     if (parts & kKeyNames) show_key_names(screen_);
     if (parts & kStrip) {
         screen_.show_strip(strip_.data(choice_state(split())));
-        screen_.show_large_filter(filter_.large_filter());
+        ui::LargeFilterData filter = filter_.large_filter();
+        if (strip_.key() == radio::Touch::Notch) filter.marked = strip_.marked().value_or(-1);
+        screen_.show_large_filter(filter);
     }
 }
 
@@ -327,8 +344,9 @@ void MainView::on_touch(radio::Touch touch) {
 }
 
 void MainView::on_option(int option) {
+    strip_.forget_mark();
     apply(strip_.pick(option, choice_state(split())));
-    changed(kField);  // It could be a digit
+    changed(kField | kStrip);  // It could be a digit
 }
 
 void MainView::apply(const radio::Pick &pick) {
@@ -355,6 +373,8 @@ void MainView::open_strip(radio::Touch key) {
     strip_.open(key, state);
     if (key == radio::Touch::Macros) macro_library_check_f_keys();
     strip_changed();
+    lv_timer_resume(knob_timer_);
+    work_knob();
     update();
 }
 
@@ -370,6 +390,7 @@ void MainView::end_strip() {
     const bool its_level = open && strip_.has_level(*open);
     if (strip_.key() == radio::Touch::Macros) macro_library_stop_f_key_check();
     strip_.close();
+    work_knob();
     strip_changed();
     if (its_level && radio_model().link() == radio::LinkMonitor::State::Connected) radio_model().close_turned_value();
 }
@@ -394,6 +415,75 @@ void MainView::check_strip() {
     } else if (strip_.take_new_meaning(state)) {
         screen_.ignore_strip_touch();
     }
+}
+
+// ---- The SHIFT/WIDTH knob of ARCI in an open strip
+
+// ARCI sends the knob here for as long as it hears that such a strip is open
+void MainView::work_knob() {
+    if (!strip_.takes_knob()) {
+        if (std::exchange(knob_here_, false)) send(radio::kStripClosed);
+        lv_timer_pause(knob_timer_);
+        return;
+    }
+    if (!knob_here_) {
+        while (cat_take_knob_event().kind != radio::KnobEvent::Kind::None) {}  // From after the last time
+    }
+    if (!knob_here_ || lv_tick_elaps(told_knob_at_) >= radio::kTellOpenMs) {
+        knob_here_ = true;
+        told_knob_at_ = lv_tick_get();
+        send(radio::kStripOpen);
+    }
+    while (knob_here_) {
+        const radio::KnobEvent event = cat_take_knob_event();
+        if (event.kind == radio::KnobEvent::Kind::None) break;
+        take_knob(event);
+    }
+    if (strip_.chooses_by_turning() && strip_.marked() && lv_tick_elaps(knob_turned_at_) >= kKnobRestMs) choose_marked();
+}
+
+void MainView::take_knob(const radio::KnobEvent &event) {
+    using Kind = radio::KnobEvent::Kind;
+    screensaver_request_wake();  // Also starts the time until the screen goes off again. A dark one has no strip
+    switch (event.kind) {
+        case Kind::None: return;
+        case Kind::Width:
+            strip_.turn(event.clicks, choice_state(split()));
+            knob_turned_at_ = lv_tick_get();
+            changed(kStrip);
+            return;
+        case Kind::Shift: open_level(); return;
+        case Kind::Hold: close_strip(); return;
+        case Kind::Push: break;
+    }
+    if (!strip_.marked() || strip_.chooses_by_turning()) {
+        if (strip_.marked()) choose_marked();
+        close_strip();
+        return;
+    }
+    apply(strip_.pick(*strip_.marked(), choice_state(split())));
+    changed(kField | kStrip);
+}
+
+// As a touch, but the strip stays open, so that the knob can go on. ARCI keeps no level of what is off now
+void MainView::choose_marked() {
+    const radio::ChoiceState state = choice_state(split());
+    const int option = *strip_.marked();
+    strip_.forget_mark();
+    changed(kStrip);
+    if (option == radio::choice(*strip_.key(), state).chosen) return;
+    radio::Pick pick = strip_.pick(option, state);
+    pick.closes = false;
+    apply(pick);
+    const std::optional<radio::Control> open = radio_model().open_in_arci();
+    const bool has_level = radio::choice(*strip_.key(), choice_state(split())).open_level[0] != 0;
+    if (!has_level && open && strip_.has_level(*open)) radio_model().close_turned_value();
+}
+
+// ARCI only sends SHIFT here when it has no level open. It closes one that was not turned for some seconds
+void MainView::open_level() {
+    const char *level = radio::choice(*strip_.key(), choice_state(split())).open_level;
+    if (level[0] != 0) send(level);
 }
 
 bool MainView::filter_may_change() {

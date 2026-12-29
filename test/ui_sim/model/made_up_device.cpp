@@ -163,6 +163,7 @@ void MadeUpDevice::switch_state(int active) {
 
 esp_err_t uart_write_message(const char *message) {
     if (device.queue_full) return ESP_FAIL;
+    if (std::strcmp(message, radio::kStripOpen) == 0) return ESP_OK;
     if (std::strncmp(message, "UISN", 4) == 0) {  // ARCI does not answer it
         device.settings_told_open = std::strcmp(message, radio::kSettingsOpen) == 0;
         device.settings_told++;

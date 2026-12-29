@@ -4,7 +4,7 @@
 #include <memory>
 
 #include "settings/cover_page.h"
-#include "settings/knob_mark.h"
+#include "widgets/knob_mark.h"
 #include "settings/text_lines.h"
 #include "widgets/touch_pause.h"
 

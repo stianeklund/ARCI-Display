@@ -14,6 +14,7 @@ public:
     void open(radio::Touch key, const radio::ChoiceState &state);
     void close() {
         key_.reset();
+        marked_.reset();
         drawn_ = {};
     }
 
@@ -28,6 +29,14 @@ public:
     bool take_new_meaning(const radio::ChoiceState &state);
 
     radio::Pick pick(int option, radio::ChoiceState state);
+
+    // The SHIFT/WIDTH knob of ARCI. It has no place in the strip before its first click, which counts from the chosen
+    // option, and after a touch
+    bool takes_knob() const { return key_ && key_ != radio::Touch::Filter; }  // There it is the filter itself
+    bool chooses_by_turning() const;  // The others need a push: they transmit, or change the band, the mode or more
+    void turn(int clicks, const radio::ChoiceState &state);
+    std::optional<int> marked() const { return marked_; }
+    void forget_mark() { marked_.reset(); }
 
     ui::StripData data(const radio::ChoiceState &state) const;
     const char *typed() const { return key_ == radio::Touch::Frequency ? entry_.text() : nullptr; }
@@ -46,6 +55,7 @@ private:
     radio::Pick press_key(int option, const radio::ChoiceState &state);
 
     std::optional<radio::Touch> key_;
+    std::optional<int> marked_;  // An option, or the extra one
     Meaning drawn_;
     radio::FrequencyEntry entry_;
     uint32_t last_60m_hz_ = 0;  // The radio has no command to go back there
