@@ -85,6 +85,12 @@ bool set_value(CommonSettings &settings, Setting setting, int value) {
     case Setting::kStraightKey:
         settings.straight_key = value != 0;
         break;
+    case Setting::kFullDuplex:
+        settings.full_duplex = value != 0;
+        break;
+    case Setting::kPttOffMuteMs:
+        settings.ptt_off_mute_ms = static_cast<uint16_t>(value);
+        break;
     }
     return true;
 }

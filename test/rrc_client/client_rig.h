@@ -38,7 +38,8 @@ struct Options {
     uint8_t keyer_wpm = 25;
     bool transmit = true;
     uint16_t tx_limit_s = 300;
-    bool mute_on_transmit = true;
+    bool full_duplex = false;
+    uint16_t ptt_off_mute_ms = 0;
     bool start_check_passed = true;  // False: as right after the start of the board
 };
 

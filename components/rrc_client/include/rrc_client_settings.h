@@ -54,6 +54,11 @@ struct CommonSettings {
     uint8_t sidetone_to_pc = 0;  // With the USB sound card: how loud the PC gets the sidetone, as sidetone_volume
     // What is in the KEY jack. A straight key is on DOT, and DASH, which its mono plug holds closed, is ignored
     bool straight_key = false;
+    // The speaker stays on while we transmit. The radio unit sends sound then only with its "RTP Tx mode" set to
+    // Continuous
+    bool full_duplex = false;
+    // The speaker stays muted this long after PTT. Without meaning with full duplex
+    uint16_t ptt_off_mute_ms = 0;
 
     bool operator==(const CommonSettings &) const = default;
 };
@@ -72,8 +77,10 @@ enum class Setting : uint8_t {
     kSidetonePitchHz,
     kSidetoneToPc,
     kStraightKey,
+    kFullDuplex,
+    kPttOffMuteMs,
 };
-inline constexpr size_t kSettings = 11;
+inline constexpr size_t kSettings = 13;
 
 // The values a setting takes: min, min + step and so on up to max. Booleans are 0 and 1
 struct SettingRange {
@@ -89,6 +96,7 @@ constexpr SettingRange setting_range(Setting setting) {
     case Setting::kConnectAtStart:
     case Setting::kPaddleReverse:
     case Setting::kStraightKey:
+    case Setting::kFullDuplex:
         return {0, 1, 1};
     case Setting::kSpeakerVolume:
     case Setting::kSidetoneVolume:
@@ -104,6 +112,8 @@ constexpr SettingRange setting_range(Setting setting) {
         return {40, 160, 20};
     case Setting::kSidetonePitchHz:
         return {kSidetonePitchOfRadio, kSidetonePitchMaxHz, kSidetonePitchStepHz};
+    case Setting::kPttOffMuteMs:
+        return {0, 500, 50};
     }
     return {0, 0, 1};
 }
@@ -132,6 +142,10 @@ constexpr int setting_value(const CommonSettings &settings, Setting setting) {
         return settings.sidetone_to_pc;
     case Setting::kStraightKey:
         return settings.straight_key;
+    case Setting::kFullDuplex:
+        return settings.full_duplex;
+    case Setting::kPttOffMuteMs:
+        return settings.ptt_off_mute_ms;
     }
     return 0;
 }

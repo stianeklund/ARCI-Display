@@ -46,6 +46,8 @@ public:
     // The time limit holds at once, also in a call. The jitter buffer holds from the next call
     void set_call_options(uint16_t tx_limit_s, JitterPackets jitter, uint32_t now_ms);
     void set_speaker_volume(uint8_t step);  // 0 (off) to 20, in steps of 2.5 dB
+    // The speaker while we transmit and after it. Holds at once, also in a call
+    void set_speaker_mute(bool full_duplex, uint16_t ptt_off_mute_ms);
 
     // The start check has passed (StartCheck). Until then, after init(), the PTT contact is not taken, TX; is dropped
     // and no key event goes out

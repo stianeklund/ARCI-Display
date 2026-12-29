@@ -82,6 +82,8 @@ bool SettingsBook::fill(ClientSettings &settings) const {
     settings.audio_port = stored.profile.audio_port;
     settings.data_port = stored.profile.data_port;
     settings.tx_limit_s = data_.common.tx_limit_s;
+    settings.full_duplex = data_.common.full_duplex;
+    settings.ptt_off_mute_ms = data_.common.ptt_off_mute_ms;
     const JitterPackets jitter = jitter_packets(data_.common.jitter_ms, settings.packet_ms);
     settings.jitter_size = jitter.size;
     settings.jitter_start = jitter.start;

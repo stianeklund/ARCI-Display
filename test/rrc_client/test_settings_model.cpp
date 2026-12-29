@@ -32,6 +32,8 @@ static void every_default_is_a_value_of_its_range() {
     TEST_ASSERT_EQUAL_UINT16(rrc::kSidetonePitchOfRadio, settings.sidetone_pitch_hz);
     TEST_ASSERT_EQUAL_UINT8(0, settings.selected_profile);
     TEST_ASSERT_EQUAL_UINT8(0, settings.sidetone_to_pc);
+    TEST_ASSERT_FALSE(settings.full_duplex);
+    TEST_ASSERT_EQUAL_UINT16(0, settings.ptt_off_mute_ms);
 }
 
 static void the_options_are_the_defaults_and_profile_1() {
