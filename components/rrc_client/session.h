@@ -67,12 +67,13 @@ public:
     bool needs_timer() const;
 
     // Audio task, see Voice::block()
-    bool audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker);
+    bool audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker, std::span<int16_t> radio);
 
     ClientState state() const;
     ClientReason reason() const;
     ConnectionStatus status() const;
     ReceiveStats take_receive_stats();
+    ReceiveStats receive_counts() const;        // See Voice::counts()
     PttState ptt() const;
     uint32_t ptt_on_ms(uint32_t now_ms) const;  // How long PTT has been on without a break, 0 if it is off
     uint32_t frames_sent() const;               // See Voice::frames_sent()

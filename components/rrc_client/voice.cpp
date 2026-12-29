@@ -272,13 +272,18 @@ bool Voice::receive(const Ipv4 &source, uint16_t source_port, std::span<const ui
 }
 
 ReceiveStats Voice::take_stats() {
+    ReceiveStats stats = counts();
+    stats.longest_gap_ms = state_->meter.take_longest_gap_ms();
+    return stats;
+}
+
+ReceiveStats Voice::counts() const {
     rtp_stats now = {};
     rtp_stats_snapshot(&state_->rtp, &now);
     ReceiveStats stats = state_->earlier;
     stats.frames += now.rx_packets;
     stats.lost += now.rx_lost;
     stats.late += now.rx_late;
-    stats.longest_gap_ms = state_->meter.take_longest_gap_ms();
     stats.keep_alive_only = state_->meter.keep_alive_only();
     return stats;
 }
@@ -401,9 +406,9 @@ uint16_t Voice::ptt_hold_ms() const {
     return static_cast<uint16_t>((packet_us * rtp_ptt_hold_packets(&state.rtp) + 999) / 1000);
 }
 
-bool Voice::block(std::span<const int16_t> microphone, std::span<int16_t> speaker) {
+bool Voice::block(std::span<const int16_t> microphone, std::span<int16_t> speaker, std::span<int16_t> radio) {
     State &state = *state_;
-    const size_t samples = std::min(microphone.size(), speaker.size());
+    const size_t samples = std::min({microphone.size(), speaker.size(), radio.size()});
     bool ready = false;
     for (size_t done = 0; done + kChunk <= samples;) {
         const size_t count = std::min(samples - done, state.tone.size()) / kChunk * kChunk;
@@ -414,6 +419,7 @@ bool Voice::block(std::span<const int16_t> microphone, std::span<int16_t> speake
             for (size_t at = 0; at < count; at += kChunk) {
                 state.convert(microphone.subspan(done + at, kChunk), speaker.subspan(done + at, kChunk));
             }
+            std::ranges::copy(speaker.subspan(done, count), radio.begin() + done);
             for (int16_t &sample : speaker.subspan(done, count)) {
                 sample = static_cast<int16_t>(sample * state.volume.next() >> 15);
             }

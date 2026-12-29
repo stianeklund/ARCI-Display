@@ -34,6 +34,7 @@ public:
     bool receive(const Ipv4 &source, uint16_t source_port, std::span<const uint8_t> data, uint32_t now_ms);
 
     ReceiveStats take_stats();
+    ReceiveStats counts() const;  // take_stats() without the longest gap, which it leaves to be taken
     uint32_t frames_sent() const;  // Audio frames handed to the network, keep-alives too, over all calls
 
     // Takes over what the frames carry and sends the frame that is ready, if there is one
@@ -61,7 +62,8 @@ public:
     // Audio task. Takes the microphone samples, gives the speaker samples (same number), both at the codec's rate in
     // blocks of its size, and returns true if a frame is ready to send: the engine task then has to run. The sidetone
     // is put in at the codec's rate, past the converter and its delay.
-    bool block(std::span<const int16_t> microphone, std::span<int16_t> speaker);
+    // `radio` gets the radio's sound alone, before the speaker volume: what a PC records.
+    bool block(std::span<const int16_t> microphone, std::span<int16_t> speaker, std::span<int16_t> radio);
 
 private:
     struct State;  // OpenRRC's structures, whose C headers stay in the .cpp file

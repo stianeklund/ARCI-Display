@@ -2,6 +2,7 @@
 #include <cmath>
 
 #include "client_test.h"
+#include "gain_ramp.h"
 #include "settings_model.h"
 
 using rig::Rig;
@@ -107,6 +108,70 @@ void the_straight_key_and_the_paddle_sound_at_the_set_pitch() {
     TEST_ASSERT_DOUBLE_WITHIN(10.0, 700.0, keyed_hz(rig.contacts.dash));
 }
 
+// The tap is what goes to the PC: the radio alone, at a level of its own
+void the_tap_has_the_radio_with_the_speaker_off() {
+    Rig rig;
+    TEST_ASSERT_TRUE(rig.connect_and_wait());
+    rig.session.set_speaker_volume(0);
+    radio_unit_set_tone(rig.unit, 700, kAmplitude);
+    rig.run(2000);
+    TEST_ASSERT_LESS_THAN(1.0, rig.speaker_tone().rms);
+    TEST_ASSERT_DOUBLE_WITHIN(7.0, 700.0, rig.radio_tone().hz);
+    TEST_ASSERT_DOUBLE_WITHIN(kRms * 0.1, kRms, rig.radio_tone().rms);
+}
+
+// At every step the speaker is the tap times the volume, to the bit: the tap is taken before it and changes nothing
+void the_speaker_volume_does_not_reach_the_tap() {
+    Rig rig;
+    TEST_ASSERT_TRUE(rig.connect_and_wait());
+    radio_unit_set_tone(rig.unit, 700, kAmplitude);
+    for (const uint8_t step : {rrc::kVolumeSteps, uint8_t{8}}) {
+        rig.session.set_speaker_volume(step);
+        rig.run(2000);
+        TEST_ASSERT_DOUBLE_WITHIN(kRms * 0.1, kRms, rig.radio_tone().rms);
+        const std::vector<int16_t> speaker = rig.speaker_sound(500);
+        std::vector<int16_t> scaled = rig.radio_sound(500);
+        for (int16_t &sample : scaled) {
+            sample = static_cast<int16_t>(sample * rrc::volume_gain(step) >> 15);
+        }
+        TEST_ASSERT_EQUAL_INT16_ARRAY(scaled.data(), speaker.data(), speaker.size());
+    }
+}
+
+void the_tap_holds_no_sidetone() {
+    Rig rig;
+    TEST_ASSERT_TRUE(rig.connect_and_wait());
+    radio_unit_set_tone(rig.unit, 1500, kAmplitude);
+    rig.run(1500);
+    rig.contacts.straight = true;
+    rig.run(600);
+    TEST_ASSERT_DOUBLE_WITHIN(20.0, 600.0, rig.speaker_tone(250).hz);
+    TEST_ASSERT_DOUBLE_WITHIN(15.0, 1500.0, rig.radio_tone(250).hz);
+    TEST_ASSERT_DOUBLE_WITHIN(kRms * 0.1, kRms, rig.radio_tone(250).rms);
+}
+
+void the_tap_is_silent_without_a_call() {
+    Rig rig;
+    rig.run(50);
+    rig.contacts.straight = true;
+    rig.run(600);
+    TEST_ASSERT_GREATER_THAN(200.0, rig.speaker_tone(250).rms);
+    TEST_ASSERT_LESS_THAN(1.0, rig.radio_tone(250).rms);
+}
+
+// For the USB log line, which must not take the longest gap away from the call test
+void reading_the_receive_counts_leaves_the_longest_gap() {
+    Rig rig;
+    TEST_ASSERT_TRUE(rig.connect_and_wait());
+    rig.run(1000);
+    const rrc::ReceiveStats counts = rig.session.receive_counts();
+    const rrc::ReceiveStats taken = rig.session.take_receive_stats();
+    TEST_ASSERT_GREATER_THAN(0u, counts.frames);
+    TEST_ASSERT_EQUAL(taken.frames, counts.frames);
+    TEST_ASSERT_EQUAL(0, counts.longest_gap_ms);
+    TEST_ASSERT_GREATER_THAN(0u, taken.longest_gap_ms);
+}
+
 }  // namespace
 
 int main() {
@@ -116,5 +181,10 @@ int main() {
     RUN_TEST(the_sidetone_replaces_the_received_audio);
     RUN_TEST(the_sidetone_sounds_without_a_call);
     RUN_TEST(the_straight_key_and_the_paddle_sound_at_the_set_pitch);
+    RUN_TEST(the_tap_has_the_radio_with_the_speaker_off);
+    RUN_TEST(the_speaker_volume_does_not_reach_the_tap);
+    RUN_TEST(the_tap_holds_no_sidetone);
+    RUN_TEST(the_tap_is_silent_without_a_call);
+    RUN_TEST(reading_the_receive_counts_leaves_the_longest_gap);
     return UNITY_END();
 }
