@@ -176,6 +176,39 @@ void test_page_asks_once() {
     run(200);
 }
 
+void test_audio_loss() {
+    open_page(Section::Remote);
+    const ui::RemoteData before = client.data;
+    std::strcpy(client.data.profiles[0].host, "radio.example.net");
+    client.data.selected = 0;
+    tell({.state = RemoteState::Connected, .coding_rate_hz = 16000});
+    client.data.audio_loss = 3;
+    run(200);
+    CHECK(shows("Connected, audio 16 kHz, 0.3 % lost"), "%s", letters().c_str());
+    const auto drawn = [] {
+        sim_refresh_us();
+        sim_reset_stats();
+        run(1000);
+        return sim_stats.pixels;
+    };
+    CHECK(drawn() == 0, "the same number is not drawn again");
+    const auto first = picture();
+    client.data.audio_loss = 4;
+    sim_refresh_us();
+    sim_reset_stats();
+    run(200);
+    CHECK(sim_stats.pixels > 0 && sim_stats.pixels < static_cast<uint64_t>(first.size()) / 4,
+          "%llu pixels for a new number", static_cast<unsigned long long>(sim_stats.pixels));
+    CHECK(shows("Connected, audio 16 kHz, 0.4 % lost"), "%s", letters().c_str());
+    CHECK(drawn() == 0, "and then nothing");
+    client.data.audio_loss.reset();
+    run(200);
+    CHECK(shows("Connected, audio 16 kHz") && !shows("lost"), "%s", letters().c_str());
+    client.data = before;
+    tell(before.status);
+    run(200);
+}
+
 void test_connection() {
     client.data.profiles[0] = {};
     tap(kOn);
@@ -729,6 +762,7 @@ int main() {
 
     test_cw_to_the_client();
     test_page_asks_once();
+    test_audio_loss();
     test_connection();
     test_editor();
     test_rows_reach_the_client();

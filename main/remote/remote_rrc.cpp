@@ -130,6 +130,7 @@ void copy_text(std::array<char, N> &to, const char (&from)[M]) {
 
 void remote_read(ui::RemoteData &data) {
     data.status = s_status;
+    data.audio_loss = rrc_client_audio_loss();
     data.usb_sound = kUsbSound;
     rrc::CommonSettings common;
     if (rrc_client_read_settings(&common) == ESP_OK) {

@@ -45,11 +45,13 @@ enum class Reason : uint8_t {
     ConnectionOn,  // To a radio unit. The header does not tell it, the row's neighbours do
 };
 
-// What a row shows now. Texts are constants: only their addresses are kept and compared
+// What a row shows now. Only the addresses of texts are kept and compared: they are constants, but for a note that is
+// written anew in its place, which says so with note_version
 struct RowValue {
     int value = 0;               // Number of the chosen option, or the level. Or kNotKnown
     const char *text = "";       // Info
     const char *note = nullptr;  // Instead of the one in the table
+    uint32_t note_version = 0;   // Another one for each new text at the same address
     Reason reason = Reason::None;
     bool dead = false;           // Has no meaning now. Without this, a row with a reason still answers touch
     bool alarm = false;          // Something is wrong: red text

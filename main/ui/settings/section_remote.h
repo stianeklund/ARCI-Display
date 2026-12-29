@@ -10,12 +10,15 @@ namespace ui {
 
 enum class RemoteRow : uint8_t { Connection, Profile, RadioUnit, ConnectAtStart, MicGain, JitterBuffer, TxTimeLimit };
 
-// What the connection row says of the status. The text is a constant
+// What the connection row says of the status. The text is a constant, or with a loss in it one that the next such note
+// writes over, which then has another version
 struct ConnectionNote {
     const char *text = "";
     bool alarm = false;  // An error: red
+    uint32_t version = 0;
 };
-ConnectionNote connection_note(const RemoteStatus &status, bool has_host);
+// audio_loss: see RemoteData. Said only of a call in which all is well
+ConnectionNote connection_note(const RemoteStatus &status, bool has_host, std::optional<uint16_t> audio_loss = {});
 
 std::span<const RowSpec> remote_specs();
 // The rows point into data, which must stay as long as they are shown

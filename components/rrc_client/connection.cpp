@@ -242,6 +242,9 @@ void Connection::publish_received() {
     frames_ = counts.frames;
     lost_ = counts.lost;
     late_ = counts.late;
+    const bool in_call = session_.state() == ClientState::kInCall;
+    const std::optional<uint16_t> loss = loss_window_.update(counts, in_call, now_ms());
+    audio_loss_ = loss ? *loss : -1;
 }
 
 void Connection::audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker,

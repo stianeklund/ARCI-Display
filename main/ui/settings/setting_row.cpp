@@ -150,7 +150,7 @@ void SettingRow::show(const RowValue &value) {
     // One area for all of it, because LVGL redraws the whole screen when too many places change at once
     if (old.dead != value.dead) redraw();
     if (old.reason != value.reason) redraw(control_);
-    if (old.alarm != value.alarm || old_note != note()) redraw(name_area());
+    if (old.alarm != value.alarm || old_note != note() || old.note_version != value.note_version) redraw(name_area());
     const bool has_value = spec_->type != RowType::Keys && spec_->type != RowType::Button;
     if (has_value) redraw(value_area());
     show_controls();
