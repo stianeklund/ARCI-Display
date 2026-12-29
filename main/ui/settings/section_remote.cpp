@@ -26,7 +26,7 @@ constexpr RowSpec kRows[] = {
     {.label = "Radio unit", .type = RowType::Button, .options = kEdit},
     {.label = "Connect at start", .options = kOffOn, .first_is_off = true},
     {.label = "Mic gain", .type = RowType::Step, .range = remote_range(RemoteSetting::MicGainDb), .format = format_gain},
-    {.label = "Jitter buffer", .note = "Longer for an uneven network", .type = RowType::Step,
+    {.label = "RX jitter delay", .note = "Radio's sound, from the next connection", .type = RowType::Step,
      .range = remote_range(RemoteSetting::JitterMs), .format = format_ms},
     {.label = "TX time limit", .note = "Releases PTT", .type = RowType::Step,
      .range = remote_range(RemoteSetting::TxLimitS), .format = format_minutes},
