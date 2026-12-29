@@ -29,7 +29,9 @@ static void a_change_goes_sample_by_sample() {
         ++samples;
     }
     TEST_ASSERT_EQUAL_INT(1024, samples);
+    TEST_ASSERT_TRUE(ramp.settled());
     ramp.aim(100);
+    TEST_ASSERT_FALSE(ramp.settled());
     TEST_ASSERT_FALSE(ramp.silent());
     TEST_ASSERT_EQUAL_INT32(32, ramp.next());
     for (int i = 0; i < 10; ++i) {

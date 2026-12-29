@@ -47,6 +47,9 @@ public:
         return gain_;
     }
 
+    // It has arrived: next() gives the same gain from here on
+    bool settled() const { return gain_ == target_; }
+
     // Nothing left to hear, now and from here on
     bool silent() const { return gain_ == 0 && target_ == 0; }
 

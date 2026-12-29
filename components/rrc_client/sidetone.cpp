@@ -1,5 +1,6 @@
 #include "sidetone.h"
 
+#include <algorithm>
 #include <new>
 
 #include "freertos/FreeRTOS.h"
@@ -38,6 +39,9 @@ struct Sidetone::State {
     GainRamp volume;
     StaticSemaphore_t mutex_memory;
     SemaphoreHandle_t mutex;
+
+    // No tone, and a volume that stays: the next samples are silence and change nothing
+    bool quiet() const { return !voices.local_active && !voices.remote_active && volume.settled(); }
 };
 
 Sidetone::Sidetone() = default;
@@ -72,6 +76,10 @@ void Sidetone::release(uint16_t release_ms) {
 
 void Sidetone::render(board_audio::Block &block) {
     const Lock lock(state_->mutex);
+    if (state_->quiet()) {
+        block.fill(0);
+        return state_->to_pc;
+    }
     for (int16_t &sample : block) {
         audio_tone_mix mix = {};
         tone_voices_step(&state_->voices, &mix);
@@ -81,6 +89,10 @@ void Sidetone::render(board_audio::Block &block) {
 
 void Sidetone::render_tone(std::span<ToneSample> samples) {
     const Lock lock(state_->mutex);
+    if (state_->quiet()) {
+        std::ranges::fill(samples, ToneSample{.active = false, .to_pc = state_->to_pc, .level = 0});
+        return;
+    }
     for (ToneSample &sample : samples) {
         audio_tone_mix mix = {};
         tone_voices_step(&state_->voices, &mix);
