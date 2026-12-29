@@ -28,7 +28,7 @@ struct CatValues {
     RadioAccess radio = {};
 };
 
-std::span<const RowSpec> cat_specs();
+PageSpec cat_page();
 std::array<RowValue, 5> cat_rows(const CatValues &values);
 
 }  // namespace ui

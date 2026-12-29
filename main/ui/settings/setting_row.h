@@ -1,4 +1,4 @@
-// One line of a settings section: name and note at the left, the control at the right.
+// One setting: name and note at the left, the control at the right.
 #pragma once
 
 #include <array>
@@ -28,6 +28,14 @@ struct RowSpec {
     bool first_is_off = false;                                      // Grey instead of amber when chosen
     SliderRange range = {};                                         // Step and Slide
     void (*format)(int value, char *out, size_t size) = nullptr;    // Step and Slide
+    bool touch_only = false;  // The knob does not change it: a turn by accident must not drop the link
+};
+
+// What a page of the settings shows: two columns of names with values. The rows of the left one come first
+struct PageSpec {
+    std::span<const RowSpec> rows;
+    std::array<const char *, 2> headings = {};
+    size_t left = 0;  // Rows in the left column
 };
 
 // The value of a row before the radio has told it
@@ -66,6 +74,9 @@ inline constexpr size_t kMostOptionKeys = 3;
 using OptionWidths = std::array<float, kMostOptionKeys>;
 OptionWidths option_widths(const RowSpec &spec);
 
+// The value as text, as the editor and the columns show it. A button has the text of its key
+void value_text(const RowSpec &spec, const RowValue &value, char *out, size_t size);
+
 using RowAction = Callback<int, int>;  // Number of the row and the wanted value, which is 0 for a button
 
 class SettingRow final : public Part {
@@ -75,7 +86,6 @@ public:
     void show(const RowValue &value);
 
     // The knob. It does what a finger would do on the keys, but goes from the last option to the first one
-    bool can_be_marked() const { return spec_->type != RowType::Info && !value_.dead; }
     // speed: steps for each click of a Slide. Returns why there is nothing to turn, if that is known
     Reason turn(int clicks, int speed);
     void push();  // Only a Button answers
@@ -91,7 +101,6 @@ private:
     void report(int value);
     bool can_step(int direction) const;
     int stepped(int direction) const;
-    void format_value(char *out, size_t size) const;
     const char *note() const { return value_.note != nullptr ? value_.note : spec_->note; }
     Rect name_area() const;
     float slider_value_width() const;
@@ -101,7 +110,7 @@ private:
     RowAction action_;
     int index_ = 0;
     RowValue value_;
-    float top_ = 0, middle_ = 0;
+    float middle_ = 0;
     Rect control_ = {};
     std::unique_ptr<Key[]> keys_;
     std::unique_ptr<Slider> slider_;

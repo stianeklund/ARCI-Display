@@ -6,6 +6,7 @@
 namespace ui {
 namespace {
 
+constexpr const char *kOffOn[] = {"OFF", "ON"};
 constexpr const char *kKeyJack[] = {"PADDLE", "REVERSE", "STRAIGHT"};  // In the order of KeyJack
 constexpr SliderRange kKeyerSpeed = {10, 40, 1};  // The keyer of the display does no more
 
@@ -17,6 +18,7 @@ void format_volume(int value, char *out, size_t size) {
 void format_ms(int value, char *out, size_t size) { std::snprintf(out, size, "%d ms", value); }
 
 void format_wpm(int value, char *out, size_t size) { std::snprintf(out, size, "%d WPM", value); }
+void format_gain(int value, char *out, size_t size) { std::snprintf(out, size, "%d dB", value); }
 
 // A straight key, or else the paddle's direction
 int key_jack(const RemoteData &client) {
@@ -29,78 +31,97 @@ void format_pitch(int value, char *out, size_t size) {
     else std::snprintf(out, size, "%d Hz", value);
 }
 
-// In the order of CwClientRow
-constexpr RowSpec kCwRows[] = {
-    {.label = "Keyer speed", .note = "Speed of the radio and the display", .type = RowType::Step,
-     .range = kKeyerSpeed, .format = format_wpm},
-    {.label = "Display sidetone", .note = "Volume of the key on the display", .type = RowType::Step,
+constexpr const char *kOwnKey = "For the key at this display";
+
+constexpr RowSpec kKeyerSpeedRow = {.label = "Keyer speed", .note = "Speed of the radio and the display",
+                                    .type = RowType::Step, .range = kKeyerSpeed, .format = format_wpm};
+constexpr RowSpec kKeyJackRow = {.label = "KEY jack", .options = kKeyJack};
+// After the radio's rows, in the order of CwClientRow
+constexpr RowSpec kDisplayKeyRows[] = {
+    {.label = "Display volume", .note = kOwnKey, .type = RowType::Step,
      .range = remote_range(RemoteSetting::SidetoneVolume), .format = format_volume},
-    {.label = "Sidetone pitch", .note = "Tone of the key on the display", .type = RowType::Step,
+    {.label = "Display pitch", .note = kOwnKey, .type = RowType::Step,
      .range = remote_range(RemoteSetting::SidetonePitchHz), .format = format_pitch},
-    {.label = "Sidetone to PC", .note = "How loud the PC hears the key", .type = RowType::Step,
+    {.label = "PC volume", .note = "How loud the PC hears the key", .type = RowType::Step,
      .range = remote_range(RemoteSetting::SidetoneToPc), .format = format_volume},
-    {.label = "Key delay", .note = "Longer for an uneven network", .type = RowType::Step,
-     .range = remote_range(RemoteSetting::KeyDelayMs), .format = format_ms},
-    {.label = "KEY jack", .options = kKeyJack},
 };
 
-constexpr RowSpec kSpeaker = {.label = "Speaker volume", .note = "Speaker of the display", .type = RowType::Step,
+constexpr RowSpec kMicGain = {.label = "Mic gain", .note = "Microphone at this display", .type = RowType::Step,
+                              .range = remote_range(RemoteSetting::MicGainDb), .format = format_gain};
+constexpr RowSpec kSpeaker = {.label = "Speaker volume", .note = "Speaker of this display", .type = RowType::Step,
                               .range = remote_range(RemoteSetting::SpeakerVolume), .format = format_volume};
+constexpr RowSpec kFullDuplex = {.label = "Full duplex", .note = "Hear on TX. RTP Tx mode: Continuous",
+                                 .options = kOffOn, .first_is_off = true};
+constexpr RowSpec kMuteDelay = {.label = "PTT-off mute delay", .note = "Speaker silent after transmit",
+                                .type = RowType::Step, .range = remote_range(RemoteSetting::PttOffMuteMs),
+                                .format = format_ms};
+
+const RowSpec &of_radio(CwRow row) { return cw_page().rows[static_cast<size_t>(row)]; }
+const RowSpec &of_radio(AudioRow row) { return audio_page().rows[static_cast<size_t>(row)]; }
 
 }  // namespace
 
-std::span<const RowSpec> cw_client_specs(bool usb_sound) {
+PageSpec cw_client_page(bool usb_sound) {
     static const std::array<RowSpec, kCwClientRows> rows = [] {
-        std::array<RowSpec, kCwClientRows> all = {};
-        const auto next = std::ranges::copy(cw_specs(), all.begin()).out;
-        std::ranges::copy(kCwRows, next);
+        std::array<RowSpec, kCwClientRows> all = {kKeyerSpeedRow, kKeyJackRow, of_radio(CwRow::FilterFollows),
+                                                  of_radio(CwRow::Sidetone), of_radio(CwRow::Pitch)};
+        all[static_cast<size_t>(CwClientRow::Sidetone)].label = "Radio volume";  // Beside that of the display
+        std::ranges::copy(kDisplayKeyRows, all.begin() + static_cast<size_t>(CwClientRow::DisplaySidetone));
         return all;
     }();
-    static const std::array<RowSpec, kCwClientRows - 1> without_pc = [] {
-        std::array<RowSpec, kCwClientRows - 1> some = {};
-        for (size_t i = 0; i < some.size(); i++) {
-            some[i] = rows[static_cast<size_t>(cw_client_row(static_cast<int>(i), false))];
-        }
-        return some;
-    }();
-    if (usb_sound) return rows;
-    return without_pc;
+    const size_t count = usb_sound ? kCwClientRows : static_cast<size_t>(CwClientRow::SidetoneToPc);
+    return {std::span(rows).first(count), cw_page().headings, static_cast<size_t>(CwClientRow::Sidetone)};
 }
 
 CwClientRows cw_client_rows(const CwValues &radio, const RemoteData &client) {
     const auto of_radio = cw_rows(radio);
-    const std::array<RowValue, kCwClientRows> all = {{
-        of_radio[0],
-        of_radio[1],
-        of_radio[2],
+    const auto radio_row = [&of_radio](CwRow row) { return of_radio[static_cast<size_t>(row)]; };
+    CwClientRows rows;
+    rows.values = {{
         level_row(radio.speed_wpm, radio.radio),
+        {.value = key_jack(client)},
+        radio_row(CwRow::FilterFollows),
+        radio_row(CwRow::Sidetone),
+        radio_row(CwRow::Pitch),
         {.value = client.value(RemoteSetting::SidetoneVolume)},
         {.value = client.value(RemoteSetting::SidetonePitchHz)},
         {.value = client.value(RemoteSetting::SidetoneToPc)},
-        {.value = client.value(RemoteSetting::KeyDelayMs)},
-        {.value = key_jack(client)},
     }};
-    CwClientRows rows;
-    rows.count = cw_client_specs(client.usb_sound).size();
-    for (size_t i = 0; i < rows.count; i++) {
-        rows.values[i] = all[static_cast<size_t>(cw_client_row(static_cast<int>(i), client.usb_sound))];
-    }
+    rows.count = cw_client_page(client.usb_sound).rows.size();
     return rows;
 }
 
-std::span<const RowSpec> audio_client_specs() {
-    static const std::array<RowSpec, 6> rows = [] {
-        std::array<RowSpec, 6> all = {kSpeaker};
-        std::ranges::copy(audio_specs(), all.begin() + 1);
-        return all;
-    }();
-    return rows;
+PageSpec audio_client_page() {
+    static const std::array<RowSpec, kAudioClientRows> rows = {
+        kMicGain,
+        of_radio(AudioRow::FmMicGain),
+        of_radio(AudioRow::UsbInput),
+        of_radio(AudioRow::Acc2Input),
+        kSpeaker,
+        of_radio(AudioRow::UsbOutput),
+        of_radio(AudioRow::Acc2Output),
+        kFullDuplex,
+        kMuteDelay,
+    };
+    return {rows, audio_page().headings, static_cast<size_t>(AudioClientRow::SpeakerVolume)};
 }
 
-std::array<RowValue, 6> audio_client_rows(const AudioValues &radio, const RemoteData &client) {
+std::array<RowValue, kAudioClientRows> audio_client_rows(const AudioValues &radio, const RemoteData &client) {
     const auto of_radio = audio_rows(radio);
-    return {{{.value = client.value(RemoteSetting::SpeakerVolume)}, of_radio[0], of_radio[1], of_radio[2], of_radio[3],
-             of_radio[4]}};
+    const auto radio_row = [&of_radio](AudioRow row) { return of_radio[static_cast<size_t>(row)]; };
+    const bool duplex = client.value(RemoteSetting::FullDuplex) == 1;  // Then the speaker is never silenced
+    return {{
+        {.value = client.value(RemoteSetting::MicGainDb)},
+        radio_row(AudioRow::FmMicGain),
+        radio_row(AudioRow::UsbInput),
+        radio_row(AudioRow::Acc2Input),
+        {.value = client.value(RemoteSetting::SpeakerVolume)},
+        radio_row(AudioRow::UsbOutput),
+        radio_row(AudioRow::Acc2Output),
+        {.value = client.value(RemoteSetting::FullDuplex)},
+        {.value = client.value(RemoteSetting::PttOffMuteMs), .note = duplex ? "Not used with Full duplex" : nullptr,
+         .dead = duplex},
+    }};
 }
 
 }  // namespace ui

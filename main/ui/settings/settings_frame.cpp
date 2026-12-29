@@ -23,24 +23,18 @@ struct SectionInfo {
 
 // In the order of Section
 constexpr SectionInfo kSections[] = {
-    {"Main screen", Symbol::MainScreen, color::kValue},
-    {"Meters", Symbol::Meters, color::kMeasure},
-    {"Display", Symbol::Display, color::kMeasure},
-    {"Antennas", Symbol::Antennas, color::kFilter, true},
+    {"Brightness", Symbol::Display, color::kMeasure},
+    {"Audio", Symbol::Audio, color::kReceive},
     {"CW", Symbol::Cw, color::kReceive},
-    {"Audio levels", Symbol::Audio, color::kReceive},
-    {"Macros", Symbol::Macros, color::kOn, true},
-    {"CAT & transverter", Symbol::Cat, color::kReceive},
+    {"Main screen", Symbol::MainScreen, color::kValue, true},
+    {"Antennas", Symbol::Antennas, color::kFilter},
+    {"Macros", Symbol::Macros, color::kOn},
     {"Remote", Symbol::Cat, color::kMeasure, true},  // A globe is drawn instead of the symbol
+    {"CAT & transverter", Symbol::Cat, color::kReceive},
 };
 static_assert(std::size(kSections) == kSectionCount + 1);
 
 constexpr const SectionInfo &info(Section section) { return kSections[static_cast<size_t>(section)]; }
-
-constexpr float item_height(size_t items) { return (kHeight - kHeaderHeight) / items; }
-constexpr float item_y(Section section, size_t items) {
-    return kHeaderHeight + static_cast<float>(section) * item_height(items);
-}
 
 constexpr float kSymbolX = 28, kNameX = 48;  // The centre of the symbol, the start of the name
 constexpr Rect kMark = {16, 13, 50, 30};
@@ -121,8 +115,26 @@ void SettingsFrame::create(lv_obj_t *screen, Callback<Section> open, Action clos
     close_.set_action(Trigger::Press, close);
     const size_t items = kSectionCount + (kRemoteBuilt && with_remote ? 1 : 0);
     item_count_ = static_cast<uint8_t>(items);
-    for (size_t i = 0; i < items; i++) items_[i].create(screen, static_cast<Section>(i), items, open_);
+    for (size_t i = 0; i < items; i++) {
+        items_[i].create(screen, section_at(i), i, items, open_);
+        items_[i].set_lines(line_above(section_at(i)), i + 1 < items && line_above(section_at(i + 1)));
+    }
     header_.create(screen);
+}
+
+Section SettingsFrame::section_at(size_t place) const {
+    const bool behind_gap = !has_remote() && place >= static_cast<size_t>(Section::Remote);
+    return static_cast<Section>(place + (behind_gap ? 1 : 0));
+}
+
+size_t SettingsFrame::place_of(Section section) const {
+    const bool behind_gap = !has_remote() && section > Section::Remote;
+    return static_cast<size_t>(section) - (behind_gap ? 1 : 0);
+}
+
+// Without the client its page is gone, and the line moves to the page after it
+bool SettingsFrame::line_above(Section section) const {
+    return info(section).line_above || (!has_remote() && section == Section::Cat);
 }
 
 void SettingsFrame::show_section(Section section) {
@@ -132,13 +144,13 @@ void SettingsFrame::show_section(Section section) {
 
 void SettingsFrame::show_knob(Section section, bool here) {
     for (size_t i = 0; i < item_count_; i++) {
-        const bool open = static_cast<Section>(i) == section;
+        const bool open = items_[i].section() == section;
         items_[i].show(open, open && here);
     }
 }
 
 Section SettingsFrame::next(Section section, int clicks) const {
-    return static_cast<Section>(wrapped(static_cast<int>(section) + clicks, item_count_));
+    return section_at(static_cast<size_t>(wrapped(static_cast<int>(place_of(section)) + clicks, item_count_)));
 }
 
 void SettingsFrame::MenuHead::create(lv_obj_t *screen) { create_part(screen, kMenuHead); }
@@ -158,12 +170,19 @@ void SettingsFrame::MenuHead::draw(Painter &painter) const {
     draw_state_mark(painter, mark_);
 }
 
-void SettingsFrame::MenuItem::create(lv_obj_t *screen, Section section, size_t items, const Callback<Section> &open) {
+void SettingsFrame::MenuItem::create(lv_obj_t *screen, Section section, size_t place, size_t items,
+                                     const Callback<Section> &open) {
     section_ = section;
-    items_ = static_cast<uint8_t>(items);
+    const float height = (kHeight - kHeaderHeight) / static_cast<float>(items);
+    area_ = {0, kHeaderHeight + static_cast<float>(place) * height, kMenuWidth, height};
     action_ = &open;
-    create_part(screen, {0, item_y(section, items), kMenuWidth, item_height(items)});
+    create_part(screen, area_);
     set_action(Trigger::Press, {on_press, this});
+}
+
+void SettingsFrame::MenuItem::set_lines(bool above, bool below) {
+    line_above_ = above;
+    line_below_ = below;
 }
 
 void SettingsFrame::MenuItem::on_press(void *context) {
@@ -176,20 +195,17 @@ void SettingsFrame::MenuItem::show(bool open, bool bar) {
     const bool only_bar = open == open_;
     open_ = open;
     bar_ = bar;
-    if (only_bar) redraw({0, item_y(section_, items_), kKnobMarkWidth, item_height(items_)});
+    if (only_bar) redraw({0, area_.y, kKnobMarkWidth, area_.h});
     else redraw();
 }
 
 void SettingsFrame::MenuItem::draw(Painter &painter) const {
-    const float y = item_y(section_, items_), height = item_height(items_);
-    painter.rect({0, y, kMenuWidth, height}, open_ ? color::kKey : color::kPanel);
+    const float y = area_.y, height = area_.h;
+    painter.rect(area_, open_ ? color::kKey : color::kPanel);
     if (bar_) painter.rect({0, y, kKnobMarkWidth, height}, color::kOn);
     // A line above an item covers the last pixel of the item before it, so both draw their share of it
-    const size_t next = static_cast<size_t>(section_) + 1;
-    if (info(section_).line_above) painter.rect({16, y - 1, kMenuWidth - 32, kLineHeight}, color::kLine);
-    if (next < items_ && kSections[next].line_above) {
-        painter.rect({16, y + height - 1, kMenuWidth - 32, kLineHeight}, color::kLine);
-    }
+    if (line_above_) painter.rect({16, y - 1, kMenuWidth - 32, kLineHeight}, color::kLine);
+    if (line_below_) painter.rect({16, y + height - 1, kMenuWidth - 32, kLineHeight}, color::kLine);
     if (kRemoteBuilt && section_ == Section::Remote) {
         draw_globe(painter, kSymbolX, y + height / 2, info(section_).symbol_color);
     } else {

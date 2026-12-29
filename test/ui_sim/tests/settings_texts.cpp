@@ -14,8 +14,9 @@
 #include "settings/section_cw.h"
 #include "settings/section_display.h"
 #include "settings/section_main_screen.h"
-#include "settings/section_meters.h"
+#include "settings/section_remote.h"
 #include "settings/section_remote_levels.h"
+#include "settings/settings_screen.h"
 #include "theme/typography.h"
 
 using namespace ui;
@@ -70,20 +71,112 @@ void check_options(const RowSpec &spec) {
     }
 }
 
+// The row in its column: the name and the longest value it can show, side by side
+void check_column(const RowSpec &spec, const RowValue &now) {
+    using namespace settings_layout;
+    const float room = kColumnWidth - 2 * kTextInset - kLeastGap - text_width(spec.label, TextSize::k18, Weight::Wide);
+    const auto check_value = [&](const RowValue &value) {
+        char text[32];
+        value_text(spec, value, text, sizeof text);
+        check_text(spec, text, TextSize::k18, Weight::Wide, room);
+    };
+    // A name that the user gave is cut when it is too long
+    if (spec.type == RowType::Info) check_value(now);
+    if (spec.type == RowType::Button) check_value({});
+    if (spec.type == RowType::Keys || spec.type == RowType::List) {
+        for (int i = 0; i < static_cast<int>(spec.options.size()); i++) check_value({.value = i});
+    }
+    if (spec.type == RowType::Step || spec.type == RowType::Slide) {
+        for (int i = spec.range.min; i <= spec.range.max; i += spec.range.step) check_value({.value = i});
+    }
+    check_value({.value = kNotKnown});
+}
+
 template <typename Values>
-void check_rows(std::span<const RowSpec> specs, const Values &values) {
-    if (specs.size() != values.size()) {
+void check_rows(const PageSpec &page, const Values &values) {
+    if (page.rows.size() != values.size()) {
         failures++;
-        std::printf("%zu rows, %zu values\n", specs.size(), values.size());
+        std::printf("%zu rows, %zu values\n", page.rows.size(), values.size());
         return;
     }
-    for (size_t i = 0; i < specs.size(); i++) {
-        const RowSpec &spec = specs[i];
+    for (size_t i = 0; i < page.rows.size(); i++) {
+        const RowSpec &spec = page.rows[i];
         const float room = settings_layout::kContentWidth - control_width(spec) - kSpaceBeforeControl;
         check_text(spec, spec.label, TextSize::k20, Weight::Wide, room);
         check_text(spec, spec.note, TextSize::k16, Weight::Medium, room);
         if (values[i].note != nullptr) check_text(spec, values[i].note, TextSize::k16, Weight::Medium, room);
         check_text(spec, values[i].text, TextSize::k22, Weight::Wide, control_width(spec));
+        check_options(spec);
+        check_column(spec, values[i]);
+    }
+    for (const char *heading : page.headings) {
+        check_text(page.rows[0], heading, TextSize::k16, Weight::Medium, settings_layout::kColumnWidth);
+    }
+}
+
+// The complete list of names on every page, left column | right column, in each kind of build
+void test_page_labels() {
+    struct Page {
+        Section section;
+        const char *labels;
+    };
+    constexpr Page kWithout[] = {
+        {Section::Display, "BACKLIGHT: Brightness, Screen off after, Wake on transmit | SYSTEM: Restart display"},
+        {Section::Audio, "TRANSMIT: FM mic gain, USB TX audio, ACC2 TX audio | RECEIVE: USB RX audio, ACC2 RX audio"},
+        {Section::Cw, "KEYING & SPLIT: Auto filter A/B | SIDETONE: Sidetone volume, CW pitch"},
+        {Section::MainScreen, "LAYOUT: VFO B, Filter style, ANT button, F-key labels | METERS: Meter layout, "
+                              "S-meter smoothing, Peak hold, PEP peak, Peak decay"},
+        {Section::Antennas, ""},
+        {Section::Macros, ""},
+        {Section::Remote, ""},
+        {Section::Cat, "CAT: Radio link, AI mode, CAT polling, ARCI updates | TRANSVERTER: Transverter offset"},
+    };
+    constexpr const char *kAudioClient =
+        "TRANSMIT: Mic gain, FM mic gain, USB TX audio, ACC2 TX audio | RECEIVE: Speaker volume, USB RX audio, "
+        "ACC2 RX audio, Full duplex, PTT-off mute delay";
+    constexpr const char *kCwClient =
+        "KEYING & SPLIT: Keyer speed, KEY jack, Auto filter A/B | SIDETONE: Radio volume, CW pitch, Display volume, "
+        "Display pitch";
+    constexpr const char *kRemote =
+        "CONNECTION: Connection, Profile, Radio unit, Connect at start | TIMING: RX jitter delay, Key delay, "
+        "TX time limit";
+    for (const bool client : {false, true}) {
+        for (const bool usb_sound : {false, true}) {
+            for (const Page &expected : kWithout) {
+                std::string want = expected.labels;
+                if (client && expected.section == Section::Audio) want = kAudioClient;
+                if (client && expected.section == Section::Cw) {
+                    want = std::string(kCwClient) + (usb_sound ? ", PC volume" : "");
+                }
+                if (client && expected.section == Section::Remote) want = kRemote;
+                const PageSpec page = page_of(expected.section, client, usb_sound);
+                std::string names;
+                for (size_t i = 0; i < page.rows.size(); i++) {
+                    if (i == 0) names = std::string(page.headings[0]) + ": ";
+                    else if (i == page.left) names += std::string(" | ") + page.headings[1] + ": ";
+                    else names += ", ";
+                    names += page.rows[i].label;
+                }
+                if (names != want) {
+                    failures++;
+                    std::printf("section %d, client %d, USB sound %d:\n  %s\nnot\n  %s\n",
+                                static_cast<int>(expected.section), client, usb_sound, names.c_str(), want.c_str());
+                }
+            }
+        }
+    }
+}
+
+// The antennas have a page of their own, with rows as before
+void check_antennas(const AntennasValues &antennas) {
+    const auto specs = antennas_specs();
+    const auto values = antennas_rows(antennas);
+    for (size_t i = 0; i < values.size(); i++) {
+        const RowSpec &spec = specs[i];
+        const float room = settings_layout::kContentWidth - control_width(spec) - kSpaceBeforeControl;
+        check_text(spec, spec.label, TextSize::k20, Weight::Wide, room);
+        check_text(spec, spec.note, TextSize::k16, Weight::Medium, room);
+        if (values[i].note != nullptr) check_text(spec, values[i].note, TextSize::k16, Weight::Medium, room);
         check_options(spec);
     }
 }
@@ -91,7 +184,7 @@ void check_rows(std::span<const RowSpec> specs, const Values &values) {
 void check_main_screen() {
     for (int option = 0; option < 3; option++) {
         const bool second = option > 0;
-        check_rows(main_screen_specs(), main_screen_rows({.second_vfo_shown = static_cast<SecondVfoShown>(second),
+        check_rows(main_screen_page(), main_screen_rows({.second_vfo_shown = static_cast<SecondVfoShown>(second),
                                                           .solid_filter = second,
                                                           .antenna_touch = static_cast<AntennaTouch>(second),
                                                           .meters_at_top = static_cast<MetersAtTop>(second),
@@ -107,7 +200,7 @@ void check_cat() {
     constexpr RadioAccess kAccess[] = {{}, {.link = false}, {.power = false}, {.locked = true}};
     for (int i = 0; i < 4; i++) {
         for (const bool polling : {false, true}) {
-            check_rows(cat_specs(), cat_rows({.auto_information = kAuto[i], .polling = polling, .arci_updates = kUpdates[i],
+            check_rows(cat_page(), cat_rows({.auto_information = kAuto[i], .polling = polling, .arci_updates = kUpdates[i],
                                               .transverter = kOffsets[i], .radio = kAccess[i]}));
         }
     }
@@ -120,19 +213,21 @@ int main(int count, char **) {
     start_display();
     check_main_screen();
     check_cat();
-    for (const bool on : {false, true}) check_rows(meters_specs(), meters_rows({.peak_hold = on}));
-    check_rows(cw_specs(), cw_rows({}));
-    check_rows(audio_specs(), audio_rows({}));
+    for (const bool on : {false, true}) check_rows(main_screen_page(), main_screen_rows({.peak_hold = on}));
+    check_rows(cw_page(), cw_rows({}));
+    check_rows(audio_page(), audio_rows({}));
     for (const bool usb_sound : {false, true}) {
         RemoteData client;
         client.usb_sound = usb_sound;
-        check_rows(cw_client_specs(usb_sound), cw_client_rows({}, client));
+        check_rows(cw_client_page(usb_sound), cw_client_rows({}, client));
     }
-    check_rows(audio_client_specs(), audio_client_rows({}, {}));
-    for (const ScreenOff time : {ScreenOff::After5, ScreenOff::Never}) check_rows(display_specs(), display_rows({.screen_off = time}));
+    check_rows(audio_client_page(), audio_client_rows({}, {}));
+    check_rows(remote_page(), remote_rows({}));
+    for (const ScreenOff time : {ScreenOff::After5, ScreenOff::Never}) check_rows(display_page(), display_rows({.screen_off = time}));
+    test_page_labels();
     for (const bool use : {false, true}) {
         for (const bool answers : {false, true}) {
-            check_rows(antennas_specs(), antennas_rows({.use_switch = use, .switch_answers = answers}));
+            check_antennas({.use_switch = use, .switch_answers = answers});
         }
     }
     std::printf("%zu texts, %d failures\n", checked.size(), failures);

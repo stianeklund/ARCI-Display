@@ -11,7 +11,6 @@ constexpr const char *kOffOn[] = {"OFF", "ON"};
 constexpr const char *kNumbered[kRemoteProfiles] = {"Profile 1", "Profile 2", "Profile 3", "Profile 4", "Profile 5"};
 constexpr const char *kEdit[] = {"EDIT"};
 
-void format_gain(int value, char *out, size_t size) { std::snprintf(out, size, "%d dB", value); }
 void format_ms(int value, char *out, size_t size) { std::snprintf(out, size, "%d ms", value); }
 
 void format_minutes(int seconds, char *out, size_t size) {
@@ -21,13 +20,14 @@ void format_minutes(int seconds, char *out, size_t size) {
 
 // In the order of RemoteRow
 constexpr RowSpec kRows[] = {
-    {.label = "Connection", .options = kOffOn, .first_is_off = true},
-    {.label = "Profile", .type = RowType::List, .options = kNumbered},
-    {.label = "Radio unit", .type = RowType::Button, .options = kEdit},
+    {.label = "Connection", .options = kOffOn, .first_is_off = true, .touch_only = true},
+    {.label = "Profile", .type = RowType::List, .options = kNumbered, .touch_only = true},
+    {.label = "Radio unit", .type = RowType::Button, .options = kEdit, .touch_only = true},
     {.label = "Connect at start", .options = kOffOn, .first_is_off = true},
-    {.label = "Mic gain", .type = RowType::Step, .range = remote_range(RemoteSetting::MicGainDb), .format = format_gain},
     {.label = "RX jitter delay", .note = "Radio's sound, from the next connection", .type = RowType::Step,
      .range = remote_range(RemoteSetting::JitterMs), .format = format_ms},
+    {.label = "Key delay", .note = "Longer for an uneven network", .type = RowType::Step,
+     .range = remote_range(RemoteSetting::KeyDelayMs), .format = format_ms},
     {.label = "TX time limit", .note = "Releases PTT", .type = RowType::Step,
      .range = remote_range(RemoteSetting::TxLimitS), .format = format_minutes},
 };
@@ -129,7 +129,7 @@ ConnectionNote connection_note(const RemoteStatus &status, bool has_host, std::o
     return {trying_again_text(reason), reason != RemoteReason::None};
 }
 
-std::span<const RowSpec> remote_specs() { return kRows; }
+PageSpec remote_page() { return {kRows, {"CONNECTION", "TIMING"}, 4}; }
 
 std::array<RowValue, 7> remote_rows(const RemoteData &data) {
     const bool on = data.status.wanted();
@@ -142,8 +142,8 @@ std::array<RowValue, 7> remote_rows(const RemoteData &data) {
         {.note = profile.host[0] != 0 ? profile.host : "Not set up",
          .reason = on ? Reason::ConnectionOn : Reason::None},
         {.value = data.value(RemoteSetting::ConnectAtStart)},
-        {.value = data.value(RemoteSetting::MicGainDb)},
         {.value = data.value(RemoteSetting::JitterMs)},
+        {.value = data.value(RemoteSetting::KeyDelayMs)},
         {.value = data.value(RemoteSetting::TxLimitS)},
     }};
 }

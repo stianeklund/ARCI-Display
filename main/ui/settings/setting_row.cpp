@@ -46,6 +46,24 @@ bool options_fit(std::span<const char *const> options, float control_width) {
 
 }  // namespace
 
+void value_text(const RowSpec &spec, const RowValue &value, char *out, size_t size) {
+    const bool named = kRemoteBuilt && spec.type == RowType::List && value.text[0] != 0;  // A name the user gave
+    if (spec.type == RowType::Button) {
+        std::snprintf(out, size, "%s", spec.options[0]);
+    } else if (spec.type == RowType::Info) {
+        std::snprintf(out, size, "%s", value.text);
+    } else if (value.value == kNotKnown) {
+        std::snprintf(out, size, "\u2013");
+    } else if (named) {
+        std::snprintf(out, size, "%s", value.text);
+    } else if (spec.type == RowType::Step || spec.type == RowType::Slide) {
+        spec.format(value.value, out, size);
+    } else {
+        const bool known = value.value >= 0 && value.value < static_cast<int>(spec.options.size());
+        std::snprintf(out, size, "%s", known ? spec.options[value.value] : "");
+    }
+}
+
 float control_width(const RowSpec &spec) {
     const bool wide = spec.type == RowType::Slide ||
                       (spec.type == RowType::Keys && !options_fit(spec.options, kControlWidth));
@@ -58,12 +76,10 @@ void SettingRow::create(lv_obj_t *parent, float y, float height, const RowSpec &
     spec_ = &spec;
     index_ = index;
     action_ = action;
-    top_ = y;
     middle_ = y + height / 2;
     const float width = control_width(spec), key_height = std::min(kMaxKeyHeight, height - 8);
     control_ = {kContentX + kContentWidth - width, middle_ - key_height / 2, width, key_height};
-    // One unit higher than the row itself, for the line above it
-    create_part(parent, {kContentX, y - 1, kContentWidth, height});
+    create_part(parent, {kContentX, y, kContentWidth, height});
     create_controls();
     show_controls();
 }
@@ -221,19 +237,6 @@ int SettingRow::stepped(int direction) const {
     return std::clamp(next, min, max);
 }
 
-void SettingRow::format_value(char *out, size_t size) const {
-    if (value_.value == kNotKnown) {
-        std::snprintf(out, size, "\u2013");
-    } else if (kRemoteBuilt && spec_->type == RowType::List && value_.text[0] != 0) {  // A name the user gave
-        std::snprintf(out, size, "%s", value_.text);
-    } else if (spec_->type == RowType::List) {
-        const bool known = value_.value >= 0 && value_.value < static_cast<int>(spec_->options.size());
-        std::snprintf(out, size, "%s", known ? spec_->options[value_.value] : "");
-    } else {
-        spec_->format(value_.value, out, size);
-    }
-}
-
 Rect SettingRow::name_area() const { return {kContentX, middle_ - 26, control_.x - kContentX, 52}; }
 
 // The highest value is the widest one. Rounded up, so that the end of the track does not depend on parts of a pixel
@@ -256,7 +259,6 @@ Rect SettingRow::value_area() const {
 
 void SettingRow::draw(Painter &painter) const {
     const bool dead = value_.dead, info = spec_->type == RowType::Info;
-    if (index_ > 0) painter.rect({kContentX, top_ - 1, kContentWidth, kLineHeight}, color::kLine);
     const bool has_note = note()[0] != 0;
     painter.text(spec_->label, kContentX, middle_ - (has_note ? 12 : 0),
                  {.size = TextSize::k20, .color = dead ? color::kOff : color::kValue, .weight = Weight::Wide});
@@ -265,16 +267,18 @@ void SettingRow::draw(Painter &painter) const {
 
     const lv_color_t value_color = dead ? color::kOff : value_.reason != Reason::None ? color::kIdle : color::kValue;
     const float right = control_.x + control_.w;
-    char text[24];
+    char text[24], shown[24];
     switch (spec_->type) {
         case RowType::List:
         case RowType::Step:
-            format_value(text, sizeof text);
-            painter.text(text, control_.x + control_.w / 2, middle_,
+            value_text(*spec_, value_, text, sizeof text);
+            // The name the user gave a profile may be longer than the room between the arrows
+            fit_text(text, control_.w - 2 * kStepKeyWidth, kValueSize, shown, sizeof shown, Weight::Wide);
+            painter.text(shown, control_.x + control_.w / 2, middle_,
                          {.size = kValueSize, .color = value_color, .align = Align::Center, .weight = Weight::Wide});
             break;
         case RowType::Slide:
-            format_value(text, sizeof text);
+            value_text(*spec_, value_, text, sizeof text);
             painter.text(text, right, middle_,
                          {.size = kValueSize, .color = value_color, .align = Align::Right, .weight = Weight::Wide});
             break;

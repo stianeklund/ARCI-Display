@@ -152,7 +152,7 @@ void test_rows() {
     CHECK(std::strcmp(empty[1].text, "") == 0, "no name: the number of the profile is shown");
     CHECK(std::strcmp(empty[2].note, "Not set up") == 0, "a profile without a host");
 
-    const std::span<const RowSpec> specs = remote_specs();
+    const std::span<const RowSpec> specs = remote_page().rows;
     CHECK(specs.size() == 7, "seven rows");
     char text[16];
     specs[6].format(300, text, sizeof text);
@@ -170,20 +170,23 @@ void test_client_rows() {
     data.value(RemoteSetting::PaddleReverse) = 1;
     data.value(RemoteSetting::StraightKey) = 0;
     const auto cw = cw_client_rows({.sidetone = 5, .speed_wpm = 50, .radio = {.locked = true}}, data);
-    CHECK(cw_client_specs(false).size() == 8 && cw_client_rows({}, data).size() == 8 && audio_client_specs().size() == 6, "eight and six rows");
-    CHECK(std::strcmp(cw_client_specs(false)[0].label, cw_specs()[0].label) == 0, "the radio's rows first");
-    CHECK(std::strcmp(cw_client_specs(false)[3].label, "Keyer speed") == 0 &&
-              std::strcmp(cw_client_specs(false)[4].label, "Display sidetone") == 0, "the speed before the display's rows");
-    CHECK(cw[3].value == 50, "a speed above the range is shown as it is: %d", cw[3].value);
-    CHECK(cw_client_specs(false)[3].range.min == 10 && cw_client_specs(false)[3].range.max == 40 &&
-              cw_client_specs(false)[3].range.step == 1, "the range of the keyer");
+    const std::span<const RowSpec> specs = cw_client_page(false).rows;
+    const auto at = [](CwClientRow row) { return static_cast<size_t>(row); };
+    CHECK(specs.size() == 7 && cw_client_rows({}, data).size() == 7 && audio_client_page().rows.size() == 9,
+          "seven and nine rows");
+    const RowSpec &speed_row = specs[at(CwClientRow::KeyerSpeed)];
+    CHECK(std::strcmp(speed_row.label, "Keyer speed") == 0, "%s", speed_row.label);
+    CHECK(cw[at(CwClientRow::KeyerSpeed)].value == 50, "a speed above the range is shown as it is");
+    CHECK(speed_row.range.min == 10 && speed_row.range.max == 40 && speed_row.range.step == 1, "the range of the keyer");
     char speed[16];
-    cw_client_specs(false)[3].format(20, speed, sizeof speed);
+    speed_row.format(20, speed, sizeof speed);
     CHECK(std::strcmp(speed, "20 WPM") == 0, "%s", speed);
-    CHECK(cw[4].value == 0 && cw[5].value == 600 && cw[6].value == 80 && cw[7].value == 1,
-          "the settings of the display");
-    const RowSpec &pitch = cw_client_specs(false)[5];
-    CHECK(std::strcmp(pitch.label, "Sidetone pitch") == 0, "after the volume of the sidetone: %s", pitch.label);
+    CHECK(cw[at(CwClientRow::Sidetone)].value == 5 && cw[at(CwClientRow::DisplaySidetone)].value == 0 &&
+              cw[at(CwClientRow::SidetonePitch)].value == 600 && cw[at(CwClientRow::KeyJack)].value == 1,
+          "the settings of the radio and the display");
+    CHECK(remote_rows(data)[static_cast<size_t>(RemoteRow::KeyDelay)].value == 80, "the key delay is on the Remote page");
+    const RowSpec &pitch = specs[at(CwClientRow::SidetonePitch)];
+    CHECK(std::strcmp(pitch.label, "Display pitch") == 0, "after the volume of the sidetone: %s", pitch.label);
     CHECK(pitch.range.min == kRemotePitchOfRadio && pitch.range.min + pitch.range.step == 300 &&
               pitch.range.max == 1000 && pitch.range.step == 50, "the radio's, one step below the fixed pitches");
     char hz[16];
@@ -191,9 +194,10 @@ void test_client_rows() {
     CHECK(std::strcmp(hz, "Radio") == 0, "%s", hz);
     pitch.format(600, hz, sizeof hz);
     CHECK(std::strcmp(hz, "600 Hz") == 0, "%s", hz);
-    CHECK(cw[0].reason == Reason::Locked && cw[3].reason == Reason::Locked && cw[4].reason == Reason::None,
+    CHECK(cw[at(CwClientRow::KeyerSpeed)].reason == Reason::Locked && cw[at(CwClientRow::Sidetone)].reason == Reason::Locked &&
+              cw[at(CwClientRow::DisplaySidetone)].reason == Reason::None,
           "the lock of ARCI is for the radio, not for the display");
-    const RowSpec &jack = cw_client_specs(false)[7];
+    const RowSpec &jack = specs[at(CwClientRow::KeyJack)];
     CHECK(std::strcmp(jack.label, "KEY jack") == 0 && jack.type == RowType::Keys && jack.options.size() == 3 &&
               std::strcmp(jack.options[0], "PADDLE") == 0 && std::strcmp(jack.options[1], "REVERSE") == 0 &&
               std::strcmp(jack.options[2], "STRAIGHT") == 0, "one row over two settings: %s", jack.label);
@@ -203,30 +207,37 @@ void test_client_rows() {
         other.value(RemoteSetting::PaddleReverse) = reverse;
         other.value(RemoteSetting::StraightKey) = straight;
         const auto rows = cw_client_rows({}, other);
-        CHECK(rows[7].value == shown, "reverse %d, straight %d shows %d", reverse, straight, rows[7].value);
+        CHECK(rows[at(CwClientRow::KeyJack)].value == shown, "reverse %d, straight %d shows %d", reverse, straight,
+              rows[at(CwClientRow::KeyJack)].value);
     }
     data.usb_sound = true;
     data.value(RemoteSetting::SidetoneToPc) = 14;
     const auto with_pc = cw_client_rows({.speed_wpm = 20}, data);
-    CHECK(cw_client_specs(true).size() == 9 && with_pc.size() == 9, "one row more with the USB sound card");
-    const RowSpec &to_pc = cw_client_specs(true)[6];
-    CHECK(std::strcmp(to_pc.label, "Sidetone to PC") == 0 && to_pc.type == RowType::Step && to_pc.range.min == 0 &&
-              to_pc.range.max == 20 && to_pc.range.step == 1, "a level after the pitch: %s", to_pc.label);
+    const std::span<const RowSpec> usb = cw_client_page(true).rows;
+    CHECK(usb.size() == 8 && with_pc.size() == 8, "one row more with the USB sound card");
+    const RowSpec &to_pc = usb[at(CwClientRow::SidetoneToPc)];
+    CHECK(std::strcmp(to_pc.label, "PC volume") == 0 && to_pc.type == RowType::Step && to_pc.range.min == 0 &&
+              to_pc.range.max == 20 && to_pc.range.step == 1, "a level at the end: %s", to_pc.label);
     char level[16];
     to_pc.format(0, level, sizeof level);
     CHECK(std::strcmp(level, "Off") == 0, "%s", level);
-    CHECK(std::strcmp(cw_client_specs(true)[7].label, "Key delay") == 0 &&
-              std::strcmp(cw_client_specs(true)[8].label, "KEY jack") == 0, "the rows behind it move down");
-    CHECK(with_pc[6].value == 14 && with_pc[7].value == 80 && with_pc[8].value == 1, "and their values");
-    CHECK(cw_client_row(6, true) == CwClientRow::SidetoneToPc && cw_client_row(6, false) == CwClientRow::KeyDelay &&
-              cw_client_row(7, false) == CwClientRow::KeyJack && cw_client_row(5, false) == CwClientRow::SidetonePitch,
-          "the number of a row on the screen");
+    CHECK(with_pc[at(CwClientRow::SidetoneToPc)].value == 14, "and its value");
     data.usb_sound = false;
     const auto off = cw_client_rows({.speed_wpm = 20, .radio = {.power = false}}, data);
-    CHECK(off[3].dead && off[3].reason == Reason::RadioOff && !off[4].dead, "no speed without the radio");
-    const auto audio = audio_client_rows({.usb_input = 3, .radio = {.power = false}}, data);
-    CHECK(std::strcmp(audio_client_specs()[0].label, "Speaker volume") == 0 && audio[0].value == 7, "speaker first");
-    CHECK(audio[1].value == 3 && !audio[0].dead && audio[0].reason == Reason::None, "live without the radio");
+    CHECK(off[0].dead && off[0].reason == Reason::RadioOff && !off[at(CwClientRow::DisplaySidetone)].dead,
+          "no speed without the radio");
+    data.value(RemoteSetting::PttOffMuteMs) = 150;
+    data.value(RemoteSetting::FullDuplex) = 0;
+    auto audio = audio_client_rows({.usb_input = 3, .radio = {.power = false}}, data);
+    const auto of = [](AudioClientRow row) { return static_cast<size_t>(row); };
+    CHECK(audio[of(AudioClientRow::SpeakerVolume)].value == 7 && !audio[of(AudioClientRow::SpeakerVolume)].dead,
+          "the speaker is live without the radio");
+    CHECK(audio[of(AudioClientRow::UsbInput)].value == 3 && audio[of(AudioClientRow::PttOffMute)].value == 150 &&
+              !audio[of(AudioClientRow::PttOffMute)].dead, "the delay while full duplex is off");
+    data.value(RemoteSetting::FullDuplex) = 1;
+    audio = audio_client_rows({}, data);
+    CHECK(audio[of(AudioClientRow::FullDuplex)].value == 1 && audio[of(AudioClientRow::PttOffMute)].dead,
+          "no delay with full duplex");
 }
 
 void type_all(RemoteDraft &draft, const char *letters) {

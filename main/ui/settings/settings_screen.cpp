@@ -7,7 +7,6 @@
 #include "settings/section_cw.h"
 #include "settings/section_display.h"
 #include "settings/section_main_screen.h"
-#include "settings/section_meters.h"
 #include "settings/section_remote.h"
 #include "settings/section_remote_levels.h"
 
@@ -19,26 +18,6 @@ constexpr uint32_t kToastMs = 1400;
 constexpr uint32_t kKnobRestMs = 150;
 
 constexpr char kUseTouch[] = "TOUCH ONLY";
-
-std::span<const RowSpec> specs_of(Section section, bool with_remote, bool usb_sound) {
-    if constexpr (kRemoteBuilt) {
-        if (with_remote && section == Section::Cw) return cw_client_specs(usb_sound);
-        if (with_remote && section == Section::Audio) return audio_client_specs();
-        if (section == Section::Remote) return remote_specs();
-    }
-    switch (section) {
-        case Section::MainScreen: return main_screen_specs();
-        case Section::Meters: return meters_specs();
-        case Section::Display: return display_specs();
-        case Section::Cw: return cw_specs();
-        case Section::Audio: return audio_specs();
-        case Section::Cat: return cat_specs();
-        case Section::Antennas:  // These two have pages of their own
-        case Section::Macros:
-        case Section::Remote: break;  // Above
-    }
-    return {};
-}
 
 const char *text_of(Reason reason) {
     switch (reason) {
@@ -56,6 +35,25 @@ const char *text_of(Reason reason) {
 
 }  // namespace
 
+PageSpec page_of(Section section, bool with_remote, bool usb_sound) {
+    if constexpr (kRemoteBuilt) {
+        if (with_remote && section == Section::Cw) return cw_client_page(usb_sound);
+        if (with_remote && section == Section::Audio) return audio_client_page();
+        if (with_remote && section == Section::Remote) return remote_page();
+    }
+    switch (section) {
+        case Section::Display: return display_page();
+        case Section::Audio: return audio_page();
+        case Section::Cw: return cw_page();
+        case Section::MainScreen: return main_screen_page();
+        case Section::Cat: return cat_page();
+        case Section::Antennas:  // These two have pages of their own
+        case Section::Macros:
+        case Section::Remote: break;  // Above
+    }
+    return {};
+}
+
 SettingsScreen::~SettingsScreen() {
     if (toast_end_ != nullptr) lv_timer_delete(toast_end_);
     if (open_marked_ != nullptr) lv_timer_delete(open_marked_);
@@ -63,8 +61,9 @@ SettingsScreen::~SettingsScreen() {
     if (screen_ != nullptr) lv_obj_delete(screen_);
 }
 
-lv_obj_t *SettingsScreen::create(const Actions &actions, bool with_remote, bool usb_sound) {
+lv_obj_t *SettingsScreen::create(const Actions &actions, SettingsMemory &memory, bool with_remote, bool usb_sound) {
     actions_ = actions;
+    memory_ = &memory;
     with_remote_ = with_remote;
     usb_sound_ = usb_sound;
     screen_ = create_screen();
@@ -90,13 +89,14 @@ lv_obj_t *SettingsScreen::create(const Actions &actions, bool with_remote, bool 
 }
 
 void SettingsScreen::open(Section section) {
-    rows_.close();
+    columns_.close();
     antennas_.reset();
     macros_.close();
     remote_editor_.reset();
     toast_ = "";
     show_message({});
     section_ = marked_ = section;
+    memory_->page = section;
     lv_timer_pause(open_marked_);
     frame_.show_section(section);
     if (section == Section::Antennas) {
@@ -105,12 +105,13 @@ void SettingsScreen::open(Section section) {
     } else if (section == Section::Macros) {
         macros_.open(screen_, actions_.macros);
     } else {
-        rows_.open(screen_, specs_of(section, with_remote_, usb_sound_), {on_row, this});
+        columns_.open(screen_, page_of(section, with_remote_, usb_sound_),
+                      memory_->rows[static_cast<size_t>(section)], {on_row, this}, {on_chosen, this});
     }
 }
 
 void SettingsScreen::show(std::span<const RowValue> rows) {
-    rows_.show(rows);
+    columns_.show(rows);
     show_message(message_for(rows));
 }
 
@@ -183,19 +184,26 @@ void SettingsScreen::close_questions() {
 
 // ---- The knob
 
-// By a finger or the knob. The bar goes where the finger is, when there is one
+// By a finger or the knob. A finger takes the bar out of the menu
 void SettingsScreen::on_row(void *context, int row, int value) {
     auto &screen = *static_cast<SettingsScreen *>(context);
-    if (screen.knob_used_ && screen.section_ != Section::Remote) screen.mark_row(row);
+    if (screen.knob_used_ && screen.columns_.is_open()) screen.mark_row(true);
     screen.actions_.change(row, value);
 }
 
-// Or SettingRows::kNoRow: back to the menu
-void SettingsScreen::mark_row(int row) {
+// By a finger or the knob. After the knob was used, the bar goes where the finger is
+void SettingsScreen::on_chosen(void *context, int row) {
+    auto &screen = *static_cast<SettingsScreen *>(context);
+    screen.memory_->rows[static_cast<size_t>(screen.section_)] = static_cast<uint8_t>(row);
+    if (screen.knob_used_) screen.mark_row(true);
+}
+
+// Or back to the menu
+void SettingsScreen::mark_row(bool here) {
     marked_ = section_;
     lv_timer_pause(open_marked_);
-    rows_.mark(row);
-    frame_.show_knob(section_, row == SettingRows::kNoRow);
+    columns_.mark(here);
+    frame_.show_knob(section_, !here);
 }
 
 void SettingsScreen::mark_section(Section section) {
@@ -217,7 +225,7 @@ void SettingsScreen::turn_width(int clicks) {
     knob_used_ = true;
     if (question_ != nullptr) question_->turn(clicks);
     else if (needs_touch()) return;
-    else if (rows_.marked() != SettingRows::kNoRow) mark_row(rows_.next(clicks));
+    else if (columns_.marked()) columns_.step(clicks);
     else mark_section(frame_.next(marked_, clicks));
 }
 
@@ -225,8 +233,12 @@ void SettingsScreen::turn_shift(int clicks, int speed) {
     knob_used_ = true;
     if (question_ != nullptr) {
         question_->turn(clicks);
-    } else if (!needs_touch() && rows_.marked() != SettingRows::kNoRow) {
-        if (const Reason reason = rows_.turn(clicks, speed); reason != Reason::None) show_refusal(reason);
+    } else if (!needs_touch() && columns_.marked()) {
+        if (columns_.touch_only()) {
+            show_toast(kUseTouch);
+        } else if (const Reason reason = columns_.turn(clicks, speed); reason != Reason::None) {
+            show_refusal(reason);
+        }
     }
 }
 
@@ -237,23 +249,26 @@ void SettingsScreen::push_knob() {
         return;
     }
     if (needs_touch()) return;
-    if (rows_.marked() != SettingRows::kNoRow) {
-        rows_.push();
+    if (columns_.marked()) {
+        if (columns_.touch_only()) {
+            show_toast(kUseTouch);
+            return;
+        }
+        columns_.push();
         if (question_ != nullptr) question_->push();  // Marks CANCEL
         return;
     }
     if (marked_ != section_) actions_.open(marked_);
-    // The antennas, the macros and the radio unit have no rows for the knob
-    const int first = section_ == Section::Remote ? SettingRows::kNoRow : rows_.next(1);
-    if (first == SettingRows::kNoRow) show_toast(kUseTouch);
-    else mark_row(first);
+    // The antennas and the macros have no columns for the knob
+    if (columns_.is_open()) mark_row(true);
+    else show_toast(kUseTouch);
 }
 
 void SettingsScreen::hold_knob() {
     knob_used_ = true;
     if (question_ != nullptr) question_->cancel();
     else if (needs_touch()) return;
-    else if (rows_.marked() != SettingRows::kNoRow) mark_row(SettingRows::kNoRow);
+    else if (columns_.marked()) mark_row(false);
     else actions_.close();
 }
 

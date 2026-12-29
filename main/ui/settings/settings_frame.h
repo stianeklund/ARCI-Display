@@ -9,9 +9,9 @@
 
 namespace ui {
 
-// Remote is last: only a build with the client of a radio unit has it
-enum class Section : uint8_t { MainScreen, Meters, Display, Antennas, Cw, Audio, Macros, Cat, Remote };
-inline constexpr size_t kSectionCount = 8;  // Without Remote
+// The pages in the order of the menu. Only a build with the client of a radio unit has Remote
+enum class Section : uint8_t { Display, Audio, Cw, MainScreen, Antennas, Macros, Remote, Cat };
+inline constexpr size_t kSectionCount = 7;  // Without Remote
 
 // Replaces the word "Settings" above the menu
 enum class StateMark : uint8_t { None, Transmit, LinkLost };
@@ -54,19 +54,29 @@ private:
 
     class MenuItem final : public Part {
     public:
-        void create(lv_obj_t *screen, Section section, size_t items, const Callback<Section> &open);
+        // place: from the top of the menu, which shares its height among the items
+        void create(lv_obj_t *screen, Section section, size_t place, size_t items, const Callback<Section> &open);
+        void set_lines(bool above, bool below);  // Of the menu, before it is drawn
+        Section section() const { return section_; }
         void show(bool open, bool bar);
 
     private:
         void draw(Painter &painter) const override;
         static void on_press(void *item);
 
-        Section section_ = Section::MainScreen;
-        uint8_t items_ = kSectionCount;  // In the menu, which shares the height among them
+        Section section_ = Section::Display;
+        Rect area_ = {};
+        bool line_above_ = false;
+        bool line_below_ = false;
         bool open_ = false;
         bool bar_ = false;
         const Callback<Section> *action_ = nullptr;
     };
+
+    bool has_remote() const { return item_count_ > kSectionCount; }
+    Section section_at(size_t place) const;
+    size_t place_of(Section section) const;
+    bool line_above(Section section) const;
 
     class Header final : public Part {
     public:
@@ -78,7 +88,7 @@ private:
         void draw(Painter &painter) const override;
         void lay_out_message();
 
-        Section section_ = Section::MainScreen;
+        Section section_ = Section::Display;
         char text_[48] = {};
         MessageKind kind_ = MessageKind::Note;
         TextSize size_ = TextSize::k18;

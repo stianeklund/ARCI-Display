@@ -19,7 +19,6 @@
 #include "settings/section_cw.h"
 #include "settings/section_display.h"
 #include "settings/section_main_screen.h"
-#include "settings/section_meters.h"
 #include "settings/section_remote_levels.h"
 #include "settings_boot.h"
 #include "settings_view_changes.h"
@@ -43,12 +42,8 @@ ui::MainScreenValues main_screen_values() {
             .solid_filter = settings.solid_filter_graph_enabled,
             .antenna_touch = settings.antenna_touch,
             .meters_at_top = settings.meters_at_top,
-            .key_names_shown = settings.key_names_shown};
-}
-
-ui::MetersValues meters_values() {
-    const user_settings_t &settings = settings_in_use();
-    return {.smoothing = settings.smeter_averaging_enabled,
+            .key_names_shown = settings.key_names_shown,
+            .smoothing = settings.smeter_averaging_enabled,
             .peak_hold = settings.peak_hold_enabled,
             .pep = settings.pep_enabled,
             .peak_fall_ms = static_cast<int>(settings.peak_hold_duration_ms)};
@@ -169,7 +164,6 @@ void show_section(ui::SettingsScreen &screen, ui::Section section) {
     using ui::Section;
     switch (section) {
         case Section::MainScreen: screen.show(main_screen_rows(main_screen_values())); break;
-        case Section::Meters: screen.show(meters_rows(meters_values())); break;
         case Section::Display: screen.show(display_rows(display_values())); break;
         case Section::Antennas: screen.show(antennas_values()); break;
         case Section::Cw:

@@ -1,4 +1,4 @@
-// Settings > Main screen
+// Settings > Main screen: what it shows and how its meters work
 #pragma once
 
 #include <array>
@@ -8,7 +8,17 @@
 
 namespace ui {
 
-enum class MainScreenRow : uint8_t { SecondVfo, Filter, Antenna, MetersAtTop, KeyNames };
+enum class MainScreenRow : uint8_t {
+    SecondVfo,
+    Filter,
+    Antenna,
+    KeyNames,
+    MetersAtTop,  // From here the right column
+    Smoothing,
+    PeakHold,
+    Pep,
+    PeakFallTime,
+};
 
 struct MainScreenValues {
     SecondVfoShown second_vfo_shown = SecondVfoShown::InSplit;
@@ -16,9 +26,13 @@ struct MainScreenValues {
     AntennaTouch antenna_touch = AntennaTouch::ShowOnly;
     MetersAtTop meters_at_top = MetersAtTop::Three;
     KeyNamesShown key_names_shown = KeyNamesShown::Press;
+    bool smoothing = true;
+    bool peak_hold = false;
+    bool pep = true;
+    int peak_fall_ms = 100;  // For one of the 30 steps, 10 to 1000
 };
 
-std::span<const RowSpec> main_screen_specs();
-std::array<RowValue, 5> main_screen_rows(const MainScreenValues &values);
+PageSpec main_screen_page();
+std::array<RowValue, 9> main_screen_rows(const MainScreenValues &values);
 
 }  // namespace ui
