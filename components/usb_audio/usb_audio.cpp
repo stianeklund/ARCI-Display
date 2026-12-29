@@ -16,7 +16,7 @@ namespace {
 
 constexpr const char *TAG = "USB_AUDIO";
 
-constexpr size_t kTaskStackBytes = 4096;
+constexpr size_t kTaskStackBytes = 2560;
 constexpr uint8_t kTaskPriority = 15;  // Below the audio task
 constexpr int kTaskCore = 0;
 

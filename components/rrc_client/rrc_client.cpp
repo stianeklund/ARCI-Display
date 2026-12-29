@@ -54,7 +54,7 @@ constexpr bool kTransmitTest = true;
 constexpr bool kTransmitTest = false;
 #endif
 
-constexpr uint32_t kReportStackBytes = 4096;
+constexpr uint32_t kReportStackBytes = 3072;
 constexpr UBaseType_t kReportPriority = 2;  // Writing the log may take long
 constexpr BaseType_t kCore = 0;
 constexpr TickType_t kReportTicks = pdMS_TO_TICKS(10'000);
