@@ -66,7 +66,7 @@ void test_which_antenna_is_in_use() {
 }
 
 void test_without_the_server_the_radio_chooses() {
-    constexpr const char *kCommands[] = {"AN099;AN;", "AN199;AN;"};
+    constexpr const char *kCommands[] = {"AN199;AN;", "AN299;AN;"};
     for (const AntennaServer &server : kNoServer) {
         TEST_ASSERT_EQUAL_HEX32(0, antennas_not_available(without_server(0, server)));
         for (const int option : {0, 1}) {
@@ -79,6 +79,16 @@ void test_without_the_server_the_radio_chooses() {
                 TEST_ASSERT_TRUE(pick.closes);
             }
         }
+    }
+}
+
+void test_the_number_the_radio_uses() {
+    TEST_ASSERT_TRUE(connector_of('1') == 0);  // ANT 1
+    TEST_ASSERT_TRUE(connector_of('2') == 1);  // ANT 2
+    for (const char other : {'0', '3', '9', ' ', ';', '\0'}) TEST_ASSERT_FALSE(connector_of(other).has_value());
+    // What is sent for an antenna is what the radio answers for it
+    for (const int option : {0, 1}) {
+        TEST_ASSERT_TRUE(connector_of(pick_antenna(option, without_server()).commands[2]) == option);
     }
 }
 
@@ -105,6 +115,7 @@ int main() {
     RUN_TEST(test_an_antenna_that_is_not_available);
     RUN_TEST(test_which_antenna_is_in_use);
     RUN_TEST(test_without_the_server_the_radio_chooses);
+    RUN_TEST(test_the_number_the_radio_uses);
     RUN_TEST(test_options_that_do_not_exist);
     return UNITY_END();
 }

@@ -63,8 +63,8 @@ void test_each_setting_is_sent_as_the_radio_or_arci_expects_and_asked_back() {
                           Case{Setting::FilterFollowsVfo, 1, "UIFF1;", "UIFF;"},
                           Case{Setting::TransverterByArci, 0, "UIXD0;", "UIXD;"},
                           Case{Setting::UpdatesFromArci, 1, "UIDE1;", "UIDE;"},
-                          Case{Setting::AntennaConnector, 0, "AN099;", "AN;"},
-                          Case{Setting::AntennaConnector, 1, "AN199;", "AN;"},
+                          Case{Setting::AntennaConnector, 0, "AN199;", "AN;"},
+                          Case{Setting::AntennaConnector, 1, "AN299;", "AN;"},
                           // KS counts the speed itself, not a position in its range
                           Case{Setting::KeyingSpeed, 4, "KS004;", "KS;"},
                           Case{Setting::KeyingSpeed, 20, "KS020;", "KS;"},

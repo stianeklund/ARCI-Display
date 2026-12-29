@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "antenna_choice.h"
 #include "radio_menu.h"
 
 namespace radio {
@@ -14,6 +15,7 @@ struct Command {
     const char *start;
     RadioMenu range;
     int digits = 1;
+    int first_number = 0;  // The number of the first position
     const char *end = ";";
     bool sends_value = false;
     bool keeps_working_when_locked = false;
@@ -38,7 +40,7 @@ constexpr Command kCommands[] = {
     // Also while locked: with the updates off, nothing else tells that the lock is gone
     {.start = "UIDE", .range = kSwitch, .keeps_working_when_locked = true, .needs_radio = false},
     // 9: leave the receive antenna and the drive output
-    {.start = "AN", .range = kSwitch, .end = "99;", .only_on_receive = true},
+    {.start = "AN", .range = kSwitch, .first_number = kFirstConnectorNumber, .end = "99;", .only_on_receive = true},
     {.start = "KS", .range = kKeyingSpeed, .digits = 3, .sends_value = true},
 };
 static_assert(std::size(kCommands) == kRadioSettingCount);
@@ -114,7 +116,7 @@ bool SettingSender::tick(uint32_t now_ms, const RadioAvailability &now, Send sen
         const Command &command = command_of(setting);
         const bool question = entry.step == Step::Ask;
         char message[16];
-        const int number = command.sends_value ? entry.wanted : command.range.position_of(entry.wanted);
+        const int number = command.sends_value ? entry.wanted : command.first_number + command.range.position_of(entry.wanted);
         if (question) std::snprintf(message, sizeof message, "%s;", command.start);
         else std::snprintf(message, sizeof message, "%s%0*d%s", command.start, command.digits, number, command.end);
         if (!send(message)) break;

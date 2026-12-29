@@ -6,7 +6,7 @@ namespace radio {
 namespace {
 
 // 9: leave the receive antenna and the drive output as they are
-constexpr const char *kConnectors[] = {"AN099;AN;", "AN199;AN;"};
+constexpr const char *kConnectors[] = {"AN199;AN;", "AN299;AN;"};
 constexpr uint32_t kAllOfServer = (1u << kServerAntennas) - 1;
 
 Pick pick_connector(int option, const ChoiceState &state) {

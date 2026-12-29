@@ -324,7 +324,7 @@ void test_an_antenna_server_that_does_not_answer() {
     close_any();
     set(radio_antenna_select_subject, 0);
     run_with_messages(500);
-    check_options({{"ANTENNA", 0, "AN099;AN;", true}, {"ANTENNA", 1, "AN199;AN;", true}}, ssb_receive);
+    check_options({{"ANTENNA", 0, "AN199;AN;", true}, {"ANTENNA", 1, "AN299;AN;", true}}, ssb_receive);
     check(s_switch_asked == 0, "a server that is gone is asked for an antenna");
     s_switch_connected = true;
     run_with_messages(2000);
@@ -334,7 +334,7 @@ void test_an_antenna_server_that_does_not_answer() {
 void test_antennas_of_the_radio() {
     s_settings.antenna_switch_enabled = false;
     run_with_messages(500);
-    check_options({{"ANTENNA", 0, "AN099;AN;", true}, {"ANTENNA", 1, "AN199;AN;", true}}, ssb_receive);
+    check_options({{"ANTENNA", 0, "AN199;AN;", true}, {"ANTENNA", 1, "AN299;AN;", true}}, ssb_receive);
     s_switch_asked = 0;
     open(key("ANTENNA"));
     touch_option(1);
