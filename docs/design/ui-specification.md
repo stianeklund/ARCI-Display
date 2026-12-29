@@ -381,7 +381,7 @@ Only a build with the client (`CONFIG_RRC_CLIENT`) has what follows. All other b
 |---|---|
 | Menu | A ninth item, `Remote`, with a globe and a line above it. The items are 47 high |
 | Remote | Seven rows of 60.5, see below |
-| CW | Also Keyer speed (10 to 40 WPM, of the radio and the display), Display sidetone (0 to 20), Sidetone pitch (Radio: the radio's CW pitch; or 300 to 1000 Hz in steps of 50), Key delay (0 to 250 ms) and Paddle (normal, reverse). Eight rows of 53.5 |
+| CW | Also Keyer speed (10 to 40 WPM, of the radio and the display), Display sidetone (0 to 20), Sidetone pitch (Radio: the radio's CW pitch; or 300 to 1000 Hz in steps of 50), Key delay (0 to 250 ms) and Paddle (normal, reverse). Eight rows of 53.5. With the USB sound card also Sidetone to PC (0 to 20) after the pitch: nine rows |
 | Audio levels | Speaker volume (0 to 20) as the first row |
 
 The rows of the display work without the radio and without the console, and the lock of the console does not stop them.

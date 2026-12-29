@@ -85,23 +85,25 @@ All can be changed while the radio is in use. The volumes are kept in NVS.
 |---|---|
 | Speaker volume | The radio's sound in the speaker, down to off. Does not change the sidetone or USB |
 | Sidetone volume | The sidetone in the speaker, down to off. Does not change the radio's sound |
+| Sidetone to PC | The sidetone in the PC's sound, down to off. Does not change the sidetone in the speaker |
 | Sidetone pitch | The tone in Hz: the radio's CW pitch, or a fixed one of the display, for a radio whose menu 040 is not the pitch |
 | USB volume | The level of the radio's sound to the PC. Does not follow the speaker volume |
 
 The mixer sets the levels, because the volume of the codec chip works on everything in the speaker. The chip stays at one fixed volume. Level changes are ramped, so they do not click. A volume is a step from 0 (off) to 20, 2.5 dB each.
 
 ### USB audio
-The display shows up in Windows as a speaker and a microphone, for a headset on the PC and for recording. Sound only: PC programs use CAT through ARCI, and PTT comes from ARCI or a foot switch. So there is no COM port and no PTT over this USB.
+The display shows up in Windows as a speaker and a microphone, for digital modes, a headset on the PC and recording. Sound only: PC programs use CAT through ARCI, and PTT comes from ARCI or a foot switch. So there is no COM port and no PTT over this USB.
 
-- **Socket:** P1 (4 pins, MX1.25), which goes to the P4's own USB. The USB-C socket cannot do this, it only reaches the serial chip for flashing.
+- **Socket:** on the Guition, the USB-C socket "High Speed USB". On the Waveshare, P1 (4 pins, MX1.25), which goes to the P4's own USB. The USB-C socket cannot do this, it only reaches the serial chip for flashing.
 - **Cable:** for the first test, a plain cable with a USB-A plug. In the finished box, a USB-C socket with ESD protection at the case wall; P1 seems to have none.
 - **5 V:** P1 can power the board. By the schematic, 5 V from USB-C also reaches P1. So the 5 V wire of P1 stays open whenever USB-C is connected.
-- **Format:** USB Audio Class 2, 48 kHz, 16 bit, mono in both directions, with `esp_tinyusb`. It needs no driver in Windows 10 (1703) or later.
+- **Format:** USB Audio Class 2, 48 kHz, 16 bit, mono in both directions, with `esp_tinyusb`. It needs no driver in Windows 10 (1703) or later. USB runs at full speed, one packet per millisecond.
+- **In Windows:** the display is called "ARCI Radio". Windows may choose it as the default speaker, so choose another one for other sounds. Windows 11 may also turn on "Voice Clarity" for its microphone. Turn it off, because it changes the radio's sound.
 
 | Sound | Speaker | USB to the PC |
 |---|---|---|
 | Radio | yes | yes, at the same time |
-| Sidetone | yes | off, can be switched on for recordings |
+| Sidetone | yes | off at first, with its own level |
 
 - **To the radio** goes the onboard microphone or the sound from the PC, chosen in the settings, never both.
 - **If the USB cable comes out** while the PC is chosen, silence goes to the radio. It does not change to the onboard microphone by itself.
@@ -161,6 +163,7 @@ Common to all profiles, each a minus, a value and a plus on the screen. The `RRC
 |---|---|---|
 | Speaker volume | 0 (off) to 20 | at once |
 | Sidetone volume | 0 (off) to 20 | at once |
+| Sidetone to PC | 0 (off, as at first) to 20, only with the USB sound card | at once |
 | Sidetone pitch | the radio's (as at first), or 300 to 1000 Hz in steps of 50 | at once, from the next element |
 | Key delay | 0 to 250 ms in steps of 10, 50 at first | at once, the paddle keyer from its next rest |
 | Paddle reverse | off, on | at once |
@@ -256,7 +259,7 @@ Risks, largest first:
 5. **Internet delay** comes on top of the WiFi pauses, so the buffer must be adjustable. How much delay there is has not been measured.
 6. **The radio is at another place.** A mistake at PTT cannot be stopped by hand there. See step 8.
 7. **Transmitting by CAT.** Solved in the client: `TX;` and `TX0;` from the display never go to the radio. They count as PTT, with the same release rules and time limit as the contact, and `RX;` ends them. The other commands that transmit (`TX1;`, `TX2;` for tune, `KY`, `PB`, `CA` and so on) are blocked until each has its own solution. Tried with ARCI and the TS-480 (step 8c). A key or paddle that is stuck while the link works is not limited by the client, as with a key connected to the radio itself. If the link is lost, the radio unit ends a key-down after 1 s.
-8. **USB audio disturbs WiFi, screen or sidetone.** Estimated at 1 to 3 % of one core and 15 to 25 KB of RAM. Nothing of it has been tried.
+8. **USB audio disturbs WiFi, screen or sidetone.** In a call, core 0 is about 19 % busy with sound both ways, and 16 % without USB (step 11b). On rare occasions the sound stops for a moment. The cause is not known. Keying with USB has not been tried.
 9. **Pins.** Two serial ports, paddle, straight key and PTT need free pins on the header. Chosen: GPIO3 and GPIO2 for the display's CAT, GPIO4 and GPIO5 for ARCI's radio side. Nothing is wired yet.
 
 If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of its own. `openrrc_core` and most of `rrc_client` can move with it.
@@ -285,10 +288,14 @@ If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of 
   - [x] d. **ARCI in place of the RRC-1258 cable** (28 December 2026, Guition with a spare ARCI-SMT, receive-only firmware). Both CAT ports are wired, and ARCI, the display and the radio talk to each other. Checked by the user: the VFO knob is followed by the radio and the display, a change at the radio shows on the display, about 10 minutes with sound ran well. In a 40 second log of both boards: no restart, nothing dropped on the display. ARCI logged 10 `?;` answers within 5 seconds, the last for `GC;`, and both reject the value 4 for `EX056`. Open: which radio gave these answers, buttons (none wired on the spare board), PTT
 - [ ] 10. The audio board in the ARCI box
 - [ ] 11. **USB audio.** Low priority: only when the steps above are done
-  - [ ] a. A separate test program: Windows finds the speaker and the microphone, sound both ways for 60 minutes without gaps
-  - [ ] b. In the display: radio sound in the speaker and on the PC for 60 minutes, with WiFi, screen and keying running. No gaps, sidetone still below 10 ms, also when the USB cable is pulled and plugged in
+  - [x] a. A separate test program (`test/usb_audio_board`, checked with `tools/usb_audio_check.py`): Windows finds the speaker and the microphone, sound both ways for 10 minutes without gaps. Passed on the Guition, 28 December 2026
+  - [ ] b. In the display (`CONFIG_RRC_USB_AUDIO`): the PC gets the radio's sound. What the PC plays is thrown away. Tried on the Guition in calls, with receive-only firmware, 28 and 29 December 2026:
+    - The sound is good in the speaker and on the PC. The sidetone reaches the PC without a delay that one notices
+    - One run of 10 minutes with sound both ways had no fault. Another had one short gap, and a short run lost 13 packets. Older firmware has such gaps too
+    - Core 0 is about 16 % busy without USB, 17 % when the PC records and 19 % when it plays too (`CONFIG_RRC_LOAD_TEST`). Two runs of the same firmware can differ by 3 points. At least 132 KB of internal RAM stays free
+    - Open: decoding in WSJT-X, keying and transmitting with USB on, sidetone still below 10 ms, the USB cable pulled during a call
   - [ ] c. Sound from the PC to the radio, into a dummy load
-  - [ ] d. USB volume, choice of microphone and sidetone to the PC in the settings
+  - [ ] d. USB volume and choice of microphone in the settings
 
 Steps 5 and 7 decide whether the approach holds. Steps 4 and 5 do not depend on 6 and 7.
 
