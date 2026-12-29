@@ -250,7 +250,7 @@ void SettingsView::take_knob() {
 void SettingsView::tick() {
     take_knob();
     if (closed_) return;
-    if (lv_tick_elaps(told_open_at_) >= radio::kTellSettingsOpenMs) tell_open();
+    if (lv_tick_elaps(told_open_at_) >= radio::kTellOpenMs) tell_open();
     if (restarting_) restart_when_saved();
     if (refreshing_macros_) tell_refreshed();
     const int not_switched = lv_subject_get_int(&radio_antenna_not_switched_subject);

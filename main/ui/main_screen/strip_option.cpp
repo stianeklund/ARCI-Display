@@ -2,6 +2,8 @@
 
 #include <cstring>
 
+#include "widgets/knob_mark.h"
+
 namespace ui {
 namespace {
 
@@ -33,11 +35,12 @@ void StripCell::create(lv_obj_t *strip, int number, Callback<int> on_touch) {
 void StripCell::show(const StripOption &option, const Place &place) {
     if (!equal(place.touch, place_.touch)) ui::place(obj(), place.touch);
     bool changed = !equal(place.key, place_.key) || option.chosen != chosen_ || option.transmits != transmits_ ||
-                   option.available != available_;
+                   option.available != available_ || option.marked != marked_;
     place_ = place;
     chosen_ = option.chosen;
     transmits_ = option.transmits;
     available_ = option.available;
+    marked_ = option.marked;
     const bool f_key = option.f_key[0] != 0;
     const float text_width = place.key.w - (f_key ? kMacroMargin : kTextMargin);
     // The name of a macro looks the same as on the page of the macros
@@ -60,6 +63,7 @@ void StripCell::draw(Painter &painter) const {
     if (!painter.visible(to_px(key))) return;
     painter.rect(key, chosen_ ? color::kOn : color::kKey);
     if (transmits_) painter.frame(key, color::kTransmit, kFrameWidth);
+    if (marked_) painter.rect({key.x, key.y, kKnobMarkWidth, key.h}, chosen_ ? color::kOnInk : color::kOn);
     const float x = key.x + key.w / 2, y = key.y + key.h / 2;
     if (f_key_[0] != 0) {
         painter.text(f_key_, key.x + kFKeyX, y, {.size = TextSize::k18, .color = available_ ? color::kOn : color::kOff});

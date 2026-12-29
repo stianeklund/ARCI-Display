@@ -10,6 +10,7 @@
 #include "radio/choices.h"
 #include "radio/radio_subjects.h"
 #include "settings/macros_data.h"
+#include "widgets/knob_mark.h"
 
 using radio::ChoiceState;
 using radio::Pick;
@@ -18,6 +19,7 @@ using radio::Touch;
 namespace {
 
 static_assert(radio::kExtraOption == ui::StripData::kExtra);
+constexpr int kNotchKeys = 4;
 
 ui::StripData tuner_strip(int tuner) {
     const bool in = radio::tuner_in(tuner);
@@ -66,6 +68,7 @@ ui::StripData strip_of(Touch key, const radio::Choice &choice, const ChoiceState
 
 void MainViewStrip::open(Touch key, const ChoiceState &state) {
     key_ = key;
+    marked_.reset();
     drawn_ = meaning_in(state);
     entry_.clear();
 }
@@ -104,7 +107,35 @@ bool MainViewStrip::take_new_meaning(const ChoiceState &state) {
     const Meaning now = meaning_in(state);
     if (now == drawn_) return false;
     drawn_ = now;
+    marked_.reset();
     return true;
+}
+
+bool MainViewStrip::chooses_by_turning() const {
+    return key_ == Touch::NoiseReduction || key_ == Touch::NoiseBlanker || key_ == Touch::Notch || key_ == Touch::Agc;
+}
+
+// Past the last option to the first and back. Those that can do nothing now have no place
+void MainViewStrip::turn(int clicks, const ChoiceState &state) {
+    if (!takes_knob()) return;
+    const radio::Choice choice = radio::choice(*key_, state);
+    const ui::StripData strip = strip_of(*key_, choice, state);
+    std::array<int, ui::StripData::kMaxOptions + 1> places;
+    int count = 0, at = -1;
+    const auto add = [&](int option, bool chosen) {
+        if (marked_ ? option == *marked_ : chosen) at = count;
+        places[count++] = option;
+    };
+    for (int option = 0; option < ui::StripData::kMaxOptions; option++) {
+        // The keys of the notch are those of the large filter
+        const bool there = key_ == Touch::Notch ? option < kNotchKeys : strip.options[option].label != nullptr;
+        const bool empty = key_ == Touch::Macros && (state.f_keys.with_macro >> option & 1) == 0;
+        if (there && !empty && choice.available(option)) add(option, strip.options[option].chosen || option == choice.chosen);
+    }
+    if (strip.extra.label != nullptr) add(ui::StripData::kExtra, false);
+    if (count == 0) return;
+    if (at < 0 && clicks < 0) at = 0;  // To the left comes the last one first
+    marked_ = places[ui::wrapped(at + clicks, count)];
 }
 
 Pick MainViewStrip::pick(int option, ChoiceState state) {
@@ -143,5 +174,6 @@ ui::StripData MainViewStrip::data(const ChoiceState &state) const {
     const radio::Choice choice = radio::choice(*key_, state);
     ui::StripData data = strip_of(*key_, choice, state);
     for (size_t i = 0; i < data.options.size(); i++) data.options[i].available = choice.available(static_cast<int>(i));
+    if (marked_) (*marked_ == ui::StripData::kExtra ? data.extra : data.options[*marked_]).marked = true;
     return data;
 }

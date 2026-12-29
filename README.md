@@ -61,7 +61,16 @@ The SHIFT/WIDTH knob of ARCI also works in the open settings. An amber bar shows
 | In the menu | Another section | | Into the rows | Closes the settings |
 | At a row | Another row | Changes it | Presses RESTART | Back to the menu |
 
-The menu, the rows and the options go on from the last to the first. A level stops at its ends. The antennas, the macros and the page of the radio unit need touch. The console needs a version of ARCI that knows `UISN`.
+The menu, the rows and the options go on from the last to the first. A level stops at its ends. In the settings the antennas, the macros and the page of the radio unit need touch.
+
+The knob does the same in the choices that open at the bottom of the main screen:
+
+| Choices | WIDTH | SHIFT | Push | Hold |
+|---|---|---|---|---|
+| NR, NB, NOTCH, AGC | Switches to another option | Turns its level | Closes them | Closes them |
+| MODE, BAND, TUNER, ANTENNA, F-KEYS, FREQ | Moves the bar | | Chooses the option with the bar | Closes them |
+
+So nothing transmits, runs a macro or changes the band by turning alone. With FILTER open the knob is the filter, as always. The console needs a version of ARCI that knows `UISN2`.
 
 The pictures are drawn by the firmware's own UI code in the [PC simulator](test/ui_sim/README.md), with example values. Both boards have the same layout. The [design specification](docs/design/ui-specification.md) describes every part: places, colours, and what each touch does.
 

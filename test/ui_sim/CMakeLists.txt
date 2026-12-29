@@ -73,7 +73,8 @@ set(MAIN_VIEW ${UI}/main_view.cpp ${UI}/main_view_parts.cpp ${UI}/main_view_valu
   ${UI}/main_view_filter.cpp ${UI}/main_view_keys.cpp ${UI}/large_filter_data.cpp ${UI}/link_fault.cpp
   ${MAIN}/macro_library.cpp)
 foreach(size 800x480 1280x720)
-  foreach(name main_view main_view_strips main_view_choices main_view_filter main_view_knobs main_view_macros)
+  foreach(name main_view main_view_strips main_view_choices main_view_filter main_view_knobs main_view_macros
+      main_view_strip_knob)
     set(test ${name}_${size})
     add_executable(${test} model/${name}.cpp ${MAIN_VIEW} ${UI}/radio_model.cpp ${MAIN}/screensaver.cpp ${RADIO_UNITS})
     target_include_directories(${test} PRIVATE . model/esp tests ${MAIN})

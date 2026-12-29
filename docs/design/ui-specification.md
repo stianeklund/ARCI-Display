@@ -274,6 +274,14 @@ The names of the macros stand above the keys of the console, six cells centred a
 - A strip closes when something is chosen. NR, NB and NOTCH stay open when the choice has a level, so that it can be turned, and FILTER stays open for its edges.
 - A strip closes by itself when its choice is no longer allowed: on air, locked, or the link is lost.
 
+**The SHIFT/WIDTH knob of the console** works in every strip but FILTER, where it is the filter.
+
+- WIDTH goes to the next option, from the last to the first and back. It passes options that are not available and keys without a macro. The first click counts from the chosen option.
+- In NR, NB, NOTCH and AGC the option is chosen when the knob rests for 150 ms. The strip stays open, also with OFF. SHIFT turns the level of the option. A push closes the strip.
+- In the others a push chooses, as a touch would. They transmit, run a macro, or change the band, the mode or the antenna, so turning alone must never do it. A push before the first click only closes the strip.
+- A hold closes the strip and chooses nothing.
+- The place of the knob is a bar of 5 at the left of the key: amber, and dark on a chosen key. It is there from the first click until a touch.
+
 | Strip | Options |
 |---|---|
 | MODE | LSB USB CW CW-R FSK FSK-R AM FM, extra DATA |

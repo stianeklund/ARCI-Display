@@ -89,7 +89,10 @@ void LargeFilter::show_keys(bool other_form) {
         filter_keys_[i].show({.label = kFilterNames[i], .chosen = data_.filter == i}, filter_key(i));
     }
     for (int i = 0; i < kNotchKeys; i++) {
-        notch_keys_[i].show({.label = kNotchNames[i], .chosen = data_.notch == i, .available = i != kAuto || data_.auto_notch},
+        notch_keys_[i].show({.label = kNotchNames[i],
+                             .chosen = data_.notch == i,
+                             .available = i != kAuto || data_.auto_notch,
+                             .marked = data_.marked == i},
                             notch_key(i));
     }
     const bool manual = data_.notch >= kManual && data_.notch_hz > 0;

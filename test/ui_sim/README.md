@@ -60,6 +60,7 @@ key, `Second_always_` the second frequency also without split, `Names_off_` and 
 | `model/main_view_macros.cpp` | The strip that runs the macros of F1 to F6: when it exists, that only a finger lifted from its key sends, empty keys, every refusal, macros that change under the finger, the questions to ARCI when it opens and when the link returns, and answers that come late or not at all |
 | `model/main_view_filter.cpp` | The receive filter on it: fingers on the large filter, what ends a pull, the notch that ARCI has open, what a drag draws while all meters move |
 | `model/main_view_knobs.cpp` | The filter knobs of the console on it, with three meters and with one large: when the ruler opens and closes, and which changes are not a knob |
+| `model/main_view_strip_knob.cpp` | The SHIFT/WIDTH knob of the console in the strips: when it goes there, each click and push with its exact commands, the bar, and that turning alone never transmits or changes band, mode or antenna |
 | `model/main_view_filter_bench.h` | What these two share: the places of the handles, turning a knob, the answers of ARCI |
 | `model/antenna_control.cpp` | The state and names of the antennas: the screens only see complete copies that arrive in the LVGL task |
 | `model/antenna_link.cpp` | The task that sends the antenna to the server, with a slow network: nothing is sent on air or later than a second after the touch, and the screen is told |

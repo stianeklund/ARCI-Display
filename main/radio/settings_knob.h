@@ -1,8 +1,9 @@
-// The SHIFT/WIDTH knob of ARCI in the settings.
+// The SHIFT/WIDTH knob of ARCI in the settings and in the strips.
 //
-// While the settings are open the display says so with UISN1;, again and again, and with UISN0; when they close. ARCI
-// then sends the knob here: UIKNW+1; (the outer shaft, WIDTH), UIKNS-1; (the inner one, SHIFT), UIKNP; (a push) and
-// UIKNH; (held). When ARCI hears no UISN1; for 5 s, the knob is the filter again.
+// While the settings are open the display says so with UISN1;, again and again, and with UISN0; when they close. A strip
+// does the same with UISN2;. ARCI then sends the knob here: UIKNW+1; (the outer shaft, WIDTH), UIKNS-1; (the inner one,
+// SHIFT), UIKNP; (a push) and UIKNH; (held). In a strip ARCI keeps SHIFT while it has a level open. When ARCI hears
+// neither of them for 5 s, the knob is the filter again.
 #pragma once
 
 #include <array>
@@ -13,7 +14,8 @@
 namespace radio {
 
 inline constexpr char kSettingsOpen[] = "UISN1;", kSettingsClosed[] = "UISN0;";
-inline constexpr uint32_t kTellSettingsOpenMs = 2000;
+inline constexpr char kStripOpen[] = "UISN2;", kStripClosed[] = "UISN0;";
+inline constexpr uint32_t kTellOpenMs = 2000;
 
 struct KnobEvent {
     enum class Kind : uint8_t { None, Width, Shift, Push, Hold };

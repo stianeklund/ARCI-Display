@@ -38,6 +38,7 @@ struct LargeFilterData {
     FilterHandle active = FilterHandle::None;  // Amber: what is being changed
     int filter = -1;                           // The chosen key: 0 is A, 1 is B
     int notch = -1;                            // The same: OFF AUTO MAN WIDE
+    int marked = -1;                           // The key of the notch where the SHIFT/WIDTH knob of ARCI is
     bool auto_notch = true;                    // AUTO can be chosen
     bool solid = true;                         // Filled, or only the outline
 
