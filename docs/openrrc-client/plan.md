@@ -233,7 +233,7 @@ Measured with the keying test (`sdkconfig.keying_test`). The board closes its ow
 | Wake-ups of the engine at rest | 0 in 10 s |
 | Gaps in the sound | 0 |
 
-Not tried: a real paddle and its cable.
+A real paddle on the Guition works by hand (28 and 29 December 2026). These times were not measured with it.
 
 Simulated on the PC (`test/rrc_client`): the client against the complete OpenRRC program as radio unit, with a network in memory:
 
@@ -278,9 +278,9 @@ If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of 
 - [x] 2. A script that builds both boards. PC tests are added with step 6
 - [x] 3. `openrrc_core` builds and links for the P4: 32 files, 221 functions, 121 KB, no global variables. The Sunton build has the same size as before. Nothing of it has run on the board yet
 - [x] 4. `board_audio` from the trial, with blocks of 2 ms
-- [ ] 5. **Bench test, no network:** paddle to sidetone, below 10 ms and even, while the screen is busy. Passed with simulated contacts, 6.4 ms on average. Open: a real paddle, and the effect of writing to flash
+- [ ] 5. **Bench test, no network:** paddle to sidetone, below 10 ms and even, while the screen is busy. Passed with simulated contacts, 6.4 ms on average. A real paddle works by hand. Open: the effect of writing to flash
 - [x] 6. `rrc_client` calls OpenRRC in memory on the PC
-- [ ] 7. **First real call, receive only:** 30 minutes with sound, correct answers to `ID;` and `IF;`, clean end and new call. Nothing is transmitted. With the radio unit at home first, then over the internet. **Passed with the radio unit at home** (`sdkconfig.call_test`). Open: over the internet
+- [x] 7. **First real call, receive only:** 30 minutes with sound, correct answers to `ID;` and `IF;`, clean end and new call. Nothing is transmitted. With the radio unit at home first, then over the internet. **Passed with the radio unit at home** (`sdkconfig.call_test`). **Over the internet** to the main radio unit: passed by the user on 28 December 2026, the length of the call was not noted
 - [x] 7b. **Sound at 12, 16 and 24 kHz.** The codec always runs at 48 kHz and the sound of the call is converted, so the sidetone goes on when the rate changes, and USB audio (step 11) has the 48 kHz it needs. Heard from the radio unit at home at 8, 12 and 16 kHz: 57,993 packets in 15 minutes, none lost or late, longest gap 152 ms. The display called again by itself after both restarts of the radio unit. CAT questions did not go out in that test, because a stray character at start blocked them; after the fix 85 of 85 were answered at 16 kHz. Open: 24 kHz with the real radio unit
 - [ ] 8. **Transmitting into a dummy load.** First with the radio unit at home. With the main radio only when somebody is there, or it can be switched off from here in another way
   - [x] a. `TX;` by CAT ends safely when the connection is lost (risk 7), in memory
@@ -288,7 +288,8 @@ If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of 
   - [x] c. PTT by CAT from ARCI, and the time limit, on the real radio unit (**the time limit passed** on 28 December 2026, Guition and TS-480: a contact held for 75 s, limit 1 minute; PTT was released after 60 s, the TS-480 reported RX 0.2 s later, and nothing was sent again while the contact stayed closed. PTT closed 0.2 s after the call came up did not key the radio at all, also not later: press again. **PTT by CAT passed** the same day: a test build sent `TX0;` and `RX;` to ARCI by the display's serial line, ARCI passed them on. Five transmissions; `RX;` ended three, and the TS-480 reported RX 0.2 s later. ARCI ended the other two itself after 30 and 31 s, by a limit of its own. It has since taken the limit from the display (`UITLnnn;`): with 1 minute set, one transmission by ARCI ended after 60.0 s, and ARCI got the value again after a restart. ARCI's own transmit button was not pressed; it sends the same commands, but its long press sends `TX2;`, which is blocked)
   - [x] d. **CW** (`sdkconfig.cw_test`: each press of BOOT sends "VVV TEST" by the paddle keyer and "TEST" as straight key, through simulated contacts on the real pins). Passed on the display in a call with the radio unit at home: 48 of 48 key events sent, timing error 1 ms at most, a second press stops it. **The TS-480 keys** (28 December 2026, Guition, real paddle, dummy load; the user: "works well"). It needs a 3.5 mm stereo cable from the PAD jack of the radio unit (tip, OUT2 mode = Keyer) to the KEY jack of the TS-480, and break-in (VOX in CW) on at the radio
   - [ ] e. A short cut towards the radio unit only: the display still hears it, so a held PTT transmits again when the link is back. In memory only
-  - [ ] f. A real paddle and key, and WinKeyer
+  - [ ] f. A real paddle and key, and WinKeyer. The paddle and the KEY jack setting passed by hand on the Guition, 29 December 2026. Open: WinKeyer
+  - [x] g. The main radio (TS-590SG) over the internet, transmitting included: used by the user on 28 December 2026 with the Guition, no log
 - [ ] 9. Settings and call status on the screen
   - [ ] a. **Store:** profiles and settings in NVS, and the functions the screen uses (`rrc_client.h`). Passed in memory, builds and on the board (receive only): profile, password and settings are there after a restart, connect at start calls by itself, a profile cannot be written while connected. Ten changes saved in two calls at 16 kHz lost no packets, but the speaker ran dry 3 times in each call, 2 ms each time, against none in a call without saving. Open: whether that can be heard, and saving around keying
   - [ ] b. **Pages** for the settings, and ARCI hands the client the radio's CW speed and pitch (`rrc_client_set_cw`). Passed in the simulator: the Remote page, the editor of a radio unit, the added CW and audio rows. Open: on the board, with a real connection, and that the keyer follows the radio
@@ -301,8 +302,9 @@ If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of 
     - The sound is good in the speaker and on the PC. The sidetone reaches the PC without a delay that one notices
     - One run of 10 minutes with sound both ways had no fault. Another had one short gap, and a short run lost 13 packets. Older firmware has such gaps too
     - Core 0 is about 16 % busy without USB, 17 % when the PC records and 19 % when it plays too (`CONFIG_RRC_LOAD_TEST`). Two runs of the same firmware can differ by 3 points. At least 132 KB of internal RAM stays free
-    - Open: decoding in WSJT-X, keying and transmitting with USB on, sidetone still below 10 ms, the USB cable pulled during a call
-  - [ ] c. Sound from the PC to the radio, into a dummy load
+    - Keying and PTT while the PC listened over USB: passed by hand, 29 December 2026
+    - Open: sidetone still below 10 ms with USB on, by measurement, and the USB cable pulled during a call
+  - [x] c. Sound from the PC to the radio: tested by the user, 29 December 2026, no log
   - [ ] d. USB volume and choice of microphone in the settings
 
 Steps 5 and 7 decide whether the approach holds. Steps 4 and 5 do not depend on 6 and 7.
