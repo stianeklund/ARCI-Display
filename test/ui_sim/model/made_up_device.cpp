@@ -13,6 +13,7 @@
 #include "macro_library.h"
 #include "memory_monitor.h"
 #include "radio/all_questions.h"
+#include "radio/antenna_choice.h"
 #include "radio/cat_replies.h"
 #include "radio/radio_subject_updater.h"
 #include "radio/radio_subjects.h"
@@ -127,7 +128,7 @@ void MadeUpDevice::answer() {
             lv_subject_set_int(&radio_cw_speed_subject, keyer_wpm);
         }
         if (frame.starts_with("AN")) {
-            if (frame.size() > 3) connector = frame[2] - '0';
+            if (frame.size() > 3) connector = radio::connector_of(frame[2]).value_or(connector);
             lv_subject_set_int(&radio_antenna_select_subject, connector);
         }
     }

@@ -12,6 +12,7 @@
 #include "gfx/lcd_init.h" // For backlight enable/disable
 #include "gfx/lvgl_init.h" // For LVGL display functions
 #include "macro_library.h"
+#include "radio/antenna_choice.h"
 #include "radio/cat_if_frame.h"
 #include "radio/cat_replies.h"
 #include "radio/radio_menu.h"
@@ -84,7 +85,7 @@ static bool g_current_split_on = false;
 static bool s_rx_vfo_known = false;
 static bool s_tx_vfo_known = false;
 // Track current antenna state for handling AN commands with '9' (no change)
-static int g_current_antenna_select = 0; // 0=ANT1, 1=ANT2
+static int g_current_antenna_select = -1; // 0=ANT1, 1=ANT2, -1=not reported yet
 static bool g_current_rx_ant_used = false;
 static bool g_current_drive_out_on = false;
 
@@ -1145,8 +1146,8 @@ void parse_ac_command(const char *response) {
 
 // antenna
 void parse_an_command(const char *response) {
-    // Command format: ANP1P2P3; per TS-590SG specification
-    // P1: 0 (ANT1), 1 (ANT2) - only these values allowed in answer format
+    // Command format: ANP1P2P3;
+    // P1: 1 (ANT1), 2 (ANT2), see radio::connector_of
     // P2: 0 (RX ANT not used), 1 (RX ANT used)  
     // P3: 0 (Drive/Antenna Out OFF), 1 (Drive/Antenna Out ON)
     size_t len = strlen(response);
@@ -1155,15 +1156,15 @@ void parse_an_command(const char *response) {
         char p2_char = response[3]; // RX ANT used  
         char p3_char = response[4]; // Drive/Antenna Out
         
-        // Per TS-590SG spec: P1-P3 allow '0', '1', or '9' (no change)
-        // In answer format, '9' means "no change" and should be handled gracefully
-        bool p1_valid = (p1_char == '0' || p1_char == '1' || p1_char == '9');
+        // '9' means "no change". It is not in an answer of the radio, but handled gracefully
+        const std::optional<int> connector = radio::connector_of(p1_char);
+        bool p1_valid = connector.has_value() || p1_char == '9';
         bool p2_valid = (p2_char == '0' || p2_char == '1' || p2_char == '9');
         bool p3_valid = (p3_char == '0' || p3_char == '1' || p3_char == '9');
         
         if (p1_valid && p2_valid && p3_valid) {
             // Handle '9' as "no change" - preserve current values
-            int antenna_select = (p1_char == '9') ? g_current_antenna_select : (p1_char - '0');
+            int antenna_select = connector.value_or(g_current_antenna_select);
             bool rx_ant_used = (p2_char == '9') ? g_current_rx_ant_used : (p2_char == '1');
             bool drive_out_on = (p3_char == '9') ? g_current_drive_out_on : (p3_char == '1');
             
@@ -1177,7 +1178,7 @@ void parse_an_command(const char *response) {
             
             radio_subject_set_int_async(&radio_antenna_select_subject, antenna_select);
         } else {
-            ESP_LOGW(TAG, "AN: Invalid parameters: P1='%c' (expected 0-1), P2='%c' (expected 0-1), P3='%c' (expected 0-1)", 
+            ESP_LOGW(TAG, "AN: Invalid parameters: P1='%c' (expected 1-2), P2='%c' (expected 0-1), P3='%c' (expected 0-1)", 
                      p1_char, p2_char, p3_char);
         }
     } else {

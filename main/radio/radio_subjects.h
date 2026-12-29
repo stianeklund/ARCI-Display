@@ -184,7 +184,7 @@ extern lv_subject_t radio_antenna_state_subject;
 /** Another number each time an antenna that was asked for is not sent to the server. 0: never yet */
 extern lv_subject_t radio_antenna_not_switched_subject;
 
-/** Antenna of the radio (AN, 0=ANT 1, 1=ANT 2), -1 until reported */
+/** Antenna of the radio (0=ANT 1, 1=ANT 2), -1 until reported */
 extern lv_subject_t radio_antenna_select_subject;
 
 // ============================================================================

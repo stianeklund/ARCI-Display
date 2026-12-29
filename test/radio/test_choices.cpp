@@ -208,7 +208,7 @@ void test_antenna() {
     state.touch.values.antenna = 1;
     TEST_ASSERT_EQUAL_INT(1, choice(Touch::Antenna, state).chosen);
     TEST_ASSERT_EQUAL_HEX32(0, choice(Touch::Antenna, state).unavailable);
-    expect_options(Touch::Antenna, state, {{"AN099;AN;", true}, {"AN199;AN;", true}});
+    expect_options(Touch::Antenna, state, {{"AN199;AN;", true}, {"AN299;AN;", true}});
 
     state.antenna_server = {.in_use = true, .connected = true, .active = 3, .available = 0b111};
     TEST_ASSERT_EQUAL_INT(2, choice(Touch::Antenna, state).chosen);
