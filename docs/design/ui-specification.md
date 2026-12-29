@@ -74,7 +74,7 @@ One layout in logical units, always **480 high**.
 - Text that does not fit first tries the smaller sizes allowed at that place. Then it is cut and ends in "…".
 - Negative numbers use the true minus sign (U+2212).
 - The clock always has the same width, so the seconds do not move it.
-- Symbols are in the font too, at the codes U+E000 (lock) and U+E010 to U+E018 (gear, then the eight items of the settings menu in their order). A symbol is centred in a square of its size; the middle of it is 0.365 of the size above the baseline.
+- Symbols are in the font too, at the codes U+E000 (lock) and U+E010 to U+E018 (gear, then the items of the settings menu; the one of the former Meters page is not used). A symbol is centred in a square of its size; the middle of it is 0.365 of the size above the baseline.
 - Arrows, triangles, the infinity sign, + and − are drawn, not letters.
 
 ## 5. Main screen
@@ -344,16 +344,19 @@ It opens when FILTER or NOTCH is tapped, and also when a filter knob is turned. 
 
 ## 8. Settings
 
-The whole screen. The settings are a list, not an overview with pages behind it.
+The whole screen. A menu at the left chooses a page. A page shows all its settings as two columns of names with their values, and one editor at the bottom changes the chosen one.
 
 | Part | Place |
 |---|---|
-| Menu | width 212, eight items of 53 each, symbol of 24 with its middle at x 28, name in size 18 from x 48. The longest name leaves 18 free at the right |
+| Menu | width 212, seven items of 53 each, symbol of 24 with its middle at x 28, name in size 18 from x 48. A line stands above Main screen and above CAT & transverter. The longest name leaves 18 free at the right |
 | Open item | Key background with an amber bar of 5 at the left |
 | Header | 56 high, title in size 26, messages at the right |
-| Rows | from y 52; 96 high for up to four rows, 84 for five, 70 for six. Seven, only with the client of a radio unit, are 60.5 |
-| Row | name in size 20, a grey note in size 16 below it, the control at the right |
+| Columns | two, 16 apart, with a heading in capitals at y 60. Rows from y 72, 58 apart and 54 high |
+| Column row | name at the left and value at the right, both in size 18. The chosen row has the key background, and an amber bar while the knob is on it. An amber value is ON, a red one is a fault, a dim row cannot be changed now |
+| Editor | a line at y 372, then from y 374, 104 high: name in size 20, a grey note in size 16 below it, the control at the right |
 | Keys | up to 56 high, in a control of 258, or 389 for long texts and sliders; gap 4; text in size 18 |
+
+A touch anywhere on a column row chooses it. The settings open on Brightness after a restart, and then on the page used last; every page remembers its chosen setting. Both are kept until the next restart. A value that changes redraws only its row.
 
 The keys of a control have the same width. Only when a text would come closer than 8 to the edges of its key does that key take the room it needs from the others. Notes beside a wide control are short.
 
@@ -370,16 +373,17 @@ While the link is lost, the rows of the radio are dim and the header says why: `
 
 Meter segments mean "this is a reading" and are never a control.
 
-| Section | Settings |
-|---|---|
-| Main screen | VFO B, Filter style, ANT button, Meter layout, F-key labels |
-| Meters | S-meter smoothing, Peak hold, PEP peak, Peak decay (0.3 to 30 s for the whole bar) |
-| Display | Brightness (5 to 100 %), Screen off after (5, 10, 15, 30 min, Never), Wake on transmit, Restart |
-| Antennas | The antennas, Use antenna switch |
-| CW | Sidetone volume (0 to 20), CW pitch (300 to 1000 Hz, steps of 50), Auto filter A/B (in CW split: filter A on VFO A, B on VFO B). The display keeps this choice, and gives it to the console again when the console has started again |
-| Audio levels | TX audio (into the radio) and RX audio (out of it) of both audio connections (0 to 9), FM microphone gain (1 to 3) |
-| Macros | See section 9 |
-| Radio link | Link state, AI mode, polling, console updates, transverter offset (off, added by the display, added by the console so that the PC gets it too) |
+| Page | Left column | Right column |
+|---|---|---|
+| Brightness | BACKLIGHT: Brightness (5 to 100 %), Screen off after (5, 10, 15, 30 min, Never), Wake on transmit | SYSTEM: Restart display |
+| Audio | TRANSMIT: FM mic gain (1 to 3), USB TX audio, ACC2 TX audio (0 to 9) | RECEIVE: USB RX audio, ACC2 RX audio (0 to 9) |
+| CW | KEYING & SPLIT: Auto filter A/B (in CW split: filter A on VFO A, B on VFO B). The display keeps this choice, and gives it to the console again when the console has started again | SIDETONE: Sidetone volume (0 to 20), CW pitch (300 to 1000 Hz, steps of 50) |
+| Main screen | LAYOUT: VFO B, Filter style, ANT button, F-key labels | METERS: Meter layout, S-meter smoothing, Peak hold, PEP peak, Peak decay (0.3 to 30 s for the whole bar) |
+| Antennas | The antennas, Use antenna switch, on a page of its own | |
+| Macros | See section 9 | |
+| CAT & transverter | CAT: Radio link (state), AI mode, CAT polling, ARCI updates | TRANSVERTER: Transverter offset (off, added by the display, added by the console so that the PC gets it too) |
+
+The SHIFT/WIDTH knob of the console: in the menu WIDTH goes through the pages, and a page opens when the knob rests for 150 ms. A push enters it at its remembered setting. WIDTH then goes through both columns, round at the ends, over all rows, also dim ones and Radio link, since only the editor tells why. SHIFT changes the setting; a refusal shows its reason. A push presses a button setting (Restart display asks first). A hold goes back to the menu, and there closes. Antennas and Macros answer `TOUCH ONLY`.
 
 ### With the client of a radio unit
 
@@ -387,22 +391,26 @@ Only a build with the client (`CONFIG_RRC_CLIENT`) has what follows. All other b
 
 | Part | Difference |
 |---|---|
-| Menu | A ninth item, `Remote`, with a globe and a line above it. The items are 47 high |
-| Remote | Seven rows of 60.5, see below |
-| CW | Also Keyer speed (10 to 40 WPM, of the radio and the display), Display sidetone (0 to 20), Sidetone pitch (Radio: the radio's CW pitch; or 300 to 1000 Hz in steps of 50), Key delay (0 to 250 ms) and KEY jack (paddle, reverse, straight: a straight key on the dot contact). Eight rows of 53.5. With the USB sound card also Sidetone to PC (0 to 20) after the pitch: nine rows |
-| Audio levels | Speaker volume (0 to 20) as the first row |
+| Menu | An eighth item, `Remote`, with a globe, above CAT & transverter. The line stands above it instead. The items are 47 high |
+| Remote | CONNECTION: Connection, Profile, Radio unit, Connect at start. TIMING: RX jitter delay, Key delay, TX time limit |
+| Audio | TRANSMIT begins with Mic gain. RECEIVE begins with Speaker volume (0 to 20) and ends with Full duplex and PTT-off mute delay (0 to 500 ms in steps of 50) |
+| CW | KEYING & SPLIT: Keyer speed (10 to 40 WPM, of the radio and the display), KEY jack (paddle, reverse, straight: a straight key on the dot contact), Auto filter A/B. SIDETONE: Radio volume, CW pitch, Display volume (0 to 20), Display pitch (Radio: the radio's CW pitch; or 300 to 1000 Hz in steps of 50), and with the USB sound card PC volume (0 to 20) |
+
+None of these settings exists in a build without the client. Connection, Profile and Radio unit answer SHIFT and push with `TOUCH ONLY`, so that a turn by accident cannot drop the call.
 
 The rows of the display work without the radio and without the console, and the lock of the console does not stop them.
 
-| Row | Control | Note below the name |
+| Row | Control | Note in the editor |
 |---|---|---|
 | Connection | Off, on | What the connection does, see below. An error is red |
 | Profile | Arrows; the name of the profile, or `Profile 1` to `Profile 5` | `Connection must be off` while it is on, and the row is dim |
 | Radio unit | `EDIT` | The address, or `Not set up`. Dim while the connection is on |
 | Connect at start | Off, on | |
-| Mic gain | 0 to 42 dB in steps of 6 | |
 | RX jitter delay | 40 to 160 ms in steps of 20 | Radio's sound, from the next connection |
+| Key delay | 0 to 250 ms | Longer for an uneven network |
 | TX time limit | 1 to 10 min | Releases PTT |
+| Full duplex | Off, on | Hear on TX. RTP Tx mode: Continuous |
+| PTT-off mute delay | 0 to 500 ms | Speaker silent after transmit. Dim while Full duplex is on |
 
 | Connection | Note |
 |---|---|
@@ -465,7 +473,8 @@ Do not bring these back without a new reason.
 | Tiles, cards, boxes around everything, rounded accents | Looks like a web dashboard |
 | A mode or transmit mark for each VFO | Says the same thing twice |
 | Meters and frequency kept above the settings | Wastes scarce space |
-| Settings as an overview, or one at a time | The list was better |
+| Settings as an overview with pages behind it | Too many steps to a setting |
+| Settings as one list with a control in every row | Rows got too small as settings were added. Two columns and one editor replace it |
 | Labels for tuning and high SWR | Noise. The red says it |
 | Holding a word to reach its options | Hidden |
 | Meter segments as a control | Look like a reading |
