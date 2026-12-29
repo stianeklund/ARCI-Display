@@ -33,7 +33,7 @@ public:
     uint32_t errors() const { return errors_.load(std::memory_order_relaxed); }
 
 private:
-    static constexpr uint32_t kStackBytes = 6144;
+    static constexpr uint32_t kStackBytes = 4096;
     static constexpr size_t kMicrophoneBlocks = 4;  // Captured and not yet taken: evens out the two DMA queues
 
     static void task_entry(void *loop);

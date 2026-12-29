@@ -65,7 +65,7 @@ private:
     static constexpr size_t kMaxDatagram = 1472;
     // Half a second of audio frames, or five of the largest SIP messages
     static constexpr size_t kQueueBytes = 8192;
-    static constexpr uint32_t kStackBytes = 4096;
+    static constexpr uint32_t kStackBytes = 2560;
 
     struct Header {
         SocketKind kind;

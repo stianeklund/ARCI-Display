@@ -56,7 +56,7 @@ public:
     KeyRecord key_record(uint32_t index) const { return key_records_[index % kKeyRecords]; }
 
 private:
-    static constexpr uint32_t kStackBytes = 8192;  // SIP messages are read and built on it
+    static constexpr uint32_t kStackBytes = 6144;  // SIP messages are read and built on it
 
     static void task_entry(void *engine);
     static void on_timer(void *engine);
