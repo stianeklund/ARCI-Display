@@ -45,8 +45,9 @@ public:
 
 private:
     const RateFilters &filters_;
-    std::span<const int16_t> coefficients_;
     unsigned factor_ = 1;
+    // The coefficients phase after phase, in the order in which process() takes them
+    std::array<int16_t, RateFilters::kMaxFactor * RateFilters::kTapsPerPhase> phases_{};
     // Each sample twice, so that the latest kTapsPerPhase of them are always in one piece
     std::array<int16_t, 2 * RateFilters::kTapsPerPhase> history_{};
     size_t next_ = 0;

@@ -45,6 +45,16 @@ int16_t from_q15(int64_t value) {
     return static_cast<int16_t>(std::clamp<int64_t>((value + (1 << 14)) >> 15, INT16_MIN, INT16_MAX));
 }
 
+// Four products a round: most of the audio task's time goes here. The count is a multiple of 4
+int32_t dot(const int16_t *a, const int16_t *b, size_t count) {
+    static_assert(RateFilters::kTapsPerPhase % 4 == 0);
+    int32_t sum = 0;
+    for (const int16_t *end = a + count; a != end; a += 4, b += 4) {
+        sum += a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+    }
+    return sum;
+}
+
 size_t offset_of(unsigned factor) {
     size_t offset = 0;
     for (const unsigned before : kFactors) {
@@ -69,9 +79,16 @@ std::span<const int16_t> RateFilters::coefficients(unsigned factor) const {
 }
 
 void Upsampler::set_factor(unsigned factor) {
-    if (RateFilters::supports(factor)) {
-        factor_ = factor;
-        coefficients_ = filters_.coefficients(factor);
+    if (!RateFilters::supports(factor)) {
+        return;
+    }
+    constexpr size_t kTaps = RateFilters::kTapsPerPhase;
+    const std::span<const int16_t> coefficients = filters_.coefficients(factor);
+    factor_ = factor;
+    for (size_t phase = 0; phase < factor; ++phase) {
+        for (size_t k = 0; k < kTaps; ++k) {
+            phases_[phase * kTaps + k] = coefficients[(kTaps - 1 - k) * factor + phase];  // From the oldest sample on
+        }
     }
 }
 
@@ -81,13 +98,11 @@ void Upsampler::process(std::span<const int16_t> in, std::span<int16_t> out) {
     for (const int16_t sample : in) {
         history_[next_] = history_[next_ + kTaps] = sample;
         next_ = (next_ + 1) % kTaps;
-        const int16_t *newest = &history_[next_ + kTaps - 1];
+        const int16_t *oldest = &history_[next_];
         // Each output sample is between two input samples at its own place: one phase of the filter
         for (unsigned phase = 0; phase < factor_; ++phase) {
-            int32_t sum = 0;  // The magnitudes of a phase add up to less than 1: this cannot overflow
-            for (size_t k = 0; k < kTaps; ++k) {
-                sum += coefficients_[k * factor_ + phase] * newest[-static_cast<ptrdiff_t>(k)];
-            }
+            // The magnitudes of a phase add up to less than 1: this cannot overflow
+            const int32_t sum = dot(&phases_[phase * kTaps], oldest, kTaps);
             // Times the factor, which makes up for the zeros between the input samples
             out[at++] = from_q15(static_cast<int64_t>(sum) * factor_);
         }
@@ -114,11 +129,8 @@ void Downsampler::process(std::span<const int16_t> in, std::span<int16_t> out) {
         }
         // The filter is symmetric, so it does not matter which end it starts at
         const int16_t *oldest = &history_[next_ + kHistory - coefficients_.size()];
-        int32_t sum = 0;  // The magnitudes add up to less than 2: this cannot overflow
-        for (size_t i = 0; i < coefficients_.size(); ++i) {
-            sum += coefficients_[i] * oldest[i];
-        }
-        result = from_q15(sum);
+        // The magnitudes add up to less than 2: this cannot overflow
+        result = from_q15(dot(coefficients_.data(), oldest, coefficients_.size()));
     }
 }
 
