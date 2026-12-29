@@ -339,7 +339,7 @@ Each stage ends with firmware that works on the 800 board, and with your review.
 - [x] You decide about the open passband changes in this folder: they go with the old graph (26 December).
 
 ### Stage 0: Baseline
-- [ ] Fresh build for both boards with LVGL 9.6.1. This folder still holds 9.5.0 from March.
+- [x] Fresh build for both boards with LVGL 9.6.1.
 - [x] Remove `main/lv_conf.h` (it has no effect), its CMake block and the `patch_lvgl` scripts.
 - [x] Read where the 800 board draw buffers are: in PSRAM, 32,000 bytes, by the start log.
 - [x] Log free memory just before and after each screen is built.
@@ -487,7 +487,7 @@ Done with today's screens, results in section 5:
 5. **On the 1280 board:** the same, once it is connected.
 
 ## 9. ARCI
-Nothing in ARCI is required for this plan. The first change below is done on its own branch in ARCI, `feat/display-opens-adjustment`, and runs on the console since 25 December. It is not merged: turning the knob and the console's NTCH, NR, NB and CW carrier keys are **not tested on the radio yet**. The second change is not planned.
+Nothing in ARCI is required for this plan. The first and the third change below are in ARCI's main since 28 December. Turning the knob and the console's NTCH, NR, NB and CW carrier keys are **not tested on the radio yet**. The second change is not planned.
 
 | Change | Size | Gives |
 |---|---|---|
