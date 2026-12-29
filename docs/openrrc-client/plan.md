@@ -168,11 +168,15 @@ Common to all profiles, each a minus, a value and a plus on the screen. The `RRC
 | Key delay | 0 to 250 ms in steps of 10, 50 at first | at once, the paddle keyer from its next rest |
 | KEY jack | paddle (as at first), paddle reversed, straight key | at once; what is keyed ends |
 | Microphone gain | 0 to 42 dB in steps of 6 | at once |
+| Full duplex | off (as at first), on | at once, also with PTT on |
+| PTT-off mute delay | 0 (as at first) to 500 ms in steps of 50 | from the next PTT off; 0 ends a running one |
 | Transmit time limit | 30 to 600 s in steps of 30 | at once |
 | RX jitter delay | 40 to 160 ms in steps of 20, 60 at first | from the next call |
 | Connect at start | off, on | at the next start |
 
 The RX jitter delay is the sound that is collected before playing starts, as "Receive jitter delay" in OpenRRC. The buffer takes a third more. At 24 kHz it ends at about 100 ms, because OpenRRC holds 16 packets and these are short.
+
+**The speaker while transmitting.** It is muted while PTT is on, and for the PTT-off mute delay after it. With Full duplex it stays on and the delay has no meaning; the radio unit sends sound during transmit only if its own "RTP Tx mode" is Continuous. A call that ends ends the mute. The display's sidetone is never muted. The transmit test (`CONFIG_RRC_TRANSMIT_TEST`) is full duplex whatever is set.
 
 **ARCI gets the transmit time limit too**, as it limits a transmission that it commands by itself. A display with the client sends `UITLnnn;` (whole seconds, three digits, 030 to 600) when the limit is changed, when ARCI is heard (at the start, and again after `NO ARCI`), and when ARCI asks `UIPT;`, which it only does when it starts, as a restart can be too short for `NO ARCI`. A message that finds the send queue full is offered again a second later. ARCI confirms with the same message. An ARCI without the command says `?;`. The display takes no notice of either.
 
