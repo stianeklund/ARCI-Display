@@ -16,9 +16,9 @@ void format_hz(int value, char *out, size_t size) { std::snprintf(out, size, "%d
 
 // In the order of CwRow
 constexpr RowSpec kRows[] = {
-    {.label = "Sidetone volume", .note = "Menu 06: how loud you hear your keying", .type = RowType::Step,
+    {.label = "Sidetone volume", .note = "Menu 06: the radio's sidetone volume", .type = RowType::Step,
      .range = {0, 20, 1}, .format = format_volume},
-    {.label = "CW pitch", .note = "Menu 40: also the tone of your keying", .type = RowType::Step,
+    {.label = "CW pitch", .note = "Menu 40: the radio's sidetone pitch", .type = RowType::Step,
      .range = {300, 1000, 50}, .format = format_hz},
     {.label = "Auto filter A/B", .note = "CW split only: A on VFO A, B on VFO B", .options = kOffOn,
      .first_is_off = true},
