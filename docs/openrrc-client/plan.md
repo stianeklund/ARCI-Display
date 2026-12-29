@@ -189,7 +189,7 @@ Marks on the main screen (step 9c):
 
 ### KEY jack, start check and pins (rear board rev 4S)
 
-**Not tested on hardware:** the rear board is not built, and the final pins are open. Tested on the PC only (`test/rrc_client`, `test/ui_sim`).
+**Tested** on the PC (`test/rrc_client`, `test/ui_sim`) and by the user on the Guition board (2026-12-29). The rear board itself is not built, and the final pins are open.
 
 - **KEY jack** (one row on Settings > CW over two stored settings: paddle reverse, and straight key). With a straight key, DOT is the key and DASH is ignored, as a mono plug holds it closed. The separate straight key input works with either. A change ends what is keyed, and each contact counts again only once it has been seen open.
 - **Start check** (`start_check.h`): after the pull-ups and 5 ms, PTT, DOT, DASH and the straight key input must be open for 50 ms without a break. Until then the keyer does not run (no sidetone), `TX;` is dropped and the PTT contact is not followed. With a straight key, DASH is not asked. A contact still closed after 1 s is named in the log, once. Once passed, it stays passed until restart. The straight key input counts too: a key that is down at start is as much a fault.
