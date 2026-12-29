@@ -20,6 +20,8 @@
 #include "antenna_link.h"
 // #include "ntp_client.h" // Redundant include, already included above.
 #include <stdio.h>
+#include <algorithm>
+#include <array>
 #include "lvgl.h" // For lv_timer_create
 #include "esp_lvgl_port.h" // For lvgl_port_lock/unlock
 #include "task_handles.h" // For getting task handles
@@ -101,6 +103,22 @@ static void log_pipeline_diagnostics(void) {
              (unsigned long)subjects.render_samples,
              (unsigned long long)subjects.e2e_avg_us, (unsigned long long)subjects.e2e_max_us,
              (unsigned long)subjects.e2e_samples);
+}
+
+// How busy each core was since the last call. The counters wrap after 71 minutes, their differences do not
+static void log_core_load() {
+    static std::array<uint32_t, portNUM_PROCESSORS> last_idle{};
+    static uint32_t last_time = 0;
+
+    const uint32_t now = portGET_RUN_TIME_COUNTER_VALUE();
+    const uint32_t passed = std::max<uint32_t>(now - last_time, 1);
+    last_time = now;
+    for (BaseType_t core = 0; core < portNUM_PROCESSORS; ++core) {
+        const uint32_t idle = ulTaskGetIdleRunTimeCounterForCore(core);
+        const float idle_share = static_cast<float>(idle - last_idle[core]) / static_cast<float>(passed);
+        last_idle[core] = idle;
+        ESP_LOGI(TAG, "Core %d: %.1f%% busy", static_cast<int>(core), 100.0f * std::max(0.0f, 1.0f - idle_share));
+    }
 }
 
 void time_sync_task(void *pvParameters);
@@ -548,54 +566,7 @@ void stack_monitoring_task(void *pvParameters) {
         // Perform hardware health check
         hardware_health_check();
 
-        // CPU Core Utilization Monitoring using FreeRTOS runtime stats
-        // Note: For dual-core ESP32, each IDLE task accounts for max 50% of totalRuntime
-        // when its core is fully idle. Scale by 2 to get actual per-core percentage.
-        {
-            static char runTimeStatsBuffer[2048];
-            static char parseBuffer[2048];
-
-            vTaskGetRunTimeStats(runTimeStatsBuffer);
-
-            uint32_t idle0Runtime = 0, idle1Runtime = 0, totalRuntime = 0;
-
-            strncpy(parseBuffer, runTimeStatsBuffer, sizeof(parseBuffer) - 1);
-            parseBuffer[sizeof(parseBuffer) - 1] = '\0';
-
-            char* line = strtok(parseBuffer, "\n\r");
-            while (line != NULL) {
-                char taskName[configMAX_TASK_NAME_LEN];
-                uint32_t runtime;
-
-                if (sscanf(line, "%s %lu", taskName, &runtime) >= 2) {
-                    if (strcmp(taskName, "IDLE0") == 0) {
-                        idle0Runtime = runtime;
-                    } else if (strcmp(taskName, "IDLE1") == 0) {
-                        idle1Runtime = runtime;
-                    }
-                    totalRuntime += runtime;
-                }
-                line = strtok(NULL, "\n\r");
-            }
-
-            if (totalRuntime > 0) {
-                // For dual-core: each core's capacity is totalRuntime/2
-                // Core usage = 100% - (idleRuntime / (totalRuntime/2) * 100%)
-                //            = 100% - (2 * idleRuntime / totalRuntime * 100%)
-                float idle0Pct = (float)idle0Runtime / totalRuntime * 100.0f * 2.0f;
-                float idle1Pct = (float)idle1Runtime / totalRuntime * 100.0f * 2.0f;
-
-                // Clamp to valid range (accounting for timing jitter)
-                if (idle0Pct > 100.0f) idle0Pct = 100.0f;
-                if (idle1Pct > 100.0f) idle1Pct = 100.0f;
-
-                float core0Usage = 100.0f - idle0Pct;
-                float core1Usage = 100.0f - idle1Pct;
-
-                ESP_LOGI(TAG, "--- CPU Utilization (since boot) ---");
-                ESP_LOGI(TAG, "Core 0: %4.1f%% busy, Core 1: %4.1f%% busy", core0Usage, core1Usage);
-            }
-        }
+        log_core_load();
 
         ESP_LOGI(TAG, "");
         ESP_LOGI(TAG, "Memory: Free=%luKB, Min=%luKB",
