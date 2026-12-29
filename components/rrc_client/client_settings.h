@@ -35,11 +35,12 @@ struct ClientSettings {
     bool transmit = false;
     // PTT that has been on for this long without a break is released. Keying is not PTT and not limited by it
     uint16_t tx_limit_s = 300;
-    // False: the radio unit's sound stays on while we transmit, to hear the radio's transmit monitor. The radio unit
-    // sends it only with its "RTP Tx mode" set to Continuous
-    bool mute_on_transmit = true;
+    // The speaker while we transmit, and after it: CommonSettings has both
+    bool full_duplex = false;
+    uint16_t ptt_off_mute_ms = 0;
 
-    // True if both call the same radio unit in the same way: what may differ is the time limit and the jitter buffer
+    // True if both call the same radio unit in the same way: what may differ is the time limit, the jitter buffer
+    // and the speaker mute
     bool same_radio_unit(const ClientSettings &other) const {
         return host == other.host && user == other.user && password == other.password && sip_port == other.sip_port &&
                audio_port == other.audio_port && data_port == other.data_port;

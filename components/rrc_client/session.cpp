@@ -429,6 +429,7 @@ bool Session::configure(const ClientSettings &settings, uint32_t now_ms) {
     }
     if (settings.same_radio_unit(state.settings)) {
         set_call_options(settings.tx_limit_s, {.size = settings.jitter_size, .start = settings.jitter_start}, now_ms);
+        set_speaker_mute(settings.full_duplex, settings.ptt_off_mute_ms);
         return true;
     }
     if (!state.call.init(settings, *state.network, state.voice, state.radio, *state.listener) ||
@@ -476,6 +477,10 @@ void Session::allow_transmit() {
 
 void Session::set_speaker_volume(uint8_t step) {
     state_->voice.set_speaker_volume(step);
+}
+
+void Session::set_speaker_mute(bool full_duplex, uint16_t ptt_off_mute_ms) {
+    state_->voice.set_mute_options(full_duplex, ptt_off_mute_ms);
 }
 
 void Session::network_up(const Ipv4 &own_address, uint32_t now_ms) {

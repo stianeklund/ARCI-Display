@@ -23,7 +23,9 @@ rrc::CommonSettings changed_common() {
             .jitter_ms = 140,
             .sidetone_pitch_hz = 650,
             .sidetone_to_pc = 14,
-            .straight_key = true};
+            .straight_key = true,
+            .full_duplex = true,
+            .ptt_off_mute_ms = 450};
 }
 
 rrc::StoredProfile full_profile() {
@@ -108,7 +110,8 @@ static void cut_off_data_gives_the_whole_items_before_the_cut() {
     rrc::decode_common({blob.data(), length - 1}, read);
     TEST_ASSERT_EQUAL_UINT8(17, read.speaker_volume);  // An early item
     TEST_ASSERT_EQUAL_UINT8(14, read.sidetone_to_pc);
-    TEST_ASSERT_FALSE(read.straight_key);  // The last one is cut
+    TEST_ASSERT_TRUE(read.full_duplex);
+    TEST_ASSERT_EQUAL_UINT16(0, read.ptt_off_mute_ms);  // The last one is cut
 }
 
 // As firmware before the sidetone pitch wrote it: tags 1 to 9
@@ -171,6 +174,25 @@ static void data_from_before_the_key_jack_has_a_paddle() {
     add(blob, 12, {1});
     rrc::decode_common(blob, read);
     TEST_ASSERT_TRUE(read.straight_key);
+}
+
+// As firmware before full duplex wrote it: tags 1 to 12
+static void data_from_before_full_duplex_mutes_with_ptt_only() {
+    std::vector<uint8_t> blob = {rrc::kSettingsVersion};
+    add(blob, 12, {1});
+    rrc::CommonSettings read;
+    rrc::decode_common(blob, read);
+    TEST_ASSERT_FALSE(read.full_duplex);
+    TEST_ASSERT_EQUAL_UINT16(0, read.ptt_off_mute_ms);
+    add(blob, 13, {1});
+    add(blob, 14, {0xf4, 1});  // 500
+    rrc::decode_common(blob, read);
+    TEST_ASSERT_TRUE(read.full_duplex);
+    TEST_ASSERT_EQUAL_UINT16(500, read.ptt_off_mute_ms);
+    add(blob, 14, {0x26, 2});  // 550
+    add(blob, 14, {25, 0});
+    rrc::decode_common(blob, read);
+    TEST_ASSERT_EQUAL_UINT16(500, read.ptt_off_mute_ms);
 }
 
 static void a_value_out_of_range_falls_back_alone() {
@@ -249,6 +271,7 @@ int main() {
     RUN_TEST(the_sidetone_pitch_is_two_bytes_under_its_own_tag);
     RUN_TEST(data_from_before_the_sidetone_to_pc_has_it_off);
     RUN_TEST(data_from_before_the_key_jack_has_a_paddle);
+    RUN_TEST(data_from_before_full_duplex_mutes_with_ptt_only);
     RUN_TEST(a_value_out_of_range_falls_back_alone);
     RUN_TEST(a_text_that_is_not_taken_falls_back_alone);
     RUN_TEST(a_newer_version_still_gives_what_is_known);

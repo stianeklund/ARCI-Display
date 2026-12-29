@@ -447,7 +447,7 @@ void the_microphone_goes_out_with_ptt_only_and_whole() {
 void the_speaker_while_transmitting() {
     for (const bool mute : {true, false}) {
         for (const bool continuous : {false, true}) {
-            Rig rig({.mute_on_transmit = mute});
+            Rig rig({.full_duplex = !mute});
             radio_unit_set_continuous_audio(rig.unit, continuous);
             TEST_ASSERT_TRUE(rig.connect_and_wait());
             radio_unit_set_tone(rig.unit, 1000, 8000);  // What the radio gives out: its transmit monitor

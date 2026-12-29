@@ -141,7 +141,7 @@ Connection::Config board_config() {
     (void)esp_wifi_get_mac(WIFI_IF_STA, base.mac.data());
     base.cat_baud = CONFIG_RRC_CAT_BAUD;
     base.transmit = kTransmit;
-    base.mute_on_transmit = !kTransmitTest;  // The test's operator listens to the radio's monitor
+    base.full_duplex = kTransmitTest;  // The test's operator listens to the radio's monitor, whatever is stored
     config.cat = {.uart = CONFIG_RRC_CAT_UART,
                   .tx_pin = CONFIG_RRC_CAT_TX_PIN,
                   .rx_pin = CONFIG_RRC_CAT_RX_PIN,

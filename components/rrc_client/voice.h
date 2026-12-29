@@ -56,7 +56,11 @@ public:
     void set_jitter_depth(uint8_t depth);
     void set_jitter_start(uint8_t start);
     uint8_t quality() const;  // "Audio quality" index of the coding in force
+    // Mutes while the radio control has PTT on, and for the mute delay after it
     void speaker_mute(bool mute);
+    // Holds at once, also with PTT on and in the mute delay. Full duplex never mutes. A mute delay of 0 ends a running
+    // one; another delay holds from the next PTT off
+    void set_mute_options(bool full_duplex, uint16_t ptt_off_mute_ms);
     uint16_t ptt_hold_ms() const;
 
     // Audio task. Takes the microphone samples, gives the speaker samples (same number), both at the codec's rate in

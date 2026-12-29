@@ -69,7 +69,8 @@ Rig::Rig(const Options &options)
     settings.mac = {2, 0, 0, 0, 0, 9};
     settings.transmit = options.transmit;
     settings.tx_limit_s = options.tx_limit_s;
-    settings.mute_on_transmit = options.mute_on_transmit;
+    settings.full_duplex = options.full_duplex;
+    settings.ptt_off_mute_ms = options.ptt_off_mute_ms;
     if (!keyer.init({.speed_wpm = options.keyer_wpm, .key_delay_ms = options.key_delay_ms}, *this) ||
         !session.init(settings, {*this, *this, *this, *this, *this, keyer})) {
         fail("init");

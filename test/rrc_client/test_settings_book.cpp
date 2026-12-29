@@ -68,6 +68,8 @@ static void what_was_written_is_read_at_the_next_start() {
     TEST_ASSERT_TRUE(book.set(Setting::kJitterMs, 100) == SettingsResult::kOk);
     TEST_ASSERT_TRUE(book.set(Setting::kSidetonePitchHz, 600) == SettingsResult::kOk);
     TEST_ASSERT_TRUE(book.set(Setting::kSidetoneToPc, 9) == SettingsResult::kOk);
+    TEST_ASSERT_TRUE(book.set(Setting::kFullDuplex, 1) == SettingsResult::kOk);
+    TEST_ASSERT_TRUE(book.set(Setting::kPttOffMuteMs, 350) == SettingsResult::kOk);
     TEST_ASSERT_TRUE(book.write_profile(4, profile("main.example", "secret-x"), ClientState::kIdle) ==
                      SettingsResult::kOk);
     TEST_ASSERT_TRUE(book.select_profile(4, ClientState::kIdle) == SettingsResult::kOk);
@@ -80,6 +82,8 @@ static void what_was_written_is_read_at_the_next_start() {
     TEST_ASSERT_EQUAL_UINT8(100, next.data().common.jitter_ms);
     TEST_ASSERT_EQUAL_UINT16(600, next.data().common.sidetone_pitch_hz);
     TEST_ASSERT_EQUAL_UINT8(9, next.data().common.sidetone_to_pc);
+    TEST_ASSERT_TRUE(next.data().common.full_duplex);
+    TEST_ASSERT_EQUAL_UINT16(350, next.data().common.ptt_off_mute_ms);
     TEST_ASSERT_EQUAL_UINT8(4, next.data().common.selected_profile);
     TEST_ASSERT_EQUAL_STRING("main.example", next.data().profiles[4].profile.host.data());
     TEST_ASSERT_EQUAL_STRING("secret-x", next.data().profiles[4].password.data());
@@ -144,6 +148,8 @@ static void a_call_gets_the_selected_profile() {
     TEST_ASSERT_TRUE(book.write_profile(1, update, ClientState::kIdle) == SettingsResult::kOk);
     TEST_ASSERT_TRUE(book.set(Setting::kJitterMs, 100) == SettingsResult::kOk);
     TEST_ASSERT_TRUE(book.set(Setting::kTxLimitS, 60) == SettingsResult::kOk);
+    TEST_ASSERT_TRUE(book.set(Setting::kFullDuplex, 1) == SettingsResult::kOk);
+    TEST_ASSERT_TRUE(book.set(Setting::kPttOffMuteMs, 200) == SettingsResult::kOk);
 
     rrc::ClientSettings settings;
     settings.transmit = true;  // Of the build: stays
@@ -157,6 +163,8 @@ static void a_call_gets_the_selected_profile() {
     TEST_ASSERT_EQUAL_STRING("secret-x", settings.password.data());
     TEST_ASSERT_EQUAL_UINT16(5060, settings.sip_port);
     TEST_ASSERT_EQUAL_UINT16(60, settings.tx_limit_s);
+    TEST_ASSERT_TRUE(settings.full_duplex);
+    TEST_ASSERT_EQUAL_UINT16(200, settings.ptt_off_mute_ms);
     TEST_ASSERT_EQUAL_UINT8(5, settings.jitter_start);
     TEST_ASSERT_EQUAL_UINT8(7, settings.jitter_size);
     TEST_ASSERT_TRUE(settings.transmit);

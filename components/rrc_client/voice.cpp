@@ -57,6 +57,7 @@ struct Voice::State {
     uint32_t now_ms;
     bool heard;    // RTP accepted a frame of the peer
     bool tx_open;  // The microphone goes out. Under the lock.
+    bool keyed;    // The radio control has PTT on
 
     RateFilters filters;
     Upsampler to_codec{filters, RateFilters::kMaxFactor};
@@ -100,11 +101,26 @@ struct Voice::State {
     // From the coding's selection, under the lock
     static void set_sample_rate(void *context, uint16_t hz) {
         State &state = of(context);
+        // The mute delay counts samples: what is left of a running one keeps its time at the new rate
+        if (state.mixer.mute_hold != 0) {
+            const uint32_t left = state.mixer.mute_hold * uint32_t{hz} / state.rate_of_mixer();
+            state.mixer.mute_hold = static_cast<uint16_t>(std::max<uint32_t>(left, 1));
+        }
         state.factor = board_audio::kSampleRateHz / hz;
         state.to_codec.set_factor(state.factor);
         state.from_codec.set_factor(state.factor);
     }
     static void input_highpass(void *) {}
+
+    // Of the coding: the mixer ticks once for each sample of it
+    uint32_t rate_of_mixer() const { return board_audio::kSampleRateHz / factor; }
+
+    // Under the lock. Mutes while keyed, else starts the mute delay
+    void apply_mute() {
+        // OpenRRC takes the delay as milliseconds at 8 kHz: it counts 8 samples for each
+        const auto off_delay = static_cast<uint16_t>(settings.ptt_off_mute_ms * rate_of_mixer() / 8000);
+        audio_mixer_ptt_mute(&mixer, keyed, settings.full_duplex, off_delay);
+    }
 
     // Under the lock. The coding of a frame of the radio unit comes into force
     void take_over(uint8_t number) {
@@ -250,6 +266,10 @@ void Voice::enable(const Ipv4 &peer, uint16_t peer_port, uint16_t local_port) {
 
 void Voice::disable() {
     rtp_disable(&state_->rtp);
+    // The call takes its mute along, a running delay too
+    const AudioGuard guard(*state_->lock);
+    state_->keyed = false;
+    audio_mixer_ptt_mute(&state_->mixer, false, false, 0);
 }
 
 void Voice::set_rx_timeout(uint8_t seconds) {
@@ -396,8 +416,24 @@ uint8_t Voice::quality() const {
 }
 
 void Voice::speaker_mute(bool mute) {
-    const AudioGuard guard(*state_->lock);
-    audio_mixer_ptt_mute(&state_->mixer, mute, false, 0);
+    State &state = *state_;
+    const AudioGuard guard(*state.lock);
+    // PTT off told again must not start the delay again
+    if (mute || state.keyed) {
+        state.keyed = mute;
+        state.apply_mute();
+    }
+}
+
+void Voice::set_mute_options(bool full_duplex, uint16_t ptt_off_mute_ms) {
+    State &state = *state_;
+    const AudioGuard guard(*state.lock);
+    state.settings.full_duplex = full_duplex;
+    state.settings.ptt_off_mute_ms = ptt_off_mute_ms;
+    // Without PTT there is only a running delay to end
+    if (state.keyed || full_duplex || ptt_off_mute_ms == 0) {
+        state.apply_mute();
+    }
 }
 
 uint16_t Voice::ptt_hold_ms() const {
