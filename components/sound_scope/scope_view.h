@@ -96,7 +96,7 @@ public:
     };
 
     void init(const Memory &memory, Transform transform, void *context);
-    // The picture begins empty. False for a place that does not fit
+    // The picture begins empty. False for a place that does not fit, or without a curve at an odd row
     bool open(const Place &place);
 
     // A tick: begin(), feed() for the new sound, finish(). After that take() is what there is to copy. While a copy
@@ -167,7 +167,9 @@ private:
     };
 
     bool opened() const { return place_.area.width != 0; }
-    int waterfall_height() const { return place_.area.height - place_.curve_height; }
+    // The waterfall begins and ends at an even row of the screen, for which the curve may be a row lower than the place
+    // has it, and the last row of the area stays background
+    int waterfall_height() const { return (place_.area.height - place_.curve_height) / 2 * 2; }
     // The waveform, which stands in the curve's place
     bool wave_shown() const;
     bool wave_covers() const;  // It can be shown, so the curve is hidden

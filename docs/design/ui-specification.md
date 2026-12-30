@@ -350,6 +350,8 @@ The bottom row of LARGE, and of SMALL with Deck size SLIM, is one line, 46 high,
 | LARGE | Press | 172 - 393 | 59 / 88 px |
 | LARGE | Press + hold | 172 - 365 | 59 / 88 px |
 
+The waterfall begins and ends at an even row of the screen, as its copies need it. So the curve of SMALL without press + hold is 61 px on the wide screen, and where the area ends at y 431, its last row stays black.
+
 With SMALL TALL it ends above y 368, so a strip never covers it. Where the one line is, it ends 3 above the line, at a whole pixel. With Off, Touch key and Press that is below y 368, where a strip lies over it: nothing of the sound is drawn there while the strip is open, and the rest goes on. A finger on the covered part belongs to the strip.
 
 | Radio | Shown |

@@ -83,9 +83,12 @@ void View::init(const Memory &memory, Transform transform, void *context) {
 bool View::open(const Place &place) {
     const Area &area = place.area;
     const bool good = area.width >= kMinWidth && area.width <= kMaxWidth && area.height >= 4 &&
-                      area.height <= kMaxHeight && place.curve_height >= 0 && place.curve_height <= area.height &&
-                      place.curve_height <= kMaxCurveHeight;
+                      area.height <= kMaxHeight && place.curve_height >= area.top % 2 &&
+                      place.curve_height <= area.height && place.curve_height <= kMaxCurveHeight;
     place_ = good ? place : Place{};
+    if ((place_.area.top + place_.curve_height) % 2 != 0) {
+        --place_.curve_height;  // See waterfall_height()
+    }
     fresh_ = true;
     known_ = 0;
     cursor_ = 0;
@@ -721,8 +724,8 @@ size_t View::whole_blits(Pane pane, std::span<Blit, kMaxPaneBlits> out) const {
         out[count++] = {memory_.ring, width,     2 * waterfall, 0,
                         static_cast<int>(newest_), width, lines, area.left, area.top + curve};
     }
-    if (lines < waterfall) {
-        out[count++] = background_blit(curve + lines, waterfall - lines);
+    if (curve + lines < area.height) {
+        out[count++] = background_blit(curve + lines, area.height - curve - lines);
     }
     return count;
 }

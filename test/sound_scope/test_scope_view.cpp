@@ -41,6 +41,7 @@ const Place kTall = {.area = {.left = 24, .top = 258, .width = 1232, .height = 2
 // The large area of the 1280x720 board with the F-key labels off, and with them after a press
 const Place kLarge = {.area = {.left = 24, .top = 258, .width = 1232, .height = 389}, .curve_height = 88};
 const Place kMiddle = {.area = {.left = 24, .top = 258, .width = 1232, .height = 332}, .curve_height = 88};
+constexpr int kLargeRows = 300;  // Of the waterfall in kLarge: the last row of that stays black
 Place place_of(int width, int height, int curve) {
     return {.area = {.left = 24, .top = 424, .width = width, .height = height}, .curve_height = curve};
 }
@@ -993,7 +994,7 @@ uint32_t waterfalls_at_fast(bool averaged) {
         if (i % 3 == 0) {
             Area waterfall = kLarge.area;
             waterfall.top += kLarge.curve_height;
-            waterfall.height -= kLarge.curve_height;
+            waterfall.height = kLargeRows;
             for (const uint16_t pixel : rig->pixels(waterfall)) {
                 hash = (hash ^ pixel) * 16777619u;
             }
@@ -1003,10 +1004,10 @@ uint32_t waterfalls_at_fast(bool averaged) {
 }
 
 // With the speed at fast and without averaging the waterfall is that from before there was a speed: this is what it
-// was then. With averaging it is that of the soft averaging
+// was then, without its last row. With averaging it is that of the soft averaging
 void fast_is_as_it_was_before_there_was_a_speed() {
-    TEST_ASSERT_EQUAL_HEX32(0x2a91be2b, waterfalls_at_fast(false));
-    TEST_ASSERT_EQUAL_HEX32(0x28b67faf, waterfalls_at_fast(true));
+    TEST_ASSERT_EQUAL_HEX32(0xcac0712b, waterfalls_at_fast(false));
+    TEST_ASSERT_EQUAL_HEX32(0x962e5cef, waterfalls_at_fast(true));
 }
 
 // A row is the peak of two lines, so a short tone shows in whichever half of the row's time it comes
@@ -1077,10 +1078,10 @@ void a_row_of_the_waterfall_is_the_peak_of_two_lines() {
     TEST_ASSERT_GREATER_THAN(0, second_stronger);
 }
 
-// The rows of the waterfall, the newest first
+// The rows of the waterfall, the newest first. An odd one at the end of the area is not of it
 std::vector<std::vector<uint16_t>> waterfall_rows(const Rig &rig) {
     std::vector<std::vector<uint16_t>> rows;
-    for (int y = rig.place.curve_height; y < rig.place.area.height; ++y) {
+    for (int y = rig.place.curve_height; y < rig.place.area.height / 2 * 2; ++y) {
         rows.push_back(row_pixels(rig, y));
     }
     return rows;
@@ -1555,7 +1556,7 @@ void a_long_waterfall_holds_over_a_minute() {
     TEST_ASSERT_TRUE(rig->view->fine());
     play(*rig, look, sound, 30);
     const Rate rate = rate_of(*rig, look, sound);
-    const double seconds = (kLarge.area.height - kLarge.curve_height) / (rate.rows / 4.0);
+    const double seconds = kLargeRows / (rate.rows / 4.0);
     std::printf("long, in 4 s: %d rows, %d copies; the large one holds %.0f s\n", rate.rows, rate.copies, seconds);
     TEST_ASSERT_INT_WITHIN(1, 15, rate.rows);
     TEST_ASSERT_GREATER_THAN(60, static_cast<int>(seconds));
@@ -1759,6 +1760,42 @@ void the_largest_places_fit_and_a_row_more_does_not() {
     Place higher = kLarge;
     higher.area.height = View::kMaxHeight + 1;
     TEST_ASSERT_FALSE(rig->view->open(higher));
+}
+
+// It begins and ends at an even row of the screen: the curve gives a row to it, and the last of the area stays
+// background with the lines
+void the_waterfall_lies_at_even_rows() {
+    for (const int top : {352, 353}) {
+        for (const int height : {294, 295}) {
+            const Place place = {.area = {.left = 24, .top = top, .width = 1232, .height = height},
+                                 .curve_height = kCurve};
+            const Look look = {.line_low_hz = 300, .line_high_hz = 2700};
+            Sound sound{.noise = 3000};
+            auto rig = std::make_unique<Rig>();
+            rig->check_writes = false;
+            rig->open(place);
+            rig->settle(look);
+            play(*rig, look, sound, 300);
+            const int first = top + kCurve - top % 2, end = (top + height) / 2 * 2;
+            const auto lit = [&](int y) {
+                return std::count_if(&rig->screen[size_t(y) * kScreenWidth + 24],
+                                     &rig->screen[size_t(y) * kScreenWidth + 24 + 1232],
+                                     [](uint16_t pixel) { return pixel != kBlack; });
+            };
+            const int line = static_cast<int>(std::lround(column_of(place.area, look, 300))) + 24;
+            TEST_ASSERT_EQUAL_HEX16(kRuleColor, rig->screen[size_t(first - 1) * kScreenWidth + 24]);
+            for (int y = first; y < top + height; ++y) {
+                if (y < end) {
+                    TEST_ASSERT_GREATER_THAN(300, lit(y));
+                } else {
+                    TEST_ASSERT_EQUAL(4, lit(y));
+                }
+                TEST_ASSERT_EQUAL_HEX16(kFilterColor, rig->screen[size_t(y) * kScreenWidth + line]);
+            }
+        }
+    }
+    auto rig = std::make_unique<Rig>();
+    TEST_ASSERT_FALSE(rig->view->open({.area = {.left = 24, .top = 353, .width = 1232, .height = 294}}));
 }
 
 // All of the waterfall, and in the same tick the lines of the filter move and the waveform goes on: what a tick may
@@ -2702,6 +2739,7 @@ int main(int argc, char **argv) {
     RUN_TEST(nothing_is_drawn_into_what_a_copy_still_reads);
     RUN_TEST(the_largest_places_fit_and_a_row_more_does_not);
     RUN_TEST(a_full_waterfall_and_moving_lines_stay_within_what_a_tick_may_write);
+    RUN_TEST(the_waterfall_lies_at_even_rows);
     RUN_TEST(covered_rows_are_left_alone_and_their_history_is_kept);
     RUN_TEST(covered_rows_change_while_a_copy_is_under_way);
     RUN_TEST(covered_rows_outside_the_area_are_clamped);
