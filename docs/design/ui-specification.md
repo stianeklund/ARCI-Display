@@ -450,7 +450,7 @@ Only with the client of a radio unit. The radio's own filter stands wide, so tha
 
 | | |
 |---|---|
-| On | The radio's filter becomes the listening filter. Then the radio's is opened: low cut lowest and high cut highest; else the widest, with the shift in the middle of 1500 Hz and in CW at the pitch |
+| On | The radio's filter becomes the listening filter. Then the radio's is opened: low cut lowest and high cut highest, in SSB 3400 Hz unless the filter was wider before, and the listening filter ends there too; else the widest, with the shift in the middle of 1500 Hz and in CW at the pitch |
 | Off | The radio gets the listening edges back, as the nearest steps it has (of two equally near the lower). The display's filter goes when the radio has said so, or after 1 s |
 | Another mode or filter, while on | The edges of that place count, and the radio is opened there. The first time in a place, as on |
 | Another mode or filter, while off | A place that was opened and never got its filter back gets it now. What the operator has changed there since is kept |

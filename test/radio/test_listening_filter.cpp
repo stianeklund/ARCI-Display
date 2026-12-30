@@ -176,7 +176,7 @@ void check_on_and_off(Bench &bench, const Values &before, const Values &open, in
 void test_on_and_off_give_back_the_same_filter() {
     {
         Bench bench;  // SSB with cuts: 200 to 2800
-        check_on_and_off(bench, {.sh = 9, .sl = 3}, {.sh = 13, .sl = 0}, 200, 2800);
+        check_on_and_off(bench, {.sh = 9, .sl = 3}, {.sh = 11, .sl = 0}, 200, 2800);
     }
     {
         Bench bench;  // Cuts at both ends: more than the speaker takes
@@ -296,7 +296,7 @@ void test_each_mode_and_each_of_a_and_b_has_its_place() {
     EXPECT_NO_SPEAKER();  // Never listened at: the radio's own filter is heard
     bench.run(3000);
     EXPECT_SPEAKER(400, 2000);
-    TEST_ASSERT_TRUE(bench.radio.values() == (Values{.sh = 13, .sl = 0}));
+    TEST_ASSERT_TRUE(bench.radio.values() == (Values{.sh = 11, .sl = 0}));
 
     bench.radio.filter = 1;
     bench.run(20);
@@ -355,7 +355,7 @@ void test_a_place_left_before_it_has_settled_is_not_touched() {
     bench.run(500);
     bench.radio.mode = kUsb;
     bench.run(3000);
-    TEST_ASSERT_EQUAL_STRING("SL00;SH13;", set_commands().c_str());  // SSB alone, which was entered again
+    TEST_ASSERT_EQUAL_STRING("SL00;SH11;", set_commands().c_str());  // SSB alone, which was entered again
     TEST_ASSERT_TRUE(bench.radio.kept[2][0] == Values{});
 }
 
@@ -413,7 +413,7 @@ void test_data_in_every_order() {
             }
         }
         for (const uint32_t end = s_now + 3000; s_now < end; s_now += 20) bench.filter.tick(s_now, bench.inputs);
-        TEST_ASSERT_EQUAL_STRING("SL00;SH13;", set_commands().c_str());
+        TEST_ASSERT_EQUAL_STRING("SL00;SH11;", set_commands().c_str());
         EXPECT_SPEAKER(300, 2400);
     } while (std::next_permutation(order.begin(), order.end()));
 }
@@ -428,7 +428,7 @@ void test_after_a_restart_it_goes_on() {
         saved = bench.filter.state();
     }
     Bench bench(saved);
-    bench.radio.values() = {.sh = 13, .sl = 0};  // The radio is still open
+    bench.radio.values() = {.sh = 11, .sl = 0};  // The radio is still open
     bench.radio.mode = 0;                        // Nothing told yet
     bench.tick();
     TEST_ASSERT_TRUE(bench.filter.on());
@@ -452,7 +452,7 @@ void test_after_a_restart_while_off_the_radio_gets_its_filter_back() {
         saved = bench.filter.state();
     }
     Bench bench(saved);
-    bench.radio.values() = {.sh = 13, .sl = 0};
+    bench.radio.values() = {.sh = 11, .sl = 0};
     bench.run(3000);
     TEST_ASSERT_TRUE(bench.radio.values() == (Values{.sh = 9, .sl = 3}));
     TEST_ASSERT_FALSE(any_opened(bench.filter));
@@ -472,7 +472,7 @@ void test_the_link_lost_while_the_radio_is_opened() {
     EXPECT_SPEAKER(200, 2800);  // It stays
     bench.inputs.heard = true;
     bench.run(3000);
-    TEST_ASSERT_TRUE(bench.radio.values() == (Values{.sh = 13, .sl = 0}));
+    TEST_ASSERT_TRUE(bench.radio.values() == (Values{.sh = 11, .sl = 0}));
     EXPECT_SPEAKER(200, 2800);
     bench.switch_off();
     TEST_ASSERT_TRUE(bench.radio.values() == (Values{.sh = 9, .sl = 3}));
@@ -507,7 +507,7 @@ void test_the_call_ends() {
     bench.inputs.call = true;
     bench.run(3000);
     EXPECT_SPEAKER(200, 2800);
-    TEST_ASSERT_TRUE(bench.radio.values() == (Values{.sh = 13, .sl = 0}));
+    TEST_ASSERT_TRUE(bench.radio.values() == (Values{.sh = 11, .sl = 0}));
 }
 
 void test_nothing_is_done_on_the_air_or_locked() {
@@ -567,7 +567,7 @@ void test_a_filter_set_elsewhere_is_left_alone() {
     bench.forget();
     bench.radio.filter = 1;
     bench.run(60'000);
-    TEST_ASSERT_EQUAL_STRING("SL00;SH13;", set_commands().c_str());
+    TEST_ASSERT_EQUAL_STRING("SL00;SH11;", set_commands().c_str());
 }
 
 void test_nothing_is_sent_while_nothing_changes() {
@@ -594,7 +594,7 @@ void test_at_most_ten_messages_a_second_and_a_full_queue() {
     TEST_ASSERT_TRUE(s_sent.empty());
     s_queue_full = false;
     bench.run(3000);
-    TEST_ASSERT_TRUE(bench.radio.values() == (Values{.sh = 13, .sl = 0}));
+    TEST_ASSERT_TRUE(bench.radio.values() == (Values{.sh = 11, .sl = 0}));
     for (size_t i = 1; i < s_sent.size(); i++) {
         TEST_ASSERT_TRUE(s_sent[i].at - s_sent[i - 1].at >= ListeningFilter::kIntervalMs);
     }
@@ -621,7 +621,31 @@ void test_the_knob_with_cuts() {
     for (int i = 0; i < 9; i++) bench.filter.turn_shift(-9, 1);
     EXPECT_SPEAKER(2450, 2650);
     for (int i = 0; i < 9; i++) bench.filter.turn_shift(9, 1);
-    EXPECT_SPEAKER(2450, 5000);
+    EXPECT_SPEAKER(2450, 3400);  // The radio lets no more through
+}
+
+void test_a_filter_wider_than_a_voice_stays_so() {
+    Bench bench;
+    bench.radio.values() = {.sh = 12, .sl = 3};  // 200 to 4000
+    bench.switch_on();
+    EXPECT_SPEAKER(200, 4000);
+    TEST_ASSERT_TRUE(bench.radio.values() == (Values{.sh = 13, .sl = 0}));
+    bench.filter.turn_shift(-9, 1);
+    bench.filter.turn_shift(-9, 1);
+    EXPECT_SPEAKER(200, 3100);
+    for (int i = 0; i < 9; i++) bench.filter.turn_shift(9, 1);
+    EXPECT_SPEAKER(200, 5000);
+    // Narrower after a restart, the radio is still as it was opened, and gets the filter back
+    bench.filter.reset();
+    const ListeningState kept = bench.filter.state();
+    const Radio radio = bench.radio;
+    Bench again(kept);
+    again.radio = radio;
+    again.run(3000);
+    TEST_ASSERT_TRUE(again.radio.values() == (Values{.sh = 13, .sl = 0}));
+    again.switch_off();
+    TEST_ASSERT_TRUE(again.radio.values() == (Values{.sh = 8, .sl = 4}));  // 300 to 2600, the step below 2700
+    TEST_ASSERT_FALSE(any_opened(again.filter));
 }
 
 void test_the_knob_in_cw() {
@@ -710,7 +734,10 @@ void test_off_after_a_change_gives_the_nearest_steps() {
 
 void test_a_finger_pulls_the_listening_filter() {
     Bench bench;
+    bench.radio.values() = {.sh = 12, .sl = 3};  // 4000: the radio is opened beyond the voice
     bench.switch_on();
+    bench.filter.turn_shift(-24, 1);
+    EXPECT_SPEAKER(200, 2800);
     bench.forget();
     const float per_hz = 0.1f;
     bench.filter.hold(FilterControl::LowCut);
@@ -781,6 +808,7 @@ int main() {
     RUN_TEST(test_nothing_is_sent_while_nothing_changes);
     RUN_TEST(test_at_most_ten_messages_a_second_and_a_full_queue);
     RUN_TEST(test_the_knob_with_cuts);
+    RUN_TEST(test_a_filter_wider_than_a_voice_stays_so);
     RUN_TEST(test_the_knob_in_cw);
     RUN_TEST(test_the_knob_with_width_and_shift_and_in_fsk);
     RUN_TEST(test_the_knob_held);

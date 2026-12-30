@@ -151,7 +151,7 @@ void ListeningFilter::work(uint32_t now_ms) {
         since_ms_ = now_ms;
     } else if (phase_ == Phase::Set) {
         if (!send(set_command(orders_[next_].command, orders_[next_].value).data(), now_ms)) return;
-        if (!giving_back_) state_.places[visited_->place].opened = 1;
+        if (!giving_back_) state_.places[visited_->place].opened = opening();
         if (++next_ < count_) return;
         phase_ = Phase::Confirm;
         since_ms_ = now_ms;
@@ -183,10 +183,19 @@ void ListeningFilter::order(int low_hz, int high_hz) {
     }
 }
 
-// Low cut lowest and high cut highest. Else the widest, the shift in the middle, in CW at the pitch
+// Above the end of a voice an SSB waterfall is mostly empty, and what is there would leave less room for the voice
+uint8_t ListeningFilter::opening() const {
+    const ListeningState::Place &place = state_.places[visited_->place];
+    if (place.opened != ListeningState::kNotOpened) return place.opened;
+    const int group = visited_->place / 2;
+    const bool voice = has_cuts(visited_->kind) && (group == kSsb || group == kSsbData) && place.high_hz <= kVoiceEndHz;
+    return voice ? ListeningState::kForVoice : ListeningState::kWidest;
+}
+
+// Low cut lowest and high cut high. Else the widest, the shift in the middle, in CW at the pitch
 void ListeningFilter::order_open() {
     if (has_cuts(visited_->kind)) {
-        order(0, kFar);
+        order(0, opening() == ListeningState::kForVoice ? kVoiceEndHz : kFar);
         return;
     }
     const int center = visited_->kind == FilterKind::Cw ? filter_view(radio_.readings).pitch_hz : kMiddleShift;
@@ -315,9 +324,12 @@ void ListeningFilter::set_low(int hz) {
     set_edges(std::clamp<int>(hz, kLowestHz, std::max<int>(kLowestHz, edges.high_hz - kBetweenCuts)), edges.high_hz);
 }
 
+// Not above what the radio lets through
 void ListeningFilter::set_high(int hz) {
-    const ListeningEdges edges = *edges_of(state_.places[visited_->place]);
-    set_edges(edges.low_hz, std::clamp<int>(hz, std::min<int>(edges.low_hz + kBetweenCuts, kHighestHz), kHighestHz));
+    const ListeningState::Place &place = state_.places[visited_->place];
+    const ListeningEdges edges = *edges_of(place);
+    const int highest = place.opened == ListeningState::kForVoice ? kVoiceEndHz : kHighestHz;
+    set_edges(edges.low_hz, std::clamp<int>(hz, std::min<int>(edges.low_hz + kBetweenCuts, highest), highest));
 }
 
 // The width stays as it is wanted: at an end the centre gives way

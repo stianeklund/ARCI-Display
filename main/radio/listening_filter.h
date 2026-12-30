@@ -18,9 +18,11 @@ namespace radio {
 // Kept over a restart. All zero: off, and nothing known
 struct ListeningState {
     static constexpr int kPlaces = 10;  // SSB, SSB-DATA, CW, FSK and AM, each with filter A and B
+    // How the radio was opened at a place, so that what it has then is known again
+    enum : uint8_t { kNotOpened, kWidest, kForVoice };
     struct Place {
         int16_t low_hz = 0, high_hz = 0;  // As the radio's filter had them, so they can reach below 0. High 0: none yet
-        uint8_t opened = 0;               // The radio was opened here and has not got these back
+        uint8_t opened = kNotOpened;      // Else the radio has not got these back
         uint8_t unused = 0;
         bool operator==(const Place &) const = default;
     };
@@ -43,6 +45,7 @@ public:
 
     static constexpr uint16_t kLowestHz = 50, kHighestHz = 5000, kNarrowestHz = 50;  // What the sound filter takes
     static constexpr int kBetweenCuts = 200;
+    static constexpr int kVoiceEndHz = 3400;  // In SSB the radio is opened to here, unless the filter was wider before
 
     static constexpr uint32_t kIntervalMs = 100;    // Between two messages
     static constexpr uint32_t kSettleMs = 1000;     // The values of a new mode or filter come one after another
@@ -111,7 +114,8 @@ private:
     void finish(uint32_t now_ms);
     bool send(const char *message, uint32_t now_ms);
     void order(int low_hz, int high_hz);  // For the kind of the place visited
-    void order_open();                    // The widest that is of use
+    uint8_t opening() const;              // How the radio is to be opened, or was
+    void order_open();                    // As wide as is of use
     void keep_opened_orders();
     bool complete() const;
     std::optional<ListeningEdges> wanted() const;

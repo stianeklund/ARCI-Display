@@ -112,8 +112,8 @@ void test_on_ssb() {
     take_got();
     tap_listen();
     check_speaker(200, 2800, "switched on");
-    check_ssb_radio(13, 0, "switched on: the radio is opened");
-    check(take_got().find("SL00;SH13;") != std::string::npos, "the commands that open the radio");
+    check_ssb_radio(11, 0, "switched on: the radio is opened");
+    check(take_got().find("SL00;SH11;") != std::string::npos, "the commands that open the radio");
     check(take_told().starts_with("UISN3;"), "ARCI is told that the knob is for the listening filter");
     check(s_settings.listening.on == 1 && s_saves > 0, "it is kept");
     save("strip_on_ssb");
@@ -128,7 +128,7 @@ void test_knob_in_strip() {
     knob(Kn::Width, 3);
     knob(Kn::Shift, -4);
     check_speaker(350, 2600, "the knob turns the cuts, 50 Hz a click");
-    check_ssb_radio(13, 0, "and not the radio's");
+    check_ssb_radio(11, 0, "and not the radio's");
     const std::string got = take_got();
     check(got.empty(), "nothing is sent to the radio: " + got);
     save("strip_on_ssb_turned");
@@ -141,7 +141,7 @@ void test_knob_in_strip() {
     slide(x, x + 500 * kPerHz, 500);
     finger(false, {x + 500 * kPerHz, kRulerY}, 500);
     check_speaker(850, 2600, "a finger pulls the low cut");
-    check_ssb_radio(13, 0, "the radio keeps its filter under a finger");
+    check_ssb_radio(11, 0, "the radio keeps its filter under a finger");
     check(take_got().empty(), "nothing is sent for the finger");
     check_repainted("after the finger");
 }
@@ -280,7 +280,7 @@ void test_cw() {
     out_of_cw();
     run_with_messages(2500);
     check_speaker(300, 2700, "SSB again: its own edges");
-    check_ssb_radio(13, 0, "SSB again: opened, as the mode was entered while on");
+    check_ssb_radio(11, 0, "SSB again: opened, as the mode was entered while on");
     check(!large_filter_open(), "no value of the radio shows up as turned");
 }
 
@@ -301,7 +301,7 @@ void test_call_lost() {
     tell_remote(ui::RemoteState::Connected);
     run_with_messages(2500);
     check_speaker(300, 2700, "the call is up again");
-    check_ssb_radio(13, 0, "and the radio is opened");
+    check_ssb_radio(11, 0, "and the radio is opened");
 }
 
 void test_fm_has_none() {
