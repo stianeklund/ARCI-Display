@@ -43,13 +43,19 @@ void make_palette(Colors colors, std::array<uint16_t, 256> &palette) {
     }
 }
 
-// Of a column of the curve, by View::Side
+// Of a column of the curve, by View::Tint
 struct Shades {
-    uint16_t above, line, fill;
+    uint16_t above, line, fill, rule;
 };
-constexpr std::array<Shades, 3> kShades = {{{kBlack, kCurveColor, kFillColor},
-                                            {kHeardFieldColor, kCurveColor, kFillColor},
-                                            {kBlack, kUnheardCurveColor, kUnheardFillColor}}};
+constexpr Shades mark(uint16_t color) {
+    return {color, color, color, color};
+}
+constexpr std::array<Shades, 6> kShades = {{{kBlack, kCurveColor, kFillColor, kRuleColor},
+                                            {kHeardFieldColor, kCurveColor, kFillColor, kRuleColor},
+                                            {kBlack, kUnheardCurveColor, kUnheardFillColor, kRuleColor},
+                                            mark(kPitchColor),
+                                            mark(kFilterColor),
+                                            mark(kTransmitFilterColor)}};
 
 // Between two bins, part in 1/256
 uint8_t between(const Spectrum::Line &line, uint16_t bin, uint8_t part) {
@@ -155,6 +161,7 @@ void View::apply(const Look &look) {
     marks_ = marks_of(look);
     columns_heard_ = columns_heard(look);
     look_ = look;
+    update_tints();
     // The curve is due with the second row of a rapid copy, so that the two copies do not start together
     if ((restarted || new_speed) && look.tuning.speed == Speed::Rapid) {
         curve_lines_ = waiting_count_ % rows_per_copy();
@@ -481,88 +488,105 @@ void View::draw_overlay(const Overlay &overlay, bool erase) {
 }
 
 void View::update_heights() {
-    Spectrum::Line peak{};
-    for (size_t i = 0; i < history_lines(); ++i) {
-        for (size_t k = 0; k < spectrum_.bins(); ++k) {
-            peak[k] = std::max(peak[k], history_[i][k]);
-        }
-    }
     const int width = place_.area.width;
+    // Only the bins in view, of which a pixel takes two. Mirrored, they run down
+    const auto [first, last] = std::minmax(bin_[0], bin_[width - 1]);
+    Spectrum::Line peak{};
+    for (size_t k = first; k <= last + size_t{1}; ++k) {
+        int most = 0;
+        for (size_t i = 0; i < history_lines(); ++i) {
+            most = std::max<int>(most, history_[i][k]);
+        }
+        peak[k] = static_cast<uint8_t>(most);
+    }
     for (int x = 0; x < width; ++x) {
         peak_[x] = between(peak, bin_[x], part_[x]);
     }
+    // The mean of the pixels around, whose sum moves along. At the ends there are fewer
+    constexpr int kAround = 2 * kSmooth + 1;
     const int full = std::max(0, place_.curve_height - 3);  // Above the 2 px line and the baseline
-    for (int x = 0; x < width; ++x) {
-        const int from = std::max(0, x - kSmooth);
-        const int to = std::min(width - 1, x + kSmooth);
-        int sum = 0;
-        for (int i = from; i <= to; ++i) {
-            sum += peak_[i];
+    int sum = 0, count = 0;
+    for (int x = -kSmooth; x < width; ++x) {
+        if (x + kSmooth < width) {
+            sum += peak_[x + kSmooth];
+            ++count;
         }
-        height_[x] = static_cast<uint8_t>((sum / (to - from + 1) * full + 127) / 255);
+        if (x > kSmooth) {
+            sum -= peak_[x - kSmooth - 1];
+            --count;
+        }
+        if (x >= 0) {
+            const int mean = count == kAround ? sum / kAround : sum / count;
+            height_[x] = static_cast<uint8_t>((mean * full + 127) / 255);
+        }
     }
 }
 
-uint16_t View::mark_at(int x) const {
-    const auto on = [x](int first) { return first >= 0 && x >= first && x < first + 2; };
-    if (on(marks_.pitch)) {
-        return kPitchColor;
-    }
-    return on(marks_.filter_low) || on(marks_.filter_high) ? filter_color() : 0;
-}
-
-View::Side View::side_at(int x) const {
+void View::update_tints() {
+    const int width = place_.area.width;
+    const auto paint = [&](int from, int end, Tint tint) {
+        std::fill(tint_.begin() + from, tint_.begin() + std::max(from, end), tint);
+    };
     if (columns_heard_.first < 0) {
-        return Side::kAll;
+        paint(0, width, Tint::kAll);
+    } else {
+        paint(0, width, Tint::kUnheard);
+        paint(columns_heard_.first, columns_heard_.end, Tint::kHeard);
     }
-    return x >= columns_heard_.first && x < columns_heard_.end ? Side::kHeard : Side::kUnheard;
+    for (const int x : {marks_.filter_low, marks_.filter_high}) {
+        if (x >= 0) {
+            paint(x, x + 2, look_.transmit ? Tint::kTransmitFilter : Tint::kFilter);
+        }
+    }
+    if (marks_.pitch >= 0) {
+        paint(marks_.pitch, marks_.pitch + 2, Tint::kPitch);
+    }
 }
 
-View::Column View::target(int x) const {
-    const int baseline = place_.curve_height - 1;
-    Column column = {static_cast<uint8_t>(baseline), static_cast<uint8_t>(baseline), side_at(x), mark_at(x)};
-    if (heard_ && place_.curve_height >= 4) {
-        // The line reaches to its left neighbor, so that it has no gaps where it is steep
-        const int here = place_.curve_height - 3 - height_[x];
-        const int left = x > 0 ? place_.curve_height - 3 - height_[x - 1] : here;
-        column.top = static_cast<uint8_t>(std::min(here, left));
-        column.bottom = static_cast<uint8_t>(std::max(here, left) + 2);
+inline View::Column View::target(int x) const {
+    const int height = place_.curve_height;
+    if (!heard_ || height < 4) {
+        return {static_cast<uint8_t>(height - 1), static_cast<uint8_t>(height - 1), tint_[x]};
     }
-    return column;
+    // The line reaches to its left neighbor, so that it has no gaps where it is steep
+    const int here = height - 3 - height_[x];
+    const int left = x > 0 ? height - 3 - height_[x - 1] : here;
+    return {static_cast<uint8_t>(std::min(here, left)), static_cast<uint8_t>(std::max(here, left) + 2), tint_[x]};
 }
 
 // Writes the pixels that differ from the column as it is, or all of it when that is not known
 void View::draw_column(int x, const Column &next, bool all) {
     const Column old = drawn_[x];
     const int height = place_.curve_height;
-    const auto color = [height](const Column &column, int y) -> uint16_t {
-        if (column.mark != 0) {
-            return column.mark;
+    const int width = place_.area.width;
+    const Shades &shades = kShades[static_cast<size_t>(next.tint)];
+    uint16_t *const pixels = memory_.curve + x;
+    int count = 0;
+    const auto draw = [&](int from, int to, uint16_t color) {
+        count += std::max(0, to - from);
+        for (uint16_t *pixel = pixels + from * width; from < to; ++from, pixel += width) {
+            *pixel = color;
         }
-        const Shades &shades = kShades[static_cast<size_t>(column.side)];
-        if (y < column.top) {
-            return shades.above;
-        }
-        if (y < column.bottom) {
-            return shades.line;
-        }
-        return y == height - 1 ? kRuleColor : shades.fill;
     };
-    int from = 0;
-    int to = height;
-    if (!all && old.mark == next.mark && old.side == next.side) {
-        from = std::min(old.top, next.top);
-        to = std::max(old.bottom, next.bottom);
-    }
-    for (int y = from; y < to; ++y) {
-        const uint16_t pixel = color(next, y);
-        if (all || pixel != color(old, y)) {
-            memory_.curve[static_cast<size_t>(y) * place_.area.width + x] = pixel;
-            written_ += sizeof(uint16_t);
-            if (!wave_covers()) {
-                changed(Pane::kCurve);
+    if (all || old.tint != next.tint) {
+        const auto color = [height](const Column &column, const Shades &of, int y) {
+            return y < column.top ? of.above : y < column.bottom ? of.line : y < height - 1 ? of.fill : of.rule;
+        };
+        for (int y = 0; y < height; ++y) {
+            const uint16_t pixel = color(next, shades, y);
+            if (all || pixel != color(old, kShades[static_cast<size_t>(old.tint)], y)) {
+                draw(y, y + 1, pixel);
             }
         }
+    } else if (next.tint < Tint::kPitch) {  // A mark has no line that could move
+        draw(old.top, next.top, shades.above);
+        draw(next.top, std::min(next.bottom, old.top), shades.line);
+        draw(std::max(next.top, old.bottom), next.bottom, shades.line);
+        draw(next.bottom, old.bottom, shades.fill);
+    }
+    written_ += count * sizeof(uint16_t);
+    if (count > 0 && !wave_covers()) {
+        changed(Pane::kCurve);
     }
     drawn_[x] = next;
 }
@@ -604,9 +628,9 @@ bool View::draw_curve() {
         if (next != drawn_[cursor_]) {
             draw_column(cursor_, next, false);
         }
-        cursor_ = (cursor_ + 1) % width;
-        stale_ = std::max(0, stale_ - 1);
+        cursor_ = cursor_ + 1 < width ? cursor_ + 1 : 0;
     }
+    stale_ = std::max(0, stale_ - i);
     return i == width;
 }
 

@@ -132,14 +132,13 @@ private:
     static constexpr size_t kRowsPerTick = 2;  // Which keeps a tick within what it may write
     static constexpr uint32_t kWaveColumnSamples = kInputHz / 60;
 
-    // Where a column lies to the listening filter. kAll: there is none
-    enum class Side : uint8_t { kAll, kHeard, kUnheard };
-    // One column of the curve: the ground above top, the line down to bottom, the fill below, in the colors of its
-    // side. A mark covers all of it
+    // The colors of a column of the curve, by where it lies to the listening filter. kAll: there is none. A mark covers
+    // all of its columns
+    enum class Tint : uint8_t { kAll, kHeard, kUnheard, kPitch, kFilter, kTransmitFilter };
+    // One column of the curve: the ground above top, the line down to bottom, the fill below
     struct Column {
         uint8_t top, bottom;
-        Side side;
-        uint16_t mark;  // Its color, 0 for none
+        Tint tint;
         bool operator==(const Column &) const = default;
     };
     // First of the two columns of each line, -1 for none
@@ -201,8 +200,7 @@ private:
     void draw_overlay(const Overlay &overlay, bool erase);
     void fill(int left, int top, int width, int height, uint16_t color);
     void update_heights();
-    uint16_t mark_at(int x) const;
-    Side side_at(int x) const;
+    void update_tints();  // They follow marks_, columns_heard_ and look_
     Column target(int x) const;
     void draw_column(int x, const Column &next, bool all);
     void curve_tick();
@@ -258,6 +256,7 @@ private:
     bool heights_old_ = false;
     std::array<uint8_t, kMaxWidth> height_{};
     std::array<uint8_t, kMaxWidth> peak_{};  // Scratch of update_heights()
+    std::array<Tint, kMaxWidth> tint_{};
     std::array<Column, kMaxWidth> drawn_{};
     int known_ = 0;  // Columns from the left whose picture is drawn_
     int cursor_ = 0;
