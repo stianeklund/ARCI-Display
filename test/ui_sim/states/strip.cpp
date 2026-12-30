@@ -5,10 +5,10 @@
 
 namespace {
 
-ui::StripData tuner(bool in) {
+ui::StripData tuner(bool on) {
     return {.name = "TUNER",
-            .options = {{{.label = "OUT", .chosen = !in},
-                         {.label = "IN", .chosen = in},
+            .options = {{{.label = "OFF", .chosen = !on},
+                         {.label = "ON", .chosen = on},
                          {.label = "TUNE", .note = "transmits", .transmits = true}}}};
 }
 

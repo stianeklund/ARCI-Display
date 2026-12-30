@@ -21,7 +21,7 @@
 #include "remote/remote_cw.h"
 #include "screen.h"
 #include "settings/remote_keyboard.h"
-#include "settings/section_main_screen.h"
+#include "settings/section_meters.h"
 #include "settings/section_remote.h"
 #include "settings/section_remote_levels.h"
 #include "settings/layout.h"
@@ -213,7 +213,7 @@ bool shows(std::string text) {
 // ---- Tests
 
 void test_page_asks_once() {
-    open_page(Section::MainScreen);
+    open_page(Section::Meters);
     const int before = client.refreshes;
     tap_menu(Section::Remote);
     run(3000);
@@ -520,7 +520,7 @@ void test_cw_to_the_client() {
 
 void test_keyer_speed() {
     device.keyer_wpm = 50;  // Faster than the keyer of the display
-    open_page(Section::MainScreen);
+    open_page(Section::Meters);
     device.sent.clear();
     open_page(Section::Cw);
     run(1000);
@@ -600,8 +600,8 @@ void show_main_screen() {
 void test_waterfall_row() {
     show_main_screen();
     CHECK(scope.opens == 0, "off at first");
-    open_page(Section::MainScreen);
-    const int row = static_cast<int>(ui::MainScreenRow::Waterfall);
+    open_page(Section::Meters);
+    const int row = static_cast<int>(ui::MeterRow::Waterfall);
     choose(row);
     run(420);
     CHECK(shows("Waterfall") && shows("Large frequency"), "%s", letters().c_str());
@@ -614,7 +614,7 @@ void test_waterfall_row() {
     run(1000);
     CHECK(lv_screen_active() == s_main && scope.open && scope.ticks > 20, "%d pictures on the main screen", scope.ticks);
 
-    open_page(Section::MainScreen);
+    open_page(Section::Meters);
     const int ticks = scope.ticks;
     run(1000);
     CHECK(scope.ticks == ticks && !scope.drawing, "it goes on behind the settings");
@@ -626,7 +626,7 @@ void test_waterfall_row() {
     run(1000);
     CHECK(lv_screen_active() == s_main && scope.open && scope.ticks > ticks, "no picture in the higher area");
 
-    open_page(Section::MainScreen);
+    open_page(Section::Meters);
     const int large_ticks = scope.ticks;
     tap(third(row, 0));
     run(420);
@@ -639,9 +639,9 @@ void test_waterfall_row() {
 // The waveform of the sent sound, the other row for the client: dead without Waterfall, saved, and counting on transmit
 void test_tx_wave_row() {
     show_main_screen();
-    open_page(Section::MainScreen);
-    const int row = static_cast<int>(ui::MainScreenRow::TxWave);
-    const int waterfall = static_cast<int>(ui::MainScreenRow::Waterfall);
+    open_page(Section::Meters);
+    const int row = static_cast<int>(ui::MeterRow::TxWave);
+    const int waterfall = static_cast<int>(ui::MeterRow::Waterfall);
     choose(row);
     run(420);
     CHECK(shows("TX waveform") && shows("Needs Waterfall"), "%s", letters().c_str());
@@ -680,7 +680,7 @@ void test_tx_wave_row() {
     run(1000);
     CHECK(!scope.look.wave, "the waveform stays on receive");
 
-    open_page(Section::MainScreen);
+    open_page(Section::Meters);
     tap(option(row, 0));
     run(420);
     CHECK(lv_subject_get_int(&radio_tx_wave_subject) == 0 && !device.saved.tx_wave_enabled, "off is saved");

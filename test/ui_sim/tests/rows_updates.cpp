@@ -75,8 +75,7 @@ Data receiving() {
     data.functions[FunctionKey::Preamp].state = LampState::On;
     data.functions[FunctionKey::NoiseReduction] = {LampState::On, "NR1"};
     data.functions[FunctionKey::NoiseBlanker] = {LampState::On, "NB1"};
-    data.bottom = {.mode = "USB", .band = "20 m", .agc = "SLOW", .antenna = "Triband", .data_available = true,
-                   .data = false, .shifts = {.split = false, .rit = false, .xit = false}};
+    data.bottom = {.mode = "USB", .band = "20 m", .agc = "SLOW", .antenna = "Triband", .shifts = {.split = false, .rit = false, .xit = false}};
     data.names.pressed = {"20M FT8", "10M FT8", "30M CW", "CQ CALL", "TNX 73", nullptr};
     data.radio(RadioState::Receive);
     return data;
@@ -174,30 +173,29 @@ void check_updates(Rows &rows) {
     data.bottom.shifts.split = true;
     data.bottom.shifts.split_offset = "\u221235.9M";
     step(rows, "Split, widest value", data, {field_column(6)});
-    data.bottom.data = true;
-    step(rows, "DATA on", data, {field_column(1)});
-    data.bottom.data = false;
+    data.bottom.data_on = true;
+    step(rows, "DATA on", data, {field_column(0, 2)});
+    data.bottom.data_on = false;
     data.bottom.mode = "FSK-R";
-    data.bottom.data_available = false;
     data.functions[FunctionKey::Proc].state = LampState::Blocked;
-    step(rows, "Mode to FSK-R", data, {field_column(0), field_column(1), word_column(FunctionKey::Proc)});
+    step(rows, "Mode to FSK-R", data, {field_column(0, 2), word_column(FunctionKey::Proc)});
     data.bottom.mode = "FM";
     data.bottom.agc_available = false;
     data.functions[FunctionKey::Notch].state = LampState::Blocked;
-    step(rows, "Mode to FM", data, {field_column(0), field_column(3), word_column(FunctionKey::Notch)});
+    step(rows, "Mode to FM", data, {field_column(0, 2), field_column(3), word_column(FunctionKey::Notch)});
     data.bottom.agc_available = true;
     data.functions[FunctionKey::Notch].state = LampState::Off;
     step(rows, "FM and back", data, {field_column(3), word_column(FunctionKey::Notch)});
     data.bottom.mode = "CW";
     data.functions[FunctionKey::Vox].text = "BK-IN";
     data.functions[FunctionKey::Proc] = {LampState::Off, "CARR"};
-    step(rows, "Mode to CW", data, {field_column(0), word_column(FunctionKey::Vox), word_column(FunctionKey::Proc)});
+    step(rows, "Mode to CW", data, {field_column(0, 2), word_column(FunctionKey::Vox), word_column(FunctionKey::Proc)});
     data.radio(RadioState::Transmit);
     for (const FunctionKey key : {FunctionKey::Preamp, FunctionKey::NoiseReduction, FunctionKey::NoiseBlanker}) {
         data.functions[key].state = LampState::OnWithoutEffect;
     }
     step(rows, "Transmit", data,
-         {field_column(0), field_column(2), field_column(3), word_column(FunctionKey::Preamp),
+         {field_column(0, 2), field_column(2), field_column(3), word_column(FunctionKey::Preamp),
           word_column(FunctionKey::NoiseReduction), word_column(FunctionKey::NoiseBlanker)});
     data.radio(RadioState::Receive);
     data.functions = start.functions;
@@ -273,8 +271,8 @@ void check_touch(Rows &rows) {
         const char *name, *action;
     } kExpected[] = {{"VOX", "word 0;"},   {"XVTR", "word 1;"},  {"AT", "word 2;"},    {"PROC", "word 3;"},
                      {"PRE", "word 4;"},   {"ATT", "word 5;"},   {"NOTCH", "word 6;"}, {"NR1", "word 7;"},
-                     {"NB1", "word 8;"},   {"MODE", "field 0;"}, {"DATA", "field 1;"}, {"BAND", "field 2;"},
-                     {"AGC", "field 3;"},  {"SPLIT", "field 4;"}, {"RIT", "field 5;"},  {"XIT", "field 6;"}};
+                     {"NB1", "word 8;"},   {"MODE", "field 0;"}, {"DATA", "field 0;"}, {"BAND", "field 1;"},  // DATA is a part of MODE now
+                     {"AGC", "field 2;"},  {"SPLIT", "field 3;"}, {"RIT", "field 4;"},  {"XIT", "field 5;"}};
     const std::vector<Touch> touches = touches_of_design();
     check(touches.size() == std::size(kExpected), "Touch", "the design has another number of touch areas");
 
@@ -300,8 +298,7 @@ void check_touch(Rows &rows) {
     data.radio(RadioState::Transmit);
     expect("Transmit", data, [](const Touch &) { return true; });  // The caller says no
     data.functions[FunctionKey::Proc].state = LampState::Blocked;
-    data.bottom.data_available = false;
-    expect("PROC and DATA cannot be used", data, [](const Touch &t) { return t.name != "PROC" && t.name != "DATA"; });
+    expect("PROC cannot be used", data, [](const Touch &t) { return t.name != "PROC"; });
     data = receiving();
     data.functions.strip_open = true;
     expect("A strip is open", data, [](const Touch &t) { return t.y > kBottomRowY; });
@@ -318,7 +315,7 @@ void check_touch(Rows &rows) {
     check(tap(antenna).empty(), "ANT", "answers although it is only shown");
     data.bottom.antenna_touch = ui::AntennaTouch::TouchKey;
     rows.show(data);
-    check(tap(antenna) == "field 7;", "ANTENNA", "does not answer");
+    check(tap(antenna) == "field 6;", "ANTENNA", "does not answer");
     rows.show(receiving());
     check(tap({"F1", 80, 465}).empty(), "F1", "answers");
 }

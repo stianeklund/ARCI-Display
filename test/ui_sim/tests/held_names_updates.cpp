@@ -66,8 +66,8 @@ void check_shifts(Screen &shown) {
 void check_line(Screen &shown) {
     const uint64_t field = square(170, 34);
     step(shown, "Mode", field, [](MainScreenState &s) { s.bottom.mode = "FSK-R"; });
-    step(shown, "DATA on", field, [](MainScreenState &s) { s.bottom.data = true; });
-    step(shown, "No DATA in this mode", field, [](MainScreenState &s) { s.bottom.data = false, s.bottom.data_available = false; });
+    step(shown, "DATA on", field, [](MainScreenState &s) { s.bottom.data_on = true; });
+    step(shown, "DATA off", field, [](MainScreenState &s) { s.bottom.data_on = false; });
     step(shown, "Band", field, [](MainScreenState &s) { s.bottom.band = "160 m"; });
     step(shown, "AGC", field, [](MainScreenState &s) { s.bottom.agc = "FAST"; });
     step(shown, "No AGC in this mode", field, [](MainScreenState &s) { s.bottom.agc_available = false; });
@@ -76,7 +76,8 @@ void check_line(Screen &shown) {
     }
     step(shown, "The antenna is only shown", square(300, 52) + field, [](MainScreenState &s) { s.bottom.antenna_touch = AntennaTouch::ShowOnly; });
     for (const char *antenna : {"iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii", "Kortb\u00f8lge \u00d8stfold", "2"}) {
-        step(shown, "Antenna that is only shown", field, [&](MainScreenState &s) { s.bottom.antenna = antenna; });
+        step(shown, "Antenna that is only shown", square(260, 34),  // A name alone may be 250 wide
+             [&](MainScreenState &s) { s.bottom.antenna = antenna; });
     }
 }
 

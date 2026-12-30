@@ -275,17 +275,17 @@ inline ui::Point place_of(BottomKey key) {
     const float line = ui::main_layout::line_top(names) + ui::main_layout::kLineHeight / 2;
     if (waterfall_shown() == ui::Waterfall::Large) {  // All on the line, SPLIT, RIT and XIT at its right end
         constexpr float kEnd = ui::kWidth - 16;
-        constexpr float kPlaces[] = {30, 135, 200, 300, kEnd - 215, kEnd - 147, kEnd - 100, ui::kWide ? 460 : 440};
+        constexpr float kPlaces[] = {30, 135, 240, kEnd - 215, kEnd - 147, kEnd - 100, ui::kWide ? 460 : 440};
         return {kPlaces[number], line};
     }
     if (names == ui::KeyNamesShown::PressAndHold) {
         constexpr float kStretch = (ui::kWidth - 32) / 768;
-        constexpr ui::Point kPlaces[] = {{30, 395}, {16 + 135 * kStretch, 395}, {16 + 225 * kStretch, 395}, {16 + 345 * kStretch, 395},
-                                         {40, 312}, {155, 312}, {207, 312}, {16 + 510 * kStretch, 395}};
+        constexpr ui::Point kPlaces[] = {{30, 395},  {16 + 135 * kStretch, 395}, {16 + 250 * kStretch, 395}, {40, 312},
+                                         {155, 312}, {207, 312},                   {16 + 430 * kStretch, 395}};
         return kPlaces[number];
     }
-    // The antenna is in columns 4 and 5
-    return {middle_of(key == BottomKey::Antenna ? 4 : number < 4 ? number : number + 2), 405};
+    constexpr int kColumns[] = {0, 2, 3, 6, 7, 8, 4};
+    return {middle_of(kColumns[number]), 405};
 }
 template <typename Key>
 void tap(Key key) {
@@ -296,6 +296,17 @@ inline void tap_gear() { tap(large_meter() ? ui::top_layout::half::kGearX + 10 :
 inline void tap_frequency() { tap(ui::kWidth / 2, 220); }
 
 constexpr ui::Point kClose = {ui::kWidth - 50, 440};
+// DATA stands in the strip of the mode: opens it, taps the key, closes it, and gives what the tap sent
+inline std::string switch_data() {
+    constexpr ui::Point kDataKey = {ui::kWidth - 180, 425};
+    tap(BottomKey::Mode);
+    run_with_messages(500);
+    take_sent();
+    tap(kDataKey.x, kDataKey.y);
+    std::string sent = take_sent();
+    tap(kClose.x, kClose.y);
+    return sent;
+}
 inline void finger(bool down, ui::Point at, uint32_t ms) {
     sim_touch(down, px(at.x), px(at.y));
     sim_run(ms);

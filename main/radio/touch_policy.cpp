@@ -108,7 +108,7 @@ bool processor_available(int cat_mode, bool data) {
     return is_cw(cat_mode) || (data_available(cat_mode) && !data);
 }
 
-bool tuner_in(int tuner) { return tuner > 0 && (tuner & kTransmitPath) != 0; }
+bool tuner_on(int tuner) { return tuner > 0 && (tuner & kTransmitPath) != 0; }
 
 Kind refused_on_air(Touch key, const TouchState &state) {
     const bool on_air = state.transmitting || state.tuning;
@@ -160,8 +160,8 @@ TouchResult touch(Touch touch, const TouchState &state) {
         case Touch::Filter:
         case Touch::Frequency:
         case Touch::Macros: return {.kind = Kind::Open, .values = values};
-        case Touch::TunerOut: return set_tuner(values, false, "AC000;AC;");
-        case Touch::TunerIn: return set_tuner(values, true, "AC010;AC;");
+        case Touch::TunerOff: return set_tuner(values, false, "AC000;AC;");
+        case Touch::TunerOn: return set_tuner(values, true, "AC010;AC;");
         case Touch::Tune: return set_tuner(values, true, state.tuning ? "AC010;AC;" : "AC111;AC;");
         // The console's key also switches the drive output and the receive antenna. No command starts all that
         case Touch::Xvtr: break;

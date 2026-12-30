@@ -72,7 +72,6 @@ constexpr Source kSources[] = {
     {&radio_solid_filter_graph_subject, kFilter},
     {&radio_meters_at_top_subject, kTop | kField | kBottom | kKeyNames},  // With Waterfall LARGE it moves the field
     {&radio_af_gain_subject, kTop},
-    {&radio_rf_gain_subject, kTop},
     {&radio_lock_subject, kField},
     {&radio_second_vfo_shown_subject, kField},
     {&radio_vfo_consolidated_subject, kField | kBottom | kStrip},

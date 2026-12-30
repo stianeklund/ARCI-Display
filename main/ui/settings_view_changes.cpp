@@ -16,7 +16,7 @@
 #include "settings/section_cat.h"
 #include "settings/section_cw.h"
 #include "settings/section_display.h"
-#include "settings/section_main_screen.h"
+#include "settings/section_meters.h"
 #include "settings/section_remote_levels.h"
 #include "settings_boot.h"
 #include "settings_view_values.h"
@@ -46,52 +46,36 @@ Reason change(RadioSetting setting, int value) {
     return Reason::None;
 }
 
-void change_main_screen(ui::MainScreenRow row, int value) {
+void change_meters(ui::MeterRow row, int value) {
     user_settings_t &settings = settings_in_use();
     switch (row) {
-        case ui::MainScreenRow::SecondVfo:
-            settings.second_vfo_shown = static_cast<ui::SecondVfoShown>(value);
-            lv_subject_set_int(&radio_second_vfo_shown_subject, value);
-            break;
-        case ui::MainScreenRow::Filter:
-            settings.solid_filter_graph_enabled = value != 0;
-            lv_subject_set_int(&radio_solid_filter_graph_subject, value);
-            break;
-        case ui::MainScreenRow::Antenna:
-            settings.antenna_touch = static_cast<ui::AntennaTouch>(value);
-            lv_subject_set_int(&radio_antenna_touch_subject, value);
-            break;
-        case ui::MainScreenRow::Waterfall:
-            settings.waterfall = static_cast<ui::Waterfall>(value);
-            lv_subject_set_int(&radio_waterfall_subject, value);
-            break;
-        case ui::MainScreenRow::TxWave:
-            settings.tx_wave_enabled = value != 0;
-            lv_subject_set_int(&radio_tx_wave_subject, value);
-            break;
-        case ui::MainScreenRow::MetersAtTop:
+        case ui::MeterRow::MetersAtTop:
             settings.meters_at_top = static_cast<ui::MetersAtTop>(value);
             lv_subject_set_int(&radio_meters_at_top_subject, value);
             break;
-        case ui::MainScreenRow::KeyNames:
-            settings.key_names_shown = static_cast<ui::KeyNamesShown>(value);
-            lv_subject_set_int(&radio_key_names_shown_subject, value);
-            break;
-        case ui::MainScreenRow::Smoothing:
+        case ui::MeterRow::Smoothing:
             settings.smeter_averaging_enabled = value != 0;
             lv_subject_set_int(&radio_smeter_averaging_subject, value);
             break;
-        case ui::MainScreenRow::PeakHold:
+        case ui::MeterRow::PeakHold:
             settings.peak_hold_enabled = value != 0;
             lv_subject_set_int(&radio_peak_hold_enabled_subject, value);
             break;
-        case ui::MainScreenRow::Pep:
+        case ui::MeterRow::Pep:
             settings.pep_enabled = value != 0;
             lv_subject_set_int(&radio_pep_enabled_subject, value);
             break;
-        case ui::MainScreenRow::PeakFallTime:
+        case ui::MeterRow::PeakFallTime:
             settings.peak_hold_duration_ms = static_cast<uint32_t>(value);
             lv_subject_set_int(&radio_peak_hold_duration_subject, value);
+            break;
+        case ui::MeterRow::Waterfall:
+            settings.waterfall = static_cast<ui::Waterfall>(value);
+            lv_subject_set_int(&radio_waterfall_subject, value);
+            break;
+        case ui::MeterRow::TxWave:
+            settings.tx_wave_enabled = value != 0;
+            lv_subject_set_int(&radio_tx_wave_subject, value);
             break;
     }
     settings_in_use_save();
@@ -113,6 +97,22 @@ void change_display(ui::DisplayRow row, int value) {
             screensaver_set_wake_on_tx(settings.wake_on_tx_enabled);
             break;
         case ui::DisplayRow::Restart: return;
+        case ui::DisplayRow::SecondVfo:
+            settings.second_vfo_shown = static_cast<ui::SecondVfoShown>(value);
+            lv_subject_set_int(&radio_second_vfo_shown_subject, value);
+            break;
+        case ui::DisplayRow::Filter:
+            settings.solid_filter_graph_enabled = value != 0;
+            lv_subject_set_int(&radio_solid_filter_graph_subject, value);
+            break;
+        case ui::DisplayRow::Antenna:
+            settings.antenna_touch = static_cast<ui::AntennaTouch>(value);
+            lv_subject_set_int(&radio_antenna_touch_subject, value);
+            break;
+        case ui::DisplayRow::KeyNames:
+            settings.key_names_shown = static_cast<ui::KeyNamesShown>(value);
+            lv_subject_set_int(&radio_key_names_shown_subject, value);
+            break;
     }
     settings_in_use_save();
 }
@@ -245,7 +245,7 @@ ui::Reason change_setting(ui::Section section, int row, int value) {
         case Section::Display: change_display(static_cast<ui::DisplayRow>(row), value); break;
         case Section::Audio: return change_audio(static_cast<ui::AudioRow>(row), value);
         case Section::Cw: return change_cw(static_cast<ui::CwRow>(row), value);
-        case Section::MainScreen: change_main_screen(ui::main_screen_row(row, kRemoteBuilt), value); break;
+        case Section::Meters: change_meters(static_cast<ui::MeterRow>(row), value); break;
         case Section::Antennas: return change_antennas(static_cast<ui::AntennasRow>(row), value);
         case Section::Cat: return change_cat(static_cast<ui::CatRow>(row), value);
         case Section::Macros:

@@ -4,7 +4,7 @@
 #include <cstring>
 
 #include "settings/remote_editor.h"
-#include "settings/section_main_screen.h"
+#include "settings/section_meters.h"
 #include "settings/section_remote.h"
 #include "settings/section_remote_levels.h"
 #include "settings/setting_columns.h"
@@ -105,21 +105,21 @@ bool show_remote(lv_obj_t *screen, const char *state) {
                                                                                : AudioClientRow::MicGain;
         show_page(screen, Section::Audio, audio_client_page(), audio_client_rows(audio, data),
                   static_cast<int>(chosen));
-    } else if (std::strncmp(state, "Settings_remote_main_screen", 27) == 0) {
-        const bool waterfall = is("Settings_remote_main_screen_waterfall");
-        const bool large = is("Settings_remote_main_screen_waterfall_large");
-        const bool on = is("Settings_remote_main_screen_tx_wave");
-        const bool off = is("Settings_remote_main_screen_tx_wave_off");
-        const bool dead = is("Settings_remote_main_screen_tx_wave_without_waterfall");  // It is on, and kept
-        static MainScreenRows values;  // The rows point into it
+    } else if (std::strncmp(state, "Settings_remote_meters", 22) == 0) {
+        const bool waterfall = is("Settings_remote_meters_waterfall");
+        const bool large = is("Settings_remote_meters_waterfall_large");
+        const bool on = is("Settings_remote_meters_tx_wave");
+        const bool off = is("Settings_remote_meters_tx_wave_off");
+        const bool dead = is("Settings_remote_meters_tx_wave_without_waterfall");  // It is on, and kept
+        static std::array<RowValue, kMeterRows> values;  // The rows point into it
         const Waterfall shown = large                      ? Waterfall::Large
                                 : waterfall || on || off ? Waterfall::Small
                                                          : Waterfall::Off;
-        values = main_screen_rows({.waterfall = shown, .tx_wave = on || dead}, true);
-        const MainScreenRow chosen = waterfall || large  ? MainScreenRow::Waterfall
-                                     : on || off || dead ? MainScreenRow::TxWave
-                                                         : MainScreenRow::SecondVfo;
-        show_page(screen, Section::MainScreen, main_screen_page(true), values, static_cast<int>(chosen));
+        values = meter_rows({.waterfall = shown, .tx_wave = on || dead});
+        const MeterRow chosen = waterfall || large  ? MeterRow::Waterfall
+                                : on || off || dead ? MeterRow::TxWave
+                                                    : MeterRow::MetersAtTop;
+        show_page(screen, Section::Meters, meters_page(true), values, static_cast<int>(chosen));
     } else if (is("Settings_radio_unit_address")) {
         edit(RemoteField::Address, KeyboardLayer::Lower, "");
     } else if (is("Settings_radio_unit_password")) {

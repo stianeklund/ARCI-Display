@@ -18,7 +18,7 @@
 #include "settings/section_cat.h"
 #include "settings/section_cw.h"
 #include "settings/section_display.h"
-#include "settings/section_main_screen.h"
+#include "settings/section_meters.h"
 #include "settings/section_remote_levels.h"
 #include "settings_boot.h"
 #include "settings_view_changes.h"
@@ -36,13 +36,9 @@ static_assert(ui::kNotKnown == -1);  // As RadioSettings::value()
 
 int value_of(RadioSetting setting) { return radio_settings().value(setting); }
 
-ui::MainScreenValues main_screen_values() {
+ui::MeterValues meter_values() {
     const user_settings_t &settings = settings_in_use();
-    return {.second_vfo_shown = settings.second_vfo_shown,
-            .solid_filter = settings.solid_filter_graph_enabled,
-            .antenna_touch = settings.antenna_touch,
-            .meters_at_top = settings.meters_at_top,
-            .key_names_shown = settings.key_names_shown,
+    return {.meters_at_top = settings.meters_at_top,
             .smoothing = settings.smeter_averaging_enabled,
             .peak_hold = settings.peak_hold_enabled,
             .pep = settings.pep_enabled,
@@ -58,7 +54,11 @@ ui::DisplayValues display_values() {
     return {.brightness = brightness_percent(now > 0 ? now : settings_in_use().brightness),
             .screen_off = static_cast<ui::ScreenOff>(time - std::begin(kScreenOffTimes)),
             .wake_on_transmit = settings_in_use().wake_on_tx_enabled,
-            .on_air = radio_access().transmitting};
+            .on_air = radio_access().transmitting,
+            .second_vfo_shown = settings_in_use().second_vfo_shown,
+            .solid_filter = settings_in_use().solid_filter_graph_enabled,
+            .antenna_touch = settings_in_use().antenna_touch,
+            .key_names_shown = settings_in_use().key_names_shown};
 }
 
 ui::AntennasValues antennas_values() {
@@ -165,7 +165,7 @@ ui::StateMark state_mark() {
 void show_section(ui::SettingsScreen &screen, ui::Section section) {
     using ui::Section;
     switch (section) {
-        case Section::MainScreen: screen.show(main_screen_rows(main_screen_values(), kRemoteBuilt)); break;
+        case Section::Meters: screen.show(meter_rows(meter_values())); break;
         case Section::Display: screen.show(display_rows(display_values())); break;
         case Section::Antennas: screen.show(antennas_values()); break;
         case Section::Cw:

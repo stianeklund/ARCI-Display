@@ -23,10 +23,10 @@ struct SectionInfo {
 
 // In the order of Section
 constexpr SectionInfo kSections[] = {
-    {"Brightness", Symbol::Display, color::kMeasure},
+    {"Display", Symbol::Display, color::kMeasure},
     {"Audio", Symbol::Audio, color::kReceive},
     {"CW", Symbol::Cw, color::kReceive},
-    {"Main screen", Symbol::MainScreen, color::kValue, true},
+    {"Meters & waterfall", Symbol::Meters, color::kValue, true},  // Without the client there is no waterfall
     {"Antennas", Symbol::Antennas, color::kFilter},
     {"Macros", Symbol::Macros, color::kOn},
     {"Remote", Symbol::Cat, color::kMeasure, true},  // A globe is drawn instead of the symbol
@@ -37,6 +37,8 @@ static_assert(std::size(kSections) == kSectionCount + 1);
 constexpr const SectionInfo &info(Section section) { return kSections[static_cast<size_t>(section)]; }
 
 constexpr float kSymbolX = 28, kNameX = 48;  // The centre of the symbol, the start of the name
+constexpr float kNameRoom = 200 - kNameX;    // A longer name would crowd the right edge, and gets narrower letters
+constexpr TextSize kNameSizes[] = {TextSize::k18};
 constexpr Rect kMark = {16, 13, 50, 30};
 constexpr Rect kMenuHead = {0, 0, kMenuWidth, kHeaderHeight};
 constexpr Rect kCloseKey = {kMenuWidth - 108, 6, 100, 44};
@@ -116,7 +118,7 @@ void SettingsFrame::create(lv_obj_t *screen, Callback<Section> open, Action clos
     const size_t items = kSectionCount + (kRemoteBuilt && with_remote ? 1 : 0);
     item_count_ = static_cast<uint8_t>(items);
     for (size_t i = 0; i < items; i++) {
-        items_[i].create(screen, section_at(i), i, items, open_);
+        items_[i].create(screen, section_at(i), name_of(section_at(i)), i, items, open_);
         items_[i].set_lines(line_above(section_at(i)), i + 1 < items && line_above(section_at(i + 1)));
     }
     header_.create(screen);
@@ -137,9 +139,13 @@ bool SettingsFrame::line_above(Section section) const {
     return info(section).line_above || (!has_remote() && section == Section::Cat);
 }
 
+const char *SettingsFrame::name_of(Section section) const {
+    return section == Section::Meters && !has_remote() ? "Meters" : info(section).name;
+}
+
 void SettingsFrame::show_section(Section section) {
     show_knob(section, true);
-    header_.show(section);
+    header_.show_title(name_of(section));
 }
 
 void SettingsFrame::show_knob(Section section, bool here) {
@@ -170,9 +176,10 @@ void SettingsFrame::MenuHead::draw(Painter &painter) const {
     draw_state_mark(painter, mark_);
 }
 
-void SettingsFrame::MenuItem::create(lv_obj_t *screen, Section section, size_t place, size_t items,
+void SettingsFrame::MenuItem::create(lv_obj_t *screen, Section section, const char *name, size_t place, size_t items,
                                      const Callback<Section> &open) {
     section_ = section;
+    name_ = name;
     const float height = (kHeight - kHeaderHeight) / static_cast<float>(items);
     area_ = {0, kHeaderHeight + static_cast<float>(place) * height, kMenuWidth, height};
     action_ = &open;
@@ -211,15 +218,16 @@ void SettingsFrame::MenuItem::draw(Painter &painter) const {
     } else {
         painter.symbol(info(section_).symbol, kSymbolX, y + height / 2, SymbolSize::k24, info(section_).symbol_color);
     }
-    painter.text(info(section_).name, kNameX, y + height / 2,
-                 {.size = TextSize::k18, .color = open_ ? color::kValue : color::kIdle, .weight = Weight::Wide});
+    const Letters letters = fitting_letters(name_, kNameRoom, kNameSizes);
+    painter.text(name_, kNameX, y + height / 2,
+                 {.size = letters.size, .color = open_ ? color::kValue : color::kIdle, .weight = letters.weight});
 }
 
 void SettingsFrame::Header::create(lv_obj_t *screen) { create_part(screen, kHeader); }
 
-void SettingsFrame::Header::show(Section section) {
-    if (section == section_) return;
-    section_ = section;
+void SettingsFrame::Header::show_title(const char *title) {
+    if (title == title_) return;  // Each page has its own constant
+    title_ = title;
     lay_out_message();
     redraw();
 }
@@ -237,7 +245,7 @@ void SettingsFrame::Header::show(const Message &message) {
 // The size depends on what the title leaves free
 void SettingsFrame::Header::lay_out_message() {
     static constexpr TextSize kSizes[] = {TextSize::k20, TextSize::k18, TextSize::k16};
-    const float room = kContentWidth - text_width(info(section_).name, TextSize::k26, Weight::Wide) - kMessageGap;
+    const float room = kContentWidth - text_width(title_, TextSize::k26, Weight::Wide) - kMessageGap;
     const Weight weight = message_weight(kind_);
     for (const TextSize size : kSizes) {
         if (size == TextSize::k20 && kind_ != MessageKind::Toast) continue;
@@ -248,7 +256,7 @@ void SettingsFrame::Header::lay_out_message() {
 }
 
 void SettingsFrame::Header::draw(Painter &painter) const {
-    painter.text(info(section_).name, kContentX, kTitleY, {.size = TextSize::k26, .weight = Weight::Wide});
+    painter.text(title_, kContentX, kTitleY, {.size = TextSize::k26, .weight = Weight::Wide});
     painter.text(text_, kRight, kTitleY,
                  {.size = size_, .color = message_color(kind_), .align = Align::Right, .weight = message_weight(kind_)});
 }

@@ -1,5 +1,5 @@
-// The settings below the frequency in columns, each with its name above it: MODE, DATA, BAND, AGC, the antenna in use,
-// SPLIT, RIT and XIT.
+// The settings below the frequency in columns, each with its name above it: MODE, BAND, AGC, the antenna in use, SPLIT,
+// RIT and XIT.
 #pragma once
 
 #include "main_screen/bottom_field.h"
@@ -16,7 +16,7 @@ public:
 private:
     void draw(Painter &) const override {}
 
-    BottomField mode_, data_, band_, agc_, split_, rit_, xit_;
+    BottomField mode_, band_, agc_, split_, rit_, xit_;
     BottomField antenna_, antenna_key_;  // One of them is there
     bool link_ = true;
 };

@@ -1,4 +1,4 @@
-// The settings below the frequency on one line: the mode, DATA, the band, AGC and the antenna in use. It stands above the
+// The settings below the frequency on one line: the mode, the band, AGC and the antenna in use. It stands above the
 // F-keys with two lines of names, and below the large received sound, where it has SPLIT, RIT, XIT and their offset too.
 #pragma once
 
@@ -22,7 +22,7 @@ private:
     float top_ = 0;
     bool shifts_ = false;
     LineField mode_, band_, agc_, antenna_key_;
-    LampWord data_, split_, rit_, xit_;
+    LampWord split_, rit_, xit_;
     // The antenna when it is only shown: at its left beside the shifts, else at the right end
     float antenna_x_ = 0, longest_antenna_ = 0;
     char antenna_[64] = "";

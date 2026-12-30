@@ -15,17 +15,16 @@ constexpr float kEnd = kWidth - kMargin;
 
 // Where each begins
 struct Columns {
-    float data, band, agc, antenna;
+    float band, agc, antenna;
 };
 
 // Widths in the mockup of the small screen, which has 768 between its margins
 constexpr float kStretch = (kWidth - 2 * kMargin) / 768;
-constexpr Columns kAlone = {.data = kMargin + 120 * kStretch,
-                            .band = kMargin + 206 * kStretch,
-                            .agc = kMargin + 320 * kStretch,
-                            .antenna = kMargin + 490 * kStretch};
+constexpr Columns kAlone = {.band = kMargin + 120 * kStretch,
+                            .agc = kMargin + 234 * kStretch,
+                            .antenna = kMargin + 404 * kStretch};
 // As close as the longest words allow, to leave room for SPLIT, RIT and XIT
-constexpr Columns kBesideShifts = {.data = 120, .band = 186, .agc = 288, .antenna = kWide ? 450 : 430};
+constexpr Columns kBesideShifts = {.band = 124, .agc = 226, .antenna = kWide ? 388 : 368};
 // From the right: the longest offset, then XIT, RIT and SPLIT
 constexpr float kXitX = kEnd - 105;
 constexpr float kRitX = kXitX - 52;
@@ -34,7 +33,7 @@ constexpr float kShiftTouch = 52;            // Width of RIT and XIT
 constexpr float kShiftTouchBefore = 9;
 
 constexpr TextStyle kAntennaStyle = {.size = TextSize::k18, .weight = Weight::Wide};
-constexpr float kLongestAntenna = 170;
+constexpr float kLongestAntenna = 250;  // Without SPLIT, RIT and XIT beside it
 constexpr float kAfterAntenna = 16;  // Before SPLIT
 constexpr TextStyle kOffsetStyle = {.size = TextSize::k24, .align = Align::Right, .weight = Weight::Wide};
 
@@ -54,8 +53,7 @@ void BottomLine::create(lv_obj_t *parent, float top, bool shifts, Callback<Botto
                    {.x = x, .y = top + kLineHeight / 2, .bar_y = top, .touch = {x - before, touch_top, width, kLineTouchHeight}},
                    key, Weight::Wide, on_press);
     };
-    field(mode_, "", kMargin, at.data - kMargin, BottomKey::Mode);
-    lamp(data_, "DATA", at.data, kLineTouchBefore, at.band - at.data, BottomKey::Data);
+    field(mode_, "", kMargin, at.band - kMargin, BottomKey::Mode);
     field(band_, "", at.band, at.agc - at.band, BottomKey::Band);
     field(agc_, "AGC", at.agc, at.antenna - at.agc, BottomKey::Agc);
     antenna_x_ = at.antenna;
@@ -75,7 +73,7 @@ void BottomLine::create(lv_obj_t *parent, float top, bool shifts, Callback<Botto
 
 void BottomLine::show(const BottomValues &values) {
     const bool off = values.radio == RadioState::Off, antenna_key = values.antenna_touch == AntennaTouch::TouchKey;
-    for (const Part *part : {static_cast<Part *>(&mode_), static_cast<Part *>(&data_), static_cast<Part *>(&band_), static_cast<Part *>(&agc_)}) {
+    for (const Part *part : {static_cast<Part *>(&mode_), static_cast<Part *>(&band_), static_cast<Part *>(&agc_)}) {
         lv_obj_set_hidden(part->obj(), off);
     }
     lv_obj_set_hidden(antenna_key_.obj(), off || !antenna_key);
@@ -83,8 +81,7 @@ void BottomLine::show(const BottomValues &values) {
     show_antenna(off || antenna_key ? "" : values.antenna, looks.antenna.name_color);
     if (shifts_) show_shifts(values, looks);
     if (off) return;
-    mode_.show(values.mode, looks.opens);
-    data_.show(looks.data);
+    mode_.show(values.mode, looks.opens, looks.data);
     band_.show(values.band, looks.opens);
     agc_.show(values.agc, looks.agc);
     antenna_key_.show(values.antenna, looks.opens);

@@ -149,7 +149,7 @@ ui::TopPanelData top_panel_state(const char *name) {
             .meters = state->meters,
             .clock = "11:26:34",
             .filter = {known ? 'A' : '\0', state->filter.width, state->filter.graph},
-            .gains = known ? ui::GainPair::Values{115 / 255.0f, 1, state->muted} : ui::GainPair::Values{-1, -1, false},
+            .muted = known && state->muted,
             .turned = state->turned.label[0] != 0 ? &state->turned : nullptr,
             .large_filter_open = state->large_filter,
             .strip_open = strip_open(name)};

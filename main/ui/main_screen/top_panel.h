@@ -1,4 +1,4 @@
-// The panel at the top of the main screen: meters, filter, radio state, clock, gains or the value being turned.
+// The panel at the top of the main screen: meters, filter, radio state, clock, or the value being turned.
 // The function words in its lower part are a part of their own, placed on top of it.
 #pragma once
 

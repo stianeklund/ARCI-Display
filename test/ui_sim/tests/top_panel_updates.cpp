@@ -58,8 +58,7 @@ TopPanelData receive() {
     return {.radio = Radio::Receive,
             .meters = {.signal = 0.7f, .signal_peak = 0.75f},
             .clock = "11:26:34",
-            .filter = {'A', "2.6k", {.low_hz = 200, .high_hz = 2800}},
-            .gains = {0.45f, 1, false}};
+            .filter = {'A', "2.6k", {.low_hz = 200, .high_hz = 2800}}};
 }
 
 TopPanelData transmit() {
@@ -105,8 +104,8 @@ void measure_updates() {
     measure("notch appears", data, 1500);
     data.filter.graph.notch_hz = 1170;
     measure("notch, one step", data, 1500);
-    data.gains.af = 0.47f;
-    measure("AF gain, one step", data, 300);
+    data.muted = true;
+    measure("AF gain to 0: MUTE appears", data, 2000);
 
     ui::TurnedValue value = {"RF POWER", "PWR", "95 W", Track::Level, 90 / 95.0f};
     data.turned = &value;
@@ -213,7 +212,7 @@ void check_nothing_old_stays() {
                 case 8: data.filter.graph.notch_hz = random(3) * random(1500); data.filter.graph.notch_wide = random(2) != 0;
                         data.filter.graph.notch_marked = random(2) != 0; break;
                 case 9: data.filter.graph.solid = random(3) != 0; data.filter.graph.full_scale_hz = random(2) != 0 ? 3600 : 1800; break;
-                case 10: data.gains = {random(256) / 255.0f, random(256) / 255.0f, random(4) == 0}; break;
+                case 10: data.muted = random(2) != 0; data.macros_key = random(2) != 0; break;
                 case 12: data.meters_at_top = random(2) != 0 ? ui::MetersAtTop::OneLarge : ui::MetersAtTop::Three; break;
                 case 11: data.turned = random(2) != 0 ? &kTurned[random(5)] : nullptr; data.large_filter_open = random(2) != 0; break;
             }
@@ -382,24 +381,24 @@ void check_touch_with_large_meter() {
     s_panel.set(data);
     press(kFilterLeft + 1, kRuleY - 4, true);
     press(kFilterLeft + 180, 2, true);
-    check(s_filter_opened == 2, "the filter beside one large meter");
+    press(kRightEdge - 4, 60, true);
+    check(s_filter_opened == 3, "the filter beside one large meter reaches the right margin");
     press(kGearLeft + 2, 2, true);
     press(kGearLeft + 53, 52, true);
     check(s_settings_opened == 2, "the gear beside one large meter");
     press(kGearLeft - 2, 30, true);
     press(kGearLeft + 57, 30, true);
-    press(ui::kWidth - 20, 30, true);
     press(kFilterX + 20, 120, true);
-    check(s_filter_opened == 2 && s_settings_opened == 2, "nothing answers at the places of the other form");
+    check(s_filter_opened == 3 && s_settings_opened == 2, "nothing answers at the places of the other form");
     ui::TurnedValue value = {"RF POWER", "PWR", "95 W", Track::Level, 90 / 95.0f};
     data.turned = &value;
     s_panel.set(data);
     press(half::kRightX + 60, 60, true);
-    check(s_filter_opened == 2, "no filter where a value turns");
+    check(s_filter_opened == 3, "no filter where a value turns");
     value.track = Track::None;
     s_panel.set(data);
     press(half::kRightX + 60, 60, true);
-    check(s_filter_opened == 3, "the filter stays beside a value that is a place in it");
+    check(s_filter_opened == 4, "the filter stays beside a value that is a place in it");
     s_filter_opened = 2;
     data.turned = nullptr;
     data.meters_at_top = ui::MetersAtTop::Three;
@@ -458,11 +457,11 @@ int main() {
     measure_large_meter();
     check_nothing_old_stays();
     check_filter_figures(ui::MetersAtTop::Three, kFilterX, kFilterWidth, kLowerFiguresY);
-    check_filter_figures(ui::MetersAtTop::OneLarge, half::kRightX, half::kFilterWidth,
+    check_filter_figures(ui::MetersAtTop::OneLarge, half::kRightX, half::kWidth,
                          half::kFilterY + half::kFilterHeight + ui::FilterGraph::kFigureY);
     check_notch_in_narrow_filter(ui::MetersAtTop::Three, kFilterX, kFilterWidth, kLowerFiguresY - ui::FilterGraph::kFigureY - kFilterHeight,
                                  kFilterHeight);
-    check_notch_in_narrow_filter(ui::MetersAtTop::OneLarge, half::kRightX, half::kFilterWidth, half::kFilterY, half::kFilterHeight);
+    check_notch_in_narrow_filter(ui::MetersAtTop::OneLarge, half::kRightX, half::kWidth, half::kFilterY, half::kFilterHeight);
     check_room_before_value();
     check_touch();
     check_touch_with_large_meter();

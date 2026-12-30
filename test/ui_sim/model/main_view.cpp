@@ -4,7 +4,7 @@
 
 namespace {
 
-constexpr int kOut = 0, kIn = 1, kTune = 2;
+constexpr int kOff = 0, kOnKey = 1, kTune = 2;
 constexpr ui::Point kOptions[] = {{120, 425}, {ui::kWide ? 365 : 336, 425}, {ui::kWide ? 610 : 568, 425}};
 
 void open_tuner() {
@@ -34,8 +34,6 @@ void test_nothing_known() {
     run_with_messages(100);
     tap(BottomKey::Split);
     check(take_sent() == "FR;FT;", "the frequencies do not tell the split");
-    tap(BottomKey::Data);
-    check(take_sent().empty(), "without a mode DATA does nothing");
     check(s_asks == 0, "a radio that did not say that it is on is not asked for everything");
     s_power = CatPowerReport::On;
     run_with_messages(1200);
@@ -167,7 +165,7 @@ void test_transmit() {
     set(radio_proc_subject, 0);
     take_sent();
 
-    for (const BottomKey key : {BottomKey::Data, BottomKey::Mode, BottomKey::Band, BottomKey::Split, BottomKey::Xit}) {
+    for (const BottomKey key : {BottomKey::Mode, BottomKey::Band, BottomKey::Split, BottomKey::Xit}) {
         tap(key);
         check(take_sent().empty(), "on air this key sends nothing");
         check_picture("Refused_on_air", "refused on air", "ON AIR");
@@ -198,12 +196,12 @@ void test_tuning() {
     sim_run(100);
     check(s_redrawn == 0, "equal data is drawn again with the strip open");
 
-    tap(kOptions[kOut].x, 425);
-    check(take_sent() == "AC000;AC;", "OUT is sent");
+    tap(kOptions[kOff].x, 425);
+    check(take_sent() == "AC000;AC;", "OFF is sent");
     set(radio_at_status_subject, 1);  // ARCI's answer: the receive path cannot be set
     open_tuner();
-    check_picture("Choose_tuner_out", "the tuner is out");
-    tap(kOptions[kIn].x, 425);
+    check_picture("Choose_tuner_out", "the tuner is off");
+    tap(kOptions[kOnKey].x, 425);
     check(take_sent() == "AC010;AC;", "IN is sent");
     check_picture("SSB_receive", "the strip closes, and the tuner is in at once");
     run_with_messages(500);
@@ -471,8 +469,7 @@ void test_keys_show_at_once() {
     tap(BottomKey::Antenna);
     check(take_sent().empty(), "an antenna that is only shown sends nothing");
     s_settings.antenna_switch_enabled = true;
-    tap(BottomKey::Data);
-    const std::string data = take_sent();
+    const std::string data = switch_data();
     check(data.starts_with("DA1;DA;PR;") && data.find("SH;") != std::string::npos, "DATA is sent before the questions about its filter");
     set(radio_data_mode_subject, 0);
     take_sent();
@@ -484,6 +481,43 @@ void test_keys_show_at_once() {
     tap(FunctionKey::Preamp);
     check(lv_subject_get_int(&radio_preamp_subject) == before, "what could not be sent is not shown");
     s_can_send = true;
+    ssb_again();
+}
+
+// The mode carries an amber "-D" while DATA is on. CW and FSK have no DATA, whatever was last known
+void test_data_suffix() {
+    constexpr struct {
+        int mode;
+        const char *name;
+        bool has_data;
+    } kModes[] = {{1, "LSB", true}, {2, "USB", true}, {3, "CW", false},    {4, "FM", true},
+                  {5, "AM", true},  {6, "FSK", false}, {7, "CW-R", false}, {9, "FSK-R", false}};
+    for (const auto &mode : kModes) {
+        set(radio_mode_subject, mode.mode);
+        // The value of the MODE field, without the name above it
+        const auto field = [](int data) {
+            set(radio_data_mode_subject, data);
+            run_with_messages(100);
+            lv_obj_invalidate(s_screen);
+            sim_refresh_us();
+            const auto all = picture();
+            std::vector<uint16_t> value;
+            for (int y = px(ui::main_layout::kBottomRowY + 36); y < px(ui::main_layout::kBottomRowY + 68); y++) {
+                const auto row = all.begin() + y * ui::kScreenWidthPx;
+                value.insert(value.end(), row + px(ui::main_layout::column_x(0)), row + px(ui::main_layout::column_x(2)));
+            }
+            return value;
+        };
+        const auto amber = [](const std::vector<uint16_t> &value) {
+            return std::count(value.begin(), value.end(), lv_color_to_u16(ui::color::kOn));
+        };
+        const auto unknown = field(-1), off = field(0), on = field(1);
+        const std::string name = mode.name;
+        check(off == unknown, name + ": DATA that is not known does not look like off");
+        check(amber(off) == 0, name + ": DATA off has a suffix");
+        check((amber(on) > 0) == mode.has_data && (on != off) == mode.has_data,
+              name + (mode.has_data ? ": DATA on has no suffix" : ": there is a suffix in a mode without DATA"));
+    }
     ssb_again();
 }
 
@@ -571,7 +605,7 @@ void test_gains() {
     run_with_messages(1500);
     check_picture("Turn_AF_gain", "it stays for 2 s");
     run_with_messages(600);
-    check_picture("SSB_receive", "then the gains are back");
+    check_picture("SSB_receive", "then it goes away");
 }
 
 void test_antenna_switch() {
@@ -724,6 +758,7 @@ int main() {
     test_nothing_known();
     test_receive();
     test_equal_data();
+    test_data_suffix();
     test_one_update_for_many_values();
     test_cuts_that_meet();
     test_large_changes_are_spread(ui::kWide ? 72'000 : 30'000);

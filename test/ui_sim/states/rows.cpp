@@ -18,7 +18,7 @@ struct Scene {
     LampState vox = Off, xvtr = Off, tuner = On, proc = Off, preamp = On, attenuator = Off, notch = Off, nr = On, nb = On;
     const char *vox_text = nullptr, *proc_text = nullptr, *notch_text = nullptr, *nr_text = "NR1", *nb_text = "NB1";
     const char *mode = "USB", *band = "20 m", *agc = "SLOW", *antenna = "Triband";
-    bool data_available = true, data = false, rit = false, xit = false;
+    bool data = false, rit = false, xit = false;
     const char *split = nullptr, *offset = "0";
 };
 
@@ -27,12 +27,12 @@ const Scene kScenes[] = {
     {.name = "SSB_transmit", .radio = RadioState::Transmit, .preamp = Idle, .nr = Idle, .nb = Idle},
     {.name = "Transmit_with_PROC", .radio = RadioState::Transmit, .proc = On, .preamp = Idle, .nr = Idle, .nb = Idle},
     {.name = "CW_with_RIT", .vox = On, .nr = Off, .vox_text = "BK-IN", .proc_text = "CARR", .nr_text = nullptr, .mode = "CW",
-     .band = "40 m", .antenna = "Inverted V", .data_available = false, .rit = true, .offset = "+0.12"},
+     .band = "40 m", .antenna = "Inverted V", .rit = true, .offset = "+0.12"},
     {.name = "Split_CW", .vox = On, .nr = Off, .vox_text = "BK-IN", .proc_text = "CARR", .nr_text = nullptr, .mode = "CW",
-     .band = "40 m", .antenna = "Inverted V", .data_available = false, .rit = true, .split = "+4.7", .offset = "\u22120.12"},
+     .band = "40 m", .antenna = "Inverted V", .rit = true, .split = "+4.7", .offset = "\u22120.12"},
     {.name = "Turn_NR2_speed", .nr_text = "NR2"},
     {.name = "CW_transmit", .radio = RadioState::Transmit, .vox = On, .preamp = Idle, .nr = Off, .nb = Idle, .vox_text = "BK-IN",
-     .proc_text = "CARR", .nr_text = nullptr, .mode = "CW", .band = "40 m", .antenna = "Inverted V", .data_available = false,
+     .proc_text = "CARR", .nr_text = nullptr, .mode = "CW", .band = "40 m", .antenna = "Inverted V",
      .rit = true, .offset = "+0.12"},
     {.name = "FT8_receive", .proc = Blocked, .nr = Off, .nb = Off, .nr_text = nullptr, .nb_text = nullptr, .agc = "FAST",
      .data = true},
@@ -44,23 +44,23 @@ const Scene kScenes[] = {
     {.name = "Choose_tuner_out", .tuner = Off},
     {.name = "Turn_notch", .notch = On},
     {.name = "Set_notch_in_CW", .vox = On, .notch = On, .nr = Off, .vox_text = "BK-IN", .proc_text = "CARR", .nr_text = nullptr,
-     .mode = "CW", .band = "40 m", .antenna = "Inverted V", .data_available = false, .rit = true, .offset = "+0.12"},
+     .mode = "CW", .band = "40 m", .antenna = "Inverted V", .rit = true, .offset = "+0.12"},
     {.name = "Everything_on", .vox = On, .xvtr = On, .proc = Blocked, .attenuator = On, .notch = On, .notch_text = "A.NOTCH",
-     .nr_text = "NR2", .nb_text = "NB3", .mode = "FSK-R", .band = "6 m", .antenna = "Fan Dipole", .data_available = false,
+     .nr_text = "NR2", .nb_text = "NB3", .mode = "FSK-R", .band = "6 m", .antenna = "Fan Dipole",
      .rit = true, .xit = true, .split = "+10.0", .offset = "\u22121.23"},
     {.name = "FM_receive", .notch = Blocked, .mode = "FM"},
-    {.name = "FSK_receive", .proc = Blocked, .mode = "FSK", .data_available = false},
+    {.name = "FSK_receive", .proc = Blocked, .mode = "FSK"},
     {.name = "Link_lost", .radio = RadioState::NoLink},
     {.name = "Radio_off", .radio = RadioState::Off},
     {.name = "Nothing_known", .tuner = Off, .preamp = Off, .nr = Off, .nb = Off, .nr_text = nullptr, .nb_text = nullptr,
-     .mode = "---", .band = "\u2013", .agc = "---", .antenna = "---", .data_available = false},
+     .mode = "---", .band = "\u2013", .agc = "---", .antenna = "---"},
     {.name = "Memory_channel", .notch = Blocked, .mode = "FM", .band = "6 m", .antenna = "Fan Dipole"},
     {.name = "Largest_offsets", .antenna = "2", .rit = true, .xit = true, .split = "+198", .offset = "\u22129.99"},
     {.name = "Lowest_frequency", .mode = "LSB", .band = "\u2013"},
     {.name = "Split_pile_up", .split = "+7.3"},
     {.name = "Split_with_RIT", .rit = true, .split = "+7.3", .offset = "+0.12"},
     // Every word of the bottom line at its widest
-    {.name = "Longest_line", .mode = "FSK-R", .band = "160 m", .antenna = "Long wire to the north", .data = true, .rit = true,
+    {.name = "Longest_line", .mode = "USB", .band = "160 m", .antenna = "Long wire to the north", .data = true, .rit = true,
      .xit = true, .split = "+198", .offset = "\u22129.99"},
     {.name = "Split_transmit", .radio = RadioState::Transmit, .preamp = Idle, .nr = Idle, .nb = Idle, .split = "+7.3"},
 };
@@ -134,9 +134,8 @@ ui::BottomValues bottom_row_state(const char *state) {
             .band = s.band,
             .agc = s.agc,
             .antenna = s.antenna,
-            .data_available = s.data_available,
+            .data_on = s.data,
             .agc_available = std::strcmp(s.mode, "FM") != 0,
-            .data = s.data,
             .shifts = {.split = s.split != nullptr,
                        .rit = s.rit,
                        .xit = s.xit,

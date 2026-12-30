@@ -29,6 +29,8 @@ void ThreeMetersTop::create(lv_obj_t *parent, const Action &open_filter, bool fr
     filter_.create(connected_, filter);
     filter_.set_action(Trigger::Press, open_filter);
     clock_.create(connected_, kClockX, main_layout::kFirstLineY, kClockWidth, {.size = kClockSize, .weight = kClockWeight});
+    // Before the turned value below the clock, which covers it
+    mute_.create(connected_, kRightEdge, kMuteY, kMuteWidth, kMuteStyle, "MUTE");
     if (frequency_at_top) {
         turned_line_.create(connected_, kFilterX, kTurnedRight, main_layout::kFirstLineY, TurnedLine::Form::NameAtStart);
     } else {
@@ -44,13 +46,14 @@ void ThreeMetersTop::set(const TopPanelData &data) {
     meters_.set(meter_mode(data), data.meters);
     mark_.set(data.radio, data.remote_lost);
     clock_.set(data.clock);
+    lv_obj_set_hidden(mute_.obj(), !data.muted);
     if (lost) return;
     lv_obj_set_clickable(filter_.obj(), !data.strip_open);
     FilterBox::Values filter = data.filter;
     filter.graph.dimmed = data.radio == RadioState::Transmit && !data.large_filter_open;
     filter_.set(filter);
     if (!frequency_at_top_) {
-        levels_.set(data.gains, data.turned);
+        levels_.set(data.turned);
         return;
     }
     turned_ = data.turned != nullptr;

@@ -36,14 +36,13 @@ Data ssb() {
     data.top.meters = {.signal = 0.7f, .signal_peak = 0.75f};
     data.top.clock = "11:26:34";
     data.top.filter = {'A', "2.6k", {.low_hz = 200, .high_hz = 2800}};
-    data.top.gains = {0.45f, 1, false};
     data.field.main_hz = 14195000;
     data.field.second_hz = 14200000;
     data.functions[FunctionKey::Tuner].state = data.functions[FunctionKey::Preamp].state = LampState::On;
     data.functions[FunctionKey::NoiseReduction] = {LampState::On, "NR1"};
     data.functions[FunctionKey::NoiseBlanker] = {LampState::On, "NB1"};
-    data.bottom = {.mode = "USB", .band = "20 m", .agc = "SLOW", .antenna = "Triband", .data_available = true,
-                   .data = false, .shifts = {.split = false, .rit = false, .xit = false}};
+    data.bottom = {.mode = "USB", .band = "20 m", .agc = "SLOW", .antenna = "Triband",
+                   .shifts = {.split = false, .rit = false, .xit = false}};
     data.names.pressed = {"20M FT8", "10M FT8", "30M CW", "CQ CALL", "TNX 73", nullptr};
     data.radio(RadioState::Receive);
     return data;
@@ -55,13 +54,13 @@ Data cw() {
     data.top.meters = {.signal = 0.5f, .signal_peak = 0.55f};
     data.top.clock = "12:00:00";
     data.top.filter = {'B', "500", {.low_hz = 450, .high_hz = 950, .full_scale_hz = 1800}};
-    data.top.gains = {0.8f, 0.5f, true};
+    data.top.muted = true;
     data.field.main_hz = 7025420;
     data.field.second_hz = 7030000;
     data.field.locked = true;
     data.functions.words = {{{LampState::On, "BK-IN"}, {LampState::On}, {}, {LampState::Off, "CARR"}, {}, {LampState::On},
                              {LampState::On}, {}, {}}};
-    data.bottom = {.mode = "CW", .band = "40 m", .agc = "FAST", .antenna = "Inverted V", .data = false,
+    data.bottom = {.mode = "CW", .band = "40 m", .agc = "FAST", .antenna = "Inverted V",
                    .shifts = {.split = true, .rit = true, .xit = true, .split_offset = "+4.6", .offset = "+0.12"}};
     data.field.shifts = data.bottom.shifts;
     data.names.held = {"TEST", "599", "AGN", "QRZ", "TU", "CQ"};

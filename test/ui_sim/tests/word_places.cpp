@@ -111,16 +111,17 @@ void check_bottom_values() {
     constexpr float kApart = 8;
     constexpr struct {
         int column, columns;
-    } kFields[] = {{0, 1}, {1, 1}, {2, 1}, {3, 1}, {4, 2}, {6, 1}, {7, 1}, {8, 1}};
+    } kFields[] = {{0, 2}, {2, 1}, {3, 1}, {4, 2}, {6, 1}, {7, 1}, {8, 1}};
     constexpr float kValueY = kBottomRowY + 52;
     lv_obj_t *screen = ui::create_screen();
     lv_screen_load(screen);
     ui::BottomRow row;
     row.create(screen, true, {});
     for (const char *mode : {"FSK-R", "CW-R", "USB"}) {
+        const bool data_on = std::string_view(mode) == "USB";  // "USB-D" is the widest
         for (const char *antenna : {"Long wire to the north", "Fan Dipole", "Kortbølge Østfold"}) {
-            row.show({.radio = ui::RadioState::Receive, .mode = mode, .band = "160 m", .agc = "SLOW", .antenna = antenna, .data_available = true,
-                      .data = false, .shifts = {.split = true, .rit = true, .xit = true, .split_offset = "+36.1M",
+            row.show({.radio = ui::RadioState::Receive, .mode = mode, .band = "160 m", .agc = "SLOW", .antenna = antenna,
+                      .data_on = data_on, .shifts = {.split = true, .rit = true, .xit = true, .split_offset = "+36.1M",
                                                 .offset = "\u22129.99"}});
             sim_refresh_us();
             const std::string where = std::string(mode) + ", " + antenna;

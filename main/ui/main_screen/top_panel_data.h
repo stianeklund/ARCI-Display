@@ -2,7 +2,6 @@
 #pragma once
 
 #include "main_screen/filter_box.h"
-#include "main_screen/gain_pair.h"
 #include "main_screen/meter_block.h"
 #include "main_screen/main_screen_choices.h"
 #include "main_screen/radio_state.h"
@@ -18,7 +17,7 @@ struct TopPanelData {
     MeterBlock::Values meters;
     const char *clock = "";
     FilterBox::Values filter;  // graph.dimmed is decided here
-    GainPair::Values gains;
+    bool muted = false;       // The AF gain is 0
     const TurnedValue *turned = nullptr;  // The value for the hand, unless the large filter shows it
     bool large_filter_open = false;
     bool macros_key = false;  // The word F-KEYS. Only beside one large meter

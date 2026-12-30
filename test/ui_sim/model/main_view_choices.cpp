@@ -28,7 +28,8 @@ void test_key_names(KeyNamesShown names, const std::string &what) {
     check_sends(BottomKey::Rit, "RT0;RT;", what + ": RIT again");
     check_sends(BottomKey::Xit, "XT1;XT;", what + ": XIT");
     check_sends(BottomKey::Xit, "XT0;XT;", what + ": XIT again");
-    check_sends(BottomKey::Data, "DA1;DA;PR;SH;SL;", what + ": DATA");
+    const std::string data = switch_data();
+    check(data == "DA1;DA;PR;SH;SL;", what + ": DATA sends " + data);
     ssb_again();
     check_sends(BottomKey::Antenna, "", what + ": an antenna that is only shown");
     check_picture("SSB_receive", what + ": after the touches");

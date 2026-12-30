@@ -22,7 +22,7 @@ public:
     // Cannot be touched. Two columns too
     void create_text(lv_obj_t *parent, const Lines &lines, const char *name, int column, float shift);
 
-    void show(const char *value, const BottomLook &look);
+    void show(const char *value, const BottomLook &look, const Suffix &suffix = {});
 
 private:
     void create(lv_obj_t *parent, const Lines &lines, const char *name, int column, int columns, bool triangle,
@@ -38,8 +38,9 @@ private:
     float longest_value_ = 0;
     const char *name_ = "";
     float name_x_ = 0;
-    char value_[64] = "";
-    float value_width_ = 0;
+    char value_[64] = "";  // Without its suffix
+    float head_width_ = 0, value_width_ = 0;  // Without and with the suffix
+    Suffix suffix_;
     TextSize value_size_ = TextSize::k28;
     BottomLook look_ = {};
     ShapeMask triangle_;

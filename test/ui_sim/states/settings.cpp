@@ -5,7 +5,7 @@
 #include "settings/section_cat.h"
 #include "settings/section_cw.h"
 #include "settings/section_display.h"
-#include "settings/section_main_screen.h"
+#include "settings/section_meters.h"
 #include "settings/setting_columns.h"
 #include "settings/settings_frame.h"
 #include "states.h"
@@ -56,10 +56,10 @@ AudioValues audio_values(const RadioAccess &radio) {
 
 void show_settings(lv_obj_t *screen, const char *state) {
     const auto is = [state](const char *name) { return std::strcmp(state, name) == 0; };
-    const auto main_screen = [&](const MainScreenValues &values, int chosen = 0) {
-        static MainScreenRows rows;  // The page points into it
-        rows = main_screen_rows(values, false);
-        show_page(screen, Section::MainScreen, main_screen_page(false), rows, chosen);
+    const auto meters = [&](const MeterValues &values, MeterRow chosen = MeterRow::MetersAtTop) {
+        static std::array<RowValue, kMeterRows> rows;  // The page points into it
+        rows = meter_rows(values);
+        show_page(screen, Section::Meters, meters_page(false), rows, static_cast<int>(chosen));
     };
     const auto cw = [&](const CwValues &values, int chosen = 0) {
         show_page(screen, Section::Cw, cw_page(), cw_rows(values), chosen);
@@ -70,38 +70,32 @@ void show_settings(lv_obj_t *screen, const char *state) {
     const auto cat = [&](const CatValues &values, int chosen = 0) {
         show_page(screen, Section::Cat, cat_page(), cat_rows(values), chosen);
     };
-    const auto brightness = [&](int chosen) {
-        show_page(screen, Section::Display, display_page(), display_rows({.brightness = 78}), chosen);
+    const auto display = [&](DisplayValues values, DisplayRow chosen = DisplayRow::Brightness) {
+        static std::array<RowValue, 8> rows;  // The page points into it
+        values.brightness = 78;
+        rows = display_rows(values);
+        show_page(screen, Section::Display, display_page(), rows, static_cast<int>(chosen));
     };
 
     frame.create(screen, {}, {[](void *) {}});
-    if (is("Settings_display")) brightness(0);
-    if (is("Settings_display_restart")) brightness(static_cast<int>(DisplayRow::Restart));
+    if (is("Settings_display")) display({});
+    if (is("Settings_display_restart")) display({}, DisplayRow::Restart);
+    if (is("Settings_display_other_choices")) {
+        display({.second_vfo_shown = SecondVfoShown::Always,
+                 .antenna_touch = AntennaTouch::TouchKey,
+                 .key_names_shown = KeyNamesShown::PressAndHold},
+                DisplayRow::KeyNames);
+    }
+    if (is("Settings_display_no_key_names")) {
+        display({.solid_filter = false, .key_names_shown = KeyNamesShown::Off}, DisplayRow::Filter);
+    }
+    if (is("Settings_display_touch_key")) display({.key_names_shown = KeyNamesShown::TouchKey}, DisplayRow::KeyNames);
 
-    if (is("Settings_main_screen")) main_screen({});
-    if (is("Settings_main_screen_other_choices")) {
-        main_screen({.second_vfo_shown = SecondVfoShown::Always,
-                     .antenna_touch = AntennaTouch::TouchKey,
-                     .meters_at_top = MetersAtTop::OneLarge,
-                     .key_names_shown = KeyNamesShown::PressAndHold},
-                    static_cast<int>(MainScreenRow::KeyNames));
-    }
-    if (is("Settings_main_screen_no_key_names")) {
-        main_screen({.solid_filter = false,
-                     .antenna_touch = AntennaTouch::ShowOnly,
-                     .meters_at_top = MetersAtTop::OneLarge,
-                     .key_names_shown = KeyNamesShown::Off});
-    }
-    if (is("Settings_main_screen_touch_key")) {
-        main_screen({.meters_at_top = MetersAtTop::OneLarge, .key_names_shown = KeyNamesShown::TouchKey},
-                    static_cast<int>(MainScreenRow::KeyNames));
-    }
-
-    // Without the two rows of the client
-    constexpr int kPeakFallTime = static_cast<int>(MainScreenRow::PeakFallTime) - static_cast<int>(kClientRows);
-    if (is("Settings_main_screen_peak_decay_off")) main_screen({}, kPeakFallTime);
-    if (is("Settings_main_screen_peak_hold")) {
-        main_screen({.smoothing = false, .peak_hold = true, .peak_fall_ms = 500}, kPeakFallTime);
+    if (is("Settings_meters")) meters({});
+    if (is("Settings_meters_one_large")) meters({.meters_at_top = MetersAtTop::OneLarge});
+    if (is("Settings_meters_peak_decay_off")) meters({}, MeterRow::PeakFallTime);
+    if (is("Settings_meters_peak_hold")) {
+        meters({.smoothing = false, .peak_hold = true, .peak_fall_ms = 500}, MeterRow::PeakFallTime);
     }
 
     if (is("Settings_antennas")) show_antennas(screen, antennas_of_switch({}));

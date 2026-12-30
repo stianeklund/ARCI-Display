@@ -22,10 +22,10 @@ static_assert(radio::kExtraOption == ui::StripData::kExtra);
 constexpr int kNotchKeys = 4;
 
 ui::StripData tuner_strip(int tuner) {
-    const bool in = radio::tuner_in(tuner);
+    const bool on = radio::tuner_on(tuner);
     return {.name = "TUNER",
-            .options = {{{.label = "OUT", .chosen = tuner >= 0 && !in},
-                         {.label = "IN", .chosen = in},
+            .options = {{{.label = "OFF", .chosen = tuner >= 0 && !on},
+                         {.label = "ON", .chosen = on},
                          {.label = "TUNE", .note = "transmits", .transmits = true}}}};
 }
 
@@ -148,7 +148,7 @@ Pick MainViewStrip::pick(int option, ChoiceState state) {
 }
 
 Pick MainViewStrip::pick_tuner(int option, const ChoiceState &state) const {
-    constexpr Touch kOptions[] = {Touch::TunerOut, Touch::TunerIn, Touch::Tune};
+    constexpr Touch kOptions[] = {Touch::TunerOff, Touch::TunerOn, Touch::Tune};
     Pick result = no_change(state);
     const radio::TouchResult touched = touch(kOptions[option], state.touch);
     result.kind = touched.kind;

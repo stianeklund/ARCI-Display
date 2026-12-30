@@ -59,7 +59,7 @@ One layout in logical units, always **480 high**.
 | Words on keys and lamps, their values, titles, names of settings, names of macros, the name of the filter | Vernier Wide, bold | 16 18 20 22 24 26 28 |
 | Meters and the rest of the top panel, questions, long names | Vernier Text, bold. It is narrower than Vernier Wide | 16 18 20 22 24 28 40 |
 | Notes and the messages in settings | Vernier, bold. It is a little lighter than Vernier Text | 16 18 |
-| Main frequency | Vernier, bold | 88 / 96 high |
+| Main frequency | Vernier, bold | 82 / 90 high |
 | Second frequency | The same | 48 / 52 high |
 | Frequencies at the top (Waterfall LARGE) | The same, digits and point only | main 56 / 62.7 high (with one large meter the 48 / 52 of the second), second 24 / 26.7 |
 | Clock | The same. Only the size 40 | 40 |
@@ -75,7 +75,7 @@ One layout in logical units, always **480 high**.
 - Text that does not fit first tries the smaller sizes allowed at that place. Then it is cut and ends in "…".
 - Negative numbers use the true minus sign (U+2212).
 - The clock always has the same width, so the seconds do not move it.
-- Symbols are in the font too, at the codes U+E000 (lock) and U+E010 to U+E018 (gear, then the items of the settings menu; the one of the former Meters page is not used). A symbol is centred in a square of its size; the middle of it is 0.365 of the size above the baseline.
+- Symbols are in the font too, at the codes U+E000 (lock) and U+E010 to U+E018 (gear, then the items of the settings menu; the one of the former Main screen page is not used). A symbol is centred in a square of its size; the middle of it is 0.365 of the size above the baseline.
 - Arrows, triangles, the infinity sign, + and − are drawn, not letters.
 
 ## 5. Main screen
@@ -83,14 +83,14 @@ One layout in logical units, always **480 high**.
 ```
 +------------------------+-------------+--------------------------+
 | S                      | FILTER A    | RX/TX   clock      gear  |  top panel
-| ALC                    | (its shape) | AF -----|---             |  y 0-168
-| SWR                    |             | RF ----------|           |
+| ALC                    | (its shape) |                    MUTE  |  y 0-168
+| SWR                    |             |                          |
 | VOX XVTR AT PROC PRE ATT NOTCH NR NB                            |  function words with lamps
 +-----------------------------------------------------------------+
 |                    14.195.000  [A]                              |  frequencies, on black
 |                       14.200.000  B                             |  y 168-368
 +-----------------------------------------------------------------+
-| MODE  DATA  BAND  AGC      ANT       SPLIT  RIT  XIT             |  bottom row, y 368-442
+| MODE      BAND  AGC      ANT         SPLIT  RIT  XIT            |  bottom row, y 368-442
 +-----------------------------------------------------------------+
 | F1      F2      F3      F4      F5      F6                       |  key names, y 442-480
 +-----------------------------------------------------------------+
@@ -135,12 +135,13 @@ Peak hold, when it is on, leaves one lit segment at the highest S or power. It f
 | Filter | x 360 / 370, width 160 / 200, height 34 / 38, foot y 100 / 100.67 |
 | Right column | from x 546 / 596 to the margin |
 | Receive mark, clock, gear | centre y 20; the clock size 40, 52 from the left side of the mark; the gear 28. There is at least 9 between them |
-| AF and RF gain | centre y 68 and 109 |
+| MUTE, only while the AF gain is 0 | amber, size 20, ends at width - 16, centre y 48 |
 
 - On receive the first row is S, on transmit PWR.
 - The receive mark is a 44 x 30 frame with green "RX". On transmit it is filled red with white "TX". Without a link it is red, its text in size 20 with 15 on each side: "NO ARCI" while nothing is heard from the console, "REMOTE LOST" while the call to the radio unit is down (section 7).
-- Without a link the filter, the gains and the clock are hidden.
-- With Waterfall LARGE the frequency has the place of the filter's picture and of the gains; the name and width of the filter stay. See 5.11.
+- Without a link the filter, the clock and MUTE are hidden.
+- Under the clock the place is empty at rest. A value being turned stands there, see 5.5.
+- With Waterfall LARGE the frequency has the place of the filter's picture; the name and width of the filter stay. See 5.11.
 
 ### 5.3 Top panel with one large meter
 
@@ -154,8 +155,8 @@ The panel has two halves with a thin line between them, at x 391 / 432.67.
 | ALC, SWR (transmit only) | tops y 9 and 92, height 22, pitch 11 / 11.33 |
 | ALC beside COMP | 15 segments each, pitch 8 / 8.67 |
 | Receive mark, clock, gear | x 16, x 68, and a gear of 32 at x 344 / 384 |
-| Filter (receive) | width 180 / 200, height 38, foot y 94 |
-| AF and RF gain (receive) | centre y 42 and 87 |
+| Filter (receive) | the whole right half, height 38, foot y 94; the bandwidth ends at width - 16 |
+| MUTE, only while the AF gain is 0 | ends 14 before the gear, on its line. With `F-KEYS` beside the gear, below that word, centre y 48 |
 
 The bar is as high as each of the three meters. Higher bars were tried (38 and 24) and took over the screen.
 
@@ -169,11 +170,18 @@ With Waterfall LARGE the frequency stands at the top of the right half, and the 
 - A manual notch is cut out of the shape. It takes at most a third of the filter, so that a narrow filter stays visible.
 - On transmit it is dimmed, because it has no effect.
 
-### 5.5 Gains and the value being turned
+### 5.5 AF and RF gain, and the value being turned
 
-AF and RF are tracks: 6 thick, green up to a white marker of 6 x 22. When AF is 0 the word **MUTE** takes the place of its track.
+The panel has no bars for the AF and RF gain. While the AF gain is 0 it shows the word **MUTE** (see 5.2 and 5.3), which goes while a value stands at its place.
 
-When a knob on the console turns a value, that value takes the place of AF and RF, and an amber line of 3 marks the edge of the panel below it. When the turning ends the gains come back. A changed gain shows for 2 seconds.
+When a knob on the console turns a value, the value shows in the top panel, and an amber line of 3 marks the edge of the panel below it. When the turning ends it goes. A changed gain shows for 2 seconds.
+
+| Meter layout | Value with a track | Value without a track |
+|---|---|---|
+| Three meters | under the clock | under the clock |
+| One large meter, receive | covers the right half | on the line of the filter's name, where the bandwidth stands, its name right before it. The filter stays as it is, because these values change it |
+
+The filter never changes its size while a knob is turned.
 
 | Value | Label | Text | Kind |
 |---|---|---|---|
@@ -216,12 +224,12 @@ When a knob on the console turns a value, that value takes the place of AF and R
 
 | Part | Key names shown on one line | Key names off |
 |---|---|---|
-| Main digits, top y | 188 / 181 | 194 / 180 |
+| Main digits, top y | 194 / 187 | 200 / 186 |
 | Second digits, top y | 300 / 303 | 306 / 302 |
 
-- The main digits begin at x 84 / 85 and end at x 642.2 / 693.9. The last digit of both frequencies stands at the same x and never moves.
+- The main digits begin at x 122 / 123 and end at x 642.2 / 693.9. The last digit of both frequencies stands at the same x and never moves.
 - **Main:** the VFO in use, white. **Second:** the other VFO, in Idle, only while split is on or always, as the operator chose. Without it its place stays empty and nothing moves. The lamp SPLIT and the second frequency change together, also on a tap that the radio has not confirmed yet. RIT is added to the frequency on receive and XIT on transmit.
-- **The square,** 56 x 56 at x 660.2 / 711.9, holds A or B, or M and the channel number in memory mode. It is blue on receive and red on transmit.
+- **The square,** 56 x 56 at x 660.2 / 711.9, centred on the height of the main digits, holds A or B, or M and the channel number in memory mode. It is blue on receive and red on transmit.
 - The letter of the second VFO stands under the square. **In split** it has a red frame of 44 x 44 on receive, because that VFO will transmit.
 - In memory mode the name of the channel takes the place of the second frequency.
 - Left of the second frequency is **the message line**, amber, size 20. A message stays for 1.4 seconds. While the console is locked, a lock and `LOCK` stand there.
@@ -233,17 +241,19 @@ When a knob on the console turns a value, that value takes the place of AF and R
 
 Name in size 20 above its value in size 28. A value wider than its column less 6 takes 26, 24 or 22, such as the offset `+36.1M`. So two values are never closer than 8.
 
-The texts stand in the middle of their columns, except for small shifts that keep long values apart: MODE 2 to the right, BAND 4 to the left, AGC and ANT 4 to the right. The lamp bars and the touch areas stay in the columns.
+The texts stand in the middle of their columns, except for small shifts that keep long values apart: BAND 4 to the left, AGC and ANT 4 to the right. The lamp bars and the touch areas stay in the columns.
 
 | Field | Value | A tap |
 |---|---|---|
-| MODE, BAND, AGC | the present one | opens the choice |
-| DATA, SPLIT, RIT, XIT | ON or OFF, or the offset; with a lamp bar on top | switches |
+| MODE | the present one, with `-D` in amber while data mode is on; two columns wide | opens the choice |
+| BAND, AGC | the present one | opens the choice |
+| SPLIT, RIT, XIT | ON or OFF, or the offset; with a lamp bar on top | switches |
 | ANT | the antenna, two columns wide | nothing, or the choice, see 5.10 |
 
 - Names that open a choice are amber with a triangle. ANT is grey with a white value when it is only shown. As a touch key it reads ANTENNA in the normal row.
 - An unknown value reads `---`.
 - On transmit the triangles of MODE and BAND go. AGC keeps its triangle, because it can be changed on air.
+- **Data mode** has no field of its own. The mode reads `LSB-D`, `USB-D`, `AM-D` or `FM-D`. CW, CW-R, FSK and FSK-R have no data mode, so they never have the suffix, and neither has any mode while it is not known whether data mode is on. It is switched with DATA in the mode strip, which is not there in CW and FSK.
 
 ### 5.9 Names of the console keys F1 to F6
 
@@ -297,20 +307,21 @@ The sound begins right below the function words. What the frequency takes the pl
 | Second frequency | in the row of the filter's name, from x 360 / 370 | at the right end of the filter's row |
 | Its letter, frame 21.3 x 21.3 | after it | ends at width - 16 |
 
-- **FILTER**, its triangle and the width stay, without the picture and without the gains. The second frequency, grey, takes their place with three meters whenever it is shown. On transmit it stays, without the red frame; beside one large meter it is not shown on transmit.
+- **FILTER**, its triangle and the width stay, without the picture. The second frequency, grey, takes their place with three meters whenever it is shown. On transmit it stays, without the red frame; beside one large meter it is not shown on transmit.
 - **One large meter on transmit:** short ALC at the left and short SWR with its figures at the right of the lower row. With the processor on, COMP stands above ALC. ALC and SWR are at the same place with and without COMP.
 - **A memory channel** has M and its number in the square, and its name in the place of the second frequency.
 - **A message** takes the place of the second frequency, size 20 to 16. With one large meter it stands at the right of the filter's row, and on transmit in the place of ALC and COMP. SWR stays.
 - **A value being turned** stands on one line: its name (the short one where room is short) and the value. With three meters in the row of the filter, and the value ends where the filter does (on 800x480, where the longest offset needs the room, just before the receive mark). With one large meter on receive in the filter's row, with a short track; one without a track leaves the filter and takes the right part, its name right before the value. On transmit it stands where COMP does, with ALC or COMP below it when that meter judges it. SWR and the frequency are never covered.
 - **The lock** stands between the last digit and the square, else in the square in place of the letter.
 - A typed frequency takes the place of the main one.
+- **MUTE** stands where it does without the received sound, see 5.2 and 5.3, also while a value is turned.
 - Nine digits may begin 16 left of the place above with three meters, and 4 right of the line between the halves with one. The square gets smaller where the digits reach it.
 - The frequency answers to touch and opens the bands. A tap on the sound opens the filter choice, as FILTER does, which the second frequency can hide. Neither answers while a strip is open.
 - With the radio off, `RADIO OFF` stands where it always does, and with the link lost the frequencies are grey.
 
 **The bottom row of LARGE is one line**, 46 high, with every setting of the key names. It begins at y 434 with Off and Touch key, at 396 with Press (right above the names) and at 368 with Press + hold.
 
-- From left to right: mode, DATA, band, AGC, antenna, then SPLIT, RIT and XIT as words with a lamp bar, like DATA.
+- From left to right: mode (with `-D` as in 5.8), band, AGC, antenna, then SPLIT, RIT and XIT as words with a lamp bar.
 - At the right end is the one offset of RIT and XIT, white, only when one of them is on. There is no split offset: the second frequency is in the top panel.
 - The antenna gives way first: the word `ANT:` goes, then the name is cut.
 - The touch areas are 52 high and begin 8 above the line, over the lowest part of the sound.
@@ -348,7 +359,7 @@ With SMALL it ends above y 368, so a strip never covers it. With LARGE it ends 3
 
 | Depth | Where | For |
 |---|---|---|
-| **Turn** | In the top panel, in the place of the gains | One value on a knob. Covers nothing |
+| **Turn** | In the top panel, see 5.5 | One value on a knob. Covers nothing |
 | **Choose** | A strip over the bottom of the screen, y 368-480 | One choice out of a few |
 | **Set up** | The whole screen | Settings and macros |
 
@@ -377,7 +388,7 @@ With SMALL it ends above y 368, so a strip never covers it. With LARGE it ends 3
 | AGC | SLOW FAST OFF |
 | NR | OFF NR1 NR2 |
 | NB | OFF NB1 NB2 NB3 |
-| TUNER | OUT IN TUNE (transmits) |
+| TUNER | OFF ON TUNE (transmits) |
 | FILTER | A B, with the large filter |
 | NOTCH | OFF AUTO MAN WIDE, with the large filter |
 | ANTENNA | 8 names, or ANT 1 and ANT 2 |
@@ -436,7 +447,7 @@ The whole screen. A menu at the left chooses a page. A page shows all its settin
 
 | Part | Place |
 |---|---|
-| Menu | width 212, seven items of 53 each, symbol of 24 with its middle at x 28, name in size 18 from x 48. A line stands above Main screen and above CAT & transverter. The longest name leaves 18 free at the right |
+| Menu | width 212, seven items of 53 each, symbol of 24 with its middle at x 28, name in size 18 from x 48. A line stands above Meters & waterfall and above CAT & transverter. A name that does not end by x 200 in wide letters takes narrow ones |
 | Open item | Key background with an amber bar of 5 at the left |
 | Header | 56 high, title in size 26, messages at the right |
 | Columns | two, 16 apart, with a heading in capitals at y 60. Rows from y 72, 58 apart and 54 high. A page with a column of six has them 50 apart and 46 high, in both columns |
@@ -444,7 +455,7 @@ The whole screen. A menu at the left chooses a page. A page shows all its settin
 | Editor | a line at y 372, then from y 374, 104 high: name in size 20, a grey note in size 16 below it, the control at the right |
 | Keys | up to 56 high, in a control of 258, or 389 for long texts and sliders; gap 4; text in size 18 |
 
-A touch anywhere on a column row chooses it. The settings open on Brightness after a restart, and then on the page used last; every page remembers its chosen setting. Both are kept until the next restart. A value that changes redraws only its row.
+A touch anywhere on a column row chooses it. The settings open on Display after a restart, and then on the page used last; every page remembers its chosen setting. Both are kept until the next restart. A value that changes redraws only its row.
 
 The keys of a control have the same width. Only when a text would come closer than 8 to the edges of its key does that key take the room it needs from the others. Notes beside a wide control are short.
 
@@ -463,10 +474,10 @@ Meter segments mean "this is a reading" and are never a control.
 
 | Page | Left column | Right column |
 |---|---|---|
-| Brightness | BACKLIGHT: Brightness (5 to 100 %), Screen off after (5, 10, 15, 30 min, Never), Wake on transmit | SYSTEM: Restart display |
+| Display | SCREEN: Brightness (5 to 100 %), Screen off after (5, 10, 15, 30 min, Never), Wake on transmit, Restart display | LAYOUT: VFO B, Filter style, ANT button, F-key labels |
 | Audio | TRANSMIT: FM mic gain (1 to 3), USB TX audio, ACC2 TX audio (0 to 9) | RECEIVE: USB RX audio, ACC2 RX audio (0 to 9) |
 | CW | KEYING & SPLIT: Auto filter A/B (in CW split: filter A on VFO A, B on VFO B). The display keeps this choice, and gives it to the console again when the console has started again | SIDETONE: Sidetone volume (0 to 20), CW pitch (300 to 1000 Hz, steps of 50) |
-| Main screen | LAYOUT: VFO B, Filter style, ANT button, F-key labels | METERS: Meter layout, S-meter smoothing, Peak hold, PEP peak, Peak decay (0.3 to 30 s for the whole bar) |
+| Meters | METERS: Meter layout, S-meter smoothing | PEAK: Peak hold, PEP peak, Peak decay (0.3 to 30 s for the whole bar) |
 | Antennas | The antennas, Use antenna switch, on a page of its own | |
 | Macros | See section 9 | |
 | CAT & transverter | CAT: Radio link (state), AI mode, CAT polling, ARCI updates | TRANSVERTER: Transverter offset (off, added by the display, added by the console so that the PC gets it too) |
@@ -481,7 +492,7 @@ Only a build with the client (`CONFIG_RRC_CLIENT`) has what follows. All other b
 |---|---|
 | Menu | An eighth item, `Remote`, with a globe, above CAT & transverter. The line stands above it instead. The items are 47 high |
 | Remote | CONNECTION: Connection, Profile, Radio unit, Connect at start. TIMING: RX jitter delay, Key delay, TX time limit |
-| Main screen | LAYOUT ends with Waterfall (OFF is `Large frequency`, SMALL is `Small frequency, sound below`, LARGE is `Frequency at the top`) and TX waveform (off is `Curve on transmit`, on is `Your audio in the curve's place`), see 5.11. Without Waterfall TX waveform is dim, with the note `Needs Waterfall`, and keeps its value. Both count when the main screen is shown again |
+| Meters & waterfall | In the place of Meters. METERS: Meter layout, S-meter smoothing, Peak hold, PEP peak, Peak decay. WATERFALL: Waterfall (OFF is `Large frequency`, SMALL is `Small frequency, sound below`, LARGE is `Frequency at the top`) and TX waveform (off is `Curve on transmit`, on is `Your audio in the curve's place`), see 5.11. Without Waterfall TX waveform is dim, with the note `Needs Waterfall`, and keeps its value. Both count when the main screen is shown again |
 | Audio | TRANSMIT begins with Mic gain. RECEIVE begins with Speaker volume (0 to 20) and ends with Full duplex and PTT-off mute delay (0 to 500 ms in steps of 50) |
 | CW | KEYING & SPLIT: Keyer speed (10 to 40 WPM, of the radio and the display), KEY jack (paddle, reverse, straight: a straight key on the dot contact), Auto filter A/B. SIDETONE: Radio volume, CW pitch, Display volume (0 to 20), Display pitch (Radio: the radio's CW pitch; or 300 to 1000 Hz in steps of 50), and with the USB sound card PC volume (0 to 20) |
 

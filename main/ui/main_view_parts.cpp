@@ -21,7 +21,6 @@ using ui::FunctionKey;
 using ui::LampState;
 using ui::RadioState;
 
-constexpr int kGainMax = 255;
 constexpr char kUnknown[] = "---";
 
 int value_of(lv_subject_t &subject) { return lv_subject_get_int(&subject); }
@@ -65,12 +64,6 @@ ui::MeterBlock::Values meters() {
             .swr = f.swr,
             // While the tuner works a high SWR is no fault
             .high_swr = f.high_swr && !radio_model().transmit().tuner_active()};
-}
-
-ui::GainPair::Values gains() {
-    const auto fraction = [](int gain) { return static_cast<float>(gain) / kGainMax; };  // -1: not known
-    const int af = value_of(radio_af_gain_subject);
-    return {.af = fraction(af), .rf = fraction(value_of(radio_rf_gain_subject)), .muted = af == 0};
 }
 
 bool processor_works() {
@@ -177,7 +170,7 @@ LampState receive_lamp(lv_subject_t &subject) {
 
 LampState tuner_lamp() {
     if (radio_model().transmit().tuner_active()) return LampState::Busy;
-    return lamp(radio::tuner_in(value_of(radio_at_status_subject)));
+    return lamp(radio::tuner_on(value_of(radio_at_status_subject)));
 }
 
 bool transverter_on() {
@@ -264,7 +257,7 @@ void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_o
         .meters = meters(),
         .clock = clock.data(),
         .filter = {.name = filter_name(), .width_text = width.data(), .graph = small_filter(filter, view)},
-        .gains = gains(),
+        .muted = value_of(radio_af_gain_subject) == 0,
         .turned = turned.text ? &turned.value : nullptr,
         .large_filter_open = filter.large(),
         .macros_key = key_names_shown() == ui::KeyNamesShown::TouchKey,
@@ -322,8 +315,8 @@ void show_bottom(ui::MainScreen &screen, std::optional<bool> split) {
     const AntennaText antenna =
         antenna_text(antenna_touch == ui::AntennaTouch::TouchKey && !ui::has_bottom_line(key_names_shown(), waterfall_shown()));
     const Shifts shifts(split);
-    // Where the mode has no DATA the radio refuses the question, and DATA is off
-    const bool data_available = radio::data_available(mode);
+    // Where the mode has no DATA, the last known value says nothing about it
+    const bool data_on = radio::data_available(mode) && on_if_known(radio_data_mode_subject).value_or(false);
     screen.show_bottom({
         .radio = radio_state(),
         .mode = radio::mode_name(mode),
@@ -331,9 +324,8 @@ void show_bottom(ui::MainScreen &screen, std::optional<bool> split) {
         .agc = agc < 0 ? kUnknown : radio::agc_name(agc),
         .antenna = antenna.data(),
         .antenna_touch = antenna_touch,
-        .data_available = data_available,
+        .data_on = data_on,
         .agc_available = !radio::why_not_offered(radio::Touch::Agc, mode),
-        .data = mode > 0 && !data_available ? false : on_if_known(radio_data_mode_subject),
         .shifts = shifts.values(),
     });
 }

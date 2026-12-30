@@ -1,6 +1,7 @@
 #include "main_screen/bottom_field.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 #include <iterator>
 
@@ -16,9 +17,15 @@ using namespace main_layout;
 constexpr TextSize kNameSize = TextSize::k20;
 constexpr TextSize kValueSizes[] = {TextSize::k28, TextSize::k26, TextSize::k24, TextSize::k22};
 constexpr float kBarHeight = 5;
+constexpr int kAntennaColumns = 2;  // Its names are long
+constexpr int kModeColumns = 2;     // "USB-D" is wider than one
 
 constexpr bool opens_strip(BottomKey key) {
     return key == BottomKey::Mode || key == BottomKey::Band || key == BottomKey::Agc || key == BottomKey::Antenna;
+}
+
+constexpr int columns_of(BottomKey key) {
+    return key == BottomKey::Mode ? kModeColumns : key == BottomKey::Antenna ? kAntennaColumns : 1;
 }
 
 }  // namespace
@@ -45,12 +52,12 @@ void BottomField::create(lv_obj_t *parent, const Lines &lines, const char *name,
 
 void BottomField::create_text(lv_obj_t *parent, const Lines &lines, const char *name, int column,
                               float shift) {
-    create(parent, lines, name, column, 2, false, shift);
+    create(parent, lines, name, column, kAntennaColumns, false, shift);
 }
 
 void BottomField::create_key(lv_obj_t *parent, const Lines &lines, const char *name, int column, BottomKey key,
                              Callback<BottomKey> on_press, float shift) {
-    create(parent, lines, name, column, key == BottomKey::Antenna ? 2 : 1, opens_strip(key), shift);
+    create(parent, lines, name, column, columns_of(key), opens_strip(key), shift);
     key_ = key;
     on_press_ = on_press;
     set_action(Trigger::Press, {[](void *context) {
@@ -61,14 +68,16 @@ void BottomField::create_key(lv_obj_t *parent, const Lines &lines, const char *n
     lv_obj_set_clickable(obj(), false);
 }
 
-void BottomField::show(const char *value, const BottomLook &look) {
+void BottomField::show(const char *value, const BottomLook &look, const Suffix &suffix) {
     char shown[sizeof value_] = "";
+    std::snprintf(shown, sizeof shown, "%s%s", value, suffix.text);
     const float room = std::min(longest_value_, width_ - 6);
-    const TextSize size = fitting_size(value, room, kValueSizes, std::size(kValueSizes), Weight::Wide);
-    fit_text(value, longest_value_, size, shown, sizeof shown, Weight::Wide);
+    const TextSize size = fitting_size(shown, room, kValueSizes, std::size(kValueSizes), Weight::Wide);
+    const float suffix_width = text_width(suffix.text, size, Weight::Wide);
+    fit_text(value, longest_value_ - suffix_width, size, shown, sizeof shown, Weight::Wide);
 
     // Only the changed lines are redrawn, and a value alone only as wide as it is or was
-    const float value_width = text_width(shown, size, Weight::Wide);
+    const float head_width = text_width(shown, size, Weight::Wide), value_width = head_width + suffix_width;
     float top = lines_->end, bottom = lines_->top, left = centre_, right = centre_;
     const auto changed = [&](float from, float to, float x, float width) {
         top = std::min(top, from);
@@ -80,14 +89,17 @@ void BottomField::show(const char *value, const BottomLook &look) {
     if (!lv_color_eq(look.name_color, look_.name_color) || look.triangle != look_.triangle) {
         changed(name_y() - 9, name_y() + 10, x_, width_);
     }
-    if (std::strcmp(shown, value_) != 0 || !lv_color_eq(look.value_color, look_.value_color)) {
+    if (std::strcmp(shown, value_) != 0 || !lv_color_eq(look.value_color, look_.value_color) ||
+        std::strcmp(suffix.text, suffix_.text) != 0 || !lv_color_eq(suffix.color, suffix_.color)) {
         const float width = std::max(value_width, value_width_) + 2;
         changed(value_y() - 18, value_y() + 18, centre_ - width / 2, width);
     }
 
     lv_obj_set_clickable(obj(), look.touch);
     std::memcpy(value_, shown, sizeof value_);
+    head_width_ = head_width;
     value_width_ = value_width;
+    suffix_ = suffix;
     value_size_ = size;
     look_ = look;
     if (top < bottom) redraw({left, top, right - left, bottom - top});
@@ -100,8 +112,9 @@ void BottomField::draw(Painter &painter) const {
     }
     painter.text(name_, name_x_, name_y(), {.size = kNameSize, .color = look_.name_color, .weight = Weight::Wide});
     if (look_.triangle) painter.mask(triangle_, look_.name_color);
-    painter.text(value_, centre_ - value_width_ / 2, value_y(),
-                 {.size = value_size_, .color = look_.value_color, .weight = Weight::Wide});
+    const float x = centre_ - value_width_ / 2;
+    painter.text(value_, x, value_y(), {.size = value_size_, .color = look_.value_color, .weight = Weight::Wide});
+    painter.text(suffix_.text, x + head_width_, value_y(), {.size = value_size_, .color = suffix_.color, .weight = Weight::Wide});
 }
 
 }  // namespace ui

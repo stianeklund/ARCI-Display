@@ -22,7 +22,6 @@ radio::Touch touch_of(ui::BottomKey key) {
     using radio::Touch;
     switch (key) {
         case BottomKey::Mode: return Touch::Mode;
-        case BottomKey::Data: return Touch::Data;
         case BottomKey::Band: return Touch::Band;
         case BottomKey::Agc: return Touch::Agc;
         case BottomKey::Split: return Touch::Split;

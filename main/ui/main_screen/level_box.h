@@ -1,20 +1,19 @@
-// Beside three meters, the lower part of the right-hand column: AF and RF gain, or the value that is being turned.
+// Beside three meters, below the clock: the value that is being turned.
 #pragma once
 
-#include "main_screen/gain_pair.h"
 #include "main_screen/turned_value.h"
+#include "widgets/gain_track.h"
+#include "widgets/text_part.h"
 
 namespace ui {
 
 class LevelBox {
 public:
     void create(lv_obj_t *parent);
-    void set(const GainPair::Values &gains, const TurnedValue *turned);  // turned may be nullptr
+    void set(const TurnedValue *turned);  // May be nullptr
 
 private:
-    lv_obj_t *gains_area_ = nullptr;
     lv_obj_t *turned_area_ = nullptr;
-    GainPair gains_;
     TextPart label_, value_;
     GainTrack track_;
 };

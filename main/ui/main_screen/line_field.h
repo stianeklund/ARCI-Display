@@ -16,7 +16,7 @@ public:
 
     // name must stay valid, and may be empty. A long value is cut
     void create(lv_obj_t *parent, const char *name, const Place &place, BottomKey key, Callback<BottomKey> on_press);
-    void show(const char *value, const BottomLook &look);
+    void show(const char *value, const BottomLook &look, const Suffix &suffix = {});
 
 private:
     void draw(Painter &painter) const override;
@@ -25,8 +25,9 @@ private:
     Place place_ = {};
     float name_room_ = 0;  // What the name and the gap after it take
     float value_x_ = 0;
-    char value_[64] = "";
-    float value_width_ = 0;
+    char value_[64] = "";  // Without its suffix
+    float head_width_ = 0, value_width_ = 0;  // Without and with the suffix
+    Suffix suffix_;
     BottomLook look_ = {};
     ShapeMask triangle_;
     BottomKey key_ = BottomKey::Mode;

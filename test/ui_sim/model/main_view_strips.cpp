@@ -596,7 +596,7 @@ void test_touch_is_ignored_after_a_change() {
         take_sent();
         touch(kClose);
         take_sent();
-        for (int i = 0; i < 2; i++) tap(BottomKey::Rit), tap(BottomKey::Data);
+        for (int i = 0; i < 2; i++) tap(BottomKey::Rit), tap(BottomKey::Xit);
         check(take_sent().empty(), std::string(one.name) + ": the row answers at once after CLOSE");
         run_with_messages(500);
     }

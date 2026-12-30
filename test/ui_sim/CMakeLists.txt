@@ -86,17 +86,19 @@ foreach(size 800x480 1280x720)
   endforeach()
 endforeach()
 
-# The picture of the received sound, in a build with the client of a radio unit
+# The picture of the received sound, and MUTE with it, in a build with the client of a radio unit
 foreach(size 800x480 1280x720)
-  set(test main_view_sound_${size})
-  add_executable(${test} model/main_view_sound.cpp model/made_up_sound_scope.cpp ${MAIN_VIEW} ${UI}/radio_model.cpp
-    ${MAIN}/screensaver.cpp ${RADIO_UNITS})
-  target_compile_definitions(${test} PRIVATE CONFIG_RRC_CLIENT=1)
-  target_include_directories(${test} PRIVATE . model/esp tests ${MAIN})
-  target_link_libraries(${test} PRIVATE ui_${size})
-  target_compile_options(${test} PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Werror
-    -Wno-deprecated-declarations -Wno-missing-field-initializers -Wno-missing-braces -Wno-return-type-c-linkage)
-  add_test(NAME ${test} COMMAND ${test})
+  foreach(name main_view_sound main_view_mute)
+    set(test ${name}_${size})
+    add_executable(${test} model/${name}.cpp model/made_up_sound_scope.cpp ${MAIN_VIEW} ${UI}/radio_model.cpp
+      ${MAIN}/screensaver.cpp ${RADIO_UNITS})
+    target_compile_definitions(${test} PRIVATE CONFIG_RRC_CLIENT=1)
+    target_include_directories(${test} PRIVATE . model/esp tests ${MAIN})
+    target_link_libraries(${test} PRIVATE ui_${size})
+    target_compile_options(${test} PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Werror
+      -Wno-deprecated-declarations -Wno-missing-field-initializers -Wno-missing-braces -Wno-return-type-c-linkage)
+    add_test(NAME ${test} COMMAND ${test})
+  endforeach()
 endforeach()
 
 # The large filter on top of its rules: what it draws, and fingers on it

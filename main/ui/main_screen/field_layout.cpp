@@ -13,6 +13,8 @@ using Kind = FieldLayout::Kind;
 
 // ---- Two frequencies below each other
 
+// The main frequency has a place larger than its digits: they stand at its foot and end at its right
+constexpr float kMainPlace = kWide ? 96 : 88;
 constexpr float kMainHeight = digit_height(DigitFont::Main);
 constexpr float kSecondHeight = digit_height(DigitFont::Second);
 constexpr float kMarkSize = 56;
@@ -22,8 +24,8 @@ constexpr float kFrameSize = 44;
 constexpr float kAboveStrip = 14;  // A strip opens over a low bottom row. It must not touch the frequencies
 
 constexpr float kLeft =
-    floor_px((kWidth - frequency_width(DigitFont::Main) - kMarkGap - kMarkSize) / 2 + 0.5f);
-constexpr float kDigitsRight = kLeft + frequency_width(DigitFont::Main);
+    floor_px((kWidth - width_of_digits(kMainPlace) - kMarkGap - kMarkSize) / 2 + 0.5f);
+constexpr float kDigitsRight = kLeft + width_of_digits(kMainPlace);
 constexpr float kSecondLeft = kDigitsRight - frequency_width(DigitFont::Second);
 constexpr float kMarkX = kDigitsRight + kMarkGap;
 constexpr float kMarkCentre = kMarkX + kMarkSize / 2;
@@ -40,19 +42,20 @@ constexpr float kTouchHeightWithoutNames = 133;  // Here its upper edge does
 
 FieldLayout tall_layout(KeyNamesShown names, float bottom) {
     const bool low_row = !names_at_bottom(names), words = names == KeyNamesShown::PressAndHold;
-    constexpr float kTogether = kMainHeight + kLineGap + kSecondHeight;
+    constexpr float kTogether = kMainPlace + kLineGap + kSecondHeight;
     const float centred = floor_px((kTopPanelHeight + bottom - kTogether) / 2 + 0.5f);
     const float main_y = low_row ? std::min(centred, kBottomRowY - kAboveStrip - kTogether) : centred;
-    const float second_y = main_y + kMainHeight + kLineGap;
+    const float foot = main_y + kMainPlace;  // Of the main frequency
+    const float second_y = foot + kLineGap;
     const float second_centre = second_y + kSecondHeight / 2;
     const float line_x = words ? kMargin : kLineX;
-    const float touch_height = low_row ? kTouchHeightWithoutNames : main_y + kMainHeight + kTouchBelow - kTouchY;
+    const float touch_height = low_row ? kTouchHeightWithoutNames : foot + kTouchBelow - kTouchY;
     const FieldLine line = {{line_x, second_centre - (words ? kAboveWords : 0)}, kSecondLeft - line_x - 10};
-    return {.main = {kLeft, main_y},
+    return {.main = {kDigitsRight - frequency_width(DigitFont::Main), foot - kMainHeight},
             .second = {kSecondLeft, second_y},
             .mark_x = kMarkX,
             .mark_size = kMarkSize,
-            .mark_y = main_y + kMainHeight / 2,
+            .mark_y = foot - kMainHeight / 2,
             .second_letter = {kMarkCentre, second_centre},
             .frame = kFrameSize,
             .name = {{kDigitsRight, second_centre}, kNameWidth, Align::Right},

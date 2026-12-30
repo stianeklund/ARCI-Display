@@ -11,7 +11,7 @@
 
 namespace ui {
 
-enum class BottomKey : uint8_t { Mode, Data, Band, Agc, Split, Rit, Xit, Antenna };
+enum class BottomKey : uint8_t { Mode, Band, Agc, Split, Rit, Xit, Antenna };
 
 // Texts are copied. They are shown as they come, only the antenna is cut when it is too long
 struct BottomValues {
@@ -21,9 +21,8 @@ struct BottomValues {
     const char *agc = "";
     const char *antenna = "";
     AntennaTouch antenna_touch = AntennaTouch::ShowOnly;
-    bool data_available = false;
-    bool agc_available = true;      // Without it a touch still says why
-    std::optional<bool> data = {};  // Empty until the radio has told it
+    bool data_on = false;       // Adds "-D" to the mode. The radio has no DATA in CW and FSK
+    bool agc_available = true;  // Without it a touch still says why
     ShiftValues shifts = {};
 };
 
@@ -37,11 +36,18 @@ struct BottomLook {
     bool touch = false;
 };
 
+// The end of a value, in a colour of its own
+struct Suffix {
+    const char *text = "";
+    lv_color_t color = {};
+};
+
 struct BottomLooks {
     BottomLook opens;  // MODE, BAND and the antenna as a touch key
     BottomLook agc;
     BottomLook antenna;  // Only shown
-    BottomLook data, split, rit, xit;
+    BottomLook split, rit, xit;
+    Suffix data;  // After the mode
 };
 BottomLooks looks_of(const BottomValues &values);
 

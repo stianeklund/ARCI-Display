@@ -1,6 +1,6 @@
 // The top panel with three meters in one block. Everything keeps its place, and the filter is always in view. With the
-// frequency at the top, the gains and the picture of the filter give their place to it: the second frequency and a value
-// being turned then take the place of the filter.
+// frequency at the top, the picture of the filter gives its place to it: the second frequency and a value being turned
+// then take the place of the filter.
 #pragma once
 
 #include "main_screen/field_takes.h"
@@ -27,7 +27,7 @@ private:
     FilterBox filter_;
     LevelBox levels_;
     RadioMark mark_;
-    TextPart clock_;
+    TextPart clock_, mute_;
 
     // Only with the frequency at the top
     bool frequency_at_top_ = false;

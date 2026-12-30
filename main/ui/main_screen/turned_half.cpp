@@ -1,7 +1,6 @@
 #include "main_screen/turned_half.h"
 
 #include "main_screen/top_layout.h"
-#include "main_screen/turned_line.h"
 
 namespace ui {
 namespace {
@@ -15,7 +14,6 @@ constexpr float kTrackX = half::kRightX + kWideLook.marker_width / 2, kTrackY = 
 constexpr float kTicksY = half::kFootY - 8;
 constexpr Rect kUpperArea = {half::kArea.x, 0, half::kArea.w, 46};  // On transmit the meters stay below it
 constexpr TextSize kLabelSize = TextSize::k22, kValueSize = TextSize::k28;
-constexpr float kLoneLabelY = 42, kLoneValueY = 80;  // In place of the gains
 }  // namespace
 
 void TurnedHalf::create(lv_obj_t *parent) {
@@ -26,9 +24,7 @@ void TurnedHalf::create(lv_obj_t *parent) {
     short_track_.create(area_, kTrackX, kFirstLineY, kTrackWidth, kLook);
     ticks_.create(area_, half::kRightX, kTicksY, half::kWidth, kTrackX, kTrackWidth);
 
-    lone_area_ = create_panel(parent, half::kGainsArea, color::kPanel);
-    lone_label_.create(lone_area_, half::kGainsX, kLoneLabelY, kRightEdge - half::kGainsX, {.size = kLabelSize, .color = color::kOn});
-    lone_value_.create(lone_area_, half::kGainsX, kLoneValueY, kRightEdge - half::kGainsX, {.size = kValueSize});
+    lone_.create(parent, half::kRowPartX, kRightEdge, kFirstLineY, TurnedLine::Form::NameByValue);
 }
 
 void TurnedHalf::set(const TurnedValue *turned, bool transmit) {
@@ -40,11 +36,8 @@ void TurnedHalf::set(const TurnedValue *turned, bool transmit) {
         lv_obj_update_layout(area_);  // While it is still hidden, else its old size is drawn again too
     }
     lv_obj_set_hidden(area_, !wide);
-    lv_obj_set_hidden(lone_area_, !lone);
-    if (lone) {
-        lone_label_.set(turned->label);
-        lone_value_.set(turned->text);
-    }
+    lone_.show(lone);
+    if (lone) lone_.set(*turned);
     if (!wide) return;
     const char *label = transmit && turned->track == Track::Offset ? turned->short_label : turned->label;
     label_.set(label);

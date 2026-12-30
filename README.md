@@ -11,6 +11,7 @@ The display is made for ARCI, a control unit with knobs and keys that sits betwe
 - **The frequency comes first.** Nothing covers it, and it never moves. In split, the second frequency stands below it, with the transmit VFO in a red frame.
 - **Meters with one segment for each step the radio reports:** S, power, ALC, compression and SWR.
 - **The filter as it is:** its real edges in Hz, and the notch cut out of it.
+- **What changes rarely stays out of the way.** AF and RF gain show while they are turned, and MUTE while the AF gain is 0. Data mode is a `-D` after the mode.
 - **Colour has a meaning:** amber is on, green is receive, red is transmit or past a limit, grey is off.
 - **Nothing jumps** between receive and transmit.
 
@@ -37,7 +38,7 @@ Mode, AGC, NR, NB, the antenna tuner and the antennas work the same way. What mu
 
 ## Make it yours
 
-Settings > Main screen changes what the main screen shows.
+Settings > Display, and Meters & waterfall (Meters without the client of a radio unit), change what the main screen shows.
 
 | One large meter | Macros by touch |
 |---|---|
@@ -46,7 +47,7 @@ Settings > Main screen changes what the main screen shows.
 
 | Settings | Antennas |
 |---|---|
-| ![Settings of the main screen](assets/ui/Settings_main_screen.png) | ![Antennas of the switch](assets/ui/Settings_antennas.png) |
+| ![Settings of the display](assets/ui/Settings_display.png) | ![Antennas of the switch](assets/ui/Settings_antennas.png) |
 | Seven sections, and one more with the client of a radio unit. Tap a setting and change it at the bottom. No page scrolls | The antennas of a network antenna switch. Without one: ANT 1 and ANT 2 of the radio |
 
 | Macros | Macro editor |

@@ -1,4 +1,4 @@
-// A word that is a lamp and a key, with a bar as wide as the word. For DATA, SPLIT, RIT and XIT where they have no column.
+// A word that is a lamp and a key, with a bar as wide as the word. For SPLIT, RIT and XIT where they have no column.
 #pragma once
 
 #include "main_screen/bottom_values.h"
@@ -30,7 +30,7 @@ private:
     float width_ = 0;
     Place place_ = {};
     BottomLook look_ = {};
-    BottomKey key_ = BottomKey::Data;
+    BottomKey key_ = BottomKey::Split;
     Callback<BottomKey> on_press_;
 };
 

@@ -15,13 +15,14 @@ constexpr float digit_height(DigitFont font) {
         case DigitFont::Small: return kWide ? 40 / 1.5f : 24;
         case DigitFont::Main: break;
     }
-    return kWide ? 96 : 88;
+    return kWide ? 90 : 82;
 }
 constexpr float digit_em(DigitFont font) { return digit_height(font) / 0.77f; }
 inline constexpr float kDigitEm = 0.528f;
 inline constexpr float kPointEm = 0.33f;
-// Width of 88.888.888
-constexpr float frequency_width(DigitFont font) { return digit_em(font) * (8 * kDigitEm + 2 * kPointEm); }
+// Width of 88.888.888, of digits of this height and of a font
+constexpr float width_of_digits(float height) { return height / 0.77f * (8 * kDigitEm + 2 * kPointEm); }
+constexpr float frequency_width(DigitFont font) { return width_of_digits(digit_height(font)); }
 
 class Frequency : public Part {
 public:

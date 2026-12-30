@@ -94,6 +94,9 @@ void check_message(MainScreen &shown) {
 // The number of an option by its name in the design
 std::string option_named(const char *state, const char *name) {
     const StripData strip = main_screen_state(state).strip;
+    // The design has the older words of the tuner
+    if (std::strcmp(name, "OUT") == 0) name = "OFF";
+    if (std::strcmp(name, "IN") == 0) name = "ON";
     for (int i = 0; i < StripData::kMaxOptions; i++) {
         const char *label = strip.options[i].label;
         if (label != nullptr && std::strcmp(label, name) == 0) return "option " + std::to_string(i);
@@ -124,14 +127,22 @@ std::vector<Hit> hits_of_design(const char *state) {
                                     &hit.y, &hit.w, &hit.h) != 5) {
             continue;
         }
+        // The key in each column of the bottom row. The design has DATA in the second, which is a part of MODE now
+        constexpr BottomKey kInColumn[] = {BottomKey::Mode,    BottomKey::Mode,  BottomKey::Band, BottomKey::Agc, BottomKey::Antenna,
+                                           BottomKey::Antenna, BottomKey::Split, BottomKey::Rit,  BottomKey::Xit};
         int column = 0;
         while (column < main_layout::kColumns - 1 && hit.x + hit.w / 2 > main_layout::column_x(column + 1)) column++;
         hit.action = name;
         if (hit.y == main_layout::kWordsTouchY) hit.action = "word " + std::to_string(column);
-        if (hit.y == main_layout::kBottomTouchY) hit.action = "field " + std::to_string(column < 5 ? column : column - 2);
-        if (hit.action == "field 4" && hit.w > main_layout::kColumnPitch) hit.action = "field " + std::to_string(int(BottomKey::Antenna));
+        if (hit.y == main_layout::kBottomTouchY) {
+            if (column == 1) continue;
+            if (column == 0) hit.w += main_layout::kColumnPitch;
+            hit.action = "field " + std::to_string(int(kInColumn[column]));
+        }
         if (hit.y > main_layout::kBottomRowY) hit.action = option_named(state, name);
         if (hit.action == "frequency: bands") hit.action = "bands";
+        // Beside one large meter the filter reaches the right margin; in the design the gains stand there
+        if (hit.action == "filter" && std::strncmp(state, "Large_", 6) == 0) hit.w = top_layout::half::kWidth + 16;
         hits.push_back(hit);
     }
     return hits;
@@ -205,14 +216,14 @@ void check_top(MainScreen &shown, const std::string &name, bool filter_shown) {
     hits.push_back({"filter", sound.x, sound.y, sound.w, touch - sound.y});
     // Where each begins and how wide it answers. The antenna only as a touch key
     constexpr float kEnd = kWidth - main_layout::kMargin, kSplit = kEnd - 229, kRit = kSplit + 72, kXit = kRit + 52;
-    constexpr float kAntenna = kWide ? 450 : 430;
+    constexpr float kAntenna = kWide ? 388 : 368;
     struct Word {
         BottomKey key;
         float x, width;
     };
     const Word words[] = {
-        {BottomKey::Mode, 8, 104},           {BottomKey::Data, 112, 66},        {BottomKey::Band, 178, 102},
-        {BottomKey::Agc, 280, kAntenna - 288}, {BottomKey::Split, kSplit - 9, 72}, {BottomKey::Rit, kRit - 9, 52},
+        {BottomKey::Mode, 8, 108},           {BottomKey::Band, 116, 102},
+        {BottomKey::Agc, 218, kAntenna - 226}, {BottomKey::Split, kSplit - 9, 72}, {BottomKey::Rit, kRit - 9, 52},
         {BottomKey::Xit, kXit - 9, 52},      {BottomKey::Antenna, kAntenna - 8, kSplit - 1 - kAntenna}};
     for (const Word &word : words) {
         if (word.key == BottomKey::Antenna && choices.antenna_touch != AntennaTouch::TouchKey) continue;

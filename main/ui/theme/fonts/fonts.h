@@ -27,7 +27,7 @@
 #define UI_FONT_SYMBOLS_24 ui_font_symbols_36
 #define UI_FONT_SYMBOLS_28 ui_font_symbols_42
 #define UI_FONT_SYMBOLS_32 ui_font_symbols_48
-#define UI_FONT_FREQUENCY_MAIN ui_font_freq_187
+#define UI_FONT_FREQUENCY_MAIN ui_font_freq_175
 #define UI_FONT_FREQUENCY_SECOND ui_font_freq_101
 #define UI_FONT_FREQUENCY_TOP ui_font_freq_122
 #define UI_FONT_FREQUENCY_SMALL ui_font_freq_52
@@ -53,7 +53,7 @@
 #define UI_FONT_SYMBOLS_24 ui_font_symbols_24
 #define UI_FONT_SYMBOLS_28 ui_font_symbols_28
 #define UI_FONT_SYMBOLS_32 ui_font_symbols_32
-#define UI_FONT_FREQUENCY_MAIN ui_font_freq_114
+#define UI_FONT_FREQUENCY_MAIN ui_font_freq_107
 #define UI_FONT_FREQUENCY_SECOND ui_font_freq_62
 #define UI_FONT_FREQUENCY_TOP ui_font_freq_73
 #define UI_FONT_FREQUENCY_SMALL ui_font_freq_31

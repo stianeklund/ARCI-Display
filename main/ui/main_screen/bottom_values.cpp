@@ -3,13 +3,13 @@
 namespace ui {
 namespace {
 
-BottomLook lamp(std::optional<bool> on, bool link, bool available = true) {
+BottomLook lamp(std::optional<bool> on, bool link) {
     using Bar = BottomLook::Bar;
     const bool lit = on.value_or(false) && link;
     return {.name_color = lit ? color::kOn : color::kOff,
             .value_color = lit ? color::kValue : color::kOff,
-            .bar = !available ? Bar::None : lit ? Bar::Lit : Bar::Unlit,
-            .touch = link && available};
+            .bar = lit ? Bar::Lit : Bar::Unlit,
+            .touch = link};
 }
 
 }  // namespace
@@ -24,10 +24,10 @@ BottomLooks looks_of(const BottomValues &values) {
                   .touch = link},
         .agc = {},
         .antenna = {.name_color = link ? color::kIdle : color::kOff, .value_color = value_color},
-        .data = lamp(values.data, link, values.data_available),
         .split = lamp(values.shifts.split, link),
         .rit = lamp(values.shifts.rit, link),
         .xit = lamp(values.shifts.xit, link),
+        .data = {values.data_on ? "-D" : "", link ? color::kOn : color::kOff},
     };
     looks.agc = looks.opens;
     looks.agc.triangle = link;

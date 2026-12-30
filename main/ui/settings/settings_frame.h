@@ -10,7 +10,7 @@
 namespace ui {
 
 // The pages in the order of the menu. Only a build with the client of a radio unit has Remote
-enum class Section : uint8_t { Display, Audio, Cw, MainScreen, Antennas, Macros, Remote, Cat };
+enum class Section : uint8_t { Display, Audio, Cw, Meters, Antennas, Macros, Remote, Cat };
 inline constexpr size_t kSectionCount = 7;  // Without Remote
 
 // Replaces the word "Settings" above the menu
@@ -55,7 +55,8 @@ private:
     class MenuItem final : public Part {
     public:
         // place: from the top of the menu, which shares its height among the items
-        void create(lv_obj_t *screen, Section section, size_t place, size_t items, const Callback<Section> &open);
+        void create(lv_obj_t *screen, Section section, const char *name, size_t place, size_t items,
+                    const Callback<Section> &open);
         void set_lines(bool above, bool below);  // Of the menu, before it is drawn
         Section section() const { return section_; }
         void show(bool open, bool bar);
@@ -65,6 +66,7 @@ private:
         static void on_press(void *item);
 
         Section section_ = Section::Display;
+        const char *name_ = "";
         Rect area_ = {};
         bool line_above_ = false;
         bool line_below_ = false;
@@ -77,18 +79,19 @@ private:
     Section section_at(size_t place) const;
     size_t place_of(Section section) const;
     bool line_above(Section section) const;
+    const char *name_of(Section section) const;
 
     class Header final : public Part {
     public:
         void create(lv_obj_t *screen);
-        void show(Section section);
+        void show_title(const char *title);
         void show(const Message &message);
 
     private:
         void draw(Painter &painter) const override;
         void lay_out_message();
 
-        Section section_ = Section::Display;
+        const char *title_ = "";
         char text_[48] = {};
         MessageKind kind_ = MessageKind::Note;
         TextSize size_ = TextSize::k18;

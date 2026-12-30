@@ -32,8 +32,8 @@ enum class Touch : uint8_t {
     Frequency,
     Macros,
     // What the choice behind Tuner offers
-    TunerOut,
-    TunerIn,
+    TunerOff,
+    TunerOn,
     Tune,  // Transmits. The only one that does it itself: a macro can too. Refused on air, but stops the tuner while it works
 };
 
@@ -106,7 +106,7 @@ bool data_available(int cat_mode);
 bool processor_available(int cat_mode, bool data);  // Its key is the carrier level in CW, and works there
 bool is_cw(int cat_mode);
 
-// Only the transmit path counts: OUT and IN cannot set the receive path
-bool tuner_in(int tuner);
+// Only the transmit path counts: OFF and ON cannot set the receive path
+bool tuner_on(int tuner);
 
 }  // namespace radio

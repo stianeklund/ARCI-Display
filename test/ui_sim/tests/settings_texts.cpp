@@ -13,7 +13,7 @@
 #include "settings/section_cat.h"
 #include "settings/section_cw.h"
 #include "settings/section_display.h"
-#include "settings/section_main_screen.h"
+#include "settings/section_meters.h"
 #include "settings/section_remote.h"
 #include "settings/section_remote_levels.h"
 #include "settings/settings_screen.h"
@@ -122,11 +122,11 @@ void test_page_labels() {
         const char *labels;
     };
     constexpr Page kWithout[] = {
-        {Section::Display, "BACKLIGHT: Brightness, Screen off after, Wake on transmit | SYSTEM: Restart display"},
+        {Section::Display, "SCREEN: Brightness, Screen off after, Wake on transmit, Restart display | "
+                           "LAYOUT: VFO B, Filter style, ANT button, F-key labels"},
         {Section::Audio, "TRANSMIT: FM mic gain, USB TX audio, ACC2 TX audio | RECEIVE: USB RX audio, ACC2 RX audio"},
         {Section::Cw, "KEYING & SPLIT: Auto filter A/B | SIDETONE: Sidetone volume, CW pitch"},
-        {Section::MainScreen, "LAYOUT: VFO B, Filter style, ANT button, F-key labels | METERS: Meter layout, "
-                              "S-meter smoothing, Peak hold, PEP peak, Peak decay"},
+        {Section::Meters, "METERS: Meter layout, S-meter smoothing | PEAK: Peak hold, PEP peak, Peak decay"},
         {Section::Antennas, ""},
         {Section::Macros, ""},
         {Section::Remote, ""},
@@ -138,9 +138,8 @@ void test_page_labels() {
     constexpr const char *kCwClient =
         "KEYING & SPLIT: Keyer speed, KEY jack, Auto filter A/B | SIDETONE: Radio volume, CW pitch, Display volume, "
         "Display pitch";
-    constexpr const char *kMainScreenClient =
-        "LAYOUT: VFO B, Filter style, ANT button, F-key labels, Waterfall, TX waveform | METERS: Meter layout, "
-        "S-meter smoothing, Peak hold, PEP peak, Peak decay";
+    constexpr const char *kMetersClient =
+        "METERS: Meter layout, S-meter smoothing, Peak hold, PEP peak, Peak decay | WATERFALL: Waterfall, TX waveform";
     constexpr const char *kRemote =
         "CONNECTION: Connection, Profile, Radio unit, Connect at start | TIMING: RX jitter delay, Key delay, "
         "TX time limit";
@@ -148,7 +147,7 @@ void test_page_labels() {
         for (const bool usb_sound : {false, true}) {
             for (const Page &expected : kWithout) {
                 std::string want = expected.labels;
-                if (client && expected.section == Section::MainScreen) want = kMainScreenClient;
+                if (client && expected.section == Section::Meters) want = kMetersClient;
                 if (client && expected.section == Section::Audio) want = kAudioClient;
                 if (client && expected.section == Section::Cw) {
                     want = std::string(kCwClient) + (usb_sound ? ", PC volume" : "");
@@ -186,23 +185,24 @@ void check_antennas(const AntennasValues &antennas) {
     }
 }
 
-void check_main_screen() {
+// The rows of LAYOUT on the page Display, and those of the page Meters & waterfall
+void check_layout_and_meters() {
     for (int option = 0; option < 4; option++) {
         const bool second = option > 0;
-        const MainScreenValues values = {.second_vfo_shown = static_cast<SecondVfoShown>(second),
-                                         .solid_filter = second,
-                                         .antenna_touch = static_cast<AntennaTouch>(second),
-                                         .meters_at_top = static_cast<MetersAtTop>(second),
-                                         .key_names_shown = static_cast<KeyNamesShown>(option),
-                                         .waterfall = static_cast<Waterfall>(std::min(option, 2)),
-                                         .tx_wave = second};
-        for (const bool client : {false, true}) check_rows(main_screen_page(client), main_screen_rows(values, client));
+        check_rows(display_page(), display_rows({.second_vfo_shown = static_cast<SecondVfoShown>(second),
+                                                 .solid_filter = second,
+                                                 .antenna_touch = static_cast<AntennaTouch>(second),
+                                                 .key_names_shown = static_cast<KeyNamesShown>(option)}));
     }
     // TX waveform has notes of its own without Waterfall, and with it on and off
-    for (const Waterfall waterfall : {Waterfall::Off, Waterfall::Small, Waterfall::Large}) {
-        for (const bool tx_wave : {false, true}) {
-            const MainScreenValues values = {.waterfall = waterfall, .tx_wave = tx_wave};
-            check_rows(main_screen_page(true), main_screen_rows(values, true));
+    for (const bool client : {false, true}) {
+        for (const Waterfall waterfall : {Waterfall::Off, Waterfall::Small, Waterfall::Large}) {
+            for (const bool on : {false, true}) {
+                const auto values = meter_rows({.meters_at_top = static_cast<MetersAtTop>(on), .peak_hold = on,
+                                                .waterfall = waterfall, .tx_wave = on});
+                const PageSpec page = meters_page(client);
+                check_rows(page, std::span(values).first(page.rows.size()));
+            }
         }
     }
 }
@@ -226,9 +226,8 @@ void check_cat() {
 int main(int count, char **) {
     print_all = count > 1;
     start_display();
-    check_main_screen();
+    check_layout_and_meters();
     check_cat();
-    for (const bool on : {false, true}) check_rows(main_screen_page(false), main_screen_rows({.peak_hold = on}, false));
     check_rows(cw_page(), cw_rows({}));
     check_rows(audio_page(), audio_rows({}));
     for (const bool usb_sound : {false, true}) {

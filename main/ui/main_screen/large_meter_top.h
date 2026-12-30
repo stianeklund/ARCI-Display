@@ -1,11 +1,10 @@
 // The top panel with one large meter in the left half: S on receive, power on transmit.
-// The right half shows the filter and the gains, the other meters on transmit, or the value being turned. With the
-// frequency at the top of that half, it has one row for all of this.
+// The right half shows the filter, the other meters on transmit, or the value being turned. With the frequency at the
+// top of that half, it has one row for all of this.
 #pragma once
 
 #include "main_screen/field_takes.h"
 #include "main_screen/filter_box.h"
-#include "main_screen/gain_pair.h"
 #include "main_screen/large_meter_row.h"
 #include "main_screen/macros_key.h"
 #include "main_screen/meter_scale.h"
@@ -29,16 +28,14 @@ private:
     void set_right(const TopPanelData &data);
 
     RadioMark mark_;
-    TextPart clock_;
+    TextPart clock_, mute_;
     MacrosKey macros_;
     SegmentMeter signal_, power_;
     MeterScale signal_scale_, power_scale_;
 
     lv_obj_t *right_ = nullptr;     // Needs the link
-    lv_obj_t *listening_ = nullptr;  // Filter and gains
+    lv_obj_t *listening_ = nullptr;  // The filter
     FilterBox filter_;
-    lv_obj_t *gains_area_ = nullptr;
-    GainPair gains_;
     TurnedHalf turned_;
     TransmitMeters transmit_;
 

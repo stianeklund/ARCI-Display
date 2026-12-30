@@ -13,7 +13,7 @@ namespace {
 using namespace ui;
 using main_layout::kBottomRowY;
 
-constexpr int kOut = 0, kIn = 1, kTune = 2;
+constexpr int kOff = 0, kOnKey = 1, kTune = 2;
 constexpr float kOptionY = kBottomRowY + 57;
 constexpr Point kClose = {kWidth - 50, kBottomRowY + 76};
 
@@ -57,9 +57,9 @@ void check_drawing(MainScreen &screen) {
     show(screen, "Choose_tuner");
     s_invalidated.clear();
     screen.show_strip(strip_state("Choose_tuner_out"));
-    check(s_invalidated.size() == 2, "OUT instead of IN must draw two options");
+    check(s_invalidated.size() == 2, "OFF instead of ON must draw two options");
     for (const lv_area_t &area : s_invalidated) {
-        check(inside(area, {16, kBottomRowY + 23, 2 * option_width() + 6, 68}), "OUT instead of IN draws more than two options");
+        check(inside(area, {16, kBottomRowY + 23, 2 * option_width() + 6, 68}), "OFF instead of ON draws more than two options");
     }
     sim_refresh_us();
     s_invalidated.clear();
@@ -72,7 +72,7 @@ void check_drawing(MainScreen &screen) {
 
 void check_guard(MainScreen &screen) {
     const std::vector<std::pair<Point, std::string>> places = {
-        {option(kOut), "0 "}, {option(kIn), "1 "}, {option(kTune), "2 "}, {kClose, "CLOSE "}};
+        {option(kOff), "0 "}, {option(kOnKey), "1 "}, {option(kTune), "2 "}, {kClose, "CLOSE "}};
     for (const auto &[at, answer] : places) {
         show(screen, "SSB_receive");
         sim_run(500);
@@ -139,7 +139,7 @@ void check_places(MainScreen &screen) {
 }
 
 void check_tune(MainScreen &screen) {
-    const Point tune = option(kTune), out = option(kOut), gap = {tune.x - option_width() / 2 - 9, kOptionY};
+    const Point tune = option(kTune), out = option(kOff), gap = {tune.x - option_width() / 2 - 9, kOptionY};
     open(screen);
     finger(true, tune, 3000);
     check(s_pressed.empty(), "TUNE answers before the finger is lifted, or repeats");
@@ -154,11 +154,11 @@ void check_tune(MainScreen &screen) {
     };
     check(slide({tune, {tune.x, 300}}).empty(), "TUNE answers although the finger slid off");
     check(slide({tune, kClose}).empty(), "a finger from TUNE to CLOSE does something");
-    check(slide({tune, out}).empty(), "a finger from TUNE to OUT does something");
+    check(slide({tune, out}).empty(), "a finger from TUNE to OFF does something");
     check(slide({tune, out, tune}).empty(), "TUNE answers to a finger that slid off and came back");
     check(slide({gap, tune}).empty(), "TUNE answers to a finger from beside it");
     check(slide({{tune.x, 300}, tune}).empty(), "TUNE answers to a finger from the field");
-    check(slide({out, tune}) == "0 ", "a finger from OUT to TUNE does more than OUT");
+    check(slide({out, tune}) == "0 ", "a finger from OFF to TUNE does more than OFF");
     check(slide({kClose, tune}) == "CLOSE ", "a finger from CLOSE to TUNE does more than CLOSE");
     check(slide({tune}) == "2 ", "TUNE does not answer any more");
 

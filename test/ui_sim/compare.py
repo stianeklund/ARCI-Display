@@ -1,24 +1,16 @@
-"""Draws states of the UI with the real firmware code and compares them with the design and with our approved pictures.
+"""Draws states of the UI with the real firmware code and compares them with the pictures they must look like.
 
-    python compare.py BUILD_DIR                         every state that has a reference picture
+    python compare.py BUILD_DIR                         every state that has a picture
     python compare.py BUILD_DIR SSB_receive             some states
-    python compare.py BUILD_DIR SSB_receive --only 16,380,340,60    one part of the screen, in logical units
+    python compare.py BUILD_DIR Settings_display --only 16,380,340,60   one part of a settings screen, in logical units
     python compare.py BUILD_DIR --approve [state...]    save the pictures of the main screen as approved, after looking at them
 
-The settings, and the main screen below the frequencies, must be as in reference/, the design. Everything outside the
-words must be equal. A word may differ a little, because the browser places letters on parts of a pixel, but its ink
-must start and end at the same place. Every touch area of the design must exist with the same size, and no others.
+The settings must be as in reference/. Everything outside the words must be equal. A word may differ a little, because the
+browser of the design places letters on parts of a pixel, but its ink must start and end at the same place. Every touch
+area must exist with the same size, and no others.
 
-The top panel and the frequencies are no longer drawn as in the design. There the design only decides the texts and the
-touch areas: all of them must be there, and no others. How it looks is in approved/, pictures and touch areas of our
-own firmware, which must be the same to the last pixel.
-
-The layouts with the received sound are not in the design. With the small one (Waterfall_) the screen below the
-frequencies must be as the state without that name, where the design has it, above that only approved/ decides. With the
-large one (Waterfall_top_) the whole screen is our own, so only approved/ decides.
-
-The word F-KEYS beside one large meter is in the design where the names above the F-keys are off. It now belongs to
-TOUCH KEY (Touch_key_). With OFF (Names_off_) the screen is the same without the word and its touch area.
+The main screen is no longer drawn as in the design: only approved/ decides, pictures and touch areas of our own
+firmware, which must be the same to the last pixel.
 Needs: pip install pillow numpy
 """
 import argparse
@@ -45,9 +37,6 @@ VERTICAL_LIMIT = 1.0
 TOUCH_LIMIT = 1.0       # logical units an edge of a touch area may differ
 INK_COLOR_LIMIT = 20    # of 255: the strongest ink of a word. The greys of an idle and an unlit word are 55 apart
 SHARE_LIMIT = 0.45      # part of the ink that may differ, which catches a wrong weight or place
-OWN_LAYOUT_HEIGHT = 368  # Above this the main screen has its own layout
-OWN_SCREEN = "Waterfall_top_"  # Before a name: the whole screen has its own layout
-NOT_IN_DESIGN = "Waterfall_"  # Before a name: below that height the design of the state without it
 TYPED_IN = ("NAME", "CAT COMMANDS")     # Touch areas of the fields with a cursor. It stands after a word
 CURSOR_Y, CURSOR_H = 29, 26
 TRIANGLE_W, TRIANGLE_H = 11, 7  # It stands 4 to 8 units behind the word
@@ -69,25 +58,6 @@ def screen_colors(image):
 
 def is_main_screen(state):
     return not state.startswith(("Settings", "Edit", "New", "Confirm"))
-
-
-def approved_height(size, state):
-    return round((480 if state.startswith(OWN_SCREEN) else OWN_LAYOUT_HEIGHT) * SIZES[size])
-
-
-def design_of(reference, state):
-    """The name of the state of the design, and its texts and touch areas. None where the design has no such state"""
-    designed = state.removeprefix(NOT_IN_DESIGN)
-    without_word = "Names_off_" in designed and not (reference / f"{designed}.png").exists()
-    if without_word:
-        designed = designed.replace("Names_off_", "Touch_key_")
-    if state.startswith(OWN_SCREEN) or not (reference / f"{designed}.png").exists():
-        return designed, None
-    log = json.loads((reference / f"{designed}.json").read_text(encoding="utf8"))
-    if without_word:
-        log["texts"] = [t for t in log["texts"] if t["str"] != "F-KEYS"]
-        log["hits"] = [h for h in log["hits"] if h.get("name") != "F-KEYS"]
-    return designed, log
 
 
 def word_box(text, scale, shape):
@@ -190,60 +160,22 @@ def check_touch(hits, printed, only):
     return problems
 
 
-def check_texts(texts, letters):
-    """Every text of the design in our own layout, and no other. The place does not matter"""
-    lines = []  # Letters on one line, from left to right
-    for code, x, y in sorted(letters, key=lambda letter: letter[2]):
-        if y >= OWN_LAYOUT_HEIGHT:
-            continue
-        if not lines or y - lines[-1][-1][0] > 0.5:
-            lines.append([])
-        lines[-1].append((y, x, chr(int(code))))
-    lines = ["".join(letter for _, _, letter in sorted(line, key=lambda i: i[1])) for line in lines]
-    wanted = [t["str"] for t in texts if t["y"] < OWN_LAYOUT_HEIGHT]
-    problems = []
-    for text in sorted(wanted, key=len, reverse=True):
-        plain_text = text.replace(" ", "").replace("\u221e", "")  # The infinity sign is a shape, not a letter
-        line = next((i for i, line in enumerate(lines) if plain_text in line), None)
-        if line is None:
-            problems.append(f'the text "{text}" is missing')
-        else:
-            lines[line] = lines[line].replace(plain_text, "\0", 1)
-    left = [part for line in lines for part in line.split("\0") if part]
-    return problems + [f'the text "{part}" is not in the design' for part in left]
-
-
 def touch_areas(printed):
     return [line for line in printed.splitlines() if line.startswith("touch ")]
-
-
-def check_own_touch(hits, printed):
-    """In our own layout an area may have another place, but not a smaller size"""
-    found = [tuple(map(float, line.split()[1:])) for line in touch_areas(printed)]
-    found = [f for f in found if f[1] < OWN_LAYOUT_HEIGHT - 10]
-    problems = []
-    for hit in (h for h in hits if h["y"] < OWN_LAYOUT_HEIGHT - 10):
-        fits = [f for f in found if f[2] > hit["w"] - TOUCH_LIMIT and f[3] > hit["h"] - TOUCH_LIMIT]
-        if fits:
-            found.remove(min(fits, key=lambda f: abs(f[0] + f[2] / 2 - hit["x"] - hit["w"] / 2) + abs(f[1] - hit["y"])))
-        else:
-            problems.append(f'touch area "{hit.get("name", "")}" is missing or smaller')
-    return problems + ["touch area that is not in the design: " + " ".join(f"{v:.1f}" for v in f) for f in found]
 
 
 def check_approved(size, state, ours, printed, out):
     path = HERE / "approved" / size / f"{state}.png"
     if not path.exists():
         return ["no approved picture"]
-    height = approved_height(size, state)
-    approved, mine = load(path), ours[:height]
+    approved = load(path)
     problems = []
-    different = (approved != mine).any(axis=2)
+    different = (approved != ours).any(axis=2)
     if different.any():
         ys, xs = np.where(different)
         problems.append(f"{different.sum()} pixels differ from the approved picture, x {xs.min() / SIZES[size]:.0f} to "
                         f"{xs.max() / SIZES[size]:.0f}, y {ys.min() / SIZES[size]:.0f} to {ys.max() / SIZES[size]:.0f}")
-        picture = np.vstack([mine, approved, np.where(different[..., None], [255, 0, 0], mine // 4)])
+        picture = np.vstack([ours, approved, np.where(different[..., None], [255, 0, 0], ours // 4)])
         Image.fromarray(picture.astype(np.uint8)).save(out / f"{state}_{size}_approved.png")
     if sorted(path.with_suffix(".txt").read_text().splitlines()) != sorted(touch_areas(printed)):
         problems.append("the touch areas differ from the approved ones")
@@ -253,13 +185,12 @@ def check_approved(size, state, ours, printed, out):
 def approve(size, state, ours, printed):
     path = HERE / "approved" / size / f"{state}.png"
     path.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(ours[:approved_height(size, state)].astype(np.uint8)).save(path, optimize=True)
+    Image.fromarray(ours.astype(np.uint8)).save(path, optimize=True)
     path.with_suffix(".txt").write_text("\n".join(touch_areas(printed)) + "\n", newline="\n")
 
 
 def check(render, size, state, only, out, approving):
     scale = SIZES[size]
-    reference = HERE / "reference" / size
     ours_path = out / f"{state}_{size}.png"
     run = subprocess.run([str(render), state, str(ours_path)], capture_output=True, text=True, timeout=60)
     if run.returncode:
@@ -268,19 +199,17 @@ def check(render, size, state, only, out, approving):
     if approving:
         approve(size, state, ours, run.stdout)
         return []
-    designed, log = design_of(reference, state)
-    if log is None:
+    if is_main_screen(state):
         return check_approved(size, state, ours, run.stdout, out)
-    design = load(reference / f"{designed}.png")
+    reference = HERE / "reference" / size
+    log = json.loads((reference / f"{state}.json").read_text(encoding="utf8"))
+    design = load(reference / f"{state}.png")
     texts = log["texts"]
     counts = np.ones(ours.shape[:2], bool)
     if only:
         counts[:] = False
         for x, y, w, h in only:
             counts[round(y * scale):round((y + h) * scale), round(x * scale):round((x + w) * scale)] = True
-    main_screen = is_main_screen(state)
-    if main_screen:
-        counts[:round(OWN_LAYOUT_HEIGHT * scale)] = False
     letters = [tuple(map(float, line.split()[1:])) for line in run.stdout.splitlines() if line.startswith("letter ")]
     problems, words = [], np.zeros(ours.shape[:2], bool)
     for text in texts:
@@ -311,15 +240,7 @@ def check(render, size, state, only, out, approving):
         share = (np.abs(theirs - mine).max(axis=2) > 96).sum() / max(1, (ink_a | ink_b).sum())
         if share > SHARE_LIMIT:
             problems.append(f"{where}: {share:.0%} of the ink differs, wrong weight?")
-    if not main_screen:
-        problems += check_touch(log["hits"], run.stdout, only)
-    else:
-        below = [(0, OWN_LAYOUT_HEIGHT - 10, 1000, 200)]
-        problems += check_touch(log["hits"], run.stdout, only or below)
-        if not state.startswith(NOT_IN_DESIGN):
-            problems += check_own_touch(log["hits"], run.stdout)
-            problems += check_texts(texts, letters)
-        problems += check_approved(size, state, ours, run.stdout, out)
+    problems += check_touch(log["hits"], run.stdout, only)
     mask_cursor(log["hits"], words, ours, design, scale)
     mask_triangles(texts, words, ours, design, scale)
     difference = np.abs(ours - design).max(axis=2)

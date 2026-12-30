@@ -18,14 +18,13 @@ The other programs check what is drawn again after a change, touch, and the font
 `<build>/pictures/<state>_<size>_compare.png` shows ours, the design and the differences below each other:
 red is wrong, yellow is a difference inside a word.
 
-There are two sets of pictures, because the top panel and the place of the frequencies are no longer those of the mockup:
+There are two sets of pictures:
 
-- `reference/` is the mockup. The main screen from y 368 down (bottom row, key names, strips) must equal
-  it. Above that it only decides which texts and touch areas exist.
-- `approved/` is our own top panel and frequencies, y 0 to 368 (the whole screen for `Waterfall_top_`), with a list of
-  the touch areas.
-  Every pixel must be the same; `<build>/pictures/<state>_<size>_approved.png` shows a difference. After a change that is
-  wanted, look at the new pictures, then save them with `--approve`.
+- `approved/` is our own main screen, the whole of it, with a list of the touch areas. Every pixel must be the same;
+  `<build>/pictures/<state>_<size>_approved.png` shows a difference. After a change that is wanted, look at the new
+  pictures, then save them with `--approve`.
+- `reference/` has the settings. For the main screen it is the mockup, which the screen no longer follows:
+  `compare.py` only takes the names of the states from it, and `tests/main_screen.cpp` the touch areas and what they do.
 
 The settings (`Settings_*`) are no longer those of the mockup: their pictures in `reference/` are our own renders, approved
 by looking at them, so every pixel must be the same, and so must the touch areas. `import_reference.py` leaves them alone.
@@ -45,10 +44,8 @@ key, `Second_always_` the second frequency also without split, `Names_off_`, `Na
 `Waterfall_` and `Waterfall_top_` stand before all of these: the setting Waterfall at SMALL (the frequencies in one row)
 and at LARGE (the frequency in the top panel), with the received sound below, which only a build with the client has. LARGE
 is not called `Waterfall_large_`, because `Waterfall_Large_` (SMALL with one large meter) would be the same file name on
-Windows. The mockup does not have these layouts. Below y 368 a `Waterfall_` state must equal the reference picture of
-the state without that name, where there is one, and above it only `approved/` decides. A `Waterfall_top_` state has a
-bottom line of its own, so only `approved/` decides, over the whole screen. The mockup has the word F-KEYS with the names
-off, which is now TOUCH KEY: `Names_off_` states are compared with the `Touch_key_` pictures without that word. The sound is drawn past LVGL by
+Windows. The mockup does not have these layouts.
+The sound is drawn past LVGL by
 `components/sound_scope`, so its area is black in these pictures; `model/made_up_sound_scope.cpp` stands in for the
 component.
 
@@ -82,6 +79,7 @@ component.
 | `model/main_view_bench.h` | What all of these share: the messages of the radio, the macros of ARCI, the finger, what was sent, and the comparison with a state |
 | `model/large_filter.cpp` | The large filter on top of its rules: what one step draws, each change against a complete redraw, and no text on another one |
 | `model/large_filter_touch.cpp` | The same with fingers: every line can be taken and every step reached, and the commands for the radio are compared |
+| `model/main_view_mute.cpp` | MUTE in every meter layout, with and without the received sound and F-KEYS, and a turned value while muted |
 | `model/screensaver.cpp` | The screensaver: requests of the console, touches, the time without touch, the brightness of the settings |
 | `model/macros_page.cpp` | The macros page of the settings on top of the real `radio::MacroStore`: typing, limits, moving, deleting, and what ARCI is told |
 | `model/remote_view.cpp` | The same in a build with the client of a radio unit, on top of a made-up client: the Remote page, the editor, the added CW and audio rows with the keyer speed and the sidetone pitch, the CW speed and pitch handed to the client |
