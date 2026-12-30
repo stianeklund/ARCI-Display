@@ -41,6 +41,20 @@ uint16_t samples_of(std::span<const uint8_t> frame) {
     return static_cast<uint16_t>(frame[14] | frame[15] << 8);
 }
 
+// What OpenRRC counted in one call, added to the counts of the calls before it
+void add(ReceiveStats &stats, const rtp_stats &call) {
+    stats.frames += call.rx_packets;
+    stats.lost += call.rx_lost;
+    stats.late += call.rx_late;
+    stats.overflow += call.rx_overflow;
+    stats.underrun += call.rx_underrun;
+    stats.gap_filled += call.rx_gap_filled;
+    if (call.queue_min != RTP_QUEUE_MIN_UNSET && (stats.queue_min == 0 || call.queue_min < stats.queue_min)) {
+        stats.queue_min = call.queue_min;
+    }
+    stats.queue_max = std::max<uint32_t>(stats.queue_max, call.queue_max);
+}
+
 }  // namespace
 
 struct Voice::State {
@@ -78,6 +92,10 @@ struct Voice::State {
     StreamMeter meter;
     ReceiveStats earlier;  // Of the calls before this one
     uint32_t sent;         // Frames to the radio unit
+    // Frames that the full jitter queue dropped on arrival, a bit for each sequence number modulo 64. Under the lock
+    uint64_t dropped;
+
+    static uint64_t bit_of(uint16_t sequence) { return uint64_t{1} << (sequence % 64); }
 
     static State &of(void *context) { return *static_cast<State *>(context); }
 
@@ -254,12 +272,9 @@ bool Voice::init(const ClientSettings &settings, Network &network, AudioLock &lo
 
 void Voice::enable(const Ipv4 &peer, uint16_t peer_port, uint16_t local_port) {
     // OpenRRC counts anew with each call
-    ReceiveStats &earlier = state_->earlier;
     rtp_stats now = {};
     rtp_stats_snapshot(&state_->rtp, &now);
-    earlier.frames += now.rx_packets;
-    earlier.lost += now.rx_lost;
-    earlier.late += now.rx_late;
+    add(state_->earlier, now);
     rtp_stats_reset(&state_->rtp);
     state_->meter.restart();
     state_->heard_rate_hz = 0;
@@ -285,11 +300,17 @@ bool Voice::receive(const Ipv4 &source, uint16_t source_port, std::span<const ui
     State &state = *state_;
     state.now_ms = now_ms;
     state.heard = false;
+    const uint32_t overflow = state.rtp.stats.rx_overflow;  // Written by this task only
     rtp_receive(&state.rtp, source.data(), source_port, data.data(), data.size());
     if (!state.heard) {
         return false;
     }
     if (data.size() >= RTP_DATA_OFFSET) {
+        {
+            const AudioGuard guard(*state.lock);
+            const uint64_t bit = State::bit_of(sequence_of(data));
+            state.dropped = state.rtp.stats.rx_overflow != overflow ? state.dropped | bit : state.dropped & ~bit;
+        }
         state.meter.frame(sequence_of(data), timestamp_of(data), samples_of(data), now_ms);
         state.follow(data);
     }
@@ -306,9 +327,7 @@ ReceiveStats Voice::counts() const {
     rtp_stats now = {};
     rtp_stats_snapshot(&state_->rtp, &now);
     ReceiveStats stats = state_->earlier;
-    stats.frames += now.rx_packets;
-    stats.lost += now.rx_lost;
-    stats.late += now.rx_late;
+    add(stats, now);
     stats.keep_alive_only = state_->meter.keep_alive_only();
     return stats;
 }
@@ -464,9 +483,18 @@ bool Voice::block(std::span<const int16_t> microphone, std::span<int16_t> speake
         GainRamp volume;
         {
             const AudioGuard guard(*state.lock);
+            // OpenRRC fills a missing frame with silence, which keeps the delay, and skips it only while the queue is
+            // full. A frame it dropped for that must be skipped too: silence in its place keeps the queue as full as
+            // it was, so the next one is dropped, and so on. For that one the queue is called full
+            const uint64_t next = State::bit_of(static_cast<uint16_t>(state.rtp.last_seq + 1));
+            const uint8_t depth = state.rtp.jitter_depth;
+            if ((state.dropped & next) != 0) {
+                state.rtp.jitter_depth = 1;
+            }
             for (size_t at = 0; at < count; at += kChunk) {
                 state.convert(microphone.subspan(done + at, kChunk), speaker.subspan(done + at, kChunk));
             }
+            state.rtp.jitter_depth = depth;
             std::ranges::copy(speaker.subspan(done, count), radio.begin() + done);
             volume = state.volume;  // Applied below, after the filter
             state.volume.skip(count);

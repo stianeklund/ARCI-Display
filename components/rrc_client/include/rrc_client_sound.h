@@ -14,6 +14,8 @@ enum class SoundSource : uint8_t {
 struct AudioCounters {
     uint32_t speaker_underruns, mic_overruns;
     uint32_t frames, lost, late;  // Of the sound of the radio unit
+    // Of its jitter buffer: see ReceiveStats
+    uint32_t overflow, underrun, gap_filled, queue_min, queue_max;
 };
 
 }  // namespace rrc

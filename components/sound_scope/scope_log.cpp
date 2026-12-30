@@ -43,11 +43,13 @@ void report(const rrc::AudioCounters &client) {
     ESP_LOGI(TAG,
              "curve_copies=%" PRIu32 " skipped=%" PRIu32 " waterfall_copies=%" PRIu32 " waterfall_skipped=%" PRIu32
              " dropped_samples=%" PRIu32 " ram_free=%u spk_under=%" PRIu32 " mic_over=%" PRIu32 " frames=%" PRIu32
-             " lost=%" PRIu32 " late=%" PRIu32,
+             " lost=%" PRIu32 " late=%" PRIu32 " overflow=%" PRIu32 " underrun=%" PRIu32 " gap_filled=%" PRIu32
+             " queue_min=%" PRIu32 " queue_max=%" PRIu32,
              count[curve], skips.exchange(0, std::memory_order_relaxed), count[waterfall],
              waterfall_skips.exchange(0, std::memory_order_relaxed), rrc_client_sound_dropped(),
              static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)), client.speaker_underruns,
-             client.mic_overruns, client.frames, client.lost, client.late);
+             client.mic_overruns, client.frames, client.lost, client.late, client.overflow, client.underrun,
+             client.gap_filled, client.queue_min, client.queue_max);
 }
 
 }  // namespace

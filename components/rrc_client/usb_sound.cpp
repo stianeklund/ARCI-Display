@@ -44,13 +44,16 @@ void UsbSound::report(const Report &report) {
              "mounted=%d speed=%s out_on=%d in_on=%d out_under=%" PRIu32 " out_over=%" PRIu32 " in_over=%" PRIu32
              " in_fill_min=%" PRIu32 " in_fill_max=%" PRIu32 " out_fill_min=%" PRIu32 " out_fill_max=%" PRIu32
              " spk_under=%" PRIu32 " mic_over=%" PRIu32 " frames=%" PRIu32 " lost=%" PRIu32 " late=%" PRIu32
-             " ram_free=%u ram_min=%u ram_block=%u stack_usb=%" PRIu32,
+             " ram_free=%u ram_min=%u ram_block=%u stack_usb=%" PRIu32 " overflow=%" PRIu32 " underrun=%" PRIu32
+             " gap_filled=%" PRIu32 " queue_min=%" PRIu32 " queue_max=%" PRIu32,
              s.mounted, s.high_speed ? "hs" : "fs", s.out_open, s.in_open, s.out_under, s.out_over, s.in_over,
              s.in_fill_min, s.in_fill_max, s.out_fill_min, s.out_fill_max, report.speaker_underruns,
              report.mic_overruns, report.received.frames, report.received.lost, report.received.late,
              static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
              static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)),
-             static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)), s.stack_free);
+             static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)), s.stack_free,
+             report.received.overflow, report.received.underrun, report.received.gap_filled, report.received.queue_min,
+             report.received.queue_max);
 }
 
 }  // namespace rrc

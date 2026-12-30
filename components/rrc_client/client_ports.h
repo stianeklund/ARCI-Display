@@ -91,6 +91,12 @@ struct ReceiveStats {
     uint32_t late = 0;            // Arrived too late to be played, over all calls
     uint32_t longest_gap_ms = 0;  // Between two frames of an unbroken stream, since the stats were taken last
     bool keep_alive_only = false;  // Muted, audio off or the radio unit transmitting: a frame a second
+    // Of the jitter buffer, over all calls
+    uint32_t overflow = 0;    // Frames dropped on arrival because it was full
+    uint32_t underrun = 0;    // It ran empty while the stream went on
+    uint32_t gap_filled = 0;  // Packet times of silence in place of a missing frame
+    uint32_t queue_min = 0;   // Fewest frames at playout, the one taken included. 0: none yet
+    uint32_t queue_max = 0;   // Most frames waiting behind the one playing
 };
 
 class ClientListener {

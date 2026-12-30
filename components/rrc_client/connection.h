@@ -95,9 +95,11 @@ public:
     bool request(Request request);
     ConnectionStatus status() const { return relay_.read(); }
     Losses losses() const;
-    // Of the received sound: frames, lost and late, as of the engine's last protocol timer
+    // Of the received sound: the counts, as of the engine's last protocol timer
     ReceiveStats received() const {
-        return {.frames = frames_.load(), .lost = lost_.load(), .late = late_.load()};
+        return {.frames = frames_.load(), .lost = lost_.load(), .late = late_.load(),
+                .overflow = overflow_.load(), .underrun = underrun_.load(), .gap_filled = gap_filled_.load(),
+                .queue_min = queue_min_.load(), .queue_max = queue_max_.load()};
     }
     // LossWindow of those, at the same times
     std::optional<uint16_t> audio_loss() const {
@@ -158,6 +160,11 @@ private:
     std::atomic<uint32_t> frames_{0};
     std::atomic<uint32_t> lost_{0};
     std::atomic<uint32_t> late_{0};
+    std::atomic<uint32_t> overflow_{0};
+    std::atomic<uint32_t> underrun_{0};
+    std::atomic<uint32_t> gap_filled_{0};
+    std::atomic<uint32_t> queue_min_{0};
+    std::atomic<uint32_t> queue_max_{0};
     LossWindow loss_window_;              // Engine task
     std::atomic<int32_t> audio_loss_{-1};  // -1: not known
     std::atomic<TaskHandle_t> snapshot_for_{nullptr};

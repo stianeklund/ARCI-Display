@@ -136,7 +136,12 @@ void report_task(void *context) {
                   .mic_overruns = client.codec.mic_overruns(),
                   .frames = heard.frames,
                   .lost = heard.lost,
-                  .late = heard.late});
+                  .late = heard.late,
+                  .overflow = heard.overflow,
+                  .underrun = heard.underrun,
+                  .gap_filled = heard.gap_filled,
+                  .queue_min = heard.queue_min,
+                  .queue_max = heard.queue_max});
         }
         client.probe.report({.dropped_ticks = dropped,
                              .key_events = client.engine.key_events(),

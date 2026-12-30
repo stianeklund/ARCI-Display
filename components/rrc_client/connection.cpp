@@ -245,6 +245,11 @@ void Connection::publish_received() {
     frames_ = counts.frames;
     lost_ = counts.lost;
     late_ = counts.late;
+    overflow_ = counts.overflow;
+    underrun_ = counts.underrun;
+    gap_filled_ = counts.gap_filled;
+    queue_min_ = counts.queue_min;
+    queue_max_ = counts.queue_max;
     const bool in_call = session_.state() == ClientState::kInCall;
     const std::optional<uint16_t> loss = loss_window_.update(counts, in_call, now_ms());
     audio_loss_ = loss ? *loss : -1;
