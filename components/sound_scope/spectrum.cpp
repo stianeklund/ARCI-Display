@@ -114,6 +114,9 @@ void Spectrum::init(int16_t *fft, Transform transform, void *context) {
     for (size_t i = 0; i < fraction_.size(); ++i) {
         fraction_[i] = static_cast<uint16_t>(std::lround(256.0f * std::log2(1 + (i + 0.5f) / fraction_.size())));
     }
+    for (size_t i = 0; i < power_.size(); ++i) {
+        power_[i] = std::pow(10.0f, (i + 0.5f) * 0.05f);  // The middle of the half dB
+    }
     set_tuning({});
 }
 
@@ -157,6 +160,10 @@ void Spectrum::set_tuning(const Look &look) {
     per_shade_ = per(range_q8_ + drop_q8_);
     averaging_ = tuning.averaging;
     watch_ = !look.transmit;
+    if (tuning.speed == Speed::Long && !summing_) {
+        clear_sums();
+    }
+    summing_ = tuning.speed == Speed::Long;
 
     size_t first = 0, end = 0;
     if (look.passband_low_hz >= 0 && look.passband_high_hz > look.passband_low_hz) {
@@ -209,6 +216,12 @@ void Spectrum::restart() {
     unbroken_ = 0;
     was_whole_ = false;
     away_ = 0;
+    clear_sums();
+}
+
+void Spectrum::clear_sums() {
+    sum_.fill(0);
+    summed_ = 0;
 }
 
 bool Spectrum::feed(std::span<const int16_t> &in) {
@@ -292,11 +305,12 @@ void Spectrum::take_out_offset(int32_t offset, int exponent) {
     return ((static_cast<int32_t>(log2_q8(power)) + exponent * 512) * kDbPerOctaveQ8) / 256;
 }
 
-// The power of each bin as a level, with lift and flatten, and the histogram of them for the noise. Averaged: each
+// The power of each bin as a level, with lift and flatten, and the histogram of them for the noise. Summed: the power
+// of that level goes into the sum of the row. Averaged: each
 // level moves 1 / 2^weight of the way to the new one, rounded, so that it does not settle below it, and the further
 // above the noise the more, up to all of it: the noise is calmed, and a signal is as bright as without. A line of the
 // finer bins comes half as often, so it goes as far as two would
-template <bool kAveraged>
+template <bool kAveraged, bool kSummed>
 void Spectrum::take_levels(int exponent, int weight, std::array<uint16_t, kSteps> &count) {
     const int32_t rest = 256 - (256 >> weight);
     const int32_t least = stands_for_ == 1 ? 256 - rest : 256 - ((rest * rest) >> 8);  // Of the new line, in 1/256
@@ -304,6 +318,9 @@ void Spectrum::take_levels(int exponent, int weight, std::array<uint16_t, kSteps
     for (size_t k = first_bin_; k <= last_bin_; ++k) {
         int32_t level = level_q8(fft_[2 * k], fft_[2 * k + 1], exponent);
         level = level > 0 ? std::max<int32_t>(level + add_q8_[k], 0) : 0;
+        if constexpr (kSummed) {
+            sum_[k] += power_[std::min<size_t>(level >> 7, kPowers - 1)];
+        }
         if constexpr (kAveraged) {
             const int32_t last = level_[k];
             const int32_t over = std::clamp<int32_t>(std::max(level, last) - from, 0, kSoftSpanQ8);
@@ -327,11 +344,14 @@ void Spectrum::make_line() {
     const int weight = whole && was_whole_ ? averaging_ : 0;
     was_whole_ = whole;
 
+    // A window of half silence or more would make the row's mean darker than its sound was
+    const bool summed = summing_ && unbroken_ >= points_ / 2;
+    summed_ += summed;
     std::array<uint16_t, kSteps> count{};
     if (weight > 0) {
-        take_levels<true>(exponent, weight, count);
+        summed ? take_levels<true, true>(exponent, weight, count) : take_levels<true, false>(exponent, weight, count);
     } else {
-        take_levels<false>(exponent, 0, count);
+        summed ? take_levels<false, true>(exponent, 0, count) : take_levels<false, false>(exponent, 0, count);
     }
 
     // The noise is the median of the bins in view. What a fifth of them lies below is passed on the way
@@ -359,11 +379,29 @@ void Spectrum::make_line() {
         }
     }
     const int32_t known = floor_q8_[static_cast<size_t>(source_)];
-    const int32_t black = (known < 0 ? median : known) + kMarginQ8 - gain_q8_;
-    draw_levels(black, range_q8_, per_range_, line_);
+    black_q8_ = (known < 0 ? median : known) + kMarginQ8 - gain_q8_;
+    draw_levels(black_q8_, range_q8_, per_range_, line_);
     if (drop_q8_ > 0) {
-        draw_levels(black - drop_q8_, range_q8_ + drop_q8_, per_shade_, shade_);
+        draw_levels(black_q8_ - drop_q8_, range_q8_ + drop_q8_, per_shade_, shade_);
     }
+}
+
+// The log of the sum from its bits as a float, as log2_q8() takes that of an integer
+void Spectrum::take_mean(Line &row) {
+    const size_t last = last_bin_;
+    if (summed_ == 0) {
+        std::fill(row.begin() + first_bin_, row.begin() + last + 1, 0);
+        return;
+    }
+    const float share = 1.0f / summed_;
+    const int32_t black = black_q8_ - drop_q8_, range = range_q8_ + drop_q8_;
+    for (size_t k = first_bin_; k <= last; ++k) {
+        const auto bits = std::bit_cast<uint32_t>(sum_[k] * share);
+        const int32_t log2 = ((static_cast<int32_t>(bits >> 23) - 127) << 8) + fraction_[bits >> 17 & 63];
+        const int32_t above = std::clamp<int32_t>(log2 * kDbPerOctaveQ8 / 256 - black, 0, range);
+        row[k] = static_cast<uint8_t>((uint64_t{static_cast<uint32_t>(above)} * per_shade_) >> 32);
+    }
+    clear_sums();
 }
 
 // The levels of the bins as brightness, from black to range above it

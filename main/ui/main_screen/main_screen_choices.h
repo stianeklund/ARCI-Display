@@ -59,10 +59,12 @@ enum class SoundAveraging : uint8_t {
     High = 3,
 };
 
-// Of the waterfall: a slow one takes half as many rows, so that it holds twice as much
+// Of the waterfall: a slow one takes half as many rows, so that it holds twice as much, a long one about a row in a
+// quarter of a second, so that it holds over a minute. In the order of sound_scope::Speed
 enum class SoundSpeed : uint8_t {
     Fast = 0,
     Slow = 1,
+    Long = 2,
 };
 
 // Where the listening filter is heard while LISTEN is on: in the speaker, and in what the PC records over USB

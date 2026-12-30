@@ -770,7 +770,7 @@ void test_waterfall_tuning_rows() {
     CHECK(values() == defaults, "not the defaults to begin with");
 
     for (const Point &at : {plus(gain), plus(contrast), averaging_key(averaging, 2), option(flatten, 1),
-                             option(speed, 1)}) {
+                             third(speed, 1)}) {
         tap(at);
         run(420);
         CHECK(shows("Needs Waterfall"), "%s", letters().c_str());
@@ -796,13 +796,18 @@ void test_waterfall_tuning_rows() {
     tap(option(flatten, 1));
     run(420);
     CHECK(values()[3] == 1 && device.saved.sound_flatten, "flatten: %d", values()[3]);
-    tap(option(speed, 1));
+    tap(third(speed, 2));
+    run(420);
+    CHECK(values()[4] == 2 && device.saved.sound_speed == ui::SoundSpeed::Long, "speed: %d", values()[4]);
+    CHECK(shows("Over a minute, for FT8"), "%s", letters().c_str());
+    tap(third(speed, 1));
     run(420);
     CHECK(values()[4] == 1 && device.saved.sound_speed == ui::SoundSpeed::Slow, "speed: %d", values()[4]);
 
     tap(kSettingsClose);
     run(1000);
-    const sound_scope::Tuning told = {.gain_db = 1, .contrast = 6, .averaging = 2, .flatten = true, .slow = true};
+    const sound_scope::Tuning told = {.gain_db = 1, .contrast = 6, .averaging = 2, .flatten = true,
+                                      .speed = sound_scope::Speed::Slow};
     CHECK(scope.look.tuning == told,
           "the picture is told gain %d contrast %d averaging %d", scope.look.tuning.gain_db, scope.look.tuning.contrast,
           scope.look.tuning.averaging);
@@ -827,6 +832,7 @@ void test_waterfall_tuning_rows() {
     while (values()[1] != 5) tap(values()[1] > 5 ? minus(contrast) : plus(contrast));
     tap(averaging_key(averaging, 0));
     tap(option(flatten, 0));
+    tap(third(speed, 0));
     run(420);
     CHECK(values() == defaults, "not back to the defaults");
     tap(third(waterfall, 0));

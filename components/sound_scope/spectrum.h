@@ -76,6 +76,9 @@ public:
     // For the curve, and for the waterfall unless its colors have another black level
     const Line &line() const { return line_; }
     const Line &shade() const { return drop_q8_ > 0 ? shade_ : line_; }
+    // With Speed::Long: the mean power of the lines since the last call, as shade() draws them. Black where there were
+    // none
+    void take_mean(Line &row);
 
 private:
     static constexpr int32_t kSteps = 192;    // dB, of the histogram: a full-scale sine is 138, and the lift on top
@@ -94,8 +97,9 @@ private:
     void take_out_offset(int32_t offset, int exponent);
     void make_line();
     void draw_levels(int32_t black, int32_t range, uint32_t per_range, Line &line) const;
-    template <bool kAveraged>
+    template <bool kAveraged, bool kSummed>
     void take_levels(int exponent, int weight, std::array<uint16_t, kSteps> &count);
+    void clear_sums();
     void follow_noise(int32_t median, int32_t low);
     void learn_noise();
     void learn_part(int32_t quiet);
@@ -165,6 +169,14 @@ private:
     int32_t middle_q8_ = 0;                        // Of the noise, which stays where it is
     bool middle_known_ = false;
     bool flatten_ = false;
+
+    // For Speed::Long, the power of the levels as they were heard, summed over the lines of a row
+    static constexpr size_t kPowers = 2 * kSteps;  // Of half a dB each
+    std::array<float, kPowers> power_{};
+    std::array<float, kFineBins> sum_{};
+    int summed_ = 0;  // Lines
+    bool summing_ = false;
+    int32_t black_q8_ = 0;  // Of the last line
     int16_t *fft_ = nullptr;
     Transform transform_ = nullptr;
     void *context_ = nullptr;

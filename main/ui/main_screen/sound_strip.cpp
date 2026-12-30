@@ -26,6 +26,7 @@ constexpr float touch_y(int row) { return kTouchY + static_cast<float>(row) * kT
 constexpr int place(SoundKey key) { return static_cast<int>(key); }
 
 constexpr const char *kAveragingNames[] = {"OFF", "LOW", "MEDIUM", "HIGH"};  // In the order of SoundAveraging
+constexpr const char *kSpeedNames[] = {"FAST", "SLOW", "LONG"};              // In the order of SoundSpeed
 
 StripCell::Place cell_place(float x, float width, int row, TextSize size = TextSize::k24) {
     return {{x, row_y(row), width, kKeyHeight}, {x - kBetween, touch_y(row), width + 2 * kBetween, kTouchHeight}, size};
@@ -75,8 +76,8 @@ void SoundStrip::show(const SoundStripData &data) {
     cells_[1].show({.label = data.flatten ? "ON" : "OFF", .note = "FLATTEN", .chosen = data.flatten,
                     .marked = data.marked == place(SoundKey::Flatten)},
                    cell_place(kChoiceX, kChoiceWidth, 1));
-    const bool slow = data.speed == SoundSpeed::Slow;
-    cells_[2].show({.label = slow ? "SLOW" : "FAST", .note = "SPEED", .chosen = slow,
+    cells_[2].show({.label = kSpeedNames[static_cast<int>(data.speed)], .note = "SPEED",
+                    .chosen = data.speed != SoundSpeed::Fast,
                     .marked = data.marked == place(SoundKey::Speed)},
                    cell_place(kLastX, kLastWidth, 0));
     cells_[3].show({.label = "DEFAULTS", .marked = data.marked == place(SoundKey::Defaults)},

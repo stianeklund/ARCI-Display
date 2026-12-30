@@ -141,7 +141,7 @@ void test_sound_choices() {
         settings.sound_contrast = static_cast<uint8_t>(gain < 0 ? 0 : 10);
         settings.sound_averaging = ui::SoundAveraging::High;
         settings.sound_flatten = true;
-        const auto speed = gain < 0 ? ui::SoundSpeed::Fast : ui::SoundSpeed::Slow;
+        const auto speed = gain < 0 ? ui::SoundSpeed::Fast : gain == 0 ? ui::SoundSpeed::Slow : ui::SoundSpeed::Long;
         settings.sound_speed = speed;
         check(settings_save(&settings) == ESP_OK, "saving the sound");
         const user_settings_t again = load();
@@ -155,7 +155,7 @@ void test_sound_choices() {
     store<uint8_t>("sound_contrast", 11);
     store<uint8_t>("sound_avg", 4);
     store<uint8_t>("sound_flatten", 2);
-    store<uint8_t>("sound_speed", 2);
+    store<uint8_t>("sound_speed", 3);
     const user_settings_t bad = load();
     check(bad.sound_gain_db == 0 && bad.sound_contrast == 5 && bad.sound_averaging == ui::SoundAveraging::Off &&
               !bad.sound_flatten && bad.sound_speed == ui::SoundSpeed::Fast,

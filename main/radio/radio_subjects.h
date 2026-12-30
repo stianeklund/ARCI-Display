@@ -242,7 +242,7 @@ extern lv_subject_t radio_sound_averaging_subject;
 /** The slope of the received noise taken out (0=OFF, 1=ON) */
 extern lv_subject_t radio_sound_flatten_subject;
 
-/** How fast the waterfall runs (ui::SoundSpeed: 0=FAST, 1=SLOW) */
+/** How fast the waterfall runs (ui::SoundSpeed: 0=FAST, 1=SLOW, 2=LONG) */
 extern lv_subject_t radio_sound_speed_subject;
 
 /** Where the listening filter is heard, in the speaker and over USB (ui::ListenSound: 0=FILTERED, 1=WIDE) */

@@ -73,6 +73,11 @@ public:
     // Tuning::averaging, which goes twice as far there for a line
     static constexpr std::array<int, 4> kFineRise = {0, 0, 2, 4};
     static constexpr std::array<int, 4> kFineSlowRise = {5, 7, 7, 7};
+    // A row of Speed::Long is the mean power of so many finer lines: 3.75 rows a second
+    static constexpr size_t kLongLines = 8;
+    // Taken off them, about 1 to 2 dB, so that their noise is as dark as that of a fast row. By Tuning::averaging: the
+    // more the lines are averaged, the lower the noise floor, which black is measured from
+    static constexpr std::array<int, 4> kLongRise = {5, 7, 11, 12};
 
     // Kept by the caller, of the sizes above. They may hold anything
     struct Memory {
@@ -176,6 +181,8 @@ private:
     void add_line(const Spectrum::Line &line, const Spectrum::Line &shade);
     void clear_rows();  // The waterfall begins empty
     void add_row(const Spectrum::Line &line, int rise);
+    size_t lines_of_row() const;  // At the speed of look_
+    int rise_of(Speed speed) const;
     void write_rows();
     void add_column(uint32_t peak);
     void paint(uint16_t *picture, size_t pixels, size_t &painted, uint16_t color);
@@ -200,6 +207,7 @@ private:
     bool fine_ = false;    // The spectrum has the finer bins
     int fast_rise_ = kPairRise;     // Of a fast row, at the contrast and the averaging of look_
     int slow_rise_ = kFourRise[0];  // Of a slow one
+    int long_rise_ = kLongRise[0];  // Of a long one
     bool fresh_ = true;  // Nothing of look_ is applied
     Marks marks_{};
     Heard columns_heard_{};  // Not in marks_: the background and the waterfall know nothing of it
@@ -219,10 +227,11 @@ private:
     std::array<std::array<uint16_t, 4>, kMaxHeight> under_filter_{};  // What the filter lines cover, for each row
     std::array<uint16_t, kMaxWidth> bin_{};  // Each pixel's place between the bins
     std::array<uint8_t, kMaxWidth> part_{};
-    Spectrum::Line row_{};  // The peak of the lines that the next row is made of
+    Spectrum::Line row_{};  // The peak of the lines that the next row is made of; a long one is the spectrum's mean
     size_t row_lines_ = 0;
     std::array<Spectrum::Line, kWaiting> waiting_{};  // Rows that are not written yet, from waiting_first_
-    std::array<bool, kWaiting> waiting_of_more_{};    // Than a fast row has, so that their noise is that of a slow one
+    // What their noise is that of: a row begun slow has more lines than a fast one, also when the speed is fast by now
+    std::array<Speed, kWaiting> waiting_as_{};
     size_t waiting_first_ = 0;
     size_t waiting_count_ = 0;
 

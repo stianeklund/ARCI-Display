@@ -26,13 +26,17 @@ enum class Source : uint8_t {
 // with the black level lower, so that the noise shows
 enum class Colors : uint8_t { Blue, Classic };
 
+// How fast the waterfall runs: 30 rows a second, 15, or about 4, which holds over a minute. Each row is the peak of its
+// sound, but for Long the mean of its power, which calms the noise
+enum class Speed : uint8_t { Fast, Slow, Long };
+
 // The settings of the picture. As they stand here it is drawn as it was before there were any
 struct Tuning {
     int8_t gain_db = 0;     // Moves the black level: at +6 sound shows that is 6 dB weaker
     uint8_t contrast = 5;   // 0 to 10, see range_db()
     uint8_t averaging = 0;  // Over the lines of a bin. 0 off, 1 to 3: a new line weighs 1/2, 1/4, 1/8
     bool flatten = false;   // Takes the slope of the noise out of the filter's passband, of received sound only
-    bool slow = false;      // The waterfall takes half as many rows, so that it holds twice as much of the past
+    Speed speed = Speed::Fast;
     Colors colors = Colors::Blue;
     bool operator==(const Tuning &) const = default;
 };

@@ -24,8 +24,8 @@ constexpr const char *kMetersNotes[] = {"ALC and SWR only on transmit", "ALC and
 constexpr const char *kWaterfallNotes[] = {"Large frequency", "Small frequency, sound below",
                                            "Frequency at the top"};
 constexpr const char *kTxWaveNotes[] = {"Curve on transmit", "Your audio in the curve's place"};
-constexpr const char *kSpeed[] = {"FAST", "SLOW"};  // In the order of SoundSpeed
-constexpr const char *kSpeedNotes[] = {"About 30 rows a second", "Twice as much of the past"};
+constexpr const char *kSpeed[] = {"FAST", "SLOW", "LONG"};  // In the order of SoundSpeed
+constexpr const char *kSpeedNotes[] = {"About 30 rows a second", "Twice as much of the past", "Over a minute, for FT8"};
 
 // In the order of MeterRow
 constexpr RowSpec kRows[kMeterRows] = {
