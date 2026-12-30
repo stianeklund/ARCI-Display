@@ -14,8 +14,8 @@ constexpr int kLsb = 1, kUsb = 2, kCw = 3, kFm = 4, kAm = 5, kFsk = 6, kCwR = 7,
 constexpr Touch kAll[] = {Touch::Vox,        Touch::Xvtr,  Touch::Tuner,          Touch::Processor,    Touch::Preamp,
                           Touch::Attenuator, Touch::Notch, Touch::NoiseReduction, Touch::NoiseBlanker, Touch::Mode,
                           Touch::Data,       Touch::Band,  Touch::Agc,            Touch::Split,        Touch::Rit,
-                          Touch::Xit,        Touch::Antenna, Touch::Filter,       Touch::Frequency,    Touch::TunerOut,
-                          Touch::TunerIn,    Touch::Tune,           Touch::Macros};
+                          Touch::Xit,        Touch::Antenna, Touch::Filter,       Touch::Frequency,    Touch::TunerOff,
+                          Touch::TunerOn,    Touch::Tune,           Touch::Macros};
 
 TouchState receiving(int cat_mode = kUsb) {
     return {.link = true,
@@ -144,14 +144,14 @@ void expect_tuner(const TouchState &state, Touch key, const char *commands, int 
 
 void test_tuner_goes_in_and_out() {
     TouchState state = receiving();
-    expect_tuner(state, Touch::TunerIn, "AC010;AC;", 0b010);
-    expect_tuner(state, Touch::TunerOut, "AC000;AC;", 0);
+    expect_tuner(state, Touch::TunerOn, "AC010;AC;", 0b010);
+    expect_tuner(state, Touch::TunerOff, "AC000;AC;", 0);
     state.values.tuner = -1;  // Both can be chosen before the state is known
-    expect_tuner(state, Touch::TunerIn, "AC010;AC;", 0b010);
-    expect_tuner(state, Touch::TunerOut, "AC000;AC;", 0);
+    expect_tuner(state, Touch::TunerOn, "AC010;AC;", 0b010);
+    expect_tuner(state, Touch::TunerOff, "AC000;AC;", 0);
     state.values.tuner = 0b111;  // The receive path cannot be set
-    expect_tuner(state, Touch::TunerIn, "AC010;AC;", 0b011);
-    expect_tuner(state, Touch::TunerOut, "AC000;AC;", 0b001);
+    expect_tuner(state, Touch::TunerOn, "AC010;AC;", 0b011);
+    expect_tuner(state, Touch::TunerOff, "AC000;AC;", 0b001);
 }
 
 void test_tune_puts_the_tuner_in_and_shows_no_tuning_yet() {
@@ -174,8 +174,8 @@ void test_tune_stops_while_tuning() {
 }
 
 void test_tuner_is_in_when_it_is_in_the_transmit_path() {
-    for (const int in : {0b010, 0b011, 0b110, 0b111}) TEST_ASSERT_TRUE(tuner_in(in));
-    for (const int out : {-1, 0b000, 0b001, 0b100, 0b101}) TEST_ASSERT_FALSE(tuner_in(out));
+    for (const int in : {0b010, 0b011, 0b110, 0b111}) TEST_ASSERT_TRUE(tuner_on(in));
+    for (const int out : {-1, 0b000, 0b001, 0b100, 0b101}) TEST_ASSERT_FALSE(tuner_on(out));
 }
 
 void test_a_choice_closes_when_its_reason_is_gone() {
