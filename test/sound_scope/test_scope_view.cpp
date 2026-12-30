@@ -1484,6 +1484,24 @@ void the_noise_of_a_rapid_waterfall_is_as_dark_as_that_of_a_fast_one() {
     }
 }
 
+// Cleaning works on each line, so a row of one line is cleaned as the peak of two is. With the passband Flatten takes
+// the lift of the treble out, which would otherwise stand above the noise
+void a_rapid_waterfall_is_cleaned_too() {
+    Look look = {.low_hz = 200, .high_hz = 2800, .passband_low_hz = 200, .passband_high_hz = 2800};
+    look.tuning = {.gain_db = 6, .flatten = true, .speed = Speed::Rapid};
+    const double rapid = noise_db(look);
+    look.tuning.cleaning = 2;
+    const double cleaned = noise_db(look);
+    look.tuning.speed = Speed::Fast;
+    const double fast = noise_db(look);
+    char message[120];
+    std::snprintf(message, sizeof(message), "noise: rapid %.2f dB, cleaned %.2f dB, a cleaned fast one %.2f dB", rapid,
+                  cleaned, fast);
+    std::puts(message);
+    TEST_ASSERT_TRUE_MESSAGE(cleaned < 0.25 * rapid, message);
+    TEST_ASSERT_DOUBLE_WITHIN_MESSAGE(0.3, fast, cleaned, message);
+}
+
 // The mean power of the noise, which a long row shows, against the peak of two lines: with a narrow filter and with a
 // wide one, whose resolution Long changes
 void the_noise_of_a_long_waterfall_is_as_dark_as_that_of_a_fast_one() {
@@ -2671,6 +2689,7 @@ int main(int argc, char **argv) {
     RUN_TEST(a_rapid_waterfall_gets_twice_the_rows_in_as_many_copies);
     RUN_TEST(a_rapid_waterfall_of_finer_bins_is_as_a_fast_one);
     RUN_TEST(the_noise_of_a_rapid_waterfall_is_as_dark_as_that_of_a_fast_one);
+    RUN_TEST(a_rapid_waterfall_is_cleaned_too);
     RUN_TEST(a_long_waterfall_holds_over_a_minute);
     RUN_TEST(a_change_to_long_and_back_does_not_wait_for_rows);
     RUN_TEST(a_long_row_is_the_mean_of_its_power);

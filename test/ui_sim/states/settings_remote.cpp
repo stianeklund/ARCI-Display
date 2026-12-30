@@ -150,8 +150,11 @@ bool show_remote(lv_obj_t *screen, const char *state) {
                              .sound_contrast = 8,
                              .sound_averaging = SoundAveraging::Medium,
                              .sound_flatten = true,
-                             .sound_speed = SoundSpeed::Slow});
-        const MeterRow chosen = is("Settings_remote_sound_averaging") ? MeterRow::SoundAveraging : MeterRow::SoundGain;
+                             .sound_speed = SoundSpeed::Slow,
+                             .sound_cleaning = SoundCleaning::Low});
+        const MeterRow chosen = is("Settings_remote_sound_averaging")  ? MeterRow::SoundAveraging
+                                : is("Settings_remote_sound_cleaning") ? MeterRow::SoundCleaning
+                                                                       : MeterRow::SoundGain;
         show_page(screen, Section::Meters, meters_page(true), values, static_cast<int>(chosen));
     } else if (is("Settings_radio_unit_address")) {
         edit(RemoteField::Address, KeyboardLayer::Lower, "");

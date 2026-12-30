@@ -39,6 +39,9 @@ struct Tuning {
     bool flatten = false;   // Takes the slope of the noise out of the filter's passband, of received sound only
     Speed speed = Speed::Fast;
     Colors colors = Colors::Blue;
+    // Darkens the noise of the waterfall, not of the curve: what is alone in its time and frequency fades, and what
+    // stays or is strong is as bright as without. 0 off, 1 low, 2 high. Best with flatten. Of received sound only
+    uint8_t cleaning = 0;
     bool operator==(const Tuning &) const = default;
 };
 

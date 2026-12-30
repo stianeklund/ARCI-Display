@@ -20,6 +20,7 @@ enum class MeterRow : uint8_t {
     SoundContrast,
     SoundAveraging,
     SoundFlatten,
+    SoundCleaning,
     SoundSpeed,
 };
 
@@ -36,9 +37,10 @@ struct MeterValues {
     ui::SoundAveraging sound_averaging = ui::SoundAveraging::Off;
     bool sound_flatten = false;
     ui::SoundSpeed sound_speed = ui::SoundSpeed::Fast;
+    ui::SoundCleaning sound_cleaning = ui::SoundCleaning::Off;
 };
 
-inline constexpr size_t kMeterRows = 12;
+inline constexpr size_t kMeterRows = 13;
 
 // Without the client the page has no rows about the sound, and takes only those before them
 PageSpec meters_page(bool client);

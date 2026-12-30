@@ -36,6 +36,7 @@ extern "C" {
 #define KEY_SOUND_FLATTEN "sound_flatten"
 #define KEY_SOUND_SPEED "sound_speed"
 #define KEY_SOUND_COLORS "sound_colors"
+#define KEY_SOUND_CLEANING "sound_clean"
 #define KEY_BRIGHTNESS "brightness"
 #define KEY_SCREENSAVER_TIMEOUT "saver_timeout"
 #define KEY_LISTENING "listening"
@@ -69,6 +70,7 @@ typedef struct {
     bool sound_flatten;
     ui::SoundSpeed sound_speed;
     ui::SoundColors sound_colors;
+    ui::SoundCleaning sound_cleaning;
     uint8_t brightness;                       // 1-255
     screensaver_timeout_t screensaver_timeout;
     radio::ListeningState listening;          // Only a build with the client changes it
@@ -101,6 +103,7 @@ typedef struct {
 #define DEFAULT_SOUND_AVERAGING ui::SoundAveraging::Off
 #define DEFAULT_SOUND_FLATTEN false
 #define DEFAULT_SOUND_SPEED ui::SoundSpeed::Fast
+#define DEFAULT_SOUND_CLEANING ui::SoundCleaning::Off
 #define DEFAULT_SOUND_COLORS ui::SoundColors::Blue
 #define DEFAULT_LISTEN_SPEAKER ui::ListenSound::Filtered
 #define DEFAULT_LISTEN_USB ui::ListenSound::Wide  // Programs for digital modes need all of it

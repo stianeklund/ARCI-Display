@@ -59,6 +59,13 @@ enum class SoundAveraging : uint8_t {
     High = 3,
 };
 
+// Of the waterfall: how much of the noise is darkened. The numbers are those of sound_scope::Tuning::cleaning
+enum class SoundCleaning : uint8_t {
+    Off = 0,
+    Low = 1,
+    High = 2,
+};
+
 // Of the waterfall: a slow one takes half as many rows, so that it holds twice as much, a long one about a row in a
 // quarter of a second, so that it holds over a minute, a rapid one twice as many as a fast one. In the order of
 // sound_scope::Speed. Rapid came last: the settings store the number

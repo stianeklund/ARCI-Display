@@ -70,7 +70,8 @@ std::string text_of(const Look &look) {
            std::to_string(look.line_low_hz) + " " + std::to_string(look.line_high_hz) + " pitch " +
            std::to_string(look.pitch_hz) + " covered " + std::to_string(look.covered_rows) + " gain " +
            std::to_string(look.tuning.gain_db) + " contrast " + std::to_string(look.tuning.contrast) + " averaging " +
-           std::to_string(look.tuning.averaging) + (look.tuning.flatten ? " flattened" : "") + " AF " +
+           std::to_string(look.tuning.averaging) + (look.tuning.flatten ? " flattened" : "") + " cleaned " +
+           std::to_string(look.tuning.cleaning) + " AF " +
            std::to_string(look.af_gain) + (look.mirrored ? " mirrored" : "");
 }
 
@@ -777,11 +778,17 @@ void test_the_keys_of_the_picture() {
     // The colors are chosen in the settings, and DEFAULTS sets them back too
     s_settings.sound_colors = ui::SoundColors::Classic;
     lv_subject_set_int(&radio_sound_colors_subject, static_cast<int>(ui::SoundColors::Classic));
+    // So is the noise cleaning
+    s_settings.sound_cleaning = ui::SoundCleaning::High;
+    lv_subject_set_int(&radio_sound_cleaning_subject, static_cast<int>(ui::SoundCleaning::High));
 
     press(kDefaults);
     check_tuning({}, "DEFAULTS");
     check(s_settings.sound_colors == ui::SoundColors::Blue && lv_subject_get_int(&radio_sound_colors_subject) == 0,
           "DEFAULTS leaves the colors");
+    check(s_settings.sound_cleaning == ui::SoundCleaning::Off &&
+              lv_subject_get_int(&radio_sound_cleaning_subject) == 0 && scope.look.tuning.cleaning == 0,
+          "DEFAULTS leaves the noise cleaning");
     check(s_saves > saves, "nothing asked to be saved");
     check(strip_open(), "a key closes the strip");
     const std::string sent = take_sent();

@@ -63,6 +63,7 @@ void check_default_choices(const user_settings_t &s, const char *what) {
     check(s.sound_gain_db == 0 && s.sound_contrast == 5 && s.sound_averaging == ui::SoundAveraging::Off &&
               !s.sound_flatten && s.sound_speed == ui::SoundSpeed::Fast && s.sound_colors == ui::SoundColors::Blue,
           what);
+    check(s.sound_cleaning == ui::SoundCleaning::Off, what);
     check(s.listen_speaker == ui::ListenSound::Filtered && s.listen_usb == ui::ListenSound::Wide, what);
     check(s.listen_view == ui::ListenView::Wide, what);
 }
@@ -149,11 +150,13 @@ void test_sound_choices() {
         settings.sound_speed = speed;
         const auto colors = gain < 0 ? ui::SoundColors::Blue : ui::SoundColors::Classic;
         settings.sound_colors = colors;
+        const auto cleaning = gain < 0 ? ui::SoundCleaning::Low : ui::SoundCleaning::High;
+        settings.sound_cleaning = cleaning;
         check(settings_save(&settings) == ESP_OK, "saving the sound");
         const user_settings_t again = load();
         check(again.sound_gain_db == gain && again.sound_contrast == (gain < 0 ? 0 : 10) &&
                   again.sound_averaging == ui::SoundAveraging::High && again.sound_flatten &&
-                  again.sound_speed == speed && again.sound_colors == colors,
+                  again.sound_speed == speed && again.sound_colors == colors && again.sound_cleaning == cleaning,
               "how the sound is drawn is kept");
         check_older_settings(again);
     }
@@ -163,10 +166,11 @@ void test_sound_choices() {
     store<uint8_t>("sound_flatten", 2);
     store<uint8_t>("sound_speed", 4);
     store<uint8_t>("sound_colors", 2);
+    store<uint8_t>("sound_clean", 3);
     const user_settings_t bad = load();
     check(bad.sound_gain_db == 0 && bad.sound_contrast == 5 && bad.sound_averaging == ui::SoundAveraging::Off &&
               !bad.sound_flatten && bad.sound_speed == ui::SoundSpeed::Fast &&
-              bad.sound_colors == ui::SoundColors::Blue,
+              bad.sound_colors == ui::SoundColors::Blue && bad.sound_cleaning == ui::SoundCleaning::Off,
           "numbers that are no choice");
     // Of a version that had the other four settings of the picture, but no speed
     settings.sound_speed = ui::SoundSpeed::Slow;

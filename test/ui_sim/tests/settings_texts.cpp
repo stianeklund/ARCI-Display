@@ -140,7 +140,7 @@ void test_page_labels() {
         "Display pitch";
     constexpr const char *kMetersClient =
         "METERS: Meter layout, S-meter smoothing, Peak hold, PEP peak, Peak decay, TX waveform | WATERFALL: Waterfall, "
-        "Gain, Contrast, Averaging, Flatten, Speed";
+        "Gain, Contrast, Averaging, Flatten, Noise cleaning, Speed";
     constexpr const char *kDisplayClient =
         "SCREEN: Brightness, Screen off after, Wake on transmit, Restart display | "
         "LAYOUT: VFO B, Filter style, ANT button, F-key labels, Deck size, Waterfall colors";

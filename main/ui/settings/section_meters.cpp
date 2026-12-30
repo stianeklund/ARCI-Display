@@ -12,6 +12,7 @@ constexpr const char *kMeters[] = {"1 LARGE", "3 SMALL"};
 constexpr const char *kOffOn[] = {"OFF", "ON"};
 constexpr const char *kWaterfall[] = {"OFF", "SMALL", "LARGE"};
 constexpr const char *kAveraging[] = {"OFF", "LOW", "MEDIUM", "HIGH"};  // In the order of SoundAveraging
+constexpr const char *kCleaning[] = {"OFF", "LOW", "HIGH"};             // In the order of SoundCleaning
 
 void format_contrast(int value, char *out, size_t size) { std::snprintf(out, size, "%d", value); }
 
@@ -44,6 +45,7 @@ constexpr RowSpec kRows[kMeterRows] = {
      .range = {0, kSoundContrastMost, 1}, .format = format_contrast},
     {.label = "Averaging", .note = "Calms the noise", .options = kAveraging, .first_is_off = true},
     {.label = "Flatten", .note = "Levels received noise", .options = kOffOn, .first_is_off = true},
+    {.label = "Noise cleaning", .note = "Darkens received noise", .options = kCleaning, .first_is_off = true},
     {.label = "Speed", .options = kSpeed},
 };
 
@@ -87,6 +89,7 @@ std::array<RowValue, kMeterRows> meter_rows(const MeterValues &values) {
         with_waterfall(values.sound_contrast),
         with_waterfall(static_cast<int>(values.sound_averaging)),
         with_waterfall(values.sound_flatten),
+        with_waterfall(static_cast<int>(values.sound_cleaning)),
         with_waterfall(speed, kSpeedNotes[speed]),
     }};
 }

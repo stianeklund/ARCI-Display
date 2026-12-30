@@ -50,6 +50,19 @@ constexpr int32_t kMostCutQ8 = 30 << 8, kMostRaiseQ8 = 33 << 8;
 constexpr int32_t kNothingFromQ8 = 48 << 8, kNothingQ8 = 60 << 8;
 constexpr size_t kSilentSamples = 64;    // Zeros in a row, 5 ms: digital silence, which sound does not have
 
+// Cleaning. How far a bin is above the noise counts up to so much, and nothing below it
+constexpr int32_t kMostAboveQ8 = 12 << 8;
+constexpr int kLatelyBits = 3;     // More of lately_ than of a level
+constexpr int kLatelyShift = 5;    // It goes 1/32 of the way with a line, half a second
+constexpr int32_t kStrongQ8 = 7 << 8;  // From here on what is there now passes at once
+// The noise of the line goes with that of its low levels, which a radio's AGC moves between words and dots, so far
+constexpr int32_t kNoiseDownQ8 = 6 << 8, kNoiseUpQ8 = 12 << 8;
+// Below `from` lately, each dB takes 4 dB of the brightness, up to `most`. Noise is at 1 to 2 dB, seldom at 3
+struct Cleaning {
+    int32_t from, most;
+};
+constexpr std::array<Cleaning, 3> kCleaning = {{{0, 0}, {3 << 8, 6 << 8}, {4 << 8, 12 << 8}}};
+
 // Voices are weak at the top of a wide view
 constexpr int kLiftAboveWidthHz = 1500;
 constexpr float kLiftFromHz = 300;
@@ -159,6 +172,13 @@ void Spectrum::set_tuning(const Look &look) {
     per_range_ = per(range_q8_);
     per_shade_ = per(range_q8_ + drop_q8_);
     averaging_ = tuning.averaging;
+    // Of received sound only, as flatten: what the microphone hears is not the noise that this is about
+    const size_t cleaning = source_ == Source::Radio ? std::min<size_t>(tuning.cleaning, kCleaning.size() - 1) : 0;
+    if (cleaning_ == 0 && cleaning > 0) {
+        lately_.fill(0);  // Not followed while off
+        sum_noise_ = int64_t{floor_q8_[static_cast<size_t>(source_)]} * summed_;  // For the rest of a long row
+    }
+    cleaning_ = cleaning;
     watch_ = !look.transmit;
     if (tuning.speed == Speed::Long && !summing_) {
         clear_sums();
@@ -216,12 +236,14 @@ void Spectrum::restart() {
     unbroken_ = 0;
     was_whole_ = false;
     away_ = 0;
+    lately_.fill(0);
     clear_sums();
 }
 
 void Spectrum::clear_sums() {
     sum_.fill(0);
     summed_ = 0;
+    sum_noise_ = 0;
 }
 
 bool Spectrum::feed(std::span<const int16_t> &in) {
@@ -368,9 +390,9 @@ void Spectrum::make_line() {
         }
     }
     const auto level_of = [](int32_t at) { return std::max<int32_t>((at << 8) + 128, kLowestQ8); };
-    const int32_t median = level_of(step);
+    const int32_t median = level_of(step), low = level_of(low_step < 0 ? step : low_step);
     if (whole) {
-        follow_noise(median, level_of(low_step < 0 ? step : low_step));
+        follow_noise(median, low);
         if (flatten_) {
             learn_noise();
             for (int part = 0; part < stands_for_; ++part) {
@@ -381,12 +403,64 @@ void Spectrum::make_line() {
     const int32_t known = floor_q8_[static_cast<size_t>(source_)];
     black_q8_ = (known < 0 ? median : known) + kMarginQ8 - gain_q8_;
     draw_levels(black_q8_, range_q8_, per_range_, line_);
-    if (drop_q8_ > 0) {
+    if (cleaning_ > 0) {
+        const int32_t moved = known < 0 ? 0 : low - low_q8_[static_cast<size_t>(source_)];
+        const int32_t noise = (known < 0 ? median : known) + std::clamp(moved, -kNoiseDownQ8, kNoiseUpQ8);
+        const auto level_at = [levels = level_.data()](size_t k) { return static_cast<int32_t>(levels[k]); };
+        if (summing_) {  // take_mean() draws
+            sum_noise_ += summed ? noise : 0;
+            clean<true, false>(noise, 0, level_at, shade_);
+        } else {
+            clean<true, true>(noise, black_q8_ - drop_q8_, level_at, shade_);
+        }
+    } else if (drop_q8_ > 0) {
         draw_levels(black_q8_ - drop_q8_, range_q8_ + drop_q8_, per_shade_, shade_);
     }
 }
 
+// What stays or comes again at a frequency, as a tone, keying and the traces of FT8 do, is above the noise in the mean
+// of the last half second, and a speck of the noise is not: so that mean tells how much of a bin is taken off. It is of
+// the bin with its two neighbors, which hold what the window spreads. What is strong now passes at once. kLearn: the
+// levels go into that mean. kDraw: they are drawn, less what is taken off
+template <bool kLearn, bool kDraw, class LevelOf>
+void Spectrum::clean(int32_t noise, int32_t black, const LevelOf &level_of, Line &line) {
+    const auto [from, most] = kCleaning[cleaning_];
+    const int shift = kLatelyShift - (stands_for_ - 1);  // The same time with the finer bins
+    const int32_t range = range_q8_ + drop_q8_;
+    const uint32_t per_range = per_shade_;
+    const size_t last = last_bin_;
+    uint16_t *const lately = lately_.data();
+    const auto above_noise = [noise](int32_t level) { return std::clamp<int32_t>(level - noise, 0, kMostAboveQ8); };
+    int32_t level = level_of(first_bin_);
+    int32_t here = above_noise(level), before = here;  // Past the ends it goes on as it is there
+    for (size_t k = first_bin_; k <= last; ++k) {
+        const int32_t next = k < last ? level_of(k + 1) : level;
+        const int32_t after = above_noise(next);
+        const int32_t now = (before + 2 * here + after) >> 2;
+        int32_t mean = lately[k];
+        if constexpr (kLearn) {
+            mean += ((now << kLatelyBits) - mean) >> shift;
+            lately[k] = static_cast<uint16_t>(mean);
+        }
+        if constexpr (kDraw) {
+            const int32_t held = (mean >> kLatelyBits) + 2 * std::max<int32_t>(now - kStrongQ8, 0);
+            const int32_t off = std::clamp<int32_t>((from - held) * 4, 0, most);
+            const int32_t above = std::clamp<int32_t>(level - off - black, 0, range);
+            line[k] = static_cast<uint8_t>((uint64_t{static_cast<uint32_t>(above)} * per_range) >> 32);
+        }
+        before = here;
+        here = after;
+        level = next;
+    }
+}
+
 // The log of the sum from its bits as a float, as log2_q8() takes that of an integer
+[[gnu::always_inline]] inline int32_t Spectrum::level_of_mean(float mean) const {
+    const auto bits = std::bit_cast<uint32_t>(mean);
+    const int32_t log2 = ((static_cast<int32_t>(bits >> 23) - 127) << 8) + fraction_[bits >> 17 & 63];
+    return log2 * kDbPerOctaveQ8 / 256;
+}
+
 void Spectrum::take_mean(Line &row) {
     const size_t last = last_bin_;
     if (summed_ == 0) {
@@ -395,10 +469,14 @@ void Spectrum::take_mean(Line &row) {
     }
     const float share = 1.0f / summed_;
     const int32_t black = black_q8_ - drop_q8_, range = range_q8_ + drop_q8_;
+    if (cleaning_ > 0) {
+        const auto level_at = [this, share](size_t k) { return level_of_mean(sum_[k] * share); };
+        clean<false, true>(static_cast<int32_t>(sum_noise_ / summed_), black, level_at, row);
+        clear_sums();
+        return;
+    }
     for (size_t k = first_bin_; k <= last; ++k) {
-        const auto bits = std::bit_cast<uint32_t>(sum_[k] * share);
-        const int32_t log2 = ((static_cast<int32_t>(bits >> 23) - 127) << 8) + fraction_[bits >> 17 & 63];
-        const int32_t above = std::clamp<int32_t>(log2 * kDbPerOctaveQ8 / 256 - black, 0, range);
+        const int32_t above = std::clamp<int32_t>(level_of_mean(sum_[k] * share) - black, 0, range);
         row[k] = static_cast<uint8_t>((uint64_t{static_cast<uint32_t>(above)} * per_shade_) >> 32);
     }
     clear_sums();

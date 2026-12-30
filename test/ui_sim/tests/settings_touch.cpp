@@ -158,6 +158,7 @@ struct Owner {
                 case MeterRow::SoundContrast:
                 case MeterRow::SoundAveraging:
                 case MeterRow::SoundFlatten:
+                case MeterRow::SoundCleaning:
                 case MeterRow::SoundSpeed: break;  // Not without the client
             }
         }

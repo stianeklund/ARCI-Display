@@ -75,7 +75,7 @@ public:
     bool feed(std::span<const int16_t> &in);
     // For the curve, and for the waterfall unless its colors have another black level
     const Line &line() const { return line_; }
-    const Line &shade() const { return drop_q8_ > 0 ? shade_ : line_; }
+    const Line &shade() const { return drop_q8_ > 0 || cleaning_ > 0 ? shade_ : line_; }
     // With Speed::Long: the mean power of the lines since the last call, as shade() draws them. Black where there were
     // none
     void take_mean(Line &row);
@@ -97,6 +97,9 @@ private:
     void take_out_offset(int32_t offset, int exponent);
     void make_line();
     void draw_levels(int32_t black, int32_t range, uint32_t per_range, Line &line) const;
+    template <bool kLearn, bool kDraw, class LevelOf>
+    void clean(int32_t noise, int32_t black, const LevelOf &level_of, Line &line);
+    int32_t level_of_mean(float mean) const;
     template <bool kAveraged, bool kSummed>
     void take_levels(int exponent, int weight, std::array<uint16_t, kSteps> &count);
     void clear_sums();
@@ -134,7 +137,7 @@ private:
     std::array<uint16_t, kFineBins> level_{};
     std::array<int16_t, kFineBins> add_q8_{};
     Line line_{};
-    Line shade_{};  // Of the waterfall, where drop_q8_ is not 0
+    Line shade_{};  // Of the waterfall, where drop_q8_ is not 0 or it is cleaned
     std::array<uint16_t, kFineBins> lift_q8_{};
     size_t first_bin_ = 0;
     size_t last_bin_ = kBins - 1;
@@ -148,6 +151,7 @@ private:
     uint32_t per_range_ = 0;  // 255 / range_q8_ in 2^-32, rounded up: the same result as the division
     uint32_t per_shade_ = 0;  // The same for range_q8_ with drop_q8_ below it
     int averaging_ = 0;
+    size_t cleaning_ = 0;
     bool was_whole_ = false;  // The last line's window
 
     // A change of gain: what a fifth of the bins lies below jumps and stays there
@@ -169,6 +173,10 @@ private:
     int32_t middle_q8_ = 0;                        // Of the noise, which stays where it is
     bool middle_known_ = false;
     bool flatten_ = false;
+
+    // Cleaning: how far each bin and its neighbors have been above the noise lately, in dB / 2048
+    std::array<uint16_t, kFineBins> lately_{};
+    int64_t sum_noise_ = 0;  // For Speed::Long, that of the lines summed up
 
     // For Speed::Long, the power of the levels as they were heard, summed over the lines of a row
     static constexpr size_t kPowers = 2 * kSteps;  // Of half a dB each

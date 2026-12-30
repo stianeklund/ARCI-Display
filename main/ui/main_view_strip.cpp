@@ -195,10 +195,12 @@ Pick MainViewStrip::press_sound_key(int option, const ChoiceState &state) {
         case SoundKey::Defaults: now = {}; break;
     }
     user_settings_t &settings = settings_in_use();
-    // The colors are not in the strip, and DEFAULTS sets them back too
+    // The colors and the noise cleaning are not in the strip, and DEFAULTS sets them back too
     if (static_cast<SoundKey>(option) == SoundKey::Defaults) {
         settings.sound_colors = ui::SoundColors::Blue;
         lv_subject_set_int(&radio_sound_colors_subject, 0);
+        settings.sound_cleaning = ui::SoundCleaning::Off;
+        lv_subject_set_int(&radio_sound_cleaning_subject, 0);
     }
     settings.sound_gain_db = static_cast<int8_t>(now.gain_db);
     settings.sound_contrast = static_cast<uint8_t>(now.contrast);

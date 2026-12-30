@@ -68,4 +68,48 @@ uint64_t hash(Spectrum &spectrum) {
     return result;
 }
 
+// The same of the waterfall with the settings that came before cleaning, and of its long rows. The number was taken
+// with the code from before there was cleaning
+template <class Spectrum>
+uint64_t hash_of_waterfall(Spectrum &spectrum) {
+    static std::array<int16_t, sound_scope::kFinePoints> fft;
+    spectrum.init(fft.data(), no_transform, nullptr);
+    Input input;
+    uint64_t result = 14695981039346656037ull;
+    std::array<int16_t, 480> sound;
+    typename Spectrum::Line row{};
+    for (const auto colors : {sound_scope::Colors::Blue, sound_scope::Colors::Classic}) {
+        for (const auto speed : {sound_scope::Speed::Fast, sound_scope::Speed::Long}) {
+            for (const uint8_t averaging : {0, 2}) {
+                const bool is_long = speed == sound_scope::Speed::Long;
+                sound_scope::Look look;
+                look.low_hz = look.passband_low_hz = 96;
+                look.high_hz = look.passband_high_hz = 2904;
+                look.tuning = {.gain_db = 3, .contrast = 10, .averaging = averaging, .flatten = true, .speed = speed,
+                               .colors = colors};
+                spectrum.set_scale(look.low_hz, look.high_hz, is_long);
+                spectrum.set_source(sound_scope::Source::Radio);
+                spectrum.set_tuning(look);
+                row.fill(0);
+                size_t lines = 0;
+                for (int block = 0; block < 300; ++block) {
+                    for (int16_t &sample : sound) {
+                        sample = input.next(block < 200 ? 900 : 1500);
+                    }
+                    std::span<const int16_t> left = sound;
+                    while (spectrum.feed(left)) {
+                        if (is_long && ++lines % 8 == 0) {
+                            spectrum.take_mean(row);
+                        }
+                        for (size_t k = 0; k < spectrum.bins(); ++k) {
+                            result = (result ^ (is_long ? row : spectrum.shade())[k]) * 1099511628211ull;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return result;
+}
+
 }  // namespace old_lines

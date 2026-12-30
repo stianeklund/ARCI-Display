@@ -1192,6 +1192,270 @@ void a_change_of_gain_is_followed_fast() {
     TEST_ASSERT_TRUE(told_down < 0.5);
 }
 
+constexpr Tuning kCleanTuning = {
+    .gain_db = 3, .contrast = 10, .averaging = 1, .flatten = true, .colors = Colors::Classic};
+
+// Flat noise up to the edges of the view after some seconds
+Look cleaned(int cleaning, Tuning tuning = kCleanTuning) {
+    tuning.cleaning = static_cast<uint8_t>(cleaning);
+    Look look = ssb(tuning);
+    look.passband_low_hz = look.low_hz;
+    look.passband_high_hz = look.high_hz;
+    return look;
+}
+
+void without_cleaning_the_waterfall_is_that_of_before() {
+    auto spectrum = std::make_unique<Spectrum>();
+    TEST_ASSERT_EQUAL_HEX64(0xc37e892a16213eb4ull, old_lines::hash_of_waterfall(*spectrum));
+}
+
+// Runs the same sound through one scope for each setting, and gives each line of the three together
+void side_by_side(const Look &off, const Sound &sound, bool fine, double seconds,
+                  const std::function<void(double, const std::array<const Spectrum *, 3> &)> &each_line) {
+    std::vector<std::unique_ptr<Scope>> scopes;
+    for (int cleaning = 0; cleaning < 3; ++cleaning) {
+        Look look = off;
+        look.tuning.cleaning = static_cast<uint8_t>(cleaning);
+        scopes.push_back(std::make_unique<Scope>(look, sound, fine));
+    }
+    const double line_s = (fine ? kFineHop : kHop) / static_cast<double>(kRateHz);
+    while (scopes[0]->now() < seconds) {
+        for (auto &scope : scopes) {
+            scope->play(line_s);
+        }
+        each_line(scopes[0]->now(), {scopes[0]->spectrum.get(), scopes[1]->spectrum.get(), scopes[2]->spectrum.get()});
+    }
+}
+
+// Specks are what stands out of the noise by itself: here what is brighter than nineteen of twenty bins without
+void cleaning_fades_noise_and_its_specks() {
+    for (const bool fine : {false, true}) {
+        for (const uint8_t averaging : {0, 2}) {
+            std::array<double, 3> sum{}, specks{};
+            double count = 0;
+            const int bright = averaging == 0 ? 95 : 80;
+            Tuning tuning = kCleanTuning;
+            tuning.averaging = averaging;
+            side_by_side(cleaned(0, tuning), white(300), fine, 9, [&](double t, const auto &by) {
+                if (t < 5) {
+                    return;
+                }
+                TEST_ASSERT_TRUE(by[0]->line() == by[1]->line() && by[0]->line() == by[2]->line());  // The curve's
+                for (size_t k = by[0]->points() * 300 / kRateHz; k < by[0]->points() * 2700 / kRateHz; ++k) {
+                    for (size_t i = 0; i < 3; ++i) {
+                        TEST_ASSERT_LESS_OR_EQUAL(by[0]->shade()[k], by[i]->shade()[k]);
+                        sum[i] += by[i]->shade()[k];
+                        specks[i] += by[i]->shade()[k] > bright;
+                    }
+                    ++count;
+                }
+            });
+            char what[160];
+            std::snprintf(what, sizeof what, "%s, averaging %d: brightness %.0f %.0f %.0f, specks %.4f %.4f %.4f",
+                          fine ? "finer" : "usual", averaging, sum[0] / count, sum[1] / count, sum[2] / count,
+                          specks[0] / count, specks[1] / count, specks[2] / count);
+            TEST_ASSERT_TRUE_MESSAGE(sum[1] < 0.6 * sum[0], what);
+            TEST_ASSERT_TRUE_MESSAGE(sum[2] < 0.25 * sum[0], what);
+            TEST_ASSERT_TRUE_MESSAGE(specks[0] / count > 0.01, what);
+            TEST_ASSERT_TRUE_MESSAGE(specks[1] < 0.6 * specks[0], what);
+            TEST_ASSERT_TRUE_MESSAGE(specks[2] < 0.5 * specks[0], what);
+        }
+    }
+}
+
+// Tones 9 dB above the noise of their bin and more, at the edges of the view too
+void cleaning_keeps_steady_tones() {
+    for (const bool fine : {false, true}) {
+        const double sigma = 300;
+        // The power of the noise in a bin is that of 1.5 of them, and the window's
+        const double bin_hz = static_cast<double>(kRateHz) / (fine ? kFinePoints : kFftPoints);
+        const double amplitude = sigma * std::sqrt(2 * 1.5 * bin_hz / (kInputHz / 2) * std::pow(10, 0.9));
+        constexpr std::array<double, 3> kTones = {100, 1000, 2900};
+        Sound sound = white(sigma);
+        for (const double hz : kTones) {
+            sound = plus(sound, hz, amplitude);
+        }
+        std::array<std::array<double, 3>, 3> sum{};
+        side_by_side(cleaned(0), sound, fine, 9, [&](double t, const auto &by) {
+            for (size_t tone = 0; t > 6 && tone < 3; ++tone) {
+                const size_t bin = std::lround(kTones[tone] / bin_hz);
+                for (size_t i = 0; i < 3; ++i) {
+                    sum[tone][i] += by[i]->shade()[bin];
+                }
+            }
+        });
+        for (const auto &of : sum) {
+            TEST_ASSERT_TRUE(of[0] > 0);
+            TEST_ASSERT_DOUBLE_WITHIN(0.02 * of[0], of[0], of[1]);
+            TEST_ASSERT_DOUBLE_WITHIN(0.03 * of[0], of[0], of[2]);
+        }
+    }
+}
+
+// One dot of 55 ms after seconds of noise, 21 dB above that of its bin: from its first line on as bright as without
+void cleaning_passes_a_strong_dot_at_once() {
+    for (const bool fine : {false, true}) {
+        const Sound sound = [](double t, std::mt19937 &random) {
+            const bool down = t > 6 && t < 6.055;
+            return noise(random, 300) + (down ? 180 * std::sin(2 * kPi * 1000 * t) : 0);
+        };
+        int lines = 0;
+        side_by_side(cleaned(0), sound, fine, 6.4, [&](double, const auto &by) {
+            const size_t bin = std::lround(1000.0 * by[0]->points() / kRateHz);
+            const int with = by[0]->shade()[bin];
+            if (with >= 150) {
+                ++lines;
+                TEST_ASSERT_EQUAL(with, by[1]->shade()[bin]);
+                TEST_ASSERT_EQUAL(with, by[2]->shade()[bin]);
+            }
+        });
+        TEST_ASSERT_GREATER_OR_EQUAL(fine ? 2 : 3, lines);
+    }
+}
+
+// CW about 8 dB above the noise of its bin, which without cleaning is among the noise: what is left of it stands out
+void cleaning_leaves_weak_keying_above_the_noise() {
+    std::array<double, 3> key{}, beside{};
+    side_by_side(cleaned(0), keying(300, 1000, 28), false, 16, [&](double t, const auto &by) {
+        for (size_t i = 0; t > 5 && i < 3; ++i) {
+            key[i] += by[i]->shade()[bin_of(1000)];
+            beside[i] += by[i]->shade()[bin_of(1500)];
+        }
+    });
+    std::printf("weak keying %.0f %.0f %.0f, noise %.0f %.0f %.0f\n", key[0], key[1], key[2], beside[0], beside[1],
+                beside[2]);
+    TEST_ASSERT_TRUE(key[1] > 0.8 * key[0]);
+    TEST_ASSERT_TRUE(key[2] > 0.65 * key[0]);
+    TEST_ASSERT_TRUE(key[1] / beside[1] > 1.4 * key[0] / beside[0]);
+    TEST_ASSERT_TRUE(key[2] / beside[2] > 2.5 * key[0] / beside[0]);
+}
+
+// Of a loud tone nothing is left after a change: the lines are those of a spectrum that never heard it
+// The picture of the microphone is as without it, whatever is set
+void cleaning_leaves_the_sent_sound_alone() {
+    Scope off(cleaned(0), white(300)), on(cleaned(2), white(300));
+    for (Scope *scope : {&off, &on}) {
+        scope->look.source = Source::Sent;
+        scope->spectrum->set_source(Source::Sent);
+        scope->spectrum->set_tuning(scope->look);
+        scope->random.seed(5);
+    }
+    for (int line = 0; line < 300; ++line) {
+        off.play(0.01);
+        on.play(0.01);
+        TEST_ASSERT_TRUE(off.spectrum->shade() == on.spectrum->shade());
+    }
+}
+
+void cleaning_begins_anew() {
+    const auto play_both = [](Scope &heard, Scope &fresh, const char *what) {
+        heard.sound = fresh.sound = white(300);
+        heard.random.seed(5);
+        fresh.random.seed(5);
+        for (int line = 0; line < 60; ++line) {
+            heard.play(0.01);
+            fresh.play(0.01);
+            if (line > 5) {  // A new one by now
+                TEST_ASSERT_TRUE_MESSAGE(heard.spectrum->shade() == fresh.spectrum->shade(), what);
+            }
+        }
+    };
+    const Sound loud = plus(white(300), 1000, 4000);
+    {
+        // Both take the noise of the radio alike, and only one of them follows what was lately there
+        Scope heard(cleaned(2), loud), fresh(cleaned(0), loud);
+        heard.play(2);
+        fresh.play(2);
+        for (Scope *scope : {&heard, &fresh}) {
+            for (const Source source : {Source::Sent, Source::Radio}) {  // A transmission and back
+                scope->look.source = source;
+                scope->spectrum->set_source(source);
+                scope->spectrum->set_tuning(scope->look);
+            }
+        }
+        fresh.spectrum->set_tuning(cleaned(2));
+        play_both(heard, fresh, "source");
+    }
+    for (const bool fine : {false, true}) {
+        Scope heard(cleaned(2), loud), fresh(cleaned(2), loud);
+        heard.play(2);
+        for (Scope *scope : {&heard, &fresh}) {
+            scope->spectrum->set_scale(400, 1600, fine);
+            scope->spectrum->set_tuning(scope->look);
+        }
+        play_both(heard, fresh, fine ? "points" : "scale");
+    }
+    {
+        Scope heard(cleaned(2), loud), fresh(cleaned(0), loud);
+        heard.play(2);
+        fresh.play(2);
+        heard.spectrum->set_tuning(cleaned(0));
+        play_both(heard, fresh, "off");
+        for (Scope *scope : {&heard, &fresh}) {
+            scope->spectrum->set_tuning(cleaned(1));
+        }
+        play_both(heard, fresh, "on again");
+    }
+}
+
+// Black, and after it only what the noise is
+void cleaning_takes_silence() {
+    const Sound sound = [](double t, std::mt19937 &random) { return t > 2 && t < 4 ? 0 : noise(random, 300); };
+    side_by_side(cleaned(0), sound, false, 6, [&](double t, const auto &by) {
+        for (size_t k = bin_of(96); k <= bin_of(2900); ++k) {
+            for (size_t i = 1; i < 3; ++i) {
+                TEST_ASSERT_LESS_OR_EQUAL(by[0]->shade()[k], by[i]->shade()[k]);
+                if (t > 2.2 && t < 4) {
+                    TEST_ASSERT_EQUAL(0, by[i]->shade()[k]);
+                }
+            }
+        }
+    });
+}
+
+// The noise that comes up between the words by the radio's AGC, 8 dB in all bins, is dark too
+void cleaning_goes_with_the_agc() {
+    const Sound sound = [](double t, std::mt19937 &random) {
+        return noise(random, t > 3 && std::fmod(t, 1.0) < 0.4 ? 750 : 300);
+    };
+    std::array<double, 3> up{};
+    side_by_side(cleaned(0), sound, false, 9, [&](double t, const auto &by) {
+        for (size_t k = bin_of(300); t > 3 && std::fmod(t, 1.0) > 0.1 && std::fmod(t, 1.0) < 0.4 && k < bin_of(2700); ++k) {
+            for (size_t i = 0; i < 3; ++i) {
+                up[i] += by[i]->shade()[k];
+            }
+        }
+    });
+    TEST_ASSERT_TRUE(up[1] < 0.75 * up[0]);
+    TEST_ASSERT_TRUE(up[2] < 0.5 * up[0]);
+}
+
+void cleaning_takes_the_long_rows() {
+    Tuning tuning = kCleanTuning;
+    tuning.speed = Speed::Long;
+    std::array<double, 3> tone{}, beside{};
+    for (int cleaning = 0; cleaning < 3; ++cleaning) {
+        Scope scope(cleaned(cleaning, tuning), plus(white(300), 1000, 25), true);
+        Spectrum::Line row{};
+        size_t lines = 0;
+        scope.play(14, [&] {
+            if (++lines % 8 == 0) {
+                scope.spectrum->take_mean(row);
+                if (scope.now() > 5) {
+                    tone[cleaning] += row[2 * bin_of(1000)];
+                    for (size_t k = 2 * bin_of(1200); k < 2 * bin_of(2600); ++k) {
+                        beside[cleaning] += row[k];
+                    }
+                }
+            }
+        });
+    }
+    TEST_ASSERT_DOUBLE_WITHIN(0.02 * tone[0], tone[0], tone[1]);
+    TEST_ASSERT_DOUBLE_WITHIN(0.03 * tone[0], tone[0], tone[2]);
+    TEST_ASSERT_TRUE(beside[1] < 0.75 * beside[0]);
+    TEST_ASSERT_TRUE(beside[2] < 0.5 * beside[0]);
+}
+
 }  // namespace
 
 int main() {
@@ -1224,5 +1488,15 @@ int main() {
     RUN_TEST(speech_is_not_taken_for_a_change_of_gain);
     RUN_TEST(keying_is_not_taken_for_a_change_of_gain);
     RUN_TEST(a_change_of_gain_is_followed_fast);
+    RUN_TEST(without_cleaning_the_waterfall_is_that_of_before);
+    RUN_TEST(cleaning_fades_noise_and_its_specks);
+    RUN_TEST(cleaning_keeps_steady_tones);
+    RUN_TEST(cleaning_leaves_the_sent_sound_alone);
+    RUN_TEST(cleaning_passes_a_strong_dot_at_once);
+    RUN_TEST(cleaning_leaves_weak_keying_above_the_noise);
+    RUN_TEST(cleaning_begins_anew);
+    RUN_TEST(cleaning_takes_silence);
+    RUN_TEST(cleaning_goes_with_the_agc);
+    RUN_TEST(cleaning_takes_the_long_rows);
     return UNITY_END();
 }
