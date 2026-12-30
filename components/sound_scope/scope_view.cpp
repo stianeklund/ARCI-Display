@@ -650,8 +650,7 @@ void View::update_overlay() {
     }
     draw_overlay(wanted, false);
     overlay_ = wanted;
-    changed(Pane::kCurve);
-    changed(Pane::kWaterfall);
+    lose_shown();
 }
 
 void View::finish(bool waterfall_copying) {
@@ -735,17 +734,34 @@ size_t View::take(Pane pane, std::span<Blit, kMaxPaneBlits> out) {
                        std::equal(out.begin(), out.begin() + count, shown.blits.begin()))) {
         return 0;
     }
-    std::copy_n(out.begin(), count, shown.blits.begin());
-    shown.count = count;
-    shown.changed = false;
-    return count;
+    // The rows below a waterfall that still grows, of which the screen has the background
+    const auto there = [&](const Blit &blit) {
+        return blit.picture == memory_.background && !shown.lost &&
+               std::any_of(shown.blits.begin(), shown.blits.begin() + shown.count, [&](const Blit &old) {
+                   return old.picture == blit.picture && old.y <= blit.y && old.y + old.height >= blit.y + blit.height;
+               });
+    };
+    size_t taken = 0;
+    std::array<Blit, kMaxPaneBlits> all;
+    std::copy_n(out.begin(), count, all.begin());
+    for (size_t i = 0; i < count; ++i) {
+        if (!there(all[i])) {
+            out[taken++] = all[i];
+        }
+    }
+    shown = {.blits = all, .count = count, .changed = false, .lost = false};
+    return taken;
+}
+
+void View::lose_shown() {
+    for (Shown &shown : shown_) {
+        shown.changed = shown.lost = true;
+    }
 }
 
 void View::show_anew() {
     curve_now_ = true;  // It may be a tick behind
-    for (Shown &shown : shown_) {
-        shown.changed = true;
-    }
+    lose_shown();
 }
 
 // Black where there is no column yet, then the ring, in two parts where it wraps

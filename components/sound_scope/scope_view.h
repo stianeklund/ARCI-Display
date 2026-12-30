@@ -110,7 +110,8 @@ public:
     // The copies that make up a pane, none while there is nothing to show yet. Nothing of them lies in the rows that
     // Look says are covered. Returns how many
     size_t blits(Pane pane, std::span<Blit, kMaxPaneBlits> out) const;
-    // The same, but none while the screen shows the pane as it is. What is returned counts as shown from now on
+    // The same, but none while the screen shows the pane as it is, and not the background where it is there already.
+    // What is returned counts as shown from now on
     size_t take(Pane pane, std::span<Blit, kMaxPaneBlits> out);
     void show_anew();  // What is on the screen is lost
     bool rows_waiting() const { return waiting_count_ >= rows_per_copy(); }  // For the copy to end
@@ -157,11 +158,12 @@ private:
         uint16_t filter_color = kFilterColor;
         bool operator==(const Overlay &) const = default;
     };
-    // What take() gave the last time
+    // What the pane was made up of at the last take()
     struct Shown {
         std::array<Blit, kMaxPaneBlits> blits{};
         size_t count = 0;
         bool changed = true;  // Pixels of it were drawn anew
+        bool lost = true;     // So were those of the background, or the screen has nothing of it any more
     };
 
     bool opened() const { return place_.area.width != 0; }
@@ -171,6 +173,7 @@ private:
     bool wave_covers() const;  // It can be shown, so the curve is hidden
     uint16_t filter_color() const { return look_.transmit ? kTransmitFilterColor : kFilterColor; }
     void changed(Pane pane) { shown_[static_cast<size_t>(pane)].changed = true; }
+    void lose_shown();  // All of both panes is to be copied again
     int ring_width() const;  // In whole columns
     size_t black_pixels() const { return size_t(place_.area.width) * place_.curve_height; }
     uint16_t *wave_ring() const { return memory_.ring + kRingPixels - size_t(ring_width()) * place_.curve_height; }

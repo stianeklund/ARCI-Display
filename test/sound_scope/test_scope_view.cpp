@@ -861,6 +861,9 @@ void the_waterfall_gets_30_rows_a_second() {
     for (int i = 0; i < kSecond; ++i) {
         rig->tick(look, sound.take(kFrameSamples));
         copies += !waterfall.empty();
+        for (const Blit &b : waterfall) {
+            TEST_ASSERT_TRUE(b.picture != rig->background.data());  // It is on the screen already
+        }
     }
     TEST_ASSERT_INT_WITHIN(1, 30 * kSecond * static_cast<int>(kFrameSamples) / static_cast<int>(kInputHz), copies);
     rig->view->show_anew();
@@ -1811,10 +1814,10 @@ void covered_rows_are_left_alone_and_their_history_is_kept() {
             const std::vector<uint16_t> under = rig->pixels(strip);
             TEST_ASSERT_TRUE(std::all_of(under.begin(), under.end(), [](uint16_t pixel) { return pixel == kUnder; }));
             int height = 0;
-            for (const Blit &b : rig->taken[static_cast<size_t>(Pane::kWaterfall)]) {
+            for (const Blit &b : rig->blits()) {
                 height += b.height;
             }
-            TEST_ASSERT_EQUAL(place.area.height - place.curve_height - rows, height);  // Less to copy
+            TEST_ASSERT_EQUAL(place.area.height - rows, height);  // Less to copy
 
             const std::vector<int16_t> piece = sound.take(kTickSamples);
             rig->tick(look, piece);
