@@ -84,7 +84,7 @@ void Decimator::init() {
         h[i] = std::sin(2 * kPi * kCorner * t) / (kPi * t) * window;
         sum += h[i];
     }
-    for (size_t i = 0; i < kTaps; ++i) {
+    for (size_t i = 0; i < taps_.size(); ++i) {
         taps_[i] = static_cast<int16_t>(std::lround(h[i] / sum * 32768.0f));
     }
     restart();
@@ -101,9 +101,14 @@ size_t Decimator::process(std::span<const int16_t> in, int16_t *out) {
     size_t made = 0;
     size_t i = phase_;
     for (; i < in.size(); i += kDecimation) {
+        // The filter is the same from both ends, so one multiplication does for two samples. Four at a time, because
+        // this is a large part of the sound's work
+        const int16_t *up = work_.data() + i;
+        const int16_t *down = up + kTaps - 1;
         int32_t sum = 1 << 14;
-        for (size_t k = 0; k < kTaps; ++k) {
-            sum += taps_[k] * work_[i + k];
+        for (size_t k = 0; k < taps_.size(); k += 4, up += 4, down -= 4) {
+            sum += taps_[k] * (up[0] + down[0]) + taps_[k + 1] * (up[1] + down[-1]) +
+                   taps_[k + 2] * (up[2] + down[-2]) + taps_[k + 3] * (up[3] + down[-3]);
         }
         out[made++] = saturate16(sum >> 15);
     }
@@ -280,18 +285,27 @@ bool Spectrum::push(int16_t sample) {
 // The windowed samples, shifted up as far as they go below 16384: the FFT only ever scales down, so weak sound
 // would lose its low bits. Returns the data's exponent, and in offset the sum of the windowed samples, not rounded
 int Spectrum::fill_fft(int32_t &offset) const {
-    uint32_t peak = 0;
-    int64_t sum = 0;
     const size_t points = points_;
     const int16_t *window = hann_.data() + (points == kFftPoints ? 0 : kFftPoints);
-    for (size_t i = 0; i < points; ++i) {
-        const int32_t product = samples_[(next_ + i) & (points - 1)] * window[i];
-        const int32_t value = product >> 15;
-        sum += product;
-        fft_[i] = static_cast<int16_t>(value);
-        peak = std::max(peak, static_cast<uint32_t>(value < 0 ? -value : value));
-    }
-    offset = static_cast<int32_t>(sum >> 15);
+    int16_t *out = fft_;
+    int32_t low = 0, high = 0;
+    int32_t whole = 0, parts = 0;  // Of the sum, the second in 1/32768
+    const auto take = [&](const int16_t *samples, size_t count) {
+        for (const int16_t *const end = samples + count; samples != end; ++samples, ++window, ++out) {
+            const int32_t product = *samples * *window;
+            const int32_t value = product >> 15;
+            whole += value;
+            parts += product & 0x7fff;
+            *out = static_cast<int16_t>(value);
+            low = std::min(low, value);
+            high = std::max(high, value);
+        }
+    };
+    // From the oldest, which is the next one to be replaced, round to the newest
+    take(samples_.data() + next_, points - next_);
+    take(samples_.data(), next_);
+    offset = whole + (parts >> 15);
+    const uint32_t peak = std::max(high, -low);
     const int shift = peak == 0 ? 0 : std::max(0, std::countl_zero(peak) - 18);
     if (shift > 0) {
         for (size_t i = 0; i < points; ++i) {

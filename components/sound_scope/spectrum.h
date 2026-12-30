@@ -39,7 +39,7 @@ public:
     size_t process(std::span<const int16_t> in, int16_t *out);
 
 private:
-    std::array<int16_t, kTaps> taps_{};
+    std::array<int16_t, kTaps / 2> taps_{};  // The first half. The other mirrors it
     std::array<int16_t, kTaps - 1 + kMaxInput> work_{};
     size_t phase_ = 0;
 };
