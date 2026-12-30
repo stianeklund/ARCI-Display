@@ -295,6 +295,13 @@ void test_the_nearest_value() {
     check(Kind::Fsk, FilterControl::Width, 100'000, 1500);
 }
 
+void test_which_modes_receive_the_lower_sideband() {
+    for (int mode = 0; mode <= 12; ++mode) {
+        // LSB, FSK, CW-R and LSB-DATA
+        TEST_ASSERT_EQUAL(mode == 1 || mode == 6 || mode == 7 || mode == 11, radio::lower_sideband(mode));
+    }
+}
+
 }  // namespace
 
 void setUp() {}
@@ -318,5 +325,6 @@ int main() {
     RUN_TEST(test_ruler_with_the_notch);
     RUN_TEST(test_the_filter_always_fits_its_ruler);
     RUN_TEST(test_the_nearest_value);
+    RUN_TEST(test_which_modes_receive_the_lower_sideband);
     return UNITY_END();
 }

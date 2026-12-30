@@ -45,6 +45,7 @@ struct LargeFilterData {
     std::optional<bool> listen = {};           // The key LISTEN beside A and B, and whether it is on. Empty: no key
     bool listening = false;                    // The picture is of the listening filter of the display
     int radio_low_hz = 0, radio_high_hz = -1;  // Then the filter of the radio, an outline behind it
+    bool mirrored = false;                     // The ruler runs from right to left, as the waterfall does then
 
     bool known() const { return high_hz >= low_hz; }
     bool operator==(const LargeFilterData &) const = default;
@@ -93,7 +94,8 @@ struct LargeFilterLayout {
 
     LargeFilterData::Ruler ruler;
     float left = 0, right = 0;  // The ends of the ruler
-    float low = 0, high = 0, slope = 0;
+    bool mirrored = false;      // Higher is to the left
+    float low = 0, high = 0, slope = 0;  // The left and right end of the body
     float gap_from = 0, gap_to = 0;  // What the notch takes away
     float mark = 0;                  // The pitch. 0: none
     float radio_from = 0, radio_to = 0;  // The outline of the radio's filter. None when they are equal
@@ -107,6 +109,8 @@ private:
     void place_notch_figures(const LargeFilterData &data);
     void place_name(const LargeFilterData &data);
     void place_zones(const LargeFilterData &data);
+    float flipped(float x) const { return left + right - x; }
+    void mirror(const LargeFilterData &data);
 };
 
 }  // namespace ui

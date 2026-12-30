@@ -89,6 +89,7 @@ void MainViewSound::update(const radio::FilterReadings &filter, bool covered_bel
     source_ = transmit_ && !cw ? sound_scope::Source::Sent : sound_scope::Source::Radio;
     scale_ = radio::sound_scale(radio::filter_view(filter));
     scale_.filter = radio::filter_in_use(filter);
+    scale_.mirrored = radio::lower_sideband(filter.cat_mode);
 
     if (wanted && !asked_) {
         asked_ = true;
@@ -153,6 +154,7 @@ void MainViewSound::tick() {
                                     .wave = wave,
                                     .low_hz = scale.low_hz,
                                     .high_hz = scale.high_hz,
+                                    .mirrored = scale.mirrored,
                                     .passband_low_hz = scale.filter_low_hz,
                                     .passband_high_hz = scale.filter_high_hz,
                                     .line_low_hz = lines.low_hz,

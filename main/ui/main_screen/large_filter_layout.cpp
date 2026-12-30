@@ -118,7 +118,8 @@ Rect LargeFilterLayout::Label::area() const {
 
 float LargeFilterLayout::place(float hz) const {
     const float share = (hz - ruler.from_hz) / static_cast<float>(ruler.to_hz - ruler.from_hz);
-    return left + std::clamp(share, 0.0f, 1.0f) * (right - left);
+    const float x = left + std::clamp(share, 0.0f, 1.0f) * (right - left);
+    return mirrored ? flipped(x) : x;
 }
 
 LargeFilterLayout LargeFilterLayout::of(const LargeFilterData &data) {
@@ -151,7 +152,32 @@ LargeFilterLayout LargeFilterLayout::of(const LargeFilterData &data) {
     data.form == Form::Notch ? at.place_notch_figures(data) : at.place_figures(data);
     at.place_name(data);
     at.place_zones(data);
+    if (data.mirrored) at.mirror(data);
     return at;
+}
+
+// All that stands on the ruler, placed as usual, goes to the other side of it. The name, the value and the keys stay, and
+// the zones were turned by place_zones()
+void LargeFilterLayout::mirror(const LargeFilterData &data) {
+    mirrored = true;
+    const auto flip_pair = [this](float &from, float &to) {
+        const float old = from;
+        from = flipped(to);
+        to = flipped(old);
+    };
+    if (data.known()) flip_pair(low, high);
+    if (radio_to > radio_from) flip_pair(radio_from, radio_to);
+    if (gap_to > gap_from) flip_pair(gap_from, gap_to);
+    if (mark > 0) mark = flipped(mark);
+    for (Line &line : lines) {
+        if (line.shown) line.x = flipped(line.x);
+    }
+    for (const size_t i : {kLowFigure, kLowWord, kHighFigure, kHighWord, kNotchWord}) {
+        Label &label = labels[i];
+        if (label.text[0] == 0) continue;
+        label.x = flipped(label.x);
+        if (label.align != Align::Center) label.align = label.align == Align::Left ? Align::Right : Align::Left;
+    }
 }
 
 // The figures of both edges beside them, inside the filter when there is room, and the word at the notch
@@ -271,7 +297,11 @@ void LargeFilterLayout::place_name(const LargeFilterData &data) {
 }
 
 void LargeFilterLayout::place_zones(const LargeFilterData &data) {
-    const auto add = [this](FilterHandle handle, float x, float width, float anchor, float factor = 1) {
+    const auto add = [this, &data](FilterHandle handle, float x, float width, float anchor, float factor = 1) {
+        if (data.mirrored) {
+            x = flipped(x + width);
+            anchor = flipped(anchor);
+        }
         zones[zone_count++] = {handle, x, x + width, factor, anchor};
     };
     if (data.form == Form::Notch) {

@@ -107,7 +107,8 @@ void View::apply(const Look &look) {
     narrow_ = look.passband_low_hz >= 0 && passband > 0 && passband <= (narrow_ ? kCoarseAboveHz : kFineAtHz);
     const bool fine = narrow_ || look.tuning.speed == Speed::Long;
     const bool rescaled =
-        fresh_ || fine != fine_ || low_of(look) != low_of(look_) || high_of(look) != high_of(look_);
+        fresh_ || fine != fine_ || low_of(look) != low_of(look_) || high_of(look) != high_of(look_) ||
+        look.mirrored != look_.mirrored;
     fine_ = fine;
     const bool new_speed = fresh_ || look.tuning.speed != look_.tuning.speed;
     const bool restarted = rescaled || look.source != look_.source;
@@ -170,7 +171,8 @@ View::Marks View::marks_of(const Look &look) const {
             return -1;
         }
         const int x = ((hz - low) * (place_.area.width - 1) + span / 2) / span;
-        return std::clamp(x - 1, 0, place_.area.width - 2);
+        const int first = std::clamp(x - 1, 0, place_.area.width - 2);
+        return look.mirrored ? place_.area.width - 2 - first : first;
     };
     return {.filter_low = column(look.line_low_hz),
             .filter_high = column(look.line_high_hz),
@@ -191,7 +193,11 @@ View::Heard View::columns_heard(const Look &look) const {
     const auto column = [&](int hz) {
         return (std::clamp(hz - low, 0, span) * (place_.area.width - 1) + span / 2) / span;
     };
-    return {column(look.heard_low_hz), column(look.heard_high_hz) + 1};
+    const Heard heard = {column(look.heard_low_hz), column(look.heard_high_hz) + 1};
+    if (look.mirrored) {
+        return {place_.area.width - heard.end, place_.area.width - heard.first};
+    }
+    return heard;
 }
 
 void View::reset_spectrum(const Look &look) {
@@ -200,7 +206,7 @@ void View::reset_spectrum(const Look &look) {
     spectrum_.set_scale(low, low + span, fine_);
     const uint64_t last = place_.area.width - 1;
     for (int x = 0; x < place_.area.width; ++x) {
-        const uint64_t hz_times_last = low * last + static_cast<uint64_t>(x) * span;
+        const uint64_t hz_times_last = low * last + (look.mirrored ? last - x : x) * span;
         const auto bin_q8 = static_cast<uint32_t>(hz_times_last * spectrum_.points() * 256 / (last * kRateHz));
         bin_[x] = static_cast<uint16_t>(bin_q8 >> 8);
         part_[x] = static_cast<uint8_t>(bin_q8 & 0xff);

@@ -12,6 +12,7 @@ struct SoundScale {
     int filter_low_hz = -1, filter_high_hz = -1;  // The edges of the filter, -1 where not known
     int pitch_hz = -1;                            // Of CW, -1 for none
     int filter = -1;                              // Which of the radio's filters this is, see filter_in_use()
+    bool mirrored = false;                        // Drawn with 0 Hz at the right, see lower_sideband()
     bool operator==(const SoundScale &) const = default;
 };
 

@@ -53,6 +53,9 @@ struct Look {
     bool wave = false;  // The waveform stands in the place of the curve. It begins empty each time
     // Another scale starts an empty waterfall
     int low_hz = 0, high_hz = 3600;
+    // The scale runs from right to left, for the lower sideband. All that is told in Hz goes with it, the waveform does
+    // not. It counts as another scale
+    bool mirrored = false;
     // The edges of the filter that this scale shows, -1 for none. Flatten works between them
     int passband_low_hz = -1, passband_high_hz = -1;
     // Lines to draw, -1 for none: where the edges go while the filter is changed and the scale is still the old one

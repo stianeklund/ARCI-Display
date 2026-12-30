@@ -62,15 +62,52 @@ void check_zones(Bench &bench) {
     }
 }
 
+// Mirrored for the lower sideband, all that stands on the ruler is on the other side of it, and no place for a finger
+// overlaps another one
+void check_mirrored() {
+    using Layout = LargeFilterLayout;
+    Faults wrong{"the mirrored filter is not the usual one turned round"}, places{"mirrored places overlap"};
+    for (const Form form : {Form::Filter, Form::Knob, Form::Notch}) {
+        for_each_filter([&](const FilterReadings &r) {
+            if (form == Form::Notch && r.notch < 2) return;
+            radio::FilterEditor editor;
+            editor.set_radio(r);
+            Data data = large_filter_data(editor, form, {}, true);
+            const auto usual = Layout::of(data);
+            data.mirrored = true;
+            const auto at = Layout::of(data);
+            const auto turned = [&usual](float x, float other) { return std::abs(x - (usual.left + usual.right - other)) < 0.01f; };
+            bool good = turned(at.low, usual.high) && turned(at.high, usual.low) &&
+                        turned(at.place(static_cast<float>(data.low_hz)), usual.place(static_cast<float>(data.low_hz)));
+            for (size_t i = 0; i < Layout::kLines; i++) {
+                good &= at.lines[i].shown == usual.lines[i].shown && (!at.lines[i].shown || turned(at.lines[i].x, usual.lines[i].x));
+            }
+            for (const size_t i : {Layout::kLowFigure, Layout::kLowWord, Layout::kHighFigure, Layout::kHighWord, Layout::kNotchWord}) {
+                const Rect a = at.labels[i].area(), b = usual.labels[i].area();
+                good &= a.w == b.w && (a.w == 0 || turned(a.x, b.x + b.w));
+            }
+            good &= at.labels[Layout::kName] == usual.labels[Layout::kName] && at.touch().size() == usual.touch().size();
+            if (!good) wrong.add(name_of(form, r));
+            float end = -1;
+            for (const auto &zone : at.touch()) {
+                if (zone.left < end - 0.01f || zone.right < zone.left) places.add(name_of(form, r));
+                end = zone.right;
+            }
+        });
+    }
+}
+
 // A finger exactly on a line takes what belongs to it, when no other line is closer than a finger can aim
-void check_lines(Bench &bench) {
+void check_lines(Bench &bench, bool mirrored = false) {
     using Layout = LargeFilterLayout;
     Faults wrong{"a finger on a line takes something else"};
     for (const Form form : {Form::Filter, Form::Knob}) {
         for_each_filter([&](const FilterReadings &r) {
             radio::FilterEditor editor;
             editor.set_radio(r);
-            const auto at = Layout::of(large_filter_data(editor, form, {}, true));
+            Data data = large_filter_data(editor, form, {}, true);
+            data.mirrored = mirrored;
+            const auto at = Layout::of(data);
             for (size_t i = 0; i < Layout::kLines; i++) {
                 const float x = at.lines[i].x;
                 bool alone = at.lines[i].shown;
@@ -89,6 +126,8 @@ void check_lines(Bench &bench) {
             }
         });
     }
+
+    if (mirrored) return;
 
     // The same with a finger: CW, 650 to 750 Hz, notch at 830 Hz
     bench.open(Form::Filter, with(with(with(kCw, &FilterReadings::fw_hz, 100), &FilterReadings::notch, 2), &FilterReadings::notch_position, 25));
@@ -461,6 +500,8 @@ int main() {
         Bench bench;
         check_zones(bench);
         check_lines(bench);
+        check_mirrored();
+        check_lines(bench, true);
         check_notch_place(bench);
         check_every_step(bench);
         check_shaking(bench);

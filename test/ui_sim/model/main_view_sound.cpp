@@ -71,7 +71,7 @@ std::string text_of(const Look &look) {
            std::to_string(look.pitch_hz) + " covered " + std::to_string(look.covered_rows) + " gain " +
            std::to_string(look.tuning.gain_db) + " contrast " + std::to_string(look.tuning.contrast) + " averaging " +
            std::to_string(look.tuning.averaging) + (look.tuning.flatten ? " flattened" : "") + " AF " +
-           std::to_string(look.af_gain);
+           std::to_string(look.af_gain) + (look.mirrored ? " mirrored" : "");
 }
 
 // Every strip begins at the bottom row
@@ -302,6 +302,56 @@ void test_cw() {
     set(radio_cw_pitch_hz_subject, 700);
     ssb_again();
     check_look(kSsb, "SSB again");
+}
+
+// In LSB, FSK, CW-R and LSB-DATA the picture runs the other way
+void test_the_lower_sideband() {
+    for (const int mode : {1, 2, 3, 4, 5, 6, 7, 9, 11, 12}) {
+        set(radio_mode_subject, mode);
+        run_with_messages(800);
+        const bool lower = mode == 1 || mode == 6 || mode == 7 || mode == 11;
+        check(scope.look.mirrored == lower, "mode " + std::to_string(mode) + ": " + text_of(scope.look));
+    }
+    ssb_again();
+    check_look(kSsb, "USB again");
+    check(scope.opens == 1 && scope.closes == 0, "the same picture through all the modes");
+}
+
+// The filter in the place of the waterfall runs the same way, and an edge follows the finger. With the waterfall off it
+// is as in USB
+void test_a_drag_in_the_lower_sideband() {
+    for (const ui::Waterfall size : {ui::Waterfall::Small, ui::Waterfall::Off}) {
+        const bool mirrored = size != ui::Waterfall::Off;
+        choose(radio_waterfall_subject, size);
+        set(radio_mode_subject, 1);
+        run_with_messages(1500);
+        open_filter();
+        LargeFilterData data = large_filter_state("Filter_by_touch");
+        data.listen = false;  // The key LISTEN is there, and the ruler is shorter for it
+        data.mirrored = mirrored;
+        const LargeFilterLayout at = LargeFilterLayout::of(data);
+        float x = -1;
+        for (const auto &zone : at.touch()) {
+            if (zone.handle == FilterHandle::LowCut) x = (zone.left + zone.right) / 2;
+        }
+        // 300 Hz higher
+        const float to = x + (mirrored ? -1 : 1) * 300 * (at.right - at.left) / static_cast<float>(at.ruler.to_hz - at.ruler.from_hz);
+        take_sent();
+        finger(true, {x, kRulerY}, 100);
+        slide(x, to, 1000);
+        finger(true, {to, kRulerY}, 100);
+        finger(false, {to, kRulerY}, 100);
+        run_with_messages(400);
+        const std::string sent = take_sent();
+        check(sent.find("SL06;") != std::string::npos && sent.find("SH0") == std::string::npos && sent.find("SH1") == std::string::npos,
+              std::string(mirrored ? "mirrored" : "as usual") + ", the low cut pulled 300 Hz up sends " + sent);
+        run_with_messages(1500);
+        close_strip();
+        ssb_again();
+    }
+    choose(radio_waterfall_subject, ui::Waterfall::Small);
+    run_with_messages(500);
+    check_look(kSsb, "SSB after the drags");
 }
 
 void test_scale_rests_while_the_filter_is_turned() {
@@ -949,10 +999,12 @@ int main() {
     test_the_field_draws_beside_it();
     test_transmit();
     test_cw();
+    test_the_lower_sideband();
     test_scale_rests_while_the_filter_is_turned();
     test_no_lines_without_turning();
     test_another_screen();
     test_dark_display();
+    test_a_drag_in_the_lower_sideband();  // Opens the picture anew
     test_radio_off();
     test_link_lost();
     test_call_lost();

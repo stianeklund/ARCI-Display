@@ -49,6 +49,9 @@ struct FilterView {
     bool operator==(const FilterView &) const = default;
 };
 
+// The modes in which a higher audio tone is a lower radio frequency, so that the pictures have 0 Hz at the right, as
+// an SDR: LSB and its DATA, CW-R, and FSK, which is on the lower sideband where FSK-R is on the upper one
+bool lower_sideband(int cat_mode);
 FilterKind filter_kind(const FilterReadings &readings);
 FilterView filter_view(const FilterReadings &readings);
 

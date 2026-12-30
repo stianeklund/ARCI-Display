@@ -4,6 +4,7 @@
 
 #include "large_filter_data.h"
 #include "link_fault.h"
+#include "main_view_parts.h"
 #include "main_view_values.h"
 #include "radio/bands.h"
 #include "radio/radio_subjects.h"
@@ -171,6 +172,8 @@ ui::LargeFilterData MainViewFilter::large_filter() const {
     ui::LargeFilterData data =
         large_filter_data(editor_, form_, active(), lv_subject_get_int(&radio_solid_filter_graph_subject) > 0, heard);
     if (form_ == Form::Filter && listening_filter().offered()) data.listen = listening_filter().on();
+    // It lies in the place of the waterfall, so it runs the same way
+    data.mirrored = waterfall_shown() != ui::Waterfall::Off && radio::lower_sideband(readings().cat_mode);
     return data;
 }
 

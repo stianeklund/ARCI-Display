@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <utility>
 
 namespace ui {
 namespace {
@@ -116,7 +117,7 @@ void LargeFilter::show(const LargeFilterData &data) {
     data_ = data;
     layout_ = LargeFilterLayout::of(data);
 
-    const bool other_form = data.form != old_data.form;
+    const bool other_form = data.form != old_data.form, other_way = data.mirrored != old_data.mirrored;
     if (pull_.zone.handle != FilterHandle::None) {
         const auto same = [this](const Layout::Zone &zone) { return zone.handle == pull_.zone.handle; };
         if (other_form || std::ranges::none_of(layout_.touch(), same)) let_go();
@@ -126,7 +127,11 @@ void LargeFilter::show(const LargeFilterData &data) {
     // The key LISTEN moves the start of the ruler, and the outline of the radio's filter is as wide as the ruler
     const bool whole_ruler = data.ruler != old_data.ruler || data.solid != old_data.solid || data.known() != old_data.known() ||
                              layout_.left != old.left || layout_.radio_from != old.radio_from || layout_.radio_to != old.radio_to;
-    make_shapes(old, other_form || whole_ruler);
+    make_shapes(old, other_form || other_way || whole_ruler);
+    if (other_way && !other_form) {
+        redraw();
+        return;
+    }
     if (other_form) {
         lv_obj_set_hidden(obj(), data.form == Form::Closed);
         place(obj(), {0, kBottomRowY, data.form == Form::Knob ? kWidth : kFrameWidth, kHeight - kBottomRowY});
@@ -213,7 +218,8 @@ void LargeFilter::press(float x) {
 
 void LargeFilter::pull(float x) {
     if (pull_.zone.handle == FilterHandle::None) return;
-    const float distance = x - pull_.from_x, factor = pull_.zone.factor;
+    // Towards higher tones, which is to the left in a mirrored picture
+    const float distance = layout_.mirrored ? pull_.from_x - x : x - pull_.from_x, factor = pull_.zone.factor;
     pull_.moved |= std::abs(distance) > kDeadZone;
     if (!pull_.moved) return;
     const float units_per_hz = (layout_.right - layout_.left) / static_cast<float>(layout_.ruler.to_hz - layout_.ruler.from_hz);
@@ -231,13 +237,14 @@ void LargeFilter::let_go() {
 void LargeFilter::draw_ruler(Painter &painter) const {
     const Layout &at = layout_;
     const LargeFilterData::Ruler &ruler = at.ruler;
-    const float zero = at.place(0), y = Layout::kBaseY;
-    painter.rect({zero, y, at.right - zero, 2}, color::kIdle);
+    const float zero = at.place(0), end = at.place(static_cast<float>(ruler.to_hz)), y = Layout::kBaseY;
+    painter.rect({std::min(zero, end), y, std::abs(end - zero), 2}, color::kIdle);
     const int first = (std::max(0, ruler.from_hz) + ruler.minor_hz - 1) / ruler.minor_hz * ruler.minor_hz;
     for (int hz = first; hz <= ruler.to_hz; hz += ruler.minor_hz) {
         const float x = at.place(static_cast<float>(hz));
         const bool major = hz % ruler.major_hz == 0;
-        painter.rect({std::min(at.right - 2, x - 1), y, 2, major ? 12.0f : 6.0f}, major ? color::kIdle : color::kOff);
+        const float tick = at.mirrored ? std::max(at.left, x - 1) : std::min(at.right - 2, x - 1);
+        painter.rect({tick, y, 2, major ? 12.0f : 6.0f}, major ? color::kIdle : color::kOff);
         if (!major) continue;
         std::array<char, 8> text;
         std::snprintf(text.data(), text.size(), "%d", hz);
@@ -255,9 +262,10 @@ void LargeFilter::draw(Painter &painter) const {
         // The radio's filter is the wider one: a thin gray bracket, with a leg where an end of it is on the ruler
         constexpr float kRadioY = Layout::kTop - 5;
         painter.rect({at.radio_from, kRadioY, at.radio_to - at.radio_from, 2}, color::kIdle);
-        const float hz_from = static_cast<float>(data_.radio_low_hz), hz_to = static_cast<float>(data_.radio_high_hz);
-        if (hz_from >= at.ruler.from_hz) painter.rect({at.radio_from, kRadioY, 2, Layout::kBaseY - kRadioY}, color::kIdle);
-        if (hz_to <= at.ruler.to_hz) painter.rect({at.radio_to - 2, kRadioY, 2, Layout::kBaseY - kRadioY}, color::kIdle);
+        bool left_end = data_.radio_low_hz >= at.ruler.from_hz, right_end = data_.radio_high_hz <= at.ruler.to_hz;
+        if (at.mirrored) std::swap(left_end, right_end);
+        if (left_end) painter.rect({at.radio_from, kRadioY, 2, Layout::kBaseY - kRadioY}, color::kIdle);
+        if (right_end) painter.rect({at.radio_to - 2, kRadioY, 2, Layout::kBaseY - kRadioY}, color::kIdle);
     }
     if (data_.known()) shape_.draw(painter, color::kFilter);
     if (at.gap_to > at.gap_from) painter.rect({at.gap_from, Layout::kTop - 1, at.gap_to - at.gap_from, 19}, color::kPanel);

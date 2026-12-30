@@ -58,6 +58,8 @@ void set_around(FilterView &view, int center_hz, int width_hz) {
 
 }  // namespace
 
+bool lower_sideband(int cat_mode) { return cat_mode == 1 || cat_mode == 6 || cat_mode == 7 || cat_mode == 11; }
+
 FilterKind filter_kind(const FilterReadings &r) {
     switch (r.cat_mode) {
         case 1:

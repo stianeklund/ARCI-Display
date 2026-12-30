@@ -2444,6 +2444,93 @@ void a_listening_filter_switched_on_is_soon_all_there() {
 }
 
 // Rows of pixels, what is not of the picture in gray
+// The picture turned round, left to right
+std::vector<uint16_t> turned(std::vector<uint16_t> pixels, int width) {
+    for (auto row = pixels.begin(); row != pixels.end(); row += width) {
+        std::reverse(row, row + width);
+    }
+    return pixels;
+}
+
+// The lower sideband, whose 0 Hz side is at the right: the same picture turned round, of the same sound
+void the_lower_sideband_is_the_mirror_image() {
+    const Look looks[] = {{.low_hz = 100, .high_hz = 2900},
+                          {.low_hz = 450, .high_hz = 950, .passband_low_hz = 450, .passband_high_hz = 950}};  // Finer bins
+    for (const Place &place : {kSpectrum, kLarge, place_of(801, 150, 42)}) {
+        for (const Look &usual : looks) {
+            Look mirrored = usual;
+            mirrored.mirrored = true;
+            auto one = std::make_unique<Rig>(), other = std::make_unique<Rig>();
+            one->check_writes = other->check_writes = false;
+            Sound sound{.tones = {{600, 6000}, {850, 1000}}, .noise = 300};
+            one->open(place);
+            other->open(place);
+            one->settle(usual);
+            other->settle(mirrored);
+            for (int i = 0; i < 40; ++i) {
+                const std::vector<int16_t> piece = sound.take(kTickSamples);
+                one->tick(usual, piece);
+                other->tick(mirrored, piece);
+            }
+            const int width = place.area.width, curve = place.curve_height;
+            const Area below = {.left = place.area.left, .top = place.area.top + curve, .width = width,
+                                .height = place.area.height - curve};
+            TEST_ASSERT_TRUE(other->pixels(below) == turned(one->pixels(below), width));
+            // The line of the curve reaches to its left neighbor, which is the right one of the usual picture
+            for (int x = 0; x + 1 < width; ++x) {
+                TEST_ASSERT_EQUAL(curve_height_at(*one, x + 1), curve_height_at(*other, width - 1 - x));
+            }
+            // The loudest tone, in the curve and in the waterfall
+            const double want = width - 1 - column_of(place.area, usual, 600);
+            const double tolerance = 1.0 * kRateHz / kFftPoints * (width - 1) / (usual.high_hz - usual.low_hz) + 2;
+            TEST_ASSERT_DOUBLE_WITHIN(tolerance, want,
+                                      peak_column(width, [&](int x) { return brightness(other->at(x, curve)); }));
+            TEST_ASSERT_DOUBLE_WITHIN(tolerance, want,
+                                      peak_column(width, [&](int x) { return curve_height_at(*other, x); }));
+        }
+    }
+}
+
+// Without sound: the baseline, the filter's lines, the pitch line and the field of what is heard
+void the_lines_and_what_is_heard_are_mirrored() {
+    for (const Place &place : {kSpectrum, place_of(801, 150, 42)}) {
+        for (const auto &[low, high] : {std::pair{575, 825}, std::pair{200, 500}, std::pair{50, 825}}) {
+            Look usual = kListening;
+            usual.heard_low_hz = low;
+            usual.heard_high_hz = high;
+            Look mirrored = usual;
+            mirrored.mirrored = true;
+            auto one = std::make_unique<Rig>(), other = std::make_unique<Rig>();
+            one->open(place);
+            other->open(place);
+            one->settle(usual);
+            other->settle(mirrored);
+            TEST_ASSERT_TRUE(other->pixels(place.area) == turned(one->pixels(place.area), place.area.width));
+            const int heard = place.area.width - 1 - heard_column(place.area, usual, low);
+            TEST_ASSERT_EQUAL_HEX16(kHeardFieldColor, other->at(heard, place.curve_height / 2));
+        }
+    }
+}
+
+// No row of the one sideband stays in the picture of the other
+void a_change_of_sideband_starts_an_empty_waterfall() {
+    Look look = {.low_hz = 0, .high_hz = 3600};
+    Sound sound{.tones = {{800, 8000}}, .noise = 2000};
+    auto rig = std::make_unique<Rig>();
+    rig->open(kSpectrum);
+    rig->settle(look);
+    for (const bool mirrored : {true, false}) {
+        play(*rig, look, sound, 150);
+        look.mirrored = mirrored;
+        rig->tick(look, sound.take(View::kMaxSamplesPerTick));
+        for (int y = kCurve + 3; y < kBelow.height; ++y) {
+            for (int x = 0; x < kBelow.width; ++x) {
+                TEST_ASSERT_EQUAL_HEX16(kBlack, rig->at(x, y));
+            }
+        }
+    }
+}
+
 void write_pixels(const std::string &path, const std::vector<uint16_t> &pixels, int width) {
     FILE *file = std::fopen(path.c_str(), "wb");
     TEST_ASSERT_NOT_NULL(file);
@@ -2555,6 +2642,9 @@ int main(int argc, char **argv) {
     RUN_TEST(another_scale_starts_an_empty_waterfall);
     RUN_TEST(the_classic_colors_show_the_noise_dark_blue_and_leave_the_curve);
     RUN_TEST(a_change_of_colors_starts_an_empty_waterfall);
+    RUN_TEST(the_lower_sideband_is_the_mirror_image);
+    RUN_TEST(the_lines_and_what_is_heard_are_mirrored);
+    RUN_TEST(a_change_of_sideband_starts_an_empty_waterfall);
     RUN_TEST(a_narrow_filter_gets_the_finer_bins_until_it_is_well_wider);
     RUN_TEST(the_finer_bins_start_an_empty_waterfall);
     RUN_TEST(a_finer_waterfall_gets_as_many_rows);
