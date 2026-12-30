@@ -277,36 +277,38 @@ void View::set_filter_columns(const Marks &marks, uint16_t color) {
         changed(Pane::kWaterfall);
     }
     const size_t height = waterfall_height();
-    const size_t width = place_.area.width;
     if (moved) {
         for (size_t i = 0; i < lines_; ++i) {
             const size_t row = (newest_ + i) % height;
-            uint16_t *first = memory_.ring + row * width;
+            const size_t below = (row + 1) % height;
+            Pair *first = pairs(row);
             for (size_t k = 0; k < filter_count_; ++k) {
-                first[filter_columns_[k]] = first[height * width + filter_columns_[k]] = under_filter_[row][k];
+                first[filter_columns_[k]] = first[to_second() + filter_columns_[k]] =
+                    pair_of(under_filter_[row][k], i + 1 < lines_ ? under_filter_[below][k] : kBlack);
             }
-            written_ += filter_count_ * 2 * sizeof(uint16_t);
+            written_ += filter_count_ * 2 * sizeof(Pair);
         }
         filter_columns_ = columns;
         filter_count_ = count;
     }
     for (size_t i = 0; i < lines_; ++i) {
         const size_t row = (newest_ + i) % height;
-        uint16_t *first = memory_.ring + row * width;
+        Pair *first = pairs(row);
         if (moved) {
             mark_line(row, first);
         }
         for (size_t k = 0; k < filter_count_; ++k) {
-            first[filter_columns_[k]] = first[height * width + filter_columns_[k]] = filter_color_;
+            first[filter_columns_[k]] = first[to_second() + filter_columns_[k]] = pair_of(filter_color_, filter_color_);
         }
-        written_ += filter_count_ * 2 * sizeof(uint16_t);
+        written_ += filter_count_ * 2 * sizeof(Pair);
     }
 }
 
-void View::mark_line(size_t row, uint16_t *pixels) {
+// The row below has the lines too, also when it is only black yet
+void View::mark_line(size_t row, Pair *pixels) {
     for (size_t k = 0; k < filter_count_; ++k) {
-        under_filter_[row][k] = pixels[filter_columns_[k]];
-        pixels[filter_columns_[k]] = filter_color_;
+        under_filter_[row][k] = static_cast<uint16_t>(pixels[filter_columns_[k]] >> 16);
+        pixels[filter_columns_[k]] = pair_of(filter_color_, filter_color_);
     }
 }
 
@@ -416,15 +418,17 @@ void View::add_line(const Spectrum::Line &line, const Spectrum::Line &shade) {
 void View::add_row(const Spectrum::Line &line, int rise) {
     const size_t height = waterfall_height();
     const size_t width = place_.area.width;
+    const Pair *below = lines_ > 0 ? pairs(newest_) : nullptr;  // None: black
     newest_ = (newest_ + height - 1) % height;
-    uint16_t *row = memory_.ring + newest_ * width;
+    Pair *row = pairs(newest_);
     for (size_t x = 0; x < width; ++x) {
-        row[x] = palette_[std::max(0, between(line, bin_[x], part_[x]) - rise)];
+        const uint16_t color = palette_[std::max(0, between(line, bin_[x], part_[x]) - rise)];
+        row[x] = pair_of(color, below != nullptr ? static_cast<uint16_t>(below[x] >> 16) : kBlack);
     }
     mark_line(newest_, row);
-    std::memcpy(row + height * width, row, width * sizeof(uint16_t));
+    std::memcpy(row + to_second(), row, width * sizeof(Pair));
     lines_ = std::min(lines_ + 1, height);
-    written_ += 2 * width * sizeof(uint16_t);
+    written_ += 2 * width * sizeof(Pair);
     changed(Pane::kWaterfall);
 }
 
@@ -432,7 +436,7 @@ void View::write_rows() {
     if (waiting_count_ < rows_per_copy()) {
         return;
     }
-    const size_t row_bytes = 2 * size_t(place_.area.width) * sizeof(uint16_t);  // Each line is there twice
+    const size_t row_bytes = 2 * size_t(place_.area.width) * sizeof(Pair);  // Each line is there twice
     for (size_t i = 0; i < kRowsPerTick && waiting_count_ > 0 && written_ + row_bytes <= kWriteBytesPerTick; ++i) {
         add_row(waiting_[waiting_first_], rise_of(waiting_as_[waiting_first_]));
         waiting_first_ = (waiting_first_ + 1) % kWaiting;
@@ -691,6 +695,9 @@ size_t View::blits(Pane pane, std::span<Blit, kMaxPaneBlits> out) const {
     for (size_t i = 0; i < whole; ++i) {
         Blit blit = out[i];
         blit.height = std::min(blit.height, end - blit.to_y);
+        if (blit.paired) {
+            blit.height = blit.height / 2 * 2;
+        }
         if (blit.height > 0) {
             out[count++] = blit;
         }
@@ -718,11 +725,11 @@ size_t View::whole_blits(Pane pane, std::span<Blit, kMaxPaneBlits> out) const {
         return 1;
     }
     size_t count = 0;
-    const int waterfall = waterfall_height();
-    const int lines = static_cast<int>(lines_);
+    const int lines = static_cast<int>(lines_ + 1) / 2 * 2;  // Below an odd last one is a black one
     if (lines > 0) {
-        out[count++] = {memory_.ring, width,     2 * waterfall, 0,
-                        static_cast<int>(newest_), width, lines, area.left, area.top + curve};
+        out[count++] = {.picture = memory_.ring, .stride = width, .rows = 4 * waterfall_height(),
+                        .x = 0, .y = 2 * static_cast<int>(pair_line(newest_)), .width = width, .height = lines,
+                        .to_x = area.left, .to_y = area.top + curve, .paired = true};
     }
     if (curve + lines < area.height) {
         out[count++] = background_blit(curve + lines, area.height - curve - lines);

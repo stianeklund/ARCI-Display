@@ -247,22 +247,26 @@ private:
 
     // Turned on the way, as lv_display_rotate_area() has it for 270 degrees
     esp_err_t start_copy(const Blit &blit, Copies &of) {
+        // The time a copy takes goes by its pixels, whatever their size. Two of 16 bits, one above the other, lie side
+        // by side in the panel's buffer: a pair of them is copied there as one pixel of 32 bits, which stays as it is
+        const int rows = blit.paired ? 2 : 1;  // In a row of pixels
+        const ppa_srm_color_mode_t color = blit.paired ? PPA_SRM_COLOR_MODE_ARGB8888 : PPA_SRM_COLOR_MODE_RGB565;
         ppa_srm_oper_config_t config = {};
         config.in.buffer = blit.picture;
         config.in.pic_w = blit.stride;
-        config.in.pic_h = blit.rows;
+        config.in.pic_h = blit.rows / rows;
         config.in.block_w = blit.width;
-        config.in.block_h = blit.height;
+        config.in.block_h = blit.height / rows;
         config.in.block_offset_x = blit.x;
-        config.in.block_offset_y = blit.y;
-        config.in.srm_cm = PPA_SRM_COLOR_MODE_RGB565;
+        config.in.block_offset_y = blit.y / rows;
+        config.in.srm_cm = color;
         config.out.buffer = frame_buffer_;
         config.out.buffer_size = kFrameBytes;
-        config.out.pic_w = kPanelWidth;
+        config.out.pic_w = kPanelWidth / rows;
         config.out.pic_h = kPanelHeight;
-        config.out.block_offset_x = kPanelWidth - blit.to_y - blit.height;
+        config.out.block_offset_x = (kPanelWidth - blit.to_y - blit.height) / rows;
         config.out.block_offset_y = blit.to_x;
-        config.out.srm_cm = PPA_SRM_COLOR_MODE_RGB565;
+        config.out.srm_cm = color;
         config.rotation_angle = PPA_SRM_ROTATION_ANGLE_270;  // Counter-clockwise
         config.scale_x = 1.0f;
         config.scale_y = 1.0f;

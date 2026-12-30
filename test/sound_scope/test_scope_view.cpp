@@ -58,6 +58,21 @@ struct Buffer {
     }
 };
 
+// A row of a copy, as it comes to the screen
+std::vector<uint16_t> row_of(const Blit &b, int y) {
+    std::vector<uint16_t> row(b.width);
+    if (b.paired) {
+        // By the byte, as the copy takes it: the row below comes first
+        const uint16_t *from = b.picture + 2 * (static_cast<size_t>((b.y + y) / 2) * b.stride + b.x);
+        for (int x = 0; x < b.width; ++x) {
+            row[x] = from[2 * x + ((b.y + y) % 2 == 0)];
+        }
+    } else {
+        std::copy_n(b.picture + static_cast<size_t>(b.y + y) * b.stride + b.x, b.width, row.begin());
+    }
+    return row;
+}
+
 struct Rig {
     Buffer background{View::kBackgroundPixels};
     Buffer curve{View::kCurvePixels};
@@ -156,8 +171,9 @@ struct Rig {
             last.assign(part.begin(), part.begin() + count);
             for (const Blit &b : last) {
                 for (int y = 0; y < b.height; ++y) {
-                    std::copy_n(b.picture + static_cast<size_t>(b.y + y) * b.stride + b.x, b.width,
-                                shown.begin() + static_cast<size_t>(b.to_y + y) * kScreenWidth + b.to_x);
+                    const std::vector<uint16_t> row = row_of(b, y);
+                    std::copy(row.begin(), row.end(),
+                              shown.begin() + static_cast<size_t>(b.to_y + y) * kScreenWidth + b.to_x);
                 }
             }
         }
@@ -183,6 +199,9 @@ struct Rig {
             TEST_ASSERT_NOT_NULL(source);
             const size_t offset = b.picture - (source->all.data() + kGuard);
             TEST_ASSERT_LESS_OR_EQUAL(source->size - offset, static_cast<size_t>(b.stride) * b.rows);
+            if (b.paired) {
+                TEST_ASSERT_EQUAL(0, (b.rows | b.y | b.height | b.to_y) % 2);
+            }
             TEST_ASSERT_TRUE(b.width > 0 && b.height > 0 && b.x >= 0 && b.y >= 0 && b.x + b.width <= b.stride &&
                              b.y + b.height <= b.rows);
             const auto inside = [&b](const Area &area) {
@@ -192,9 +211,9 @@ struct Rig {
             TEST_ASSERT_TRUE(inside(place.area));
             for (int y = 0; y < b.height; ++y) {  // By the row, which is fast also without an optimizer
                 const size_t to = static_cast<size_t>(b.to_y + y) * kScreenWidth + b.to_x;
-                const uint16_t *from = b.picture + static_cast<size_t>(b.y + y) * b.stride + b.x;
-                TEST_ASSERT_TRUE(std::count(from, from + b.width, kJunk) == 0);
-                std::copy_n(from, b.width, screen.begin() + to);
+                const std::vector<uint16_t> row = row_of(b, y);
+                TEST_ASSERT_TRUE(std::count(row.begin(), row.end(), kJunk) == 0);
+                std::copy(row.begin(), row.end(), screen.begin() + to);
                 for (int x = 0; x < b.width; ++x) {
                     ++copies[to + x];
                 }
@@ -869,7 +888,7 @@ void the_waterfall_gets_30_rows_a_second() {
     TEST_ASSERT_INT_WITHIN(1, 30 * kSecond * static_cast<int>(kFrameSamples) / static_cast<int>(kInputHz), copies);
     rig->view->show_anew();
     rig->tick(look);
-    TEST_ASSERT_EQUAL(copies, waterfall.front().height);  // One row each, the ring first
+    TEST_ASSERT_EQUAL((copies + 1) / 2 * 2, waterfall.front().height);  // One row each, the ring first, in pairs
 }
 
 // The waveform moves sideways and would jerk
@@ -1373,7 +1392,7 @@ void a_rapid_waterfall_gets_twice_the_rows_in_as_many_copies() {
     TEST_ASSERT_INT_WITHIN(2, 60, rapid.rows);
     TEST_ASSERT_INT_WITHIN(1, fast.copies, rapid.copies);
     TEST_ASSERT_INT_WITHIN(1, fast.curve_copies, rapid.curve_copies);
-    const int more = 30 * 2 * kLarge.area.width * static_cast<int>(sizeof(uint16_t));
+    const int more = 30 * 4 * kLarge.area.width * static_cast<int>(sizeof(uint16_t));
     TEST_ASSERT_INT_WITHIN(more / 4, more, static_cast<int>(rapid.written) - static_cast<int>(fast.written));
 }
 
@@ -1824,7 +1843,7 @@ void a_full_waterfall_and_moving_lines_stay_within_what_a_tick_may_write() {
 // A strip over the lowest rows: nothing is copied there, the waterfall goes on behind it, and all is right after
 void covered_rows_are_left_alone_and_their_history_is_kept() {
     for (const Place &place : {kLarge, kMiddle}) {
-        for (const int rows : {0, 38, 95}) {
+        for (const int rows : {0, 38 + place.area.height % 2, 94 + place.area.height % 2}) {  // To an even row
             Sound sound{.tones = {{700, 12000}, {2100, 6000}}, .noise = 1500};
             auto rig = std::make_unique<Rig>();
             auto open = std::make_unique<Rig>();  // Never covered
@@ -1892,11 +1911,11 @@ void covered_rows_change_while_a_copy_is_under_way() {
     rig->tick(look);
     TEST_ASSERT_TRUE(whole == rig->pixels(kLarge.area));
 
-    look.covered_rows = 38;  // Opens and closes within one copy
-    rig->draw_over(38);
+    look.covered_rows = 39;  // Opens and closes within one copy
+    rig->draw_over(39);
     rig->tick(look, {}, true);
     look.covered_rows = 0;
-    rig->draw_over(38);  // LVGL paints what the strip leaves
+    rig->draw_over(39);  // LVGL paints what the strip leaves
     rig->tick(look, {}, true);
     rig->tick(look);
     TEST_ASSERT_TRUE(whole == rig->pixels(kLarge.area));
@@ -1943,9 +1962,9 @@ void nothing_is_drawn_into_what_a_copy_still_reads() {
         const auto read = [&] {
             std::vector<uint16_t> pixels;
             for (const Blit &b : rig->taken[static_cast<size_t>(Pane::kWaterfall)]) {
-                for (int y = b.y; y < b.y + b.height; ++y) {
-                    const uint16_t *row = b.picture + static_cast<size_t>(y) * b.stride + b.x;
-                    pixels.insert(pixels.end(), row, row + b.width);
+                for (int y = 0; y < b.height; ++y) {
+                    const std::vector<uint16_t> row = row_of(b, y);
+                    pixels.insert(pixels.end(), row.begin(), row.end());
                 }
             }
             return pixels;

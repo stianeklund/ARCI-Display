@@ -40,6 +40,10 @@ struct Blit {
     int stride, rows;  // Of the picture
     int x, y, width, height;
     int to_x, to_y;  // On the screen
+    // The picture is of 32-bit pixels, each with one of the screen in its upper half and the one below that in its
+    // lower half: half as many pixels to copy. The stride counts them. The rows, y, height and to_y are still in rows
+    // of the screen, all even
+    bool paired = false;
     bool operator==(const Blit &) const = default;
 };
 
@@ -61,12 +65,13 @@ public:
     // Curves a second while the waterfall runs long, whose rows would make it seem to stand
     static constexpr int kLongCurveHz = 15;
     static_assert(kRowHz % kLongCurveHz == 0);
-    // Of the waterfall, with each line twice. The waveform's black picture and its ring lie at the end: together they
-    // are a pixel wider than two lines of the waterfall, so there is one more pixel for each row of the curve
-    static constexpr size_t kRingPixels = 2 * size_t{kMaxWidth} * kMaxHeight + kMaxCurveHeight;
-    static constexpr size_t kWriteBytesPerTick = 32 * 1024;
-    // Painting what is black takes half of that at most: a tick is short, and the writes a second should not grow
-    static constexpr size_t kPaintBytesPerTick = kWriteBytesPerTick / 2;
+    // Of the waterfall, each row together with the one below it, and that twice. The waveform's black picture and its
+    // ring lie at the end: they take less than the waterfall leaves free for each row of the curve
+    static constexpr size_t kRingPixels = 4 * size_t{kMaxWidth} * kMaxHeight;
+    // Lines that move through all of a waterfall, the waveform and a new row fit
+    static constexpr size_t kWriteBytesPerTick = 44 * 1024;
+    // Painting what is black takes much less: a tick is short, and the writes a second should not grow
+    static constexpr size_t kPaintBytesPerTick = 16 * 1024;
     static constexpr size_t kMaxSamplesPerTick = 3072;  // 64 ms: what waited longer comes over several ticks
     static constexpr size_t kMaxPaneBlits = 2;
     // Of the noise by the peak of two lines, about 1 dB, taken off the rows. At the default contrast
@@ -108,7 +113,7 @@ public:
     void feed(std::span<const int16_t> sound);
     void finish(bool waterfall_copying = false);
     // The copies that make up a pane, none while there is nothing to show yet. Nothing of them lies in the rows that
-    // Look says are covered. Returns how many
+    // Look says are covered, nor of the waterfall in the one above those when it is an even one. Returns how many
     size_t blits(Pane pane, std::span<Blit, kMaxPaneBlits> out) const;
     // The same, but none while the screen shows the pane as it is, and not the background where it is there already.
     // What is returned counts as shown from now on
@@ -167,6 +172,16 @@ private:
     };
 
     bool opened() const { return place_.area.width != 0; }
+    // Two pixels of the waterfall, one above the other
+    using Pair [[gnu::may_alias]] = uint32_t;
+    static constexpr Pair pair_of(uint16_t upper, uint16_t lower) { return Pair{upper} << 16 | lower; }
+    // The pairs of a row of the ring and the one below it. The pairs of the even rows lie one after the other, all of
+    // them twice, and after them those of the odd rows: so from any row on, every other one is a picture of all
+    size_t pair_line(size_t row) const { return row % 2 * waterfall_height() + row / 2; }
+    Pair *pairs(size_t row) const {
+        return reinterpret_cast<Pair *>(memory_.ring) + pair_line(row) * place_.area.width;
+    }
+    size_t to_second() const { return size_t(place_.area.width) * waterfall_height() / 2; }  // From the first of both
     // The waterfall begins and ends at an even row of the screen, for which the curve may be a row lower than the place
     // has it, and the last row of the area stays background
     int waterfall_height() const { return (place_.area.height - place_.curve_height) / 2 * 2; }
@@ -192,7 +207,7 @@ private:
     void restart_sound(Source source);
     void reset_wave();
     void set_filter_columns(const Marks &marks, uint16_t color);
-    void mark_line(size_t row, uint16_t *pixels);
+    void mark_line(size_t row, Pair *pixels);
     void add_line(const Spectrum::Line &line, const Spectrum::Line &shade);
     void clear_rows();  // The waterfall begins empty
     void add_row(const Spectrum::Line &line, int rise);
