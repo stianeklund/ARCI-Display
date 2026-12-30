@@ -8,6 +8,7 @@ namespace {
 
 constexpr const char *kOffOn[] = {"OFF", "ON"};
 constexpr const char *kKeyJack[] = {"PADDLE", "REVERSE", "STRAIGHT"};  // In the order of KeyJack
+constexpr const char *kListenSound[] = {"FILTERED", "WIDE"};            // In the order of ListenSound
 constexpr SliderRange kKeyerSpeed = {10, 40, 1};  // The keyer of the display does no more
 
 void format_volume(int value, char *out, size_t size) {
@@ -56,6 +57,11 @@ constexpr RowSpec kMuteDelay = {.label = "PTT-off mute delay", .note = "Speaker 
                                 .type = RowType::Step, .range = remote_range(RemoteSetting::PttOffMuteMs),
                                 .format = format_ms};
 
+constexpr RowSpec kListenSpeaker = {.label = "Speaker in LISTEN", .note = "WIDE plays all of the radio's sound",
+                                    .options = kListenSound};
+constexpr RowSpec kListenUsb = {.label = "USB in LISTEN", .note = "WIDE suits FT8 and other digital modes",
+                                .options = kListenSound};
+
 const RowSpec &of_radio(CwRow row) { return cw_page().rows[static_cast<size_t>(row)]; }
 const RowSpec &of_radio(AudioRow row) { return audio_page().rows[static_cast<size_t>(row)]; }
 
@@ -91,19 +97,22 @@ CwClientRows cw_client_rows(const CwValues &radio, const RemoteData &client) {
     return rows;
 }
 
-PageSpec audio_client_page() {
+PageSpec audio_client_page(bool usb_sound) {
     static const std::array<RowSpec, kAudioClientRows> rows = {
         kMicGain,
         of_radio(AudioRow::FmMicGain),
         of_radio(AudioRow::UsbInput),
         of_radio(AudioRow::Acc2Input),
+        kFullDuplex,
+        kMuteDelay,
         kSpeaker,
         of_radio(AudioRow::UsbOutput),
         of_radio(AudioRow::Acc2Output),
-        kFullDuplex,
-        kMuteDelay,
+        kListenSpeaker,
+        kListenUsb,
     };
-    return {rows, audio_page().headings, static_cast<size_t>(AudioClientRow::SpeakerVolume)};
+    const size_t count = usb_sound ? kAudioClientRows : static_cast<size_t>(AudioClientRow::ListenUsb);
+    return {std::span(rows).first(count), audio_page().headings, static_cast<size_t>(AudioClientRow::SpeakerVolume)};
 }
 
 std::array<RowValue, kAudioClientRows> audio_client_rows(const AudioValues &radio, const RemoteData &client) {
@@ -115,12 +124,14 @@ std::array<RowValue, kAudioClientRows> audio_client_rows(const AudioValues &radi
         radio_row(AudioRow::FmMicGain),
         radio_row(AudioRow::UsbInput),
         radio_row(AudioRow::Acc2Input),
-        {.value = client.value(RemoteSetting::SpeakerVolume)},
-        radio_row(AudioRow::UsbOutput),
-        radio_row(AudioRow::Acc2Output),
         {.value = client.value(RemoteSetting::FullDuplex)},
         {.value = client.value(RemoteSetting::PttOffMuteMs), .note = duplex ? "Not used with Full duplex" : nullptr,
          .dead = duplex},
+        {.value = client.value(RemoteSetting::SpeakerVolume)},
+        radio_row(AudioRow::UsbOutput),
+        radio_row(AudioRow::Acc2Output),
+        {.value = static_cast<int>(radio.listen_speaker)},
+        {.value = static_cast<int>(radio.listen_usb)},
     }};
 }
 

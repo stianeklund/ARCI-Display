@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <set>
 #include <string>
-#include <utility>
+#include <tuple>
 
 #include "screen.h"
 #include "settings/layout.h"
@@ -30,7 +30,7 @@ constexpr float kNarrowestKey = 74;
 
 int failures = 0;
 bool print_all = false;
-std::set<std::pair<std::string, std::string>> checked;  // Name of the row and text
+std::set<std::tuple<std::string, std::string, float>> checked;  // Name of the row, text and the room for it
 
 void check(bool good, const RowSpec &spec, const char *what) {
     if (good) return;
@@ -39,7 +39,7 @@ void check(bool good, const RowSpec &spec, const char *what) {
 }
 
 void check_text(const RowSpec &spec, const char *text, TextSize size, Weight weight, float room) {
-    if (*text == 0 || !checked.insert({spec.label, text}).second) return;
+    if (*text == 0 || !checked.insert({spec.label, text, room}).second) return;
     const float width = text_width(text, size, weight);
     if (print_all) std::printf("%-22s %-44s %6.1f of %6.1f\n", spec.label, text, width, room);
     if (width > room) {
@@ -133,8 +133,8 @@ void test_page_labels() {
         {Section::Cat, "CAT: Radio link, AI mode, CAT polling, ARCI updates | TRANSVERTER: Transverter offset"},
     };
     constexpr const char *kAudioClient =
-        "TRANSMIT: Mic gain, FM mic gain, USB TX audio, ACC2 TX audio | RECEIVE: Speaker volume, USB RX audio, "
-        "ACC2 RX audio, Full duplex, PTT-off mute delay";
+        "TRANSMIT: Mic gain, FM mic gain, USB TX audio, ACC2 TX audio, Full duplex, PTT-off mute delay | "
+        "RECEIVE: Speaker volume, USB RX audio, ACC2 RX audio, Speaker in LISTEN";
     constexpr const char *kCwClient =
         "KEYING & SPLIT: Keyer speed, KEY jack, Auto filter A/B | SIDETONE: Radio volume, CW pitch, Display volume, "
         "Display pitch";
@@ -149,7 +149,9 @@ void test_page_labels() {
             for (const Page &expected : kWithout) {
                 std::string want = expected.labels;
                 if (client && expected.section == Section::Meters) want = kMetersClient;
-                if (client && expected.section == Section::Audio) want = kAudioClient;
+                if (client && expected.section == Section::Audio) {
+                    want = std::string(kAudioClient) + (usb_sound ? ", USB in LISTEN" : "");
+                }
                 if (client && expected.section == Section::Cw) {
                     want = std::string(kCwClient) + (usb_sound ? ", PC volume" : "");
                 }
@@ -240,8 +242,12 @@ int main(int count, char **) {
         RemoteData client;
         client.usb_sound = usb_sound;
         check_rows(cw_client_page(usb_sound), cw_client_rows({}, client));
+        const PageSpec audio = audio_client_page(usb_sound);
+        for (const ListenSound where : {ListenSound::Filtered, ListenSound::Wide}) {
+            const auto values = audio_client_rows({.listen_speaker = where, .listen_usb = where}, client);
+            check_rows(audio, std::span(values).first(audio.rows.size()));
+        }
     }
-    check_rows(audio_client_page(), audio_client_rows({}, {}));
     check_rows(remote_page(), remote_rows({}));
     for (const ScreenOff time : {ScreenOff::After5, ScreenOff::Never}) check_rows(display_page(), display_rows({.screen_off = time}));
     test_page_labels();

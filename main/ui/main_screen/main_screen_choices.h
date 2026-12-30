@@ -59,6 +59,12 @@ enum class SoundSpeed : uint8_t {
     Slow = 1,
 };
 
+// Where the listening filter is heard while LISTEN is on: in the speaker, and in what the PC records over USB
+enum class ListenSound : uint8_t {
+    Filtered = 0,
+    Wide = 1,  // All of the radio's sound, as without LISTEN
+};
+
 // The settings below the frequency stand on one line, not in columns. With Waterfall::Large SPLIT, RIT and XIT too
 constexpr bool has_bottom_line(KeyNamesShown names, Waterfall waterfall) {
     return names == KeyNamesShown::PressAndHold || waterfall == Waterfall::Large;

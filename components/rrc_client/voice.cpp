@@ -452,31 +452,33 @@ uint16_t Voice::ptt_hold_ms() const {
     return static_cast<uint16_t>((packet_us * rtp_ptt_hold_packets(&state.rtp) + 999) / 1000);
 }
 
-bool Voice::block(std::span<const int16_t> microphone, std::span<int16_t> speaker, std::span<int16_t> radio) {
+bool Voice::block(std::span<const int16_t> microphone, std::span<int16_t> speaker, std::span<int16_t> radio,
+                  std::span<int16_t> pc) {
     State &state = *state_;
-    const size_t samples = std::min({microphone.size(), speaker.size(), radio.size()});
+    const size_t samples = std::min({microphone.size(), speaker.size(), radio.size(), pc.size()});
     bool ready = false;
     for (size_t done = 0; done + kChunk <= samples;) {
         const size_t count = std::min(samples - done, state.tone.size()) / kChunk * kChunk;
         // The sidetone has its own lock: render it before taking ours
         state.tones->render_tone(std::span(state.tone).first(count));
+        GainRamp volume;
         {
             const AudioGuard guard(*state.lock);
             for (size_t at = 0; at < count; at += kChunk) {
                 state.convert(microphone.subspan(done + at, kChunk), speaker.subspan(done + at, kChunk));
             }
             std::ranges::copy(speaker.subspan(done, count), radio.begin() + done);
-            for (int16_t &sample : speaker.subspan(done, count)) {
-                sample = static_cast<int16_t>(sample * state.volume.next() >> 15);
-            }
+            volume = state.volume;  // Applied below, after the filter
+            state.volume.skip(count);
             ready = state.rtp.tx_ready != 0xff;
         }
         // Outside the lock, for which the engine task waits: the filter shares nothing that it guards
-        state.listen->process(speaker.subspan(done, count));
+        state.listen->play(speaker.subspan(done, count), pc.subspan(done, count), volume);
         // It takes the place of the call's sound, unfiltered and without the filter's delay
         for (size_t i = 0; i < count; ++i) {
             state.tone[i].speaker.replace(speaker[done + i]);
             state.tone[i].pc.replace(radio[done + i]);
+            state.tone[i].pc.replace(pc[done + i]);
         }
         done += count;
     }

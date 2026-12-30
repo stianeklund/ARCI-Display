@@ -6,6 +6,8 @@
 #include "esp_log.h"
 #include "lvgl.h"
 #include "radio/radio_subjects.h"
+#include "remote/remote_client.h"
+#include "remote_built.h"
 #include "screensaver.h"
 
 static const char *TAG = "SETTINGS_BOOT";
@@ -39,6 +41,8 @@ static user_settings_t s_settings = {
     .brightness = DEFAULT_BRIGHTNESS,
     .screensaver_timeout = DEFAULT_SCREENSAVER_TIMEOUT,
     .listening = {},
+    .listen_speaker = DEFAULT_LISTEN_SPEAKER,
+    .listen_usb = DEFAULT_LISTEN_USB,
 };
 
 static void send_ai_mode_cb(lv_timer_t *timer)
@@ -79,6 +83,12 @@ void settings_boot(void)
     lv_subject_set_int(&radio_sound_averaging_subject, static_cast<int>(s_settings.sound_averaging));
     lv_subject_set_int(&radio_sound_flatten_subject, s_settings.sound_flatten ? 1 : 0);
     lv_subject_set_int(&radio_sound_speed_subject, static_cast<int>(s_settings.sound_speed));
+    lv_subject_set_int(&radio_listen_speaker_subject, static_cast<int>(s_settings.listen_speaker));
+    lv_subject_set_int(&radio_listen_usb_subject, static_cast<int>(s_settings.listen_usb));
+    if constexpr (kRemoteBuilt) {
+        remote_listen_outputs(s_settings.listen_speaker == ui::ListenSound::Filtered,
+                              s_settings.listen_usb == ui::ListenSound::Filtered);
+    }
     radio_set_xvtr_offset_mix_enabled(s_settings.xvtr_offset_mix_enabled);
     lv_subject_set_int(&radio_auto_filter_b_split_cw_subject, s_settings.auto_filter_b_split_cw_enabled ? 1 : 0);
 

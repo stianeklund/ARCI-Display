@@ -99,11 +99,14 @@ bool show_remote(lv_obj_t *screen, const char *state) {
     } else if (std::strncmp(state, "Settings_remote_audio", 21) == 0) {
         const AudioValues audio = {.usb_input = 5, .usb_output = 5, .acc2_input = 5, .acc2_output = 5, .fm_mic_gain = 2};
         data = set_up();
+        data.usb_sound = true;
         data.value(RemoteSetting::FullDuplex) = is("Settings_remote_audio_full_duplex");
-        const AudioClientRow chosen = is("Settings_remote_audio_full_duplex")  ? AudioClientRow::FullDuplex
-                                      : is("Settings_remote_audio_mute_delay") ? AudioClientRow::PttOffMute
-                                                                               : AudioClientRow::MicGain;
-        show_page(screen, Section::Audio, audio_client_page(), audio_client_rows(audio, data),
+        const AudioClientRow chosen = is("Settings_remote_audio_full_duplex")     ? AudioClientRow::FullDuplex
+                                      : is("Settings_remote_audio_mute_delay")    ? AudioClientRow::PttOffMute
+                                      : is("Settings_remote_audio_listen_speaker") ? AudioClientRow::ListenSpeaker
+                                      : is("Settings_remote_audio_listen_usb")     ? AudioClientRow::ListenUsb
+                                                                                  : AudioClientRow::MicGain;
+        show_page(screen, Section::Audio, audio_client_page(data.usb_sound), audio_client_rows(audio, data),
                   static_cast<int>(chosen));
     } else if (std::strncmp(state, "Settings_remote_meters", 22) == 0) {
         const bool waterfall = is("Settings_remote_meters_waterfall");

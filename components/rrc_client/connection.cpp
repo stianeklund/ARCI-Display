@@ -251,9 +251,9 @@ void Connection::publish_received() {
 }
 
 void Connection::audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker,
-                             std::span<int16_t> radio) {
+                             std::span<int16_t> radio, std::span<int16_t> pc) {
     const std::span<const int16_t> to_radio = transmit_ ? microphone : std::span<const int16_t>(silence_);
-    if (session_.audio_block(to_radio, speaker, radio)) {
+    if (session_.audio_block(to_radio, speaker, radio, pc)) {
         notify_engine(engine_, engine_event::kAudio);
     }
 }

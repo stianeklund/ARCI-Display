@@ -218,6 +218,22 @@ Reason change_cat(ui::CatRow row, int value) {
     return Reason::None;
 }
 
+// Where the listening filter is heard. A setting of the display, which the client is told
+[[maybe_unused]] void change_listen_sound(ui::AudioClientRow row, int value) {
+    user_settings_t &settings = settings_in_use();
+    const auto wanted = static_cast<ui::ListenSound>(value);
+    if (row == ui::AudioClientRow::ListenSpeaker) {
+        settings.listen_speaker = wanted;
+        lv_subject_set_int(&radio_listen_speaker_subject, value);
+    } else {
+        settings.listen_usb = wanted;
+        lv_subject_set_int(&radio_listen_usb_subject, value);
+    }
+    remote_listen_outputs(settings.listen_speaker == ui::ListenSound::Filtered,
+                          settings.listen_usb == ui::ListenSound::Filtered);
+    settings_in_use_save();
+}
+
 // The CW and audio pages of a build with the client: the radio's rows among the client's own
 [[maybe_unused]] Reason change_cw_client(ui::CwClientRow row, int value) {
     switch (row) {
@@ -250,6 +266,8 @@ Reason change_cat(ui::CatRow row, int value) {
         case ui::AudioClientRow::Acc2Output: return change_audio(ui::AudioRow::Acc2Output, value);
         case ui::AudioClientRow::FullDuplex: remote_set(ui::RemoteSetting::FullDuplex, value); break;
         case ui::AudioClientRow::PttOffMute: remote_set(ui::RemoteSetting::PttOffMuteMs, value); break;
+        case ui::AudioClientRow::ListenSpeaker:
+        case ui::AudioClientRow::ListenUsb: change_listen_sound(row, value); break;
     }
     return Reason::None;
 }

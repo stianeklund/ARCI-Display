@@ -51,16 +51,21 @@ rrc::ConnectionStatus rrc_client_status();
 // part of the status, and no event tells of a change
 std::optional<uint16_t> rrc_client_audio_loss();
 
-// The listening filter: of the radio's sound only the part from low_hz to high_hz is heard in the speaker. The radio's
-// own filter, the sound to the PC, the sound of rrc_client_sound_read() and the sidetone stay as they are. From any
-// task but the audio task, also before there is a connection; it holds over calls and profile changes, and may change
-// while sound plays. ESP_ERR_INVALID_ARG, and no change, for edges outside 50 to 5000 Hz or less than 50 Hz apart
+// The listening filter: of the radio's sound only the part from low_hz to high_hz is heard, in the speaker, the PC or
+// both, see rrc_client_set_listen_outputs(). The radio's own filter, the sound of rrc_client_sound_read() and the
+// sidetone stay as they are. From any task but the audio task, also before there is a connection; it holds over calls
+// and profile changes, and may change while sound plays. ESP_ERR_INVALID_ARG, and no change, for edges outside 50 to
+// 5000 Hz or less than 50 Hz apart
 #if CONFIG_RRC_CLIENT
 esp_err_t rrc_client_set_listen_filter(uint16_t low_hz, uint16_t high_hz);
 void rrc_client_listen_filter_off();  // As at start
+// Who hears the sound through the listening filter while it is on: the speaker, the PC's sound card, both or neither.
+// As at start the speaker alone. From any task, also before there is a connection; a change fades over in 10 ms
+void rrc_client_set_listen_outputs(bool speaker, bool pc);
 #else
 inline esp_err_t rrc_client_set_listen_filter(uint16_t, uint16_t) { return ESP_ERR_NOT_SUPPORTED; }
 inline void rrc_client_listen_filter_off() {}
+inline void rrc_client_set_listen_outputs(bool, bool) {}
 #endif
 
 // The sound of one source, mono at 48 kHz, collected from this call on until it is closed; open() again for another

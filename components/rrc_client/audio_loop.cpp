@@ -54,10 +54,11 @@ void AudioLoop::fill_speaker(uint32_t blocks) {
     for (uint32_t i = 0; i < blocks; ++i) {
         board_audio::Block speaker{};  // Silence without a connection
         board_audio::Block radio{};
+        board_audio::Block pc{};  // With a connection: the radio's sound, or through the listening filter
         board_audio::Block microphone{};
         if (connection_ != nullptr) {
             microphone = next_microphone();
-            connection_->audio_block(microphone, speaker, radio);
+            connection_->audio_block(microphone, speaker, radio, pc);
         } else {
             sidetone_.render(speaker, radio);
         }
@@ -66,7 +67,8 @@ void AudioLoop::fill_speaker(uint32_t blocks) {
             return;
         }
         probe_.speaker_block(esp_timer_get_time(), speaker);
-        usb_.block(radio);  // After the speaker has its block, so that USB cannot delay the sidetone
+        // After the speaker has its block, so that USB cannot delay the sidetone
+        usb_.block(connection_ != nullptr ? pc : radio);
         tap_.write(radio, microphone, connection_ != nullptr && connection_->sends_microphone());
         if (!amplifier_on_ && ++written_ >= kBlocksBeforeAmplifier) {
             amplifier_on_ = codec_.set_amplifier(true) == ESP_OK;

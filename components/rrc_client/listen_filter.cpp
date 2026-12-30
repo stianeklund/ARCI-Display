@@ -13,10 +13,21 @@ namespace {
 constexpr float kPi = std::numbers::pi_v<float>;
 // In sample steps: a state below this is nothing, and left to fall it would end in subnormal numbers, which are slow
 constexpr float kSilent = 1e-10f;
+// Of the filtered sound before the volume, which may bring back what is past full scale. Far above what a filter makes
+// of full scale sound, and times unity gain it fits 32 bits
+constexpr float kMostFiltered = 65535;
+
+int32_t rounded(float value, float low, float high) {
+    const float limited = std::clamp(value, low, high);
+    return static_cast<int32_t>(limited + std::copysign(0.5f, limited));
+}
 
 int16_t to_sample(float value) {
-    const float limited = std::clamp(value, -32768.0f, 32767.0f);
-    return static_cast<int16_t>(limited + std::copysign(0.5f, limited));
+    return static_cast<int16_t>(rounded(value, -32768.0f, 32767.0f));
+}
+
+int16_t clipped(int32_t value) {
+    return static_cast<int16_t>(std::clamp<int32_t>(value, INT16_MIN, INT16_MAX));
 }
 
 }  // namespace
@@ -150,43 +161,124 @@ void ListenFilter::apply() {
     }
 }
 
-void ListenFilter::process(std::span<int16_t> sound) {
+void ListenFilter::set_outputs(bool speaker, bool pc) {
+    const unsigned heard = (speaker ? 1u << kSpeaker : 0u) | (pc ? 1u << kPc : 0u);
+    heard_.store(static_cast<uint8_t>(heard), std::memory_order_relaxed);
+}
+
+void ListenFilter::take() {
     if ((shared_.load(std::memory_order_relaxed) & kFresh) != 0) {
         reading_ = shared_.exchange(reading_, std::memory_order_acq_rel) & ~kFresh;
         changed_ = true;
     }
-    if (changed_) {
-        apply();
+}
+
+bool ListenFilter::idle() const {
+    return !fading_ && filters_[active_].sections() == 0 && (!changed_ || designs_[reading_].sections == 0);
+}
+
+void ListenFilter::restart() {
+    filters_[active_].start(designs_[reading_]);
+    changed_ = false;
+    fading_ = false;
+    warm_ = 0;
+}
+
+void ListenFilter::run(std::span<const int16_t> sound, std::span<float> filtered) {
+    std::array<float, kPiece> next;
+    std::ranges::copy(sound, filtered.begin());
+    if (fading_) {
+        std::ranges::copy(sound, next.begin());
+        filters_[1 - active_].run(std::span(next).first(sound.size()));
     }
-    Filter &filter = filters_[active_];
-    if (!fading_ && filter.sections() == 0) {
+    filters_[active_].run(filtered.first(sound.size()));
+    if (!fading_) {
         return;
     }
-    std::array<float, kPiece> old, next;
-    for (size_t done = 0; done < sound.size(); done += kPiece) {
-        const std::span<int16_t> piece = sound.subspan(done, std::min(kPiece, sound.size() - done));
-        std::ranges::copy(piece, old.begin());
-        if (fading_) {
-            std::ranges::copy(piece, next.begin());
-            filters_[1 - active_].run(std::span(next).first(piece.size()));
+    for (size_t i = 0; i < sound.size(); ++i) {
+        if (faded_ >= settle_) {
+            const float share = static_cast<float>(faded_ - settle_) / static_cast<float>(kFadeSamples);
+            filtered[i] += std::min(share, 1.0f) * (next[i] - filtered[i]);
         }
-        filter.run(std::span(old).first(piece.size()));
-        for (size_t i = 0; i < piece.size(); ++i) {
-            float value = old[i];
-            if (fading_) {
-                if (faded_ >= settle_) {
-                    const float share = static_cast<float>(faded_ - settle_) / static_cast<float>(kFadeSamples);
-                    value += std::min(share, 1.0f) * (next[i] - value);
-                }
-                ++faded_;
-            }
-            piece[i] = to_sample(value);
-        }
+        ++faded_;
     }
+}
+
+void ListenFilter::end_fade() {
     if (fading_ && faded_ >= settle_ + kFadeSamples) {
         active_ = 1 - active_;
         fading_ = false;
     }
+}
+
+void ListenFilter::process(std::span<int16_t> sound) {
+    take();
+    if (changed_) {
+        apply();
+    }
+    if (!fading_ && filters_[active_].sections() == 0) {
+        return;
+    }
+    std::array<float, kPiece> filtered;
+    for (size_t done = 0; done < sound.size(); done += kPiece) {
+        const std::span<int16_t> piece = sound.subspan(done, std::min(kPiece, sound.size() - done));
+        run(piece, filtered);
+        for (size_t i = 0; i < piece.size(); ++i) {
+            piece[i] = to_sample(filtered[i]);
+        }
+    }
+    end_fade();
+}
+
+void ListenFilter::play(std::span<int16_t> speaker, std::span<int16_t> pc, GainRamp volume) {
+    take();
+    const uint8_t heard = heard_.load(std::memory_order_relaxed);
+    const bool off = idle();
+    if (off) {
+        // Filtered or not is the same sound now: what each output wants holds at once
+        for (size_t output = 0; output < kOutputs; ++output) {
+            share_[output] = (heard >> output & 1) != 0 ? static_cast<int32_t>(kFadeSamples) : 0;
+        }
+        warm_ = kSettleSamples;
+    }
+    if (off || (heard == 0 && share_[kSpeaker] == 0 && share_[kPc] == 0)) {
+        current_ = off;  // Off, there is nothing it could have missed
+        std::ranges::copy(speaker, pc.begin());
+        for (int16_t &sample : speaker) {
+            sample = static_cast<int16_t>(sample * volume.next() >> 15);
+        }
+        return;
+    }
+    if (!current_) {
+        restart();
+        current_ = true;
+    } else if (changed_) {
+        apply();
+    }
+    std::array<float, kPiece> filtered;
+    for (size_t done = 0; done < speaker.size(); done += kPiece) {
+        const std::span<int16_t> piece = speaker.subspan(done, std::min(kPiece, speaker.size() - done));
+        run(piece, filtered);
+        for (size_t i = 0; i < piece.size(); ++i) {
+            const bool warm = warm_ >= kSettleSamples;
+            warm_ += warm ? 0 : 1;
+            const int32_t wide = piece[i];
+            const int32_t narrow = rounded(filtered[i], -kMostFiltered, kMostFiltered);
+            std::array<int32_t, kOutputs> mixed;
+            for (size_t output = 0; output < kOutputs; ++output) {
+                int32_t &share = share_[output];
+                if ((heard >> output & 1) == 0) {
+                    share -= share > 0;
+                } else if (warm) {
+                    share += share < static_cast<int32_t>(kFadeSamples);
+                }
+                mixed[output] = wide + (narrow - wide) * share / static_cast<int32_t>(kFadeSamples);
+            }
+            pc[done + i] = clipped(mixed[kPc]);
+            piece[i] = clipped(mixed[kSpeaker] * volume.next() >> 15);
+        }
+    }
+    end_fade();
 }
 
 }  // namespace rrc

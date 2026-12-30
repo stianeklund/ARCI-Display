@@ -140,7 +140,12 @@ void MainViewSound::tick() {
     // The settings are read here, because they change while the main screen is not shown
     const bool wave = transmit_ && lv_subject_get_int(&radio_tx_wave_subject) > 0;
     // Not from update(): the edges follow the knob between two changes of the screen too
-    const std::optional<radio::ListeningEdges> heard = listening_edges();
+    // With WIDE for both nothing is heard through it, so nothing is grey
+    const auto filtered = [](lv_subject_t &where) {
+        return lv_subject_get_int(&where) == static_cast<int>(ui::ListenSound::Filtered);
+    };
+    const bool used = filtered(radio_listen_speaker_subject) || filtered(radio_listen_usb_subject);
+    const std::optional<radio::ListeningEdges> heard = used ? listening_edges() : std::nullopt;
     const sound_scope::Look look = {.source = source_,
                                     .transmit = transmit_,
                                     .wave = wave,

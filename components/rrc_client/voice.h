@@ -69,8 +69,10 @@ public:
     // Audio task. Takes the microphone samples, gives the speaker samples (same number), both at the codec's rate in
     // blocks of its size, and returns true if a frame is ready to send: the engine task then has to run. The sidetone
     // is put in at the codec's rate, past the converter and its delay.
-    // `radio` gets the radio's sound alone, before the speaker volume and the listening filter: what a PC records.
-    bool block(std::span<const int16_t> microphone, std::span<int16_t> speaker, std::span<int16_t> radio);
+    // `radio` gets the radio's sound alone, before the speaker volume and the listening filter: for the sound tap. `pc`
+    // gets what a PC records: the same, or through the listening filter where that is set.
+    bool block(std::span<const int16_t> microphone, std::span<int16_t> speaker, std::span<int16_t> radio,
+               std::span<int16_t> pc);
 
 private:
     struct State;  // OpenRRC's structures, whose C headers stay in the .cpp file

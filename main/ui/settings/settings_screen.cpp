@@ -38,7 +38,7 @@ const char *text_of(Reason reason) {
 PageSpec page_of(Section section, bool with_remote, bool usb_sound) {
     if constexpr (kRemoteBuilt) {
         if (with_remote && section == Section::Cw) return cw_client_page(usb_sound);
-        if (with_remote && section == Section::Audio) return audio_client_page();
+        if (with_remote && section == Section::Audio) return audio_client_page(usb_sound);
         if (with_remote && section == Section::Remote) return remote_page();
     }
     switch (section) {

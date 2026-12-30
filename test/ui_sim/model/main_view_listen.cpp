@@ -331,6 +331,19 @@ void test_curve() {
     check_curve_told(300, 2700, "while listening");
     knob(Kn::Width, 4);
     check_curve_told(500, 2700, "at once after the knob");
+    // With WIDE for both, nothing is heard through the filter and nothing is grey
+    choose(radio_listen_speaker_subject, ui::ListenSound::Wide);
+    run_with_messages(500);
+    check_curve_told(-1, -1, "WIDE in the speaker and over USB");
+    choose(radio_listen_usb_subject, ui::ListenSound::Filtered);
+    run_with_messages(500);
+    check_curve_told(500, 2700, "FILTERED over USB alone");
+    choose(radio_listen_speaker_subject, ui::ListenSound::Filtered);
+    run_with_messages(500);
+    check_curve_told(500, 2700, "FILTERED for both");
+    choose(radio_listen_usb_subject, ui::ListenSound::Wide);
+    run_with_messages(500);
+    check_curve_told(500, 2700, "as it comes: the speaker alone");
     leave_knob_form();
     open_filter();
     tap_listen();

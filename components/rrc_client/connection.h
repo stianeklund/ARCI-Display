@@ -86,7 +86,8 @@ public:
     void apply(const CommonSettings &settings);
 
     // Audio task, a block of each
-    void audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker, std::span<int16_t> radio);
+    void audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker, std::span<int16_t> radio,
+                     std::span<int16_t> pc);
     // Whether the microphone given there goes to the radio unit
     bool sends_microphone() const { return transmit_ && session_.sends_microphone(); }
 

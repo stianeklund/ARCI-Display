@@ -15,6 +15,7 @@
 #include "listen_filter.h"
 #include "unity.h"
 
+using rrc::GainRamp;
 using rrc::ListenFilter;
 
 void setUp() {}
@@ -430,6 +431,180 @@ void the_size_of_the_blocks_does_not_matter() {
     TEST_ASSERT_EQUAL_INT16_ARRAY(a.data(), b.data(), a.size());
 }
 
+// What play() gives: the speaker's sound and the PC's
+struct Played {
+    Sound speaker, pc;
+};
+
+GainRamp volume_of(int32_t gain) {
+    GainRamp volume;
+    volume.set(gain);
+    return volume;
+}
+
+Played play(ListenFilter &filter, const Sound &sound, int32_t gain = rrc::kUnityGain) {
+    Played played{sound, Sound(sound.size())};
+    const GainRamp volume = volume_of(gain);
+    for (size_t at = 0; at < sound.size(); at += kBlock) {
+        const size_t count = std::min(kBlock, sound.size() - at);
+        filter.play(std::span(played.speaker).subspan(at, count), std::span(played.pc).subspan(at, count), volume);
+    }
+    return played;
+}
+
+Sound at_volume(Sound sound, int32_t gain) {
+    for (int16_t &sample : sound) {
+        sample = static_cast<int16_t>(sample * gain >> 15);
+    }
+    return sound;
+}
+
+void same(const Sound &expected, const Sound &sound) {
+    TEST_ASSERT_EQUAL(expected.size(), sound.size());
+    TEST_ASSERT_EQUAL_INT16_ARRAY(expected.data(), sound.data(), sound.size());
+}
+
+void without_a_filter_play_only_sets_the_volume() {
+    Sound sound = noise(32767, 0.2);
+    sound[0] = INT16_MIN;
+    sound[1] = INT16_MAX;
+    for (const bool speaker : {false, true}) {
+        for (const bool pc : {false, true}) {
+            for (const int32_t gain : {0, 1234, 16384, rrc::kUnityGain}) {
+                ListenFilter filter;
+                filter.set_outputs(speaker, pc);
+                const Played played = play(filter, sound, gain);
+                same(at_volume(sound, gain), played.speaker);
+                same(sound, played.pc);
+            }
+        }
+    }
+}
+
+// At unity volume, to the bit what the filter alone gives, also while it comes on, changes and goes
+void at_unity_volume_play_is_the_filter_alone() {
+    ListenFilter alone, both;
+    both.set_outputs(true, true);
+    Sound sound = noise(20000, 0.3);
+    for (const Edges &edges : {Edges{500, 800}, Edges{600, 900}, Edges{300, 2400}, Edges{0, 0}, Edges{650, 750}}) {
+        if (edges.low == 0) {
+            alone.off();
+            both.off();
+        } else {
+            TEST_ASSERT_TRUE(alone.set(edges.low, edges.high));
+            TEST_ASSERT_TRUE(both.set(edges.low, edges.high));
+        }
+        Sound filtered = sound;
+        run(alone, filtered);
+        const Played played = play(both, sound);
+        same(filtered, played.speaker);
+        same(filtered, played.pc);
+    }
+}
+
+// The filter is before the volume: the PC hears the same at any volume, and the speaker differs from a filter after the
+// volume only in the rounding
+void the_volume_comes_after_the_filter() {
+    // Full scale and square: the fundamental that the filter leaves of it is past full scale
+    Sound square = tone(700, 32767, 0.3);
+    for (int16_t &sample : square) {
+        sample = sample >= 0 ? 32767 : -32767;
+    }
+    int most = 0;
+    for (const Edges &edges : {Edges{500, 800}, Edges{300, 3000}, Edges{50, 5000}, Edges{650, 750}}) {
+        for (int step = 0; step <= rrc::kVolumeSteps; ++step) {
+            const int32_t gain = rrc::volume_gain(static_cast<uint8_t>(step));
+            for (const Sound &sound : {noise(32767, 0.3, 5), noise(300, 0.3, 6), tone(700, 32767, 0.3), square}) {
+                ListenFilter before, after, unity;
+                TEST_ASSERT_TRUE(before.set(edges.low, edges.high));
+                TEST_ASSERT_TRUE(after.set(edges.low, edges.high));
+                TEST_ASSERT_TRUE(unity.set(edges.low, edges.high));
+                before.set_outputs(true, true);
+                const Played played = play(before, sound, gain);
+                Sound old = at_volume(sound, gain);  // Volume first, as it was
+                run(after, old);
+                Sound filtered = sound;
+                run(unity, filtered);
+                same(filtered, played.pc);
+                for (size_t i = 0; i < sound.size(); ++i) {
+                    most = std::max(most, std::abs(played.speaker[i] - old[i]));
+                }
+            }
+        }
+    }
+    printf("filter before the volume instead of after it: at most %d apart\n", most);
+    TEST_ASSERT_LESS_OR_EQUAL(2, most);
+}
+
+void an_output_that_is_wide_gets_every_sample_as_it_is() {
+    const Sound sound = noise(32767, 0.5);
+    ListenFilter filter, alone;
+    TEST_ASSERT_TRUE(filter.set(500, 800));
+    TEST_ASSERT_TRUE(alone.set(500, 800));
+    Sound filtered = sound;
+    run(alone, filtered);
+    const Played speaker = play(filter, sound, 16384);  // As at start
+    same(sound, speaker.pc);
+    TEST_ASSERT_LESS_THAN(rms(sound, 0, sound.size()) / 4, rms(speaker.speaker, 4800, sound.size()));
+
+    ListenFilter other;
+    TEST_ASSERT_TRUE(other.set(500, 800));
+    other.set_outputs(false, true);
+    const Played pc = play(other, sound, 16384);
+    same(at_volume(sound, 16384), pc.speaker);
+    same(filtered, pc.pc);
+}
+
+// An output that joins the other one fades over at once. One that starts the filter waits until it has built up
+void an_output_fades_to_a_running_filter_and_waits_for_a_new_one() {
+    ListenFilter filter;
+    TEST_ASSERT_TRUE(filter.set(500, 800));
+    const Sound sound = tone(1500, 10000, 0.2);
+    (void)play(filter, sound);
+    filter.set_outputs(true, true);
+    const Played joined = play(filter, sound);
+    TEST_ASSERT_GREATER_THAN(6000, rms(joined.pc, 0, 96));
+    TEST_ASSERT_LESS_THAN(100.0, rms(joined.pc, 480 + 96, 960));
+
+    filter.set_outputs(false, false);
+    const Played left = play(filter, sound);
+    same(Sound(sound.begin() + 480, sound.end()), Sound(left.speaker.begin() + 480, left.speaker.end()));
+
+    filter.set_outputs(true, false);
+    const Played fresh = play(filter, sound);
+    same(Sound(sound.begin(), sound.begin() + 960), Sound(fresh.speaker.begin(), fresh.speaker.begin() + 960));
+    TEST_ASSERT_LESS_THAN(100.0, rms(fresh.speaker, 960 + 480 + 96, sound.size()));
+    same(sound, fresh.pc);
+}
+
+// However often and however fast the outputs change, also in the middle of a fade: no step larger than the tone's own
+void changing_the_outputs_under_a_tone_makes_no_click() {
+    constexpr double kAmplitude = 16000;
+    for (const double hz : {650.0, 1500.0}) {
+        ListenFilter filter;
+        TEST_ASSERT_TRUE(filter.set(500, 800));
+        std::mt19937 random(3);
+        Sound speaker = tone(hz, kAmplitude, 4.0), pc(speaker.size());
+        const GainRamp volume;
+        const size_t settled = 4800;
+        for (size_t at = 0; at + kBlock <= speaker.size(); at += kBlock) {
+            if (at >= settled && std::uniform_int_distribution<int>(0, 7)(random) == 0) {
+                filter.set_outputs(random() % 2 != 0, random() % 2 != 0);
+            }
+            filter.play(std::span(speaker).subspan(at, kBlock), std::span(pc).subspan(at, kBlock), volume);
+        }
+        const int step = static_cast<int>(kAmplitude * 2 * kPi * hz / kRate);
+        for (const Sound *sound : {&speaker, &pc}) {
+            int most = 0;
+            for (size_t i = settled + 1; i < sound->size(); ++i) {
+                most = std::max(most, std::abs((*sound)[i] - (*sound)[i - 1]));
+            }
+            printf("%4.0f Hz while the outputs change: largest step %d, the tone's own %d\n", hz, most, step);
+            TEST_ASSERT_LESS_OR_EQUAL(step * 11 / 10, most);
+        }
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -448,5 +623,11 @@ int main() {
     RUN_TEST(a_long_silence_stays_silent_and_costs_nothing_extra);
     RUN_TEST(changes_from_another_task_arrive_whole);
     RUN_TEST(the_size_of_the_blocks_does_not_matter);
+    RUN_TEST(without_a_filter_play_only_sets_the_volume);
+    RUN_TEST(at_unity_volume_play_is_the_filter_alone);
+    RUN_TEST(the_volume_comes_after_the_filter);
+    RUN_TEST(an_output_that_is_wide_gets_every_sample_as_it_is);
+    RUN_TEST(an_output_fades_to_a_running_filter_and_waits_for_a_new_one);
+    RUN_TEST(changing_the_outputs_under_a_tone_makes_no_click);
     return UNITY_END();
 }

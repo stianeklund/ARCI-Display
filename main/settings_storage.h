@@ -37,6 +37,8 @@ extern "C" {
 #define KEY_BRIGHTNESS "brightness"
 #define KEY_SCREENSAVER_TIMEOUT "saver_timeout"
 #define KEY_LISTENING "listening"
+#define KEY_LISTEN_SPEAKER "listen_speaker"
+#define KEY_LISTEN_USB "listen_usb"
 
 // Settings structure for easy access
 typedef struct {
@@ -65,6 +67,8 @@ typedef struct {
     uint8_t brightness;                       // 1-255
     screensaver_timeout_t screensaver_timeout;
     radio::ListeningState listening;          // Only a build with the client changes it
+    ui::ListenSound listen_speaker;           // The same, these two
+    ui::ListenSound listen_usb;
 } user_settings_t;
 
 // Default settings values
@@ -90,6 +94,8 @@ typedef struct {
 #define DEFAULT_SOUND_AVERAGING ui::SoundAveraging::Off
 #define DEFAULT_SOUND_FLATTEN false
 #define DEFAULT_SOUND_SPEED ui::SoundSpeed::Fast
+#define DEFAULT_LISTEN_SPEAKER ui::ListenSound::Filtered
+#define DEFAULT_LISTEN_USB ui::ListenSound::Wide  // Programs for digital modes need all of it
 #define DEFAULT_BRIGHTNESS 200
 #define DEFAULT_SCREENSAVER_TIMEOUT SCREENSAVER_15_MIN
 

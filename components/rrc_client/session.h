@@ -18,7 +18,7 @@ struct ClientPorts {
     CatOutput &display;
     AudioLock &audio_lock;
     ToneSource &tones;
-    ListenFilter &listen;  // Of the speaker's sound. Set by whoever likes, run by audio_block()
+    ListenFilter &listen;  // Of the speaker's and the PC's sound. Set by whoever likes, run by audio_block()
     ClientListener &listener;
     Keyer &keyer;
 };
@@ -75,7 +75,8 @@ public:
     bool needs_timer() const;
 
     // Audio task, see Voice::block()
-    bool audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker, std::span<int16_t> radio);
+    bool audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker, std::span<int16_t> radio,
+                     std::span<int16_t> pc);
     bool sends_microphone() const;  // From any task, see Voice::sends_microphone()
 
     ClientState state() const;

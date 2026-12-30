@@ -1,6 +1,8 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 namespace rrc {
@@ -45,6 +47,12 @@ public:
             gain_ = gain_ - target_ > kStep ? gain_ - kStep : target_;
         }
         return gain_;
+    }
+
+    // As `count` calls of next()
+    void skip(size_t count) {
+        const int32_t most = static_cast<int32_t>(count) * kStep;
+        gain_ += std::clamp(target_ - gain_, -most, most);
     }
 
     // It has arrived: next() gives the same gain from here on

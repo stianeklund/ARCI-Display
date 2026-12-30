@@ -285,6 +285,10 @@ void rrc_client_listen_filter_off() {
     rrc::instance().listen.off();
 }
 
+void rrc_client_set_listen_outputs(bool speaker, bool pc) {
+    rrc::instance().listen.set_outputs(speaker, pc);
+}
+
 esp_err_t rrc_client_sound_open(rrc::SoundSource source) {
     rrc::SoundTap &tap = rrc::instance().sound;
     if (!tap.has_storage()) {

@@ -115,6 +115,16 @@ static esp_err_t save_sound_choices(const user_settings_t *settings) {
     return err;
 }
 
+static void load_listen_sounds(user_settings_t *settings) {
+    settings->listen_speaker = load_choice(KEY_LISTEN_SPEAKER, ui::ListenSound::Wide, DEFAULT_LISTEN_SPEAKER);
+    settings->listen_usb = load_choice(KEY_LISTEN_USB, ui::ListenSound::Wide, DEFAULT_LISTEN_USB);
+}
+
+static esp_err_t save_listen_sounds(const user_settings_t *settings) {
+    const esp_err_t err = save_choice(KEY_LISTEN_SPEAKER, settings->listen_speaker);
+    return err == ESP_OK ? save_choice(KEY_LISTEN_USB, settings->listen_usb) : err;
+}
+
 // Of another size, as of another version, it is left out
 static void load_listening(user_settings_t *settings) {
     size_t size = sizeof(settings->listening);
@@ -297,6 +307,7 @@ esp_err_t settings_load(user_settings_t *settings) {
     load_main_screen_choices(settings);
     load_sound_choices(settings);
     load_listening(settings);
+    load_listen_sounds(settings);
 
     // Load brightness. 0 is refused: the display would start up black
     required_size = sizeof(value_u8);
@@ -310,7 +321,7 @@ esp_err_t settings_load(user_settings_t *settings) {
                                         ? (screensaver_timeout_t)value_u8
                                         : DEFAULT_SCREENSAVER_TIMEOUT;
 
-    ESP_LOGI(TAG, "Settings loaded: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, Waterfall=%d, TxWave=%s, SoundGain=%d, SoundContrast=%u, SoundAvg=%d, SoundFlatten=%s, SoundSpeed=%d, Brightness=%u, Screensaver=%dmin",
+    ESP_LOGI(TAG, "Settings loaded: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, Waterfall=%d, TxWave=%s, SoundGain=%d, SoundContrast=%u, SoundAvg=%d, SoundFlatten=%s, SoundSpeed=%d, ListenSpeaker=%s, ListenUsb=%s, Brightness=%u, Screensaver=%dmin",
              settings->xvtr_offset_mix_enabled ? "ON" : "OFF",
              settings->cat_polling_enabled ? "ON" : "OFF",
              settings->ai_mode,
@@ -333,6 +344,8 @@ esp_err_t settings_load(user_settings_t *settings) {
              (int)settings->sound_averaging,
              settings->sound_flatten ? "ON" : "OFF",
              static_cast<int>(settings->sound_speed),
+             settings->listen_speaker == ui::ListenSound::Wide ? "WIDE" : "FILTERED",
+             settings->listen_usb == ui::ListenSound::Wide ? "WIDE" : "FILTERED",
              settings->brightness,
              (int)settings->screensaver_timeout);
 
@@ -444,6 +457,7 @@ esp_err_t settings_save(const user_settings_t *settings) {
     err = save_main_screen_choices(settings);
     if (err == ESP_OK) err = save_sound_choices(settings);
     if (err == ESP_OK) err = save_listening(settings);
+    if (err == ESP_OK) err = save_listen_sounds(settings);
     if (err != ESP_OK) {
         return err;
     }
@@ -471,7 +485,7 @@ esp_err_t settings_save(const user_settings_t *settings) {
         return err;
     }
 
-    ESP_LOGI(TAG, "Settings saved: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, Waterfall=%d, TxWave=%s, SoundGain=%d, SoundContrast=%u, SoundAvg=%d, SoundFlatten=%s, SoundSpeed=%d, Brightness=%u, Screensaver=%dmin",
+    ESP_LOGI(TAG, "Settings saved: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, Waterfall=%d, TxWave=%s, SoundGain=%d, SoundContrast=%u, SoundAvg=%d, SoundFlatten=%s, SoundSpeed=%d, ListenSpeaker=%s, ListenUsb=%s, Brightness=%u, Screensaver=%dmin",
              settings->xvtr_offset_mix_enabled ? "ON" : "OFF",
              settings->cat_polling_enabled ? "ON" : "OFF",
              settings->ai_mode,
@@ -494,6 +508,8 @@ esp_err_t settings_save(const user_settings_t *settings) {
              (int)settings->sound_averaging,
              settings->sound_flatten ? "ON" : "OFF",
              static_cast<int>(settings->sound_speed),
+             settings->listen_speaker == ui::ListenSound::Wide ? "WIDE" : "FILTERED",
+             settings->listen_usb == ui::ListenSound::Wide ? "WIDE" : "FILTERED",
              settings->brightness,
              (int)settings->screensaver_timeout);
 

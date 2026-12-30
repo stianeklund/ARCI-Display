@@ -350,7 +350,7 @@ With SMALL it ends above y 368, so a strip never covers it. With LARGE it ends 3
 | Transmit with TX waveform on | The waveform of the sent sound in the place of the curve, on black. The waterfall below it goes on |
 | Off, or no link | Nothing |
 
-- **With a listening filter** (6.3) the curve shows what is heard. The columns inside it are as ever, on a field of #161c26 from the top of the curve. The columns beside it have a grey line, #474c52, and a grey fill, #1b1d1f, on black. The edges are those of the sound in the speaker, at the column nearest to each, and follow the knob and the finger at once. An edge outside the scale counts as at its end, so a filter wholly outside leaves all of the curve grey. The lines of the radio's filter and the CW pitch lie over both as they are. The waterfall does not change. Nothing is grey while the sound of the microphone is shown; in CW it stays as on receive, so that keying does not change it.
+- **With a listening filter** (6.3) the curve shows what is heard. The columns inside it are as ever, on a field of #161c26 from the top of the curve. The columns beside it have a grey line, #474c52, and a grey fill, #1b1d1f, on black. The edges are those of the listening filter, at the column nearest to each, and follow the knob and the finger at once. It is shown so while the speaker or the sound for the PC is FILTERED; with WIDE for both, nothing is grey. An edge outside the scale counts as at its end, so a filter wholly outside leaves all of the curve grey. The lines of the radio's filter and the CW pitch lie over both as they are. The waterfall does not change. Nothing is grey while the sound of the microphone is shown; in CW it stays as on receive, so that keying does not change it.
 - **The scale** is just what the receive filter passes, from its low to its high edge, within 0 - 5000 Hz: the passband fills the width. A signal narrower than the filter takes only its part, as the scale never follows the sound. In CW there is a line at the pitch.
 - **Lines at the edges of the filter** are there only while the filter is changed: from the first change until the new scale is taken, each edge that moved stands where it now is in the old scale. An edge outside that scale, or one that has not moved, has no line. There is none when the edges become known, nor for another mode or the other filter (A or B).
 - When the edges are not known or cannot be true, or the CW pitch or the middle of the CW filter is not within 300 - 1200 Hz, the scale is 0 - 3600 Hz without lines.
@@ -443,7 +443,9 @@ It opens when FILTER or NOTCH is tapped, and also when a filter knob is turned. 
 
 ### 6.3 The listening filter
 
-Only with the client of a radio unit. The radio's own filter stands wide, so that the waterfall shows much, and the operator hears a part of it through a filter in the sound of the display. It changes what the speaker plays and nothing else.
+Only with the client of a radio unit. The radio's own filter stands wide, so that the waterfall shows much, and the operator hears a part of it through a filter in the sound of the display. It changes what the speaker plays and, where that is set, what the PC records over USB.
+
+**Who hears it** is set on its own for the speaker and for the sound of the USB sound card (Settings, Audio): FILTERED or WIDE, the radio's sound as it is. As they come, the speaker is FILTERED and USB is WIDE, because programs for digital modes need all of it. There is one filter with one width, and both settings do nothing while LISTEN is off. The picture of the sound always gets the wide sound, and the sidetones are never filtered. The filter runs before the speaker volume, which does not change the sound for the PC. A change fades over in 10 ms; after a time with WIDE for both, it takes 30 ms. With WIDE for both, LISTEN, the strip and the knob work as ever.
 
 **The key LISTEN** stands in the strip FILTER, x 154-246, apart from A and B and as high as they are. Amber is on. The ruler then starts at x 262. It is there while the call to the radio unit is up, in SSB, SSB-DATA, CW, FSK and AM. FM has no listening filter.
 
@@ -471,7 +473,7 @@ Only with the client of a radio unit. The radio's own filter stands wide, so tha
 
 The edges stay within 50-5000 Hz, the cuts at least 200 Hz apart and any filter at least 50 Hz wide. A finger pulls them as it pulls the radio's filter, on the same grid.
 
-**The picture** while it is heard: the small and the large filter, the figures and the names are of the listening filter. The title is `LISTEN` in the place of `FILTER`, and the radio's filter is a thin grey bracket behind, with a leg where an end of it is on the ruler. With Waterfall LARGE, without the small picture, the title and the width say it. In the large filter opened by the knob, a line `LISTEN A` stands below `WIDTH` or `SHIFT`. The curve of the sound is blue where it is heard and grey beside that (5.11).
+**The picture** while it is heard: the small and the large filter, the figures and the names are of the listening filter. The title is `LISTEN` in the place of `FILTER`, and the radio's filter is a thin grey bracket behind, with a leg where an end of it is on the ruler. With Waterfall LARGE, without the small picture, the title and the width say it. In the large filter opened by the knob, a line `LISTEN A` stands below `WIDTH` or `SHIFT`. The curve of the sound is blue where it is heard and grey beside that (5.11); with WIDE for both it is blue throughout.
 
 ## 7. Touch rules
 
@@ -550,7 +552,7 @@ Only a build with the client (`CONFIG_RRC_CLIENT`) has what follows. All other b
 | Menu | An eighth item, `Remote`, with a globe, above CAT & transverter. The line stands above it instead. The items are 47 high |
 | Remote | CONNECTION: Connection, Profile, Radio unit, Connect at start. TIMING: RX jitter delay, Key delay, TX time limit |
 | Meters & waterfall | In the place of Meters. METERS: Meter layout, S-meter smoothing, Peak hold, PEP peak, Peak decay, TX waveform (off is `Curve on transmit`, on is `Your audio in the curve's place`). WATERFALL: Waterfall (OFF is `Large frequency`, SMALL is `Small frequency, sound below`, LARGE is `Frequency at the top`), Gain (`Higher shows weaker sounds`), Contrast (`Higher sets signals apart`), Averaging (`Calms the noise`), Flatten (`Levels received noise`) and Speed (FAST is `About 30 rows a second`, SLOW is `Twice as much of the past`), see 5.11. Without Waterfall TX waveform and all rows below Waterfall are dim, with the note `Needs Waterfall`, and keep their values. All count when the main screen is shown again |
-| Audio | TRANSMIT begins with Mic gain. RECEIVE begins with Speaker volume (0 to 20) and ends with Full duplex and PTT-off mute delay (0 to 500 ms in steps of 50) |
+| Audio | TRANSMIT begins with Mic gain and ends with Full duplex and PTT-off mute delay (0 to 500 ms in steps of 50). RECEIVE begins with Speaker volume (0 to 20) and ends with Speaker in LISTEN and, with the USB sound card, USB in LISTEN (6.3) |
 | CW | KEYING & SPLIT: Keyer speed (10 to 40 WPM, of the radio and the display), KEY jack (paddle, reverse, straight: a straight key on the dot contact), Auto filter A/B. SIDETONE: Radio volume, CW pitch, Display volume (0 to 20), Display pitch (Radio: the radio's CW pitch; or 300 to 1000 Hz in steps of 50), and with the USB sound card PC volume (0 to 20) |
 
 None of these settings exists in a build without the client. Connection, Profile and Radio unit answer SHIFT and push with `TOUCH ONLY`, so that a turn by accident cannot drop the call.
@@ -568,6 +570,8 @@ The rows of the display work without the radio and without the console, and the 
 | TX time limit | 1 to 10 min | Releases PTT |
 | Full duplex | Off, on | Hear on TX. RTP Tx mode: Continuous |
 | PTT-off mute delay | 0 to 500 ms | Speaker silent after transmit. Dim while Full duplex is on |
+| Speaker in LISTEN | FILTERED, WIDE | WIDE plays all of the radio's sound |
+| USB in LISTEN | FILTERED, WIDE | WIDE suits FT8 and other digital modes |
 
 | Connection | Note |
 |---|---|

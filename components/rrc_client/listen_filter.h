@@ -1,5 +1,6 @@
-// The listening filter: a band-pass in the sound of the speaker, so that the radio's own filter can stay wide open for
-// the waterfall while the operator hears a part of it. No ESP-IDF headers, no allocation: tests on the PC use it.
+// The listening filter: a band-pass in the sound of the speaker and of the PC, so that the radio's own filter can stay
+// wide open for the waterfall while the operator hears a part of it. No ESP-IDF headers, no allocation: tests on the PC
+// use it.
 //
 // A Butterworth band-pass between the two edges, which are 3 dB down, as a chain of state-variable sections. These
 // keep their precision in float at low frequencies, and no change of g and k can make them unstable. IIR, because an
@@ -9,6 +10,10 @@
 // set() and off() compute in the caller's task and hand over without the audio task ever waiting. While sound plays,
 // g, k and the gain glide to their new values; a change of the number of sections (on, off, narrow to wide) starts a
 // second filter and fades over to it.
+//
+// The filter runs once for the speaker and the PC, at full scale, before the speaker's volume. Each of the two hears it
+// or the sound as it was, and fades over in 10 ms when that changes. While neither hears it, it does not run; then it
+// starts from silence again, unheard until its sound has built up (20 ms).
 #pragma once
 
 #include <array>
@@ -17,6 +22,8 @@
 #include <cstdint>
 #include <mutex>
 #include <span>
+
+#include "gain_ramp.h"
 
 namespace rrc {
 
@@ -33,9 +40,14 @@ public:
     // Any task but the audio task. It starts off
     bool set(uint16_t low_hz, uint16_t high_hz);  // False, and no change, for edges that are not valid()
     void off();
+    // Who hears the filter. Any task. As at start: the speaker alone
+    void set_outputs(bool speaker, bool pc);
 
-    // The audio task: sound at the codec's rate, in place. Off, the samples stay as they are, to the bit
+    // The audio task: the filter alone, sound at the codec's rate, in place. Off, the samples stay as they are
     void process(std::span<int16_t> sound);
+    // The audio task, for each block. `speaker` holds the radio's sound at full scale and gets what the speaker plays,
+    // at `volume`. `pc`, at least as long, gets what the PC hears. Both as set_outputs() says
+    void play(std::span<int16_t> speaker, std::span<int16_t> pc, GainRamp volume);
 
 private:
     static constexpr size_t kMaxSections = 7;
@@ -44,6 +56,8 @@ private:
     static constexpr unsigned kGlideSteps = 1u << kHalvings;  // 21 ms, as far apart as a knob's changes may be
     static constexpr uint32_t kSettleSamples = 960;  // 20 ms: a new filter runs unheard while its sound builds up
     static constexpr uint32_t kFadeSamples = 480;    // 10 ms
+    // Of the outputs, for heard_ and share_
+    static constexpr size_t kSpeaker = 0, kPc = 1, kOutputs = 2;
 
     // What a section is: tan(pi * frequency / rate), 1 / Q and the gain before it
     struct Shape {
@@ -78,7 +92,12 @@ private:
 
     static Design design(uint16_t low_hz, uint16_t high_hz);
     void publish(const Design &design);
+    void take();     // The newest design that was published
+    bool idle() const;  // Off, and nothing on its way: the sound is what went in
     void apply();
+    void restart();  // From silence, with the newest design
+    void run(std::span<const int16_t> sound, std::span<float> filtered);  // At most kPiece samples
+    void end_fade();
 
     // The hand-over: of three designs one is being written, one is being read, and the third changes hands
     static constexpr uint32_t kFresh = 4;  // In shared_: not yet taken
@@ -86,6 +105,7 @@ private:
     std::array<Design, 3> designs_{};
     std::atomic<uint32_t> shared_{1};
     uint32_t writing_ = 0;  // Under writers_
+    std::atomic<uint8_t> heard_{1u << kSpeaker};  // A bit for each output that hears the filter
 
     // Audio task
     uint32_t reading_ = 2;
@@ -95,6 +115,10 @@ private:
     bool fading_ = false;  // To the other one of filters_
     uint32_t faded_ = 0;   // Samples since it started
     uint32_t settle_ = 0;  // Of them before it is heard
+    // Of play()
+    std::array<int32_t, kOutputs> share_{};  // Of the filtered sound in each output, 0 to kFadeSamples
+    uint32_t warm_ = kSettleSamples;         // Samples since restart(), up to kSettleSamples
+    bool current_ = true;                    // The filter has had all the sound until now
 };
 
 }  // namespace rrc

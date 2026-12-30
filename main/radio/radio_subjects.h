@@ -242,6 +242,10 @@ extern lv_subject_t radio_sound_flatten_subject;
 /** How fast the waterfall runs (ui::SoundSpeed: 0=FAST, 1=SLOW) */
 extern lv_subject_t radio_sound_speed_subject;
 
+/** Where the listening filter is heard, in the speaker and over USB (ui::ListenSound: 0=FILTERED, 1=WIDE) */
+extern lv_subject_t radio_listen_speaker_subject;
+extern lv_subject_t radio_listen_usb_subject;
+
 /** Transverter enabled (UIXD) toggle (0=OFF, 1=ON, -1 until ARCI has told it) */
 extern lv_subject_t radio_transverter_enabled_subject;
 

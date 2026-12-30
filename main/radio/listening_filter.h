@@ -1,6 +1,6 @@
 // The listening filter. The radio's own filter stands wide, so that the waterfall shows much, and the operator hears a
 // part of it through a filter in the sound of the display. This keeps its edges, for each mode group and filter A and B,
-// and says what the radio and the speaker are to be set to. No LVGL, no ESP-IDF.
+// and says what the radio and the display's filter are to be set to. No LVGL, no ESP-IDF.
 //
 // A place is a mode group and A or B. The radio is opened at a place when the listening filter is switched on there, and
 // when the place is entered while it is on. Nothing else makes it set anything, so a filter that the operator sets
@@ -32,7 +32,7 @@ struct ListeningState {
     bool operator==(const ListeningState &) const = default;
 };
 
-// Of the filter in the sound of the speaker
+// Of the filter in the sound of the display
 struct ListeningEdges {
     uint16_t low_hz = 0, high_hz = 0;
     bool operator==(const ListeningEdges &) const = default;
@@ -41,7 +41,7 @@ struct ListeningEdges {
 class ListeningFilter {
 public:
     using Send = bool (*)(const char *message);                  // As FilterEditor::Send
-    using Hear = void (*)(std::optional<ListeningEdges> edges);  // The filter of the speaker. Empty: none
+    using Hear = void (*)(std::optional<ListeningEdges> edges);  // The filter of the display. Empty: none
 
     static constexpr uint16_t kLowestHz = 50, kHighestHz = 5000, kNarrowestHz = 50;  // What the sound filter takes
     static constexpr int kBetweenCuts = 200;

@@ -26,6 +26,8 @@ bool remote_save_profile(int index, const ui::RemoteProfile &profile, const char
 // The CW speed and pitch of the radio, for the keyer and the sidetone of the display. 0: not known
 void remote_set_cw(int speed_wpm, int pitch_hz);
 
-// The listening filter in the sound of the speaker, see radio/listening_filter.h
+// The listening filter in the sound of the display, see radio/listening_filter.h
 void remote_listen(uint16_t low_hz, uint16_t high_hz);
 void remote_listen_off();
+// Who hears it: the speaker, the PC over USB, both or neither
+void remote_listen_outputs(bool speaker, bool usb);

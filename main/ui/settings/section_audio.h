@@ -3,6 +3,7 @@
 
 #include <array>
 
+#include "main_screen/main_screen_choices.h"
 #include "settings/radio_access.h"
 
 namespace ui {
@@ -17,6 +18,9 @@ struct AudioValues {
     int acc2_output = kNotKnown;
     int fm_mic_gain = kNotKnown;  // 1 to 3, as the menu of the radio shows it
     RadioAccess radio = {};
+    // Of the display, not the radio: only the page of a build with the client has rows for them
+    ListenSound listen_speaker = ListenSound::Filtered;
+    ListenSound listen_usb = ListenSound::Wide;
 };
 
 PageSpec audio_page();

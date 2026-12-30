@@ -95,7 +95,9 @@ ui::AudioValues audio_values() {
             .acc2_input = value_of(RadioSetting::Acc2Input),
             .acc2_output = value_of(RadioSetting::Acc2Output),
             .fm_mic_gain = value_of(RadioSetting::FmMicGain),
-            .radio = radio_access()};
+            .radio = radio_access(),
+            .listen_speaker = settings_in_use().listen_speaker,
+            .listen_usb = settings_in_use().listen_usb};
 }
 
 std::optional<ui::AutoInformation> auto_information() {

@@ -49,6 +49,7 @@ struct MadeUpClient {
     int cw_calls = 0, speed_wpm = 0, pitch_hz = 0;
     bool arci_heard = false;
     int arci_starts = 0;
+    bool speaker_filtered = false, usb_filtered = true;  // Who was last said to hear the listening filter
 } client;
 
 // The status as the screens have been told it
@@ -804,6 +805,45 @@ void test_sidetone_to_pc() {
     client.data.usb_sound = false;
 }
 
+// Where the listening filter is heard: the display's own two settings, saved and told to the client. The one for USB is
+// only there with the USB sound card
+void test_listen_sound_rows() {
+    using Kind = radio::KnobEvent::Kind;
+    show_main_screen();
+    open_page(Section::Audio);
+    CHECK(shows("Speaker in LISTEN") && !shows("USB in LISTEN"), "%s", letters().c_str());
+    show_main_screen();
+    client.data.usb_sound = true;
+    open_page(Section::Audio);
+    CHECK(shows("Speaker in LISTEN") && shows("USB in LISTEN"), "%s", letters().c_str());
+    const int speaker = at(AudioClientRow::ListenSpeaker), usb = at(AudioClientRow::ListenUsb);
+    const auto now = [] {
+        return std::array<int, 6>{lv_subject_get_int(&radio_listen_speaker_subject),
+                                  lv_subject_get_int(&radio_listen_usb_subject),
+                                  static_cast<int>(device.saved.listen_speaker),
+                                  static_cast<int>(device.saved.listen_usb),
+                                  client.speaker_filtered, client.usb_filtered};
+    };
+    CHECK((now() == std::array{0, 1, 0, 1, 1, 0}), "not the defaults to begin with");
+    tap(option(speaker, 1));
+    run(420);
+    CHECK((now() == std::array{1, 1, 1, 1, 0, 0}), "both WIDE");
+    tap(option(usb, 0));
+    run(420);
+    CHECK((now() == std::array{1, 0, 1, 0, 0, 1}), "USB FILTERED, the speaker WIDE");
+
+    // The knob too, back to what they were
+    enter_page();
+    choose(speaker);
+    knob(Kind::Shift, -1);
+    choose(usb);
+    knob(Kind::Shift, 1);
+    CHECK((now() == std::array{0, 1, 0, 1, 1, 0}), "the knob");
+    leave_page();
+    show_main_screen();
+    client.data.usb_sound = false;
+}
+
 void test_mark_and_messages() {
     show_main_screen();
     tell({});
@@ -1076,6 +1116,11 @@ bool remote_save_profile(int index, const ui::RemoteProfile &profile, const char
 void remote_listen(uint16_t, uint16_t) {}
 void remote_listen_off() {}
 
+void remote_listen_outputs(bool speaker, bool usb) {
+    client.speaker_filtered = speaker;
+    client.usb_filtered = usb;
+}
+
 void remote_set_cw(int speed_wpm, int pitch_hz) {
     client.cw_calls++;
     client.speed_wpm = speed_wpm;
@@ -1088,11 +1133,13 @@ int main() {
     device.saved = {.ai_mode = AI_MODE_ON, .meters_at_top = ui::MetersAtTop::Three, .brightness = 200,
                     .screensaver_timeout = SCREENSAVER_5_MIN};
     device.saved.sound_contrast = ui::kSoundContrastDefault;  // As settings_load gives it without a stored one
+    device.saved.listen_usb = ui::ListenSound::Wide;           // The same
     client.data.settings = {0, 8, 5, 80, 0, 12, 300, 80, ui::kRemotePitchOfRadio, 0, 0, 0, 100};
     ui_init();
     s_main = lv_screen_active();
     remote_cw_follow();
     run(3000);
+    CHECK(client.speaker_filtered && !client.usb_filtered, "the client is not told at the start");
 
     test_cw_to_the_client();
     test_page_asks_once();
@@ -1112,6 +1159,7 @@ int main() {
     test_waterfall_row();
     test_tx_wave_row();
     test_waterfall_tuning_rows();
+    test_listen_sound_rows();
 
     if (s_failures == 0) std::printf("ok\n");
     return s_failures == 0 ? 0 : 1;

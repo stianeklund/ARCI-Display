@@ -214,6 +214,8 @@ void remote_listen(uint16_t low_hz, uint16_t high_hz) {
 
 void remote_listen_off() { rrc_client_listen_filter_off(); }
 
+void remote_listen_outputs(bool speaker, bool usb) { rrc_client_set_listen_outputs(speaker, usb); }
+
 void remote_start(i2c_master_bus_handle_t i2c_bus) {
     if (lvgl_port_lock(0)) {
         init_status_subject();

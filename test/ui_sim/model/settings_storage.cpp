@@ -62,6 +62,7 @@ void check_default_choices(const user_settings_t &s, const char *what) {
     check(s.sound_gain_db == 0 && s.sound_contrast == 5 && s.sound_averaging == ui::SoundAveraging::Off &&
               !s.sound_flatten && s.sound_speed == ui::SoundSpeed::Fast,
           what);
+    check(s.listen_speaker == ui::ListenSound::Filtered && s.listen_usb == ui::ListenSound::Wide, what);
 }
 
 void test_empty_flash() {
@@ -154,6 +155,27 @@ void test_sound_choices() {
           "without a saved speed the waterfall is fast");
 }
 
+// Where the listening filter is heard, each on its own
+void test_listen_sounds() {
+    store_older_settings();
+    user_settings_t settings = load();
+    for (const auto speaker : {ui::ListenSound::Filtered, ui::ListenSound::Wide}) {
+        for (const auto usb : {ui::ListenSound::Filtered, ui::ListenSound::Wide}) {
+            settings.listen_speaker = speaker;
+            settings.listen_usb = usb;
+            check(settings_save(&settings) == ESP_OK, "saving who hears the filter");
+            const user_settings_t again = load();
+            check(again.listen_speaker == speaker && again.listen_usb == usb, "who hears the filter is kept");
+            check_older_settings(again);
+        }
+    }
+    for (const auto &[key, value] : s_flash) check(key.size() <= 15, "a key of NVS has at most 15 characters");
+    check(s_flash.erase("listen_speaker") == 1 && s_flash.erase("listen_usb") == 1, "they have keys of their own");
+    const user_settings_t before = load();
+    check(before.listen_speaker == ui::ListenSound::Filtered && before.listen_usb == ui::ListenSound::Wide,
+          "as they come without saved ones");
+}
+
 // Displays that had a choice for the large filter and for the touch of the functions still have the numbers
 void test_keys_without_a_use() {
     constexpr const char *kKeys[] = {"large_filter", "function_touch"};
@@ -193,7 +215,8 @@ void test_saved_key_names() {
 
 void test_damaged_choices() {
     const char *const keys[] = {KEY_SECOND_VFO_SHOWN, KEY_METERS_AT_TOP, KEY_ANTENNA_TOUCH, KEY_KEY_NAMES_SHOWN,
-                                KEY_WATERFALL,        KEY_TX_WAVE};
+                                KEY_WATERFALL,        KEY_TX_WAVE,       KEY_LISTEN_SPEAKER,
+                                KEY_LISTEN_USB};
     for (const uint8_t number : {4, 9, 255}) {
         store_older_settings();
         for (const char *key : keys) store<uint8_t>(key, number);
@@ -204,6 +227,8 @@ void test_damaged_choices() {
     store<uint8_t>(KEY_ANTENNA_TOUCH, 2);
     store<uint8_t>(KEY_TX_WAVE, 2);
     store<uint8_t>(KEY_WATERFALL, 3);
+    store<uint8_t>(KEY_LISTEN_SPEAKER, 2);
+    store<uint8_t>(KEY_LISTEN_USB, 2);
     check_default_choices(load(), "2 is no choice where there are two");
     for (const char *key : keys) s_flash[key] = "";
     check_default_choices(load(), "a choice without a number gives the default");
@@ -244,6 +269,7 @@ int main() {
     test_choices_are_kept();
     test_keys_without_a_use();
     test_saved_waterfall();
+    test_listen_sounds();
     test_sound_choices();
     test_saved_key_names();
     test_damaged_choices();

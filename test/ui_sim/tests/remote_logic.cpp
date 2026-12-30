@@ -172,8 +172,9 @@ void test_client_rows() {
     const auto cw = cw_client_rows({.sidetone = 5, .speed_wpm = 50, .radio = {.locked = true}}, data);
     const std::span<const RowSpec> specs = cw_client_page(false).rows;
     const auto at = [](CwClientRow row) { return static_cast<size_t>(row); };
-    CHECK(specs.size() == 7 && cw_client_rows({}, data).size() == 7 && audio_client_page().rows.size() == 9,
-          "seven and nine rows");
+    CHECK(specs.size() == 7 && cw_client_rows({}, data).size() == 7 && audio_client_page(false).rows.size() == 10 &&
+              audio_client_page(true).rows.size() == 11,
+          "seven rows, and ten and eleven");
     const RowSpec &speed_row = specs[at(CwClientRow::KeyerSpeed)];
     CHECK(std::strcmp(speed_row.label, "Keyer speed") == 0, "%s", speed_row.label);
     CHECK(cw[at(CwClientRow::KeyerSpeed)].value == 50, "a speed above the range is shown as it is");
@@ -238,6 +239,20 @@ void test_client_rows() {
     audio = audio_client_rows({}, data);
     CHECK(audio[of(AudioClientRow::FullDuplex)].value == 1 && audio[of(AudioClientRow::PttOffMute)].dead,
           "no delay with full duplex");
+    // Where the listening filter is heard is the display's own, live without the radio
+    CHECK(audio[of(AudioClientRow::ListenSpeaker)].value == 0 && audio[of(AudioClientRow::ListenUsb)].value == 1,
+          "FILTERED in the speaker and WIDE over USB as they come");
+    audio = audio_client_rows({.radio = {.link = false}, .listen_speaker = ListenSound::Wide,
+                               .listen_usb = ListenSound::Filtered}, data);
+    CHECK(audio[of(AudioClientRow::ListenSpeaker)].value == 1 && !audio[of(AudioClientRow::ListenSpeaker)].dead &&
+              audio[of(AudioClientRow::ListenUsb)].value == 0 && !audio[of(AudioClientRow::ListenUsb)].dead,
+          "as they are set, without a link too");
+    const std::span<const RowSpec> heard = audio_client_page(true).rows;
+    for (const AudioClientRow row : {AudioClientRow::ListenSpeaker, AudioClientRow::ListenUsb}) {
+        const RowSpec &spec = heard[of(row)];
+        CHECK(spec.type == RowType::Keys && spec.options.size() == 2 && std::strcmp(spec.options[0], "FILTERED") == 0 &&
+                  std::strcmp(spec.options[1], "WIDE") == 0, "%s", spec.label);
+    }
 }
 
 void type_all(RemoteDraft &draft, const char *letters) {

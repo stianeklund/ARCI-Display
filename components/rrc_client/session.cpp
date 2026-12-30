@@ -633,8 +633,9 @@ void Session::timer(uint32_t now_ms) {
     state_->finish();
 }
 
-bool Session::audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker, std::span<int16_t> radio) {
-    return state_->voice.block(microphone, speaker, radio);
+bool Session::audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker, std::span<int16_t> radio,
+                          std::span<int16_t> pc) {
+    return state_->voice.block(microphone, speaker, radio, pc);
 }
 
 bool Session::sends_microphone() const {

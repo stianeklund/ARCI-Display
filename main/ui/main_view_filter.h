@@ -13,7 +13,7 @@
 #include "radio/turned_filter.h"
 #include "widgets/part.h"
 
-// What the speaker has of the listening filter now, for the picture of the sound. Empty: no filter of the display
+// The listening filter of the display as it is now, for the picture of the sound. Empty: none
 std::optional<radio::ListeningEdges> listening_edges();
 
 class MainViewFilter {

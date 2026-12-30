@@ -21,11 +21,11 @@ void UsbSound::start() {
     running_ = true;
 }
 
-void UsbSound::block(const board_audio::Block &radio) {
+void UsbSound::block(const board_audio::Block &sound) {
     if (!running_) {
         return;
     }
-    usb_.to_pc(radio);
+    usb_.to_pc(sound);
     // What the PC plays is read, or it would fill the queue, and ends here. Nothing from the PC may reach the
     // microphone's path, PTT or the radio
     board_audio::Block discarded;

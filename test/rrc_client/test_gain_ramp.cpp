@@ -42,8 +42,25 @@ static void a_change_goes_sample_by_sample() {
     TEST_ASSERT_EQUAL_INT32(7, ramp.next());
 }
 
+static void skipping_is_as_taking_the_gains_one_by_one() {
+    for (const int32_t target : {0, 100, 12345, static_cast<int>(rrc::kUnityGain)}) {
+        rrc::GainRamp skipped, taken;
+        skipped.aim(target);
+        taken.aim(target);
+        for (int block = 0; block < 20; ++block) {
+            skipped.skip(96);
+            for (int i = 0; i < 96; ++i) {
+                taken.next();
+            }
+            rrc::GainRamp a = skipped, b = taken;
+            TEST_ASSERT_EQUAL_INT32(b.next(), a.next());
+        }
+    }
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(skipping_is_as_taking_the_gains_one_by_one);
     RUN_TEST(steps_of_2_5_db_from_off_to_unity);
     RUN_TEST(a_change_goes_sample_by_sample);
     return UNITY_END();
