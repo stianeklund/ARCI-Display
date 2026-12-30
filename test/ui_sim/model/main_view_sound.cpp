@@ -506,7 +506,8 @@ constexpr float kRow0 = ui::main_layout::kBottomRowY + 33, kRow1 = kRow0 + 52;
 constexpr ui::Point kGainDown = {56, kRow0}, kGainUp = {288, kRow0};
 constexpr ui::Point kContrastDown = {56, kRow1}, kContrastUp = {288, kRow1};
 constexpr ui::Point kAveragingKey = {437, kRow0}, kFlattenKey = {437, kRow1};
-constexpr ui::Point kDefaults = {(546 + ui::kWidth - 126) / 2, kRow0};
+constexpr float kLastColumn = (546 + ui::kWidth - 126) / 2;
+constexpr ui::Point kSpeedKey = {kLastColumn, kRow0}, kDefaults = {kLastColumn, kRow1};
 
 void hold_finger(ui::Point at, uint32_t ms) {
     for (uint32_t done = 0; done < ms; done += 100) {
@@ -540,11 +541,13 @@ void check_tuning(const sound_scope::Tuning &wanted, const std::string &what) {
     check(lv_subject_get_int(&radio_sound_gain_subject) == wanted.gain_db &&
               lv_subject_get_int(&radio_sound_contrast_subject) == wanted.contrast &&
               lv_subject_get_int(&radio_sound_averaging_subject) == wanted.averaging &&
-              (lv_subject_get_int(&radio_sound_flatten_subject) != 0) == wanted.flatten,
+              (lv_subject_get_int(&radio_sound_flatten_subject) != 0) == wanted.flatten &&
+              (lv_subject_get_int(&radio_sound_speed_subject) != 0) == wanted.slow,
           what + ": the values of the screen");
     check(s_settings.sound_gain_db == wanted.gain_db && s_settings.sound_contrast == wanted.contrast &&
               static_cast<int>(s_settings.sound_averaging) == wanted.averaging &&
-              s_settings.sound_flatten == wanted.flatten,
+              s_settings.sound_flatten == wanted.flatten &&
+              (s_settings.sound_speed == ui::SoundSpeed::Slow) == wanted.slow,
           what + ": the values that are saved");
 }
 
@@ -554,6 +557,7 @@ Change strip_shows(const sound_scope::Tuning &tuning) {
         state.sound.contrast = tuning.contrast;
         state.sound.averaging = static_cast<ui::SoundAveraging>(tuning.averaging);
         state.sound.flatten = tuning.flatten;
+        state.sound.speed = tuning.slow ? ui::SoundSpeed::Slow : ui::SoundSpeed::Fast;
     };
 }
 
@@ -623,13 +627,18 @@ void test_the_keys_of_the_picture() {
                      "averaging " + std::to_string(next));
     }
     press(kFlattenKey);
-    const sound_scope::Tuning changed = {.gain_db = -12, .contrast = 0, .averaging = 2, .flatten = true};
-    check_tuning(changed, "flatten on");
+    check_tuning({.gain_db = -12, .contrast = 0, .averaging = 2, .flatten = true}, "flatten on");
+    press(kSpeedKey);
+    const sound_scope::Tuning changed = {.gain_db = -12, .contrast = 0, .averaging = 2, .flatten = true, .slow = true};
+    check_tuning(changed, "speed slow");
     check(scope.pauses == pauses, "the keys stop the picture " + std::to_string(scope.pauses - pauses) + " times");
     check_picture("Choose_waterfall", "the strip with other values", "", strip_shows(changed));
+    press(kSpeedKey);
+    check_tuning({.gain_db = -12, .contrast = 0, .averaging = 2, .flatten = true}, "speed fast again");
     press(kFlattenKey);
     check_tuning({.gain_db = -12, .contrast = 0, .averaging = 2}, "flatten off");
     press(kFlattenKey);
+    press(kSpeedKey);
 
     press(kDefaults);
     check_tuning({}, "DEFAULTS");
@@ -664,6 +673,15 @@ void test_the_knob_on_the_strip_of_the_picture() {
     knob(Knob::Width, -1);  // Past the first to DEFAULTS
     knob(Knob::Push);
     check_tuning({}, "DEFAULTS by the knob");
+    knob(Knob::Width, -1);  // To the speed
+    check_tuning({}, "a turn only marks");
+    check_picture("Choose_waterfall", "the knob is on the speed", "", [](MainScreenState &state) {
+        state.sound.marked = static_cast<int>(ui::SoundKey::Speed);
+    });
+    knob(Knob::Push);
+    check_tuning({.slow = true}, "a push on the speed");
+    knob(Knob::Push);
+    check_tuning({}, "a second push on the speed");
     knob(Knob::Hold);
     check(!strip_open(), "a hold of the knob does not close");
 

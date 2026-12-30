@@ -128,7 +128,8 @@ bool show_remote(lv_obj_t *screen, const char *state) {
                              .sound_gain_db = 6,
                              .sound_contrast = 8,
                              .sound_averaging = SoundAveraging::Medium,
-                             .sound_flatten = true});
+                             .sound_flatten = true,
+                             .sound_speed = SoundSpeed::Slow});
         const MeterRow chosen = is("Settings_remote_sound_averaging") ? MeterRow::SoundAveraging : MeterRow::SoundGain;
         show_page(screen, Section::Meters, meters_page(true), values, static_cast<int>(chosen));
     } else if (is("Settings_radio_unit_address")) {

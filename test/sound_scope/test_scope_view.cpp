@@ -920,6 +920,32 @@ void the_waterfall_is_as_it_was_with_the_curve_at_every_tick() {
     TEST_ASSERT_EQUAL_HEX32(kRowsAsBefore, hash);
 }
 
+// With the speed at fast the pictures are those from before there was a speed: this is what they were then
+constexpr uint32_t kPicturesBeforeTheSpeed = 0x130741af;
+
+void fast_is_as_it_was_before_there_was_a_speed() {
+    auto rig = std::make_unique<Rig>();
+    rig->check_writes = false;
+    rig->open(kLarge);
+    Look look = {.low_hz = 200, .high_hz = 2800, .passband_low_hz = 200, .passband_high_hz = 2800};
+    Sound sound{.tones = {{900, 3000}, {2100, 400}}, .noise = 600};
+    uint32_t hash = 2166136261u;
+    for (int i = 0; i < 400; ++i) {
+        look.tuning.contrast = i < 100 ? 5 : i < 200 ? 9 : 2;
+        look.tuning.averaging = static_cast<uint8_t>(i / 100);
+        look.tuning.flatten = i >= 300;
+        look.transmit = i >= 150 && i < 180;
+        look.covered_rows = i >= 220 && i < 250 ? 100 : 0;
+        rig->tick(look, sound.take(i % 5 ? kFrameSamples : kTickSamples), i % 7 == 3);
+        if (i % 3 == 0) {
+            for (const uint16_t pixel : rig->pixels(kLarge.area)) {
+                hash = (hash ^ pixel) * 16777619u;
+            }
+        }
+    }
+    TEST_ASSERT_EQUAL_HEX32(kPicturesBeforeTheSpeed, hash);
+}
+
 // A row is the peak of two lines, so a short tone shows in whichever half of the row's time it comes
 // The newest row of the waterfall, after the sound got 10 dB louder half a second ago
 int row_after_more_gain(bool told) {
@@ -986,6 +1012,253 @@ void a_row_of_the_waterfall_is_the_peak_of_two_lines() {
     }
     TEST_ASSERT_GREATER_THAN(0, first_stronger);
     TEST_ASSERT_GREATER_THAN(0, second_stronger);
+}
+
+// The rows of the waterfall, the newest first
+std::vector<std::vector<uint16_t>> waterfall_rows(const Rig &rig) {
+    std::vector<std::vector<uint16_t>> rows;
+    for (int y = rig.place.curve_height; y < rig.place.area.height; ++y) {
+        rows.push_back(row_pixels(rig, y));
+    }
+    return rows;
+}
+
+// How many rows came on top, of at most two a tick. Those there were have moved down as they are
+int rows_that_came(const std::vector<std::vector<uint16_t>> &before, const std::vector<std::vector<uint16_t>> &now) {
+    for (int came = 0; came <= 2; ++came) {
+        if (std::equal(now.begin() + came, now.end(), before.begin())) {
+            return came;
+        }
+    }
+    TEST_FAIL_MESSAGE("a row of the waterfall has changed, is lost or is there twice");
+    return 0;
+}
+
+// Over four seconds, at the panel's rate and with the sound of so long a tick: the rows that came, and the copies
+struct Rate {
+    int rows = 0, copies = 0, curve_copies = 0;
+};
+Rate rate_of(Rig &rig, const Look &look, Sound &sound) {
+    const auto &waterfall = rig.taken[static_cast<size_t>(Pane::kWaterfall)];
+    Rate rate;
+    auto before = waterfall_rows(rig);
+    for (int i = 0; i < static_cast<int>(4 * kInputHz / kFrameSamples); ++i) {
+        rig.tick(look, sound.take(kFrameSamples));
+        const auto now = waterfall_rows(rig);
+        const int came = rows_that_came(before, now);
+        rate.rows += came;
+        rate.copies += !waterfall.empty();
+        rate.curve_copies += !rig.taken[static_cast<size_t>(Pane::kCurve)].empty();
+        TEST_ASSERT_EQUAL_MESSAGE(came > 0, !waterfall.empty(), "a copy of the waterfall goes with a new row");
+        before = now;
+    }
+    return rate;
+}
+
+void a_slow_waterfall_gets_half_the_rows_and_copies() {
+    Look look = {.line_low_hz = 300, .line_high_hz = 2700};
+    Sound sound{.tones = {{900, 3000}}, .noise = 1000};
+    auto rig = std::make_unique<Rig>();
+    rig->check_writes = false;
+    rig->open(kLarge);
+    rig->settle(look);
+    play(*rig, look, sound, 30);
+    const Rate fast = rate_of(*rig, look, sound);
+    look.tuning.slow = true;
+    const Rate slow = rate_of(*rig, look, sound);
+    look.tuning.slow = false;
+    const Rate again = rate_of(*rig, look, sound);
+    std::printf("in 4 s: fast %d rows, %d copies, %d of the curve; slow %d, %d, %d\n", fast.rows, fast.copies,
+                fast.curve_copies, slow.rows, slow.copies, slow.curve_copies);
+    for (const Rate &rate : {fast, again}) {
+        TEST_ASSERT_INT_WITHIN(1, 120, rate.rows);
+        TEST_ASSERT_EQUAL(rate.rows, rate.copies);
+    }
+    TEST_ASSERT_INT_WITHIN(1, 60, slow.rows);
+    TEST_ASSERT_EQUAL(slow.rows, slow.copies);
+    // The curve is still drawn at most at every second tick
+    TEST_ASSERT_LESS_OR_EQUAL(static_cast<int>(4 * kInputHz / kFrameSamples) / 2 + 1, slow.curve_copies);
+    TEST_ASSERT_GREATER_OR_EQUAL(fast.curve_copies, slow.curve_copies);
+}
+
+// The sound as the rows of a waterfall are made of it: the level of each line in the bin at the right end of
+// 0 to 3000 Hz
+struct Lines {
+    alignas(16) std::array<int16_t, kFftPoints> fft{};
+    std::unique_ptr<Spectrum> spectrum = std::make_unique<Spectrum>();
+
+    explicit Lines(const Look &look) {
+        spectrum->init(fft.data(), transform, nullptr);
+        spectrum->set_scale(look.low_hz, look.high_hz);
+        spectrum->set_source(Source::Radio);
+        spectrum->set_tuning(look);
+    }
+    std::vector<uint8_t> take(std::span<const int16_t> in) {
+        std::vector<uint8_t> levels;
+        while (spectrum->feed(in)) {
+            levels.push_back(spectrum->line()[3000 * kFftPoints / kRateHz]);
+        }
+        return levels;
+    }
+};
+
+// A click of 1 ms is strongest in one line of a row, and shows wherever in the row it comes
+void a_slow_row_is_the_peak_of_four_lines() {
+    const Look look = {.low_hz = 0, .high_hz = 3000, .tuning = {.slow = true}};
+    constexpr size_t kRowSamples = 4 * kHop * kDecimation;
+    constexpr size_t kClicks = 16;
+    std::vector<int16_t> sound = Sound{.noise = 60}.take((5 * kClicks + 1) * kRowSamples);
+    for (size_t click = 0; click < kClicks; ++click) {  // Each a sixteenth of a row later than the one before
+        const size_t at = 5 * kRowSamples * click + click * kRowSamples / kClicks;
+        for (size_t i = at; i < at + 48; ++i) {
+            sound[i] = static_cast<int16_t>(30000 * std::sin(2 * kPi * 3000 * i / kInputHz));
+        }
+    }
+    auto rig = std::make_unique<Rig>();
+    rig->check_writes = false;
+    rig->open(kSpectrum);
+    rig->settle(look);
+    Lines lines(look);
+    std::vector<uint8_t> levels;
+    for (size_t at = 0; at + kFrameSamples <= sound.size(); at += kFrameSamples) {
+        const std::span<const int16_t> piece(sound.data() + at, kFrameSamples);
+        rig->tick(look, piece);
+        const std::vector<uint8_t> more = lines.take(piece);
+        levels.insert(levels.end(), more.begin(), more.end());
+    }
+    const int rows = static_cast<int>(levels.size() / 4);
+    TEST_ASSERT_GREATER_THAN(25, rows);
+    std::array<int, 4> strongest{};  // How often each of the four was the one that made the row
+    int shown = 0;
+    for (int row = 0; row < rows; ++row) {
+        const auto first = levels.begin() + 4 * row;
+        const auto largest = std::max_element(first, first + 4);
+        const int peak = std::max(0, *largest - View::kFourRise[0]);
+        TEST_ASSERT_EQUAL_HEX16(rig->view->color_of(static_cast<uint8_t>(peak)),
+                                rig->at(kBelow.width - 1, kCurve + rows - 1 - row));
+        if (*largest > 120) {
+            ++strongest[largest - first];
+            shown += brightness(rig->at(kBelow.width - 1, kCurve + rows - 1 - row)) > 40;
+        }
+    }
+    TEST_ASSERT_GREATER_OR_EQUAL(static_cast<int>(kClicks), shown);
+    for (const int times : strongest) {
+        TEST_ASSERT_GREATER_THAN(0, times);
+    }
+}
+
+// The mean brightness of a waterfall of noise, in dB above black
+double noise_db(const Look &look) {
+    auto rig = std::make_unique<Rig>();
+    rig->check_writes = false;
+    rig->open(kSpectrum);
+    // A colour of the palette stands for a few levels: their middle
+    std::vector<double> sum(65536, 0), count(65536, 0);
+    for (int level = 0; level < 256; ++level) {
+        sum[rig->view->color_of(static_cast<uint8_t>(level))] += level;
+        count[rig->view->color_of(static_cast<uint8_t>(level))] += 1;
+    }
+    rig->settle(look);
+    Sound sound{.noise = 500};
+    play(*rig, look, sound, 420);  // Slow, the waterfall has been filled once before what counts
+    double levels = 0;
+    size_t pixels = 0;
+    for (const std::vector<uint16_t> &row : waterfall_rows(*rig)) {
+        for (const uint16_t pixel : row) {
+            levels += sum[pixel] / count[pixel];
+            ++pixels;
+        }
+    }
+    return levels / pixels * range_db(look.tuning.contrast) / 255;
+}
+
+void the_noise_of_a_slow_waterfall_is_as_dark_as_that_of_a_fast_one() {
+    // As the picture comes, and with a black level that shows more of the noise, up to all of it
+    constexpr std::array<std::pair<int, int>, 4> kGainContrast = {{{0, 5}, {6, 5}, {12, 5}, {6, 9}}};
+    for (uint8_t averaging = 0; averaging < 4; ++averaging) {
+        for (const auto &[gain, contrast] : kGainContrast) {
+            Look look = {.low_hz = 200, .high_hz = 2800};
+            look.tuning = {.gain_db = static_cast<int8_t>(gain), .contrast = static_cast<uint8_t>(contrast),
+                           .averaging = averaging};
+            const double fast = noise_db(look);
+            look.tuning.slow = true;
+            const double slow = noise_db(look);
+            char message[120];
+            std::snprintf(message, sizeof(message), "averaging %d, gain %d, contrast %d: fast %.2f dB, slow %.2f dB",
+                          averaging, gain, contrast, fast, slow);
+            std::puts(message);
+            TEST_ASSERT_DOUBLE_WITHIN_MESSAGE(0.5, fast, slow, message);
+        }
+    }
+}
+
+// Changed at any point of a row, both ways, also while a copy is under way: the rows that are there stay, each line of
+// the sound goes into one row, and what is learnt of the sound stays. The curve is that of a view that never changes
+void a_change_of_speed_leaves_the_waterfall_and_the_noise_as_they_are() {
+    Look look = {.low_hz = 0, .high_hz = 3000, .passband_low_hz = 0, .passband_high_hz = 3000};
+    look.tuning = {.averaging = 1, .flatten = true};
+    Look steady = look;
+    auto rig = std::make_unique<Rig>();
+    auto other = std::make_unique<Rig>();
+    rig->check_writes = other->check_writes = false;
+    rig->open(kSpectrum);
+    other->open(kSpectrum);
+    rig->settle(look);
+    other->settle(steady);
+    Lines lines(look);
+    Sound sound{.tones = {{900, 3000}}, .noise = 800};
+    std::mt19937 random(11);
+    std::vector<uint16_t> expected;  // The right end of each row that is due, the oldest first
+    int made_of = 0, peak = 0, copying = 0, slow_rows = 0;
+    std::array<int, 5> rows_of{};
+    auto before = waterfall_rows(*rig);
+    for (int i = 0; i < 900; ++i) {
+        if (random() % 9 == 0) {
+            look.tuning.slow = !look.tuning.slow;
+        }
+        if (copying == 0 && random() % 20 == 0) {
+            copying = 1 + random() % 3;
+        }
+        // A little less than a line a tick, so that changes come after each number of lines
+        const std::vector<int16_t> piece = sound.take(i < 600 ? 600 : kFrameSamples);
+        for (const uint8_t level : lines.take(piece)) {
+            peak = std::max<int>(peak, level);
+            if (++made_of >= (look.tuning.slow ? 4 : 2)) {
+                const int rise = made_of > 2 ? View::kFourRise[look.tuning.averaging] : View::kPairRise;
+                expected.push_back(rig->view->color_of(static_cast<uint8_t>(std::max(0, peak - rise))));
+                ++rows_of[made_of];
+                slow_rows += look.tuning.slow;
+                made_of = peak = 0;
+            }
+        }
+        rig->tick(look, piece, copying > 0);
+        other->tick(steady, piece);
+        const bool waits = copying > 0;
+        copying -= waits;
+        const auto now = waterfall_rows(*rig);
+        if (!waits) {
+            rows_that_came(before, now);
+            before = now;
+        }
+        if (i % 25 == 24) {
+            for (int settle = 0; settle < 6; ++settle) {
+                rig->tick(look);
+                other->tick(steady);
+            }
+            copying = 0;
+            before = waterfall_rows(*rig);
+            const Area curve = {kBelow.left, kBelow.top, kBelow.width, kCurve};
+            TEST_ASSERT_TRUE_MESSAGE(rig->pixels(curve) == other->pixels(curve), "the curve differs");
+            const int shown = std::min<int>(expected.size(), before.size());
+            for (int row = 0; row < shown; ++row) {
+                TEST_ASSERT_EQUAL_HEX16(expected[expected.size() - 1 - row], before[row].back());
+            }
+        }
+    }
+    TEST_ASSERT_GREATER_THAN(60, slow_rows);
+    TEST_ASSERT_GREATER_THAN(10, rows_of[3]);  // Changed to fast after two lines of a slow row
+    TEST_ASSERT_GREATER_THAN(50, rows_of[2]);
+    TEST_ASSERT_GREATER_THAN(50, rows_of[4]);
 }
 
 void the_largest_places_fit_and_a_row_more_does_not() {
@@ -1826,6 +2099,11 @@ int main(int argc, char **argv) {
     RUN_TEST(the_curve_falls_as_soon_as_before);
     RUN_TEST(the_radios_af_gain_makes_the_noise_followed_fast);
     RUN_TEST(a_row_of_the_waterfall_is_the_peak_of_two_lines);
+    RUN_TEST(fast_is_as_it_was_before_there_was_a_speed);
+    RUN_TEST(a_slow_waterfall_gets_half_the_rows_and_copies);
+    RUN_TEST(a_slow_row_is_the_peak_of_four_lines);
+    RUN_TEST(the_noise_of_a_slow_waterfall_is_as_dark_as_that_of_a_fast_one);
+    RUN_TEST(a_change_of_speed_leaves_the_waterfall_and_the_noise_as_they_are);
     RUN_TEST(the_waterfall_is_as_it_was_with_the_curve_at_every_tick);
     RUN_TEST(nothing_is_drawn_into_what_a_copy_still_reads);
     RUN_TEST(the_largest_places_fit_and_a_row_more_does_not);

@@ -86,6 +86,7 @@ constexpr Source kSources[] = {
     {&radio_sound_contrast_subject, kStrip},
     {&radio_sound_averaging_subject, kStrip},
     {&radio_sound_flatten_subject, kStrip},
+    {&radio_sound_speed_subject, kStrip},
     {&radio_antenna_select_subject, kBottom | kStrip},
     {&radio_antenna_state_subject, kBottom | kStrip},
 };

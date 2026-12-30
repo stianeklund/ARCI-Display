@@ -12,8 +12,8 @@
 namespace ui {
 
 // The number of a key in the callback, and where the knob is
-enum class SoundKey : int { GainDown, GainUp, ContrastDown, ContrastUp, Averaging, Flatten, Defaults };
-inline constexpr int kSoundKeys = 7;
+enum class SoundKey : int { GainDown, GainUp, ContrastDown, ContrastUp, Averaging, Flatten, Speed, Defaults };
+inline constexpr int kSoundKeys = 8;
 
 struct SoundStripData {
     bool open = false;
@@ -21,6 +21,7 @@ struct SoundStripData {
     int contrast = kSoundContrastDefault;
     SoundAveraging averaging = SoundAveraging::Off;
     bool flatten = false;
+    SoundSpeed speed = SoundSpeed::Fast;
     int marked = -1;  // A SoundKey, by the knob. -1: none
 
     bool operator==(const SoundStripData &) const = default;
@@ -41,7 +42,7 @@ private:
     }
 
     std::array<Key, 4> steps_;     // In the order of SoundKey
-    std::array<StripCell, 3> cells_;
+    std::array<StripCell, 4> cells_;
     Callback<int> choose_;
     SoundStripData data_;
 };

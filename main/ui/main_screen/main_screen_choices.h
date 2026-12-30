@@ -53,6 +53,12 @@ enum class SoundAveraging : uint8_t {
     High = 3,
 };
 
+// Of the waterfall: a slow one takes half as many rows, so that it holds twice as much
+enum class SoundSpeed : uint8_t {
+    Fast = 0,
+    Slow = 1,
+};
+
 // The settings below the frequency stand on one line, not in columns. With Waterfall::Large SPLIT, RIT and XIT too
 constexpr bool has_bottom_line(KeyNamesShown names, Waterfall waterfall) {
     return names == KeyNamesShown::PressAndHold || waterfall == Waterfall::Large;

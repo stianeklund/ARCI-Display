@@ -93,6 +93,10 @@ void change_meters(ui::MeterRow row, int value) {
             settings.sound_flatten = value != 0;
             lv_subject_set_int(&radio_sound_flatten_subject, value);
             break;
+        case ui::MeterRow::SoundSpeed:
+            settings.sound_speed = static_cast<ui::SoundSpeed>(value);
+            lv_subject_set_int(&radio_sound_speed_subject, value);
+            break;
     }
     settings_in_use_save();
 }

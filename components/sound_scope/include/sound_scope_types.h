@@ -28,6 +28,7 @@ struct Tuning {
     uint8_t contrast = 5;   // 0 to 10, see range_db()
     uint8_t averaging = 0;  // Over the lines of a bin. 0 off, 1 to 3: a new line weighs 1/2, 1/4, 1/8
     bool flatten = false;   // Takes the slope of the noise out of the filter's passband, of received sound only
+    bool slow = false;      // The waterfall takes half as many rows, so that it holds twice as much of the past
     bool operator==(const Tuning &) const = default;
 };
 

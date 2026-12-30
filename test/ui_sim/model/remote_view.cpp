@@ -711,15 +711,18 @@ void test_waterfall_tuning_rows() {
     const int contrast = static_cast<int>(ui::MeterRow::SoundContrast);
     const int averaging = static_cast<int>(ui::MeterRow::SoundAveraging);
     const int flatten = static_cast<int>(ui::MeterRow::SoundFlatten);
+    const int speed = static_cast<int>(ui::MeterRow::SoundSpeed);
     const auto values = [] {
         return std::array{lv_subject_get_int(&radio_sound_gain_subject), lv_subject_get_int(&radio_sound_contrast_subject),
                           lv_subject_get_int(&radio_sound_averaging_subject),
-                          lv_subject_get_int(&radio_sound_flatten_subject)};
+                          lv_subject_get_int(&radio_sound_flatten_subject),
+                          lv_subject_get_int(&radio_sound_speed_subject)};
     };
-    const std::array defaults = {0, 5, 0, 0};
+    const std::array defaults = {0, 5, 0, 0, 0};
     CHECK(values() == defaults, "not the defaults to begin with");
 
-    for (const Point &at : {plus(gain), plus(contrast), averaging_key(averaging, 2), option(flatten, 1)}) {
+    for (const Point &at : {plus(gain), plus(contrast), averaging_key(averaging, 2), option(flatten, 1),
+                             option(speed, 1)}) {
         tap(at);
         run(420);
         CHECK(shows("Needs Waterfall"), "%s", letters().c_str());
@@ -745,10 +748,14 @@ void test_waterfall_tuning_rows() {
     tap(option(flatten, 1));
     run(420);
     CHECK(values()[3] == 1 && device.saved.sound_flatten, "flatten: %d", values()[3]);
+    tap(option(speed, 1));
+    run(420);
+    CHECK(values()[4] == 1 && device.saved.sound_speed == ui::SoundSpeed::Slow, "speed: %d", values()[4]);
 
     tap(kSettingsClose);
     run(1000);
-    CHECK(scope.look.tuning == (sound_scope::Tuning{.gain_db = 1, .contrast = 6, .averaging = 2, .flatten = true}),
+    const sound_scope::Tuning told = {.gain_db = 1, .contrast = 6, .averaging = 2, .flatten = true, .slow = true};
+    CHECK(scope.look.tuning == told,
           "the picture is told gain %d contrast %d averaging %d", scope.look.tuning.gain_db, scope.look.tuning.contrast,
           scope.look.tuning.averaging);
 
@@ -756,7 +763,7 @@ void test_waterfall_tuning_rows() {
     using Kind = radio::KnobEvent::Kind;
     open_page(Section::Meters);
     enter_page();
-    for (const int row : {gain, contrast, averaging, flatten}) {
+    for (const int row : {gain, contrast, averaging, flatten, speed}) {
         choose(row - 1);
         knob(Kind::Width, 1);
         run(500);

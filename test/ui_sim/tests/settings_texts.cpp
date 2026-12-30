@@ -139,8 +139,8 @@ void test_page_labels() {
         "KEYING & SPLIT: Keyer speed, KEY jack, Auto filter A/B | SIDETONE: Radio volume, CW pitch, Display volume, "
         "Display pitch";
     constexpr const char *kMetersClient =
-        "METERS: Meter layout, S-meter smoothing, Peak hold, PEP peak, Peak decay | WATERFALL: Waterfall, TX waveform, "
-        "Gain, Contrast, Averaging, Flatten";
+        "METERS: Meter layout, S-meter smoothing, Peak hold, PEP peak, Peak decay, TX waveform | WATERFALL: Waterfall, "
+        "Gain, Contrast, Averaging, Flatten, Speed";
     constexpr const char *kRemote =
         "CONNECTION: Connection, Profile, Radio unit, Connect at start | TIMING: RX jitter delay, Key delay, "
         "TX time limit";
@@ -204,7 +204,8 @@ void check_layout_and_meters() {
                                                 .sound_gain_db = on ? -kSoundGainMost : kSoundGainMost,
                                                 .sound_contrast = on ? kSoundContrastMost : 0,
                                                 .sound_averaging = on ? SoundAveraging::Medium : SoundAveraging::Off,
-                                                .sound_flatten = on});
+                                                .sound_flatten = on,
+                                                .sound_speed = on ? SoundSpeed::Slow : SoundSpeed::Fast});
                 const PageSpec page = meters_page(client);
                 check_rows(page, std::span(values).first(page.rows.size()));
             }

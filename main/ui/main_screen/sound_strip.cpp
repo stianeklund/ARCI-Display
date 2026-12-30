@@ -10,14 +10,14 @@ namespace {
 using namespace main_layout;
 
 // Two rows, as high as those of the other strips. From the left: the two values between their keys, then the two
-// choices, then DEFAULTS. It ends where the options of a strip do
+// choices, then the speed above DEFAULTS. It ends where the options of a strip do
 constexpr float kRowY = kBottomRowY + 10, kRowPitch = 52, kKeyHeight = 46;
 constexpr float kTouchY = kBottomRowY + 3, kTouchHeight = (kHeight - kTouchY) / 2;
 constexpr float kRight = kWidth - 112 - 14;  // Before CLOSE
 constexpr float kSignWidth = 80, kValueWidth = 140, kGap = 6;
 constexpr float kValueX = kMargin + kSignWidth + kGap, kPlusX = kValueX + kValueWidth + kGap;
 constexpr float kChoiceX = kPlusX + kSignWidth + 18, kChoiceWidth = 182;
-constexpr float kDefaultsX = kChoiceX + kChoiceWidth + 18;
+constexpr float kLastX = kChoiceX + kChoiceWidth + 18, kLastWidth = kRight - kLastX;  // The speed and DEFAULTS
 constexpr float kBetween = 9;  // Half of the wider gap
 
 constexpr float row_y(int row) { return kRowY + static_cast<float>(row) * kRowPitch; }
@@ -27,15 +27,9 @@ constexpr int place(SoundKey key) { return static_cast<int>(key); }
 
 constexpr const char *kAveragingNames[] = {"OFF", "LOW", "MEDIUM", "HIGH"};  // In the order of SoundAveraging
 
-StripCell::Place choice_place(int row) {
-    return {{kChoiceX, row_y(row), kChoiceWidth, kKeyHeight},
-            {kChoiceX - kBetween, touch_y(row), kChoiceWidth + 2 * kBetween, kTouchHeight},
-            TextSize::k24};
+StripCell::Place cell_place(float x, float width, int row, TextSize size = TextSize::k24) {
+    return {{x, row_y(row), width, kKeyHeight}, {x - kBetween, touch_y(row), width + 2 * kBetween, kTouchHeight}, size};
 }
-
-constexpr StripCell::Place kDefaultsPlace = {{kDefaultsX, kRowY, kRight - kDefaultsX, kRowPitch + kKeyHeight},
-                                             {kDefaultsX - kBetween, kTouchY, kRight - kDefaultsX + 2 * kBetween, 2 * kTouchHeight},
-                                             TextSize::k22};
 
 }  // namespace
 
@@ -77,11 +71,16 @@ void SoundStrip::show(const SoundStripData &data) {
     const bool averaged = data.averaging != SoundAveraging::Off;
     cells_[0].show({.label = kAveragingNames[static_cast<int>(data.averaging)], .note = "AVERAGING", .chosen = averaged,
                     .marked = data.marked == place(SoundKey::Averaging)},
-                   choice_place(0));
+                   cell_place(kChoiceX, kChoiceWidth, 0));
     cells_[1].show({.label = data.flatten ? "ON" : "OFF", .note = "FLATTEN", .chosen = data.flatten,
                     .marked = data.marked == place(SoundKey::Flatten)},
-                   choice_place(1));
-    cells_[2].show({.label = "DEFAULTS", .marked = data.marked == place(SoundKey::Defaults)}, kDefaultsPlace);
+                   cell_place(kChoiceX, kChoiceWidth, 1));
+    const bool slow = data.speed == SoundSpeed::Slow;
+    cells_[2].show({.label = slow ? "SLOW" : "FAST", .note = "SPEED", .chosen = slow,
+                    .marked = data.marked == place(SoundKey::Speed)},
+                   cell_place(kLastX, kLastWidth, 0));
+    cells_[3].show({.label = "DEFAULTS", .marked = data.marked == place(SoundKey::Defaults)},
+                   cell_place(kLastX, kLastWidth, 1, TextSize::k22));
 }
 
 void SoundStrip::draw(Painter &painter) const {

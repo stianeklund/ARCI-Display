@@ -66,6 +66,9 @@ public:
     static constexpr size_t kMaxPaneBlits = 2;
     // Of the noise by the peak of two lines, about 1 dB, taken off the rows. At the default contrast
     static constexpr int kPairRise = 5;
+    // The same by the peak of four, which a slow waterfall takes. By Tuning::averaging: the more the lines are
+    // averaged, the less two more of them add to the peak
+    static constexpr std::array<int, 4> kFourRise = {13, 12, 11, 9};
 
     // Kept by the caller, of the sizes above. They may hold anything
     struct Memory {
@@ -100,7 +103,8 @@ public:
 
 private:
     static constexpr size_t kHistory = 12;     // Lines, whose peak the curve shows: 200 ms
-    static constexpr size_t kLinesPerRow = 2;  // A row of the waterfall shows the peak of so many, 30 rows a second
+    // A row of the waterfall shows the peak of so many: 30 rows a second. A slow one takes twice as many
+    static constexpr size_t kLinesPerRow = 2;
     static constexpr size_t kWaiting = 4;      // Rows that wait for the waterfall's copy to end
     static constexpr size_t kRowsPerTick = 2;  // Which keeps a tick within what it may write
     static constexpr uint32_t kWaveColumnSamples = kInputHz / 60;
@@ -159,7 +163,7 @@ private:
     void set_filter_columns(const Marks &marks, uint16_t color);
     void mark_line(size_t row, uint16_t *pixels);
     void add_line(const Spectrum::Line &line);
-    void add_row(const Spectrum::Line &line);
+    void add_row(const Spectrum::Line &line, int rise);
     void write_rows();
     void add_column(uint32_t peak);
     void paint(uint16_t *picture, size_t pixels, size_t &painted, uint16_t color);
@@ -180,7 +184,8 @@ private:
     Spectrum spectrum_;
     Place place_{};
     Look look_{};
-    int pair_rise_ = kPairRise;  // At the contrast of look_
+    int pair_rise_ = kPairRise;     // At the contrast of look_
+    int four_rise_ = kFourRise[0];  // At the contrast and the averaging of look_
     bool fresh_ = true;  // Nothing of look_ is applied
     Marks marks_{};
     Heard columns_heard_{};  // Not in marks_: the background and the waterfall know nothing of it
@@ -203,6 +208,7 @@ private:
     Spectrum::Line row_{};  // The peak of the lines that the next row is made of
     size_t row_lines_ = 0;
     std::array<Spectrum::Line, kWaiting> waiting_{};  // Rows that are not written yet, from waiting_first_
+    std::array<bool, kWaiting> waiting_of_more_{};    // Than two lines, so that their noise is that of four
     size_t waiting_first_ = 0;
     size_t waiting_count_ = 0;
 

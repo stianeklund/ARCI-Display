@@ -59,7 +59,8 @@ void check_default_choices(const user_settings_t &s, const char *what) {
     check(s.second_vfo_shown == ui::SecondVfoShown::InSplit && s.meters_at_top == ui::MetersAtTop::Three &&
               s.antenna_touch == ui::AntennaTouch::ShowOnly &&
               s.key_names_shown == ui::KeyNamesShown::Press && s.waterfall == ui::Waterfall::Off && !s.tx_wave_enabled, what);
-    check(s.sound_gain_db == 0 && s.sound_contrast == 5 && s.sound_averaging == ui::SoundAveraging::Off && !s.sound_flatten,
+    check(s.sound_gain_db == 0 && s.sound_contrast == 5 && s.sound_averaging == ui::SoundAveraging::Off &&
+              !s.sound_flatten && s.sound_speed == ui::SoundSpeed::Fast,
           what);
 }
 
@@ -124,10 +125,13 @@ void test_sound_choices() {
         settings.sound_contrast = static_cast<uint8_t>(gain < 0 ? 0 : 10);
         settings.sound_averaging = ui::SoundAveraging::High;
         settings.sound_flatten = true;
+        const auto speed = gain < 0 ? ui::SoundSpeed::Fast : ui::SoundSpeed::Slow;
+        settings.sound_speed = speed;
         check(settings_save(&settings) == ESP_OK, "saving the sound");
         const user_settings_t again = load();
         check(again.sound_gain_db == gain && again.sound_contrast == (gain < 0 ? 0 : 10) &&
-                  again.sound_averaging == ui::SoundAveraging::High && again.sound_flatten,
+                  again.sound_averaging == ui::SoundAveraging::High && again.sound_flatten &&
+                  again.sound_speed == speed,
               "how the sound is drawn is kept");
         check_older_settings(again);
     }
@@ -135,10 +139,19 @@ void test_sound_choices() {
     store<uint8_t>("sound_contrast", 11);
     store<uint8_t>("sound_avg", 4);
     store<uint8_t>("sound_flatten", 2);
+    store<uint8_t>("sound_speed", 2);
     const user_settings_t bad = load();
     check(bad.sound_gain_db == 0 && bad.sound_contrast == 5 && bad.sound_averaging == ui::SoundAveraging::Off &&
-              !bad.sound_flatten,
+              !bad.sound_flatten && bad.sound_speed == ui::SoundSpeed::Fast,
           "numbers that are no choice");
+    // Of a version that had the other four settings of the picture, but no speed
+    settings.sound_speed = ui::SoundSpeed::Slow;
+    check(settings_save(&settings) == ESP_OK, "saving the sound");
+    check(s_flash.erase("sound_speed") == 1, "the speed has its own key");
+    const user_settings_t before = load();
+    check(before.sound_speed == ui::SoundSpeed::Fast && before.sound_contrast == settings.sound_contrast &&
+              before.sound_flatten,
+          "without a saved speed the waterfall is fast");
 }
 
 // Displays that had a choice for the large filter and for the touch of the functions still have the numbers

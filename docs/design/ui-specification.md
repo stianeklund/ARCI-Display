@@ -354,7 +354,7 @@ With SMALL it ends above y 368, so a strip never covers it. With LARGE it ends 3
 - **The scale** is just what the receive filter passes, from its low to its high edge, within 0 - 5000 Hz: the passband fills the width. A signal narrower than the filter takes only its part, as the scale never follows the sound. In CW there is a line at the pitch.
 - **Lines at the edges of the filter** are there only while the filter is changed: from the first change until the new scale is taken, each edge that moved stands where it now is in the old scale. An edge outside that scale, or one that has not moved, has no line. There is none when the edges become known, nor for another mode or the other filter (A or B).
 - When the edges are not known or cannot be true, or the CW pitch or the middle of the CW filter is not within 300 - 1200 Hz, the scale is 0 - 3600 Hz without lines.
-- The waveform changes up to 55 times a second. The curve changes at most at every second of those times, about 27 a second, by choice when the waterfall does not; a new scale, a line that moves or anything else about it shows at once. The waterfall gets 30 lines a second, each the stronger of two looks at the sound, so a short sound is not lost.
+- The waveform changes up to 55 times a second. The curve changes at most at every second of those times, about 27 a second, by choice when the waterfall does not; a new scale, a line that moves or anything else about it shows at once. The waterfall gets 30 lines a second, each the stronger of two looks at the sound, so a short sound is not lost. With Speed on SLOW it gets 15, on receive and on transmit alike, each the strongest of four looks, and so holds twice as much of the past: in LARGE about 16 to 20 seconds instead of 8 to 10. There too a short sound is not lost, and the noise is as dark as at 30 lines.
 - A new scale empties the waterfall. So while the filter is turned, the scale changes only when the edges have rested for 300 ms.
 - The scale, the filter's edges and the CW pitch are those of the receive filter on transmit too. So the waterfall goes on through PTT without being emptied.
 - The waveform does not depend on the meter layout or the large filter, and begins empty each time. PTT neither opens the picture again nor makes the library draw.
@@ -370,11 +370,12 @@ With SMALL it ends above y 368, so a strip never covers it. With LARGE it ends 3
 | Contrast | 0 to 10, **5** | From black to white are 48 dB at 5, 4 dB less for each step up (28 at 10), 4 more for each down (68 at 0) |
 | Averaging | **Off**, low, medium, high | Calms the noise: each bin follows its level over the lines, a new line weighing 1/2, 1/4 or 1/8. A bin that stands 8, 9 or 9.5 dB (low, medium, high) above the noise, in this line or the one before, is a signal and is taken as it is, so it keeps its brightness and leaves no tail. It begins with the line as it is, after a new source or scale too |
 | Flatten | **Off**, on | Evens out the noise across the filter's passband |
+| Speed | **Fast**, slow | Slow gives the waterfall half as many lines, see above |
 
-- Gain and contrast are relative to the noise. All four count for the curve and the waterfall, are kept over a restart, and change the picture without emptying it.
+- Gain and contrast are relative to the noise. The first four count for the curve and the waterfall. Speed counts only for the waterfall; what is on the screen stays where it is, new lines come at the new speed, and the noise is not learnt anew. All five are kept over a restart, and change the picture without emptying it.
 - **Flatten** works on the radio's sound while receiving only, between the edges of the scale, and only where these are at least 64 bins (750 Hz) apart. The noise of each pair of bins (23 Hz) is the mean of what it shows near the noise, told against the quiet of its line, so that a change of gain is not one of its shape. It is learnt in about a second, settled in about three, and then followed very slowly, so speech hardly moves it, and what lies far above the noise does not count. What the noise lies above the middle one is taken off, at most 30 dB, and what lies below is lifted, at most 33 dB; where there is practically nothing, nothing is lifted. A rise narrower than 200 Hz, as of a carrier or a CW tone, is left in and stays as strong. What is outside the filter is not raised. It is learnt anew after a new scale and when Flatten is switched on. A signal that is there then and never pauses is taken for noise until it stops.
 
-**Holding the sound** for 500 ms, in SMALL and LARGE, opens the strip WATERFALL (6.1) with these four settings. A shorter touch does what a tap did. A finger that slides off does neither.
+**Holding the sound** for 500 ms, in SMALL and LARGE, opens the strip WATERFALL (6.1) with these five settings. A shorter touch does what a tap did. A finger that slides off does neither.
 
 ## 6. Three depths
 
@@ -417,7 +418,7 @@ With SMALL it ends above y 368, so a strip never covers it. With LARGE it ends 3
 | ANTENNA | 8 names, or ANT 1 and ANT 2 |
 | F-KEYS | The macros of F1 to F6, in the order of the keys |
 | FREQ | Digits, point, BKSP and SET |
-| WATERFALL | GAIN and CONTRAST, each between − and +; AVERAGING and FLATTEN, keys that go to the next choice; DEFAULTS, see 5.11 |
+| WATERFALL | GAIN and CONTRAST, each between − and +; AVERAGING and FLATTEN, keys that go to the next choice; SPEED, such a key too, above DEFAULTS, see 5.11 |
 
 AGC is not offered in FM, NOTCH not in FM and AM, and AUTO not in CW.
 
@@ -548,7 +549,7 @@ Only a build with the client (`CONFIG_RRC_CLIENT`) has what follows. All other b
 |---|---|
 | Menu | An eighth item, `Remote`, with a globe, above CAT & transverter. The line stands above it instead. The items are 47 high |
 | Remote | CONNECTION: Connection, Profile, Radio unit, Connect at start. TIMING: RX jitter delay, Key delay, TX time limit |
-| Meters & waterfall | In the place of Meters. METERS: Meter layout, S-meter smoothing, Peak hold, PEP peak, Peak decay. WATERFALL: Waterfall (OFF is `Large frequency`, SMALL is `Small frequency, sound below`, LARGE is `Frequency at the top`) TX waveform (off is `Curve on transmit`, on is `Your audio in the curve's place`), Gain (`Higher shows weaker sounds`), Contrast (`Higher sets signals apart`), Averaging (`Calms the noise`) and Flatten (`Levels received noise`), see 5.11. Without Waterfall all rows below it are dim, with the note `Needs Waterfall`, and keep their values. All count when the main screen is shown again |
+| Meters & waterfall | In the place of Meters. METERS: Meter layout, S-meter smoothing, Peak hold, PEP peak, Peak decay, TX waveform (off is `Curve on transmit`, on is `Your audio in the curve's place`). WATERFALL: Waterfall (OFF is `Large frequency`, SMALL is `Small frequency, sound below`, LARGE is `Frequency at the top`), Gain (`Higher shows weaker sounds`), Contrast (`Higher sets signals apart`), Averaging (`Calms the noise`), Flatten (`Levels received noise`) and Speed (FAST is `About 30 rows a second`, SLOW is `Twice as much of the past`), see 5.11. Without Waterfall TX waveform and all rows below Waterfall are dim, with the note `Needs Waterfall`, and keep their values. All count when the main screen is shown again |
 | Audio | TRANSMIT begins with Mic gain. RECEIVE begins with Speaker volume (0 to 20) and ends with Full duplex and PTT-off mute delay (0 to 500 ms in steps of 50) |
 | CW | KEYING & SPLIT: Keyer speed (10 to 40 WPM, of the radio and the display), KEY jack (paddle, reverse, straight: a straight key on the dot contact), Auto filter A/B. SIDETONE: Radio volume, CW pitch, Display volume (0 to 20), Display pitch (Radio: the radio's CW pitch; or 300 to 1000 Hz in steps of 50), and with the USB sound card PC volume (0 to 20) |
 
@@ -595,7 +596,7 @@ The editor of a radio unit uses the whole screen: NAME (16 characters), ADDRESS 
 | F-key labels | Off, **press**, press + hold, touch key |
 | Waterfall | **Off**, small, large. Only with the client of a radio unit |
 | TX waveform | **Off**, on. Only with the client of a radio unit, and with Waterfall |
-| Gain, contrast, averaging, flatten of the waterfall | See 5.11. Only with the client of a radio unit, and with Waterfall |
+| Gain, contrast, averaging, flatten, speed of the waterfall | See 5.11. Only with the client of a radio unit, and with Waterfall |
 
 ## 9. Macros
 
@@ -620,7 +621,7 @@ These rules keep the smallest board fast. A full screen takes 135 to 240 ms ther
 4. Bars that have a long way to go share the steps: 40 segments in one step at most, or 8 while something else moves.
 5. Settings pages never scroll. They fit, or they have page keys.
 
-The sound of 5.11 moves all over its area: the waveform about 55 times a second, at the wide screen's own rate, the curve about half as often, and the waterfall by 30 lines a second. The graphics library cannot draw that fast enough. So it goes past the library, straight to the screen (`components/sound_scope`). The two never draw in the same place at once:
+The sound of 5.11 moves all over its area: the waveform about 55 times a second, at the wide screen's own rate, the curve about half as often, and the waterfall by 30 lines a second, or 15. The graphics library cannot draw that fast enough. So it goes past the library, straight to the screen (`components/sound_scope`). The two never draw in the same place at once:
 
 - Its area is black in the graphics library, and no part of the screen draws into it.
 - It pauses before the library draws anything that touches its area: a change of the layout, another screen, the screensaver.

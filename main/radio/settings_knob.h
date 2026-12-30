@@ -1,9 +1,10 @@
 // The SHIFT/WIDTH knob of ARCI in the settings and in the strips.
 //
 // While the settings are open the display says so with UISN1;, again and again, and with UISN0; when they close. A strip
-// does the same with UISN2;, and UISN3; says that the knob is for the listening filter. ARCI then sends the knob here: UIKNW+1; (the outer shaft, WIDTH), UIKNS-1; (the inner one,
-// SHIFT), UIKNP; (a push) and UIKNH; (held). In a strip ARCI keeps SHIFT while it has a level open; for the listening
-// filter it sends no push. When ARCI hears none of them for 5 s, the knob is the filter of the radio again.
+// does the same with UISN2;, and UISN3; says that the knob is for the listening filter. ARCI then sends the knob here:
+// UIKNW+1; (the outer shaft, WIDTH), UIKNS-1; (the inner one, SHIFT), UIKNP; (a push) and UIKNH; (held). In a strip ARCI
+// keeps SHIFT while it has a level open; for the listening filter it sends no push. When ARCI hears none of them for
+// 5 s, the knob is the filter of the radio again.
 #pragma once
 
 #include <array>

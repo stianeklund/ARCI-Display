@@ -14,12 +14,13 @@ enum class MeterRow : uint8_t {
     PeakHold,
     Pep,
     PeakFallTime,
-    Waterfall,  // From here the right column, only in a build with the client of a radio unit, whose sound it shows
-    TxWave,
+    TxWave,     // From here only in a build with the client of a radio unit, whose sound these rows are about
+    Waterfall,  // From here the right column
     SoundGain,  // From here how the picture is drawn. The strip on the main screen changes these too
     SoundContrast,
     SoundAveraging,
     SoundFlatten,
+    SoundSpeed,
 };
 
 struct MeterValues {
@@ -34,11 +35,12 @@ struct MeterValues {
     int sound_contrast = kSoundContrastDefault;
     ui::SoundAveraging sound_averaging = ui::SoundAveraging::Off;
     bool sound_flatten = false;
+    ui::SoundSpeed sound_speed = ui::SoundSpeed::Fast;
 };
 
-inline constexpr size_t kMeterRows = 11;
+inline constexpr size_t kMeterRows = 12;
 
-// Without the client the page has no rows for the waterfall, and takes only those before them
+// Without the client the page has no rows about the sound, and takes only those before them
 PageSpec meters_page(bool client);
 std::array<RowValue, kMeterRows> meter_rows(const MeterValues &values);
 

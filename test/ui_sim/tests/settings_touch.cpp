@@ -155,7 +155,8 @@ struct Owner {
                 case MeterRow::SoundGain:
                 case MeterRow::SoundContrast:
                 case MeterRow::SoundAveraging:
-                case MeterRow::SoundFlatten: break;  // Not without the client
+                case MeterRow::SoundFlatten:
+                case MeterRow::SoundSpeed: break;  // Not without the client
             }
         }
         if (owner.section == Section::Antennas) {

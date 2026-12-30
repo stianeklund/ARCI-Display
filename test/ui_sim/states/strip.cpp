@@ -119,7 +119,8 @@ ui::SoundStripData sound_strip_state(const char *state) {
     if (std::strcmp(state, "Choose_waterfall") == 0) return {.open = true};
     // Each value at an end or on, so that a key at each end is dim
     if (std::strcmp(state, "Choose_waterfall_changed") == 0) {
-        return {.open = true, .gain_db = -12, .contrast = 10, .averaging = ui::SoundAveraging::Medium, .flatten = true};
+        return {.open = true, .gain_db = -12, .contrast = 10, .averaging = ui::SoundAveraging::Medium, .flatten = true,
+                .speed = ui::SoundSpeed::Slow};
     }
     if (std::strcmp(state, "Choose_waterfall_marked") == 0) return {.open = true, .gain_db = 6, .marked = kUp};
     return {};

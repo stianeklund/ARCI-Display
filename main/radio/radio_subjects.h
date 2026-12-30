@@ -239,6 +239,9 @@ extern lv_subject_t radio_sound_averaging_subject;
 /** The slope of the received noise taken out (0=OFF, 1=ON) */
 extern lv_subject_t radio_sound_flatten_subject;
 
+/** How fast the waterfall runs (ui::SoundSpeed: 0=FAST, 1=SLOW) */
+extern lv_subject_t radio_sound_speed_subject;
+
 /** Transverter enabled (UIXD) toggle (0=OFF, 1=ON, -1 until ARCI has told it) */
 extern lv_subject_t radio_transverter_enabled_subject;
 

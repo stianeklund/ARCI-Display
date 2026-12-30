@@ -24,6 +24,8 @@ constexpr const char *kMetersNotes[] = {"ALC and SWR only on transmit", "ALC and
 constexpr const char *kWaterfallNotes[] = {"Large frequency", "Small frequency, sound below",
                                            "Frequency at the top"};
 constexpr const char *kTxWaveNotes[] = {"Curve on transmit", "Your audio in the curve's place"};
+constexpr const char *kSpeed[] = {"FAST", "SLOW"};  // In the order of SoundSpeed
+constexpr const char *kSpeedNotes[] = {"About 30 rows a second", "Twice as much of the past"};
 
 // In the order of MeterRow
 constexpr RowSpec kRows[kMeterRows] = {
@@ -33,14 +35,15 @@ constexpr RowSpec kRows[kMeterRows] = {
     {.label = "PEP peak", .note = "Peak mark on transmit, not the bar", .options = kOffOn, .first_is_off = true},
     {.label = "Peak decay", .note = "From full scale to zero", .type = RowType::Slide, .range = {10, 1000, 10},
      .format = format_fall_time},
-    {.label = "Waterfall", .options = kWaterfall, .first_is_off = true},
     {.label = "TX waveform", .options = kOffOn, .first_is_off = true},
+    {.label = "Waterfall", .options = kWaterfall, .first_is_off = true},
     {.label = "Gain", .note = "Higher shows weaker sounds", .type = RowType::Step,
      .range = {-kSoundGainMost, kSoundGainMost, 1}, .format = format_sound_gain},
     {.label = "Contrast", .note = "Higher sets signals apart", .type = RowType::Step,
      .range = {0, kSoundContrastMost, 1}, .format = format_contrast},
     {.label = "Averaging", .note = "Calms the noise", .options = kAveraging, .first_is_off = true},
     {.label = "Flatten", .note = "Levels received noise", .options = kOffOn, .first_is_off = true},
+    {.label = "Speed", .options = kSpeed},
 };
 
 template <typename Choice, size_t kCount>
@@ -49,6 +52,7 @@ RowValue with_note(Choice choice, const char *const (&notes)[kCount]) {
     return {.value = value, .note = notes[value]};
 }
 
+constexpr size_t kBeforeSound = static_cast<size_t>(MeterRow::TxWave);
 constexpr size_t kBeforeWaterfall = static_cast<size_t>(MeterRow::Waterfall);
 constexpr size_t kBeforePeak = static_cast<size_t>(MeterRow::PeakHold);
 
@@ -57,7 +61,7 @@ constexpr size_t kBeforePeak = static_cast<size_t>(MeterRow::PeakHold);
 PageSpec meters_page(bool client) {
     if (client) return {kRows, {"METERS", "WATERFALL"}, kBeforeWaterfall};
     // One column beside an empty one looks unfinished, so the rows of the peak mark stand in the other
-    return {std::span(kRows).first(kBeforeWaterfall), {"METERS", "PEAK"}, kBeforePeak};
+    return {std::span(kRows).first(kBeforeSound), {"METERS", "PEAK"}, kBeforePeak};
 }
 
 std::array<RowValue, kMeterRows> meter_rows(const MeterValues &values) {
@@ -69,18 +73,20 @@ std::array<RowValue, kMeterRows> meter_rows(const MeterValues &values) {
     };
     // The waveform stands in the place of the curve above the waterfall
     const int wave = values.tx_wave;
+    const int speed = static_cast<int>(values.sound_speed);
     return {{
         with_note(values.meters_at_top, kMetersNotes),
         {.value = values.smoothing},
         {.value = values.peak_hold},
         {.value = values.pep, .note = missing, .dead = !values.peak_hold},
         {.value = values.peak_fall_ms, .note = missing, .dead = !values.peak_hold},
-        with_note(values.waterfall, kWaterfallNotes),
         with_waterfall(wave, kTxWaveNotes[wave]),
+        with_note(values.waterfall, kWaterfallNotes),
         with_waterfall(values.sound_gain_db),
         with_waterfall(values.sound_contrast),
         with_waterfall(static_cast<int>(values.sound_averaging)),
         with_waterfall(values.sound_flatten),
+        with_waterfall(speed, kSpeedNotes[speed]),
     }};
 }
 

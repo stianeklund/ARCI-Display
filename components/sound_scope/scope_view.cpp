@@ -110,9 +110,11 @@ void View::apply(const Look &look) {
         look.passband_low_hz != look_.passband_low_hz || look.passband_high_hz != look_.passband_high_hz) {
         spectrum_.set_tuning(look);
     }
-    // What the peak of two lines puts on the noise stays about 1 dB, however many dB the colours span
+    // What the peak of some lines puts on the noise stays as many dB, however many dB the colours span
     const int range = range_db(look.tuning.contrast);
-    pair_rise_ = (kPairRise * range_db(Tuning{}.contrast) + range / 2) / range;
+    const auto at_contrast = [range](int rise) { return (rise * range_db(Tuning{}.contrast) + range / 2) / range; };
+    pair_rise_ = at_contrast(kPairRise);
+    four_rise_ = at_contrast(kFourRise[std::min<size_t>(look.tuning.averaging, kFourRise.size() - 1)]);
     // A covered curve still holds what was heard before: all of it is drawn anew before it is seen again
     if (restarted && (look_.wave || look.wave)) {
         stale_ = place_.area.width;
@@ -278,7 +280,8 @@ void View::feed(std::span<const int16_t> sound) {
     }
 }
 
-// Into the curve's history, and with every other line a row is due on top of the waterfall
+// Into the curve's history, and with every other line a row is due on top of the waterfall, when it is slow with every
+// fourth
 void View::add_line(const Spectrum::Line &line) {
     history_[history_next_] = line;
     history_next_ = (history_next_ + 1) % kHistory;
@@ -292,26 +295,29 @@ void View::add_line(const Spectrum::Line &line) {
     for (size_t k = 0; k < kBins; ++k) {
         row_[k] = std::max(row_[k], line[k]);
     }
-    if (++row_lines_ < kLinesPerRow) {
+    // After a change of the speed the row that was begun may have more lines than one of the new speed takes
+    if (++row_lines_ < (look_.tuning.slow ? 2 * kLinesPerRow : kLinesPerRow)) {
         return;
     }
     if (waiting_count_ == kWaiting) {  // Only when a copy hangs: the oldest goes
         waiting_first_ = (waiting_first_ + 1) % kWaiting;
         --waiting_count_;
     }
-    waiting_[(waiting_first_ + waiting_count_) % kWaiting] = row_;
+    const size_t next = (waiting_first_ + waiting_count_) % kWaiting;
+    waiting_[next] = row_;
+    waiting_of_more_[next] = row_lines_ > kLinesPerRow;
     ++waiting_count_;
     row_.fill(0);
     row_lines_ = 0;
 }
 
-void View::add_row(const Spectrum::Line &line) {
+void View::add_row(const Spectrum::Line &line, int rise) {
     const size_t height = waterfall_height();
     const size_t width = place_.area.width;
     newest_ = (newest_ + height - 1) % height;
     uint16_t *row = memory_.ring + newest_ * width;
     for (size_t x = 0; x < width; ++x) {
-        row[x] = palette_[std::max(0, between(line, bin_[x], part_[x]) - pair_rise_)];
+        row[x] = palette_[std::max(0, between(line, bin_[x], part_[x]) - rise)];
     }
     mark_line(newest_, row);
     std::memcpy(row + height * width, row, width * sizeof(uint16_t));
@@ -323,7 +329,7 @@ void View::add_row(const Spectrum::Line &line) {
 void View::write_rows() {
     const size_t row_bytes = 2 * size_t(place_.area.width) * sizeof(uint16_t);  // Each line is there twice
     for (size_t i = 0; i < kRowsPerTick && waiting_count_ > 0 && written_ + row_bytes <= kWriteBytesPerTick; ++i) {
-        add_row(waiting_[waiting_first_]);
+        add_row(waiting_[waiting_first_], waiting_of_more_[waiting_first_] ? four_rise_ : pair_rise_);
         waiting_first_ = (waiting_first_ + 1) % kWaiting;
         --waiting_count_;
     }

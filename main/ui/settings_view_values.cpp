@@ -48,7 +48,8 @@ ui::MeterValues meter_values() {
             .sound_gain_db = settings.sound_gain_db,
             .sound_contrast = settings.sound_contrast,
             .sound_averaging = settings.sound_averaging,
-            .sound_flatten = settings.sound_flatten};
+            .sound_flatten = settings.sound_flatten,
+            .sound_speed = settings.sound_speed};
 }
 
 ui::DisplayValues display_values() {

@@ -19,7 +19,8 @@ sound_scope::Tuning tuning() {
     return {.gain_db = static_cast<int8_t>(lv_subject_get_int(&radio_sound_gain_subject)),
             .contrast = static_cast<uint8_t>(lv_subject_get_int(&radio_sound_contrast_subject)),
             .averaging = static_cast<uint8_t>(lv_subject_get_int(&radio_sound_averaging_subject)),
-            .flatten = lv_subject_get_int(&radio_sound_flatten_subject) > 0};
+            .flatten = lv_subject_get_int(&radio_sound_flatten_subject) > 0,
+            .slow = lv_subject_get_int(&radio_sound_speed_subject) > 0};
 }
 
 sound_scope::Place place_in_pixels() {
