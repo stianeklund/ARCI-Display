@@ -15,12 +15,16 @@ constexpr uint32_t kDecimation = 4;
 constexpr uint32_t kRateHz = kInputHz / kDecimation;
 constexpr size_t kFftPoints = 1024;
 constexpr size_t kHop = 200;  // 60 lines a second
+// Finer, for a narrow filter: bins half as wide, from a window twice as long, in half as many lines
+constexpr size_t kFinePoints = 2 * kFftPoints;
+constexpr size_t kFineHop = 2 * kHop;  // 30 lines a second
 constexpr int kMaxHz = 5000;
 constexpr size_t kBins = kMaxHz * kFftPoints / kRateHz + 2;  // The last one only to interpolate to
+constexpr size_t kFineBins = kMaxHz * kFinePoints / kRateHz + 2;
 
-// A real FFT of kFftPoints in place, as dl_fft packs it: DC and Nyquist real first, then re, im of each bin. The data
-// is 16-byte aligned. Takes the data's exponent of 2 and returns the spectrum's
-using Transform = int (*)(void *context, int16_t *data, int exponent);
+// A real FFT of kFftPoints or kFinePoints in place, as dl_fft packs it: DC and Nyquist real first, then re, im of each
+// bin. The data is 16-byte aligned. Takes the data's exponent of 2 and returns the spectrum's
+using Transform = int (*)(void *context, int16_t *data, size_t points, int exponent);
 
 // 48 to 12 kHz behind a low-pass FIR. Flat to 4.8 kHz within 0.5 dB, and what folds into 0 to kMaxHz comes from
 // above 7 kHz, where the filter is 50 dB down
@@ -44,12 +48,14 @@ private:
 // noise is the floor under the black level, so gain and contrast are relative to it
 class Spectrum {
 public:
-    using Line = std::array<uint8_t, kBins>;
+    using Line = std::array<uint8_t, kFineBins>;  // The first bins() of it are in use
 
-    // fft: kFftPoints samples for the transform, kept by the caller
+    // fft: kFinePoints samples for the transform, kept by the caller
     void init(int16_t *fft, Transform transform, void *context);
-    // The frequencies in view. Starts afresh, with the noise of no sound known
-    void set_scale(int low_hz, int high_hz);
+    // The frequencies in view, and whether with the finer bins. Starts afresh, with the noise of no sound known
+    void set_scale(int low_hz, int high_hz, bool fine = false);
+    size_t points() const { return points_; }  // Of the window and the transform
+    size_t bins() const { return bins_; }
     // Whose sound follows. Its window starts afresh, so that no line mixes two, and each keeps its own noise floor
     void set_source(Source source);
     // How it shall look, and where flatten works: between the edges of the filter, on receive. After set_scale() and
@@ -57,7 +63,7 @@ public:
     void set_tuning(const Look &look);
     // The radio's gain has changed, which the noise of the received sound goes with: it is followed fast for a moment
     void follow_fast() {
-        fast_[static_cast<size_t>(Source::Radio)] = kFastLines;
+        fast_[static_cast<size_t>(Source::Radio)] = static_cast<uint8_t>(kFastLines / stands_for_);
         quiet_q8_ = -1;
     }
     // Of the noise of this source, in dB / 256, -1 while not known. For the tests
@@ -73,11 +79,14 @@ public:
 
 private:
     static constexpr int32_t kSteps = 192;    // dB, of the histogram: a full-scale sine is 138, and the lift on top
-    static constexpr int kFastLines = 30;     // Half a second
-    static constexpr size_t kBlockBins = 16;  // Of the blocks that flatten takes the middle of
-    static constexpr size_t kMaxBlocks = kBins / kBlockBins;
-    static constexpr size_t kCellBins = 2;  // Flatten learns the noise of each pair of bins
+    static constexpr int kFastLines = 30;     // Half a second. Like all counts of lines, of the usual ones
+    // Flatten learns the noise of each cell of 23 Hz, two bins or four finer ones, and takes the middle of blocks of
+    // eight cells
+    static constexpr size_t kCellBins = 2;
+    static constexpr size_t kBlockCells = 8;
     static constexpr size_t kCells = (kBins + kCellBins - 1) / kCellBins;
+    static constexpr size_t kMaxBlocks = kCells / kBlockCells;
+    static_assert((kFineBins + 2 * kCellBins - 1) / (2 * kCellBins) <= kCells);
 
     void restart();
     bool push(int16_t sample);
@@ -89,14 +98,15 @@ private:
     void take_levels(int exponent, int weight, std::array<uint16_t, kSteps> &count);
     void follow_noise(int32_t median, int32_t low);
     void learn_noise();
+    void learn_part(int32_t quiet);
     int32_t quiet_of_line() const;
     int32_t heard_q8(size_t cell, int32_t quiet) const;
-    void apply_step();
+    void apply_part();
     void take_out(size_t from, size_t to, bool sum);
     void find_middle();
     void forget_noise();
-    size_t first_cell() const { return band_first_ / kCellBins; }
-    size_t end_cell() const { return (band_end_ + kCellBins - 1) / kCellBins; }
+    size_t first_cell() const { return band_first_ / cell_bins_; }
+    size_t end_cell() const { return (band_end_ + cell_bins_ - 1) / cell_bins_; }
     size_t apply_chunk() const;
     uint32_t log2_q8(uint32_t value) const;
     int32_t level_q8(int32_t re, int32_t im, int exponent) const;
@@ -106,20 +116,22 @@ private:
     std::array<int16_t, kDecimation * 64> chunk_out_{};  // What one step of the decimator gives
     size_t chunk_count_ = 0;
     size_t chunk_next_ = 0;
-    std::array<int16_t, kFftPoints> samples_{};
-    std::array<int16_t, kFftPoints> hann_{};
+    size_t points_ = kFftPoints, hop_ = kHop, bins_ = kBins, cell_bins_ = kCellBins;
+    int stands_for_ = 1;  // Usual lines, as long as one of now: 1, or 2 with the finer bins
+    std::array<int16_t, kFinePoints> samples_{};
+    std::array<int16_t, kFftPoints + kFinePoints> hann_{};  // The usual window, then the finer one
     size_t next_ = 0;
     size_t fresh_ = 0;
     size_t silent_ = 0;    // Samples of digital silence up to the newest
-    size_t unbroken_ = 0;  // Samples since the last stretch of it, up to kFftPoints
+    size_t unbroken_ = 0;  // Samples since the last stretch of it, up to points_
     std::array<uint16_t, 64> fraction_{};
     // For each bin, beside each other so that a line walks few cache lines: its level in dB / 256, which is also the
     // running value of averaging, and what is added to it, the lift less the slope that flatten takes out
-    std::array<uint16_t, kBins> level_{};
-    std::array<int16_t, kBins> add_q8_{};
+    std::array<uint16_t, kFineBins> level_{};
+    std::array<int16_t, kFineBins> add_q8_{};
     Line line_{};
     Line shade_{};  // Of the waterfall, where drop_q8_ is not 0
-    std::array<uint16_t, kBins> lift_q8_{};
+    std::array<uint16_t, kFineBins> lift_q8_{};
     size_t first_bin_ = 0;
     size_t last_bin_ = kBins - 1;
     std::array<int32_t, 2> floor_q8_{-1, -1};  // By Source, -1 while not known

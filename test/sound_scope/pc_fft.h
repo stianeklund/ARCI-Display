@@ -10,10 +10,9 @@
 #include "spectrum.h"
 
 // A real FFT as dl_fft hands it out: packed, in int16 with an exponent
-inline int transform(void *, int16_t *data, int exponent) {
-    constexpr size_t n = sound_scope::kFftPoints;
+inline int transform(void *, int16_t *data, size_t n, int exponent) {
     constexpr double pi = std::numbers::pi;
-    static std::array<double, n> re, im;
+    static std::array<double, sound_scope::kFinePoints> re, im;
     for (size_t i = 0, j = 0; i < n; ++i) {
         re[j] = data[i];
         im[j] = 0;

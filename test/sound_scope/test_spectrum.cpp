@@ -39,7 +39,7 @@ double noise(std::mt19937 &random, double sigma) {
 }
 
 struct Scope {
-    std::array<int16_t, kFftPoints> fft{};
+    std::array<int16_t, kFinePoints> fft{};
     std::unique_ptr<Spectrum> spectrum = std::make_unique<Spectrum>();
     std::mt19937 random{1};
     Sound sound;
@@ -47,9 +47,9 @@ struct Scope {
     size_t samples = 0;
     size_t lines = 0;
 
-    Scope(const Look &with, Sound of) : sound(std::move(of)), look(with) {
+    Scope(const Look &with, Sound of, bool fine = false) : sound(std::move(of)), look(with) {
         spectrum->init(fft.data(), transform, nullptr);
-        spectrum->set_scale(look.low_hz, look.high_hz);
+        spectrum->set_scale(look.low_hz, look.high_hz, fine);
         spectrum->set_source(look.source);
         spectrum->set_tuning(look);
     }
@@ -75,10 +75,10 @@ struct Scope {
 
     // The mean of each bin over the lines of the next so many seconds
     std::vector<double> mean(double seconds) {
-        std::vector<double> sum(kBins, 0);
+        std::vector<double> sum(spectrum->bins(), 0);
         size_t count = 0;
         play(seconds, [&] {
-            for (size_t k = 0; k < kBins; ++k) {
+            for (size_t k = 0; k < sum.size(); ++k) {
                 sum[k] += spectrum->line()[k];
             }
             ++count;
@@ -549,8 +549,9 @@ std::vector<double> slices(Scope &scope, double seconds) {
     for (int from = 0; from + 100 <= 3400; from += 100) {
         double sum = 0;
         int count = 0;
-        for (size_t k = 0; k < kBins; ++k) {
-            if (k * kBinHz >= from && k * kBinHz < from + 100) {
+        const double bin_hz = static_cast<double>(kRateHz) / scope.spectrum->points();
+        for (size_t k = 0; k < mean.size(); ++k) {
+            if (k * bin_hz >= from && k * bin_hz < from + 100) {
                 sum += mean[k] / kWidePerDb;
                 ++count;
             }
@@ -596,15 +597,15 @@ double most_taken_more(const Scope &scope, const Scope &than) {
 
 void flatten_evens_the_radios_noise_to_the_edges() {
     for (const auto *shape : {&kRadioShape, &kOtherShape}) {
-        for (const int averaging : {0, 3}) {
+        for (const auto &[averaging, fine] : {std::pair{0, false}, {3, false}, {0, true}, {3, true}}) {
             const Sound sound = radio_noise(*shape);
-            Scope off(wide(false, averaging), sound);
+            Scope off(wide(false, averaging), sound, fine);
             off.play(1);
             const double before = worst(slices(off, 4));
             double after[2];
             int i = 0;
             for (const double learnt : {1.0, 3.0}) {
-                Scope flat(wide(true, averaging), sound);
+                Scope flat(wide(true, averaging), sound, fine);
                 flat.play(learnt);
                 const std::vector<double> at = slices(flat, 4);
                 for (const double value : at) {
@@ -616,8 +617,8 @@ void flatten_evens_the_radios_noise_to_the_edges() {
                 TEST_ASSERT_TRUE(std::abs(at[0]) < 4);
                 ++i;
             }
-            std::printf("averaging %d: %.1f dB from even, flatten after 1 s %.1f dB, after 3 s %.1f dB\n", averaging, before,
-                        after[0], after[1]);
+            std::printf("averaging %d%s: %.1f dB from even, flatten after 1 s %.1f dB, after 3 s %.1f dB\n", averaging,
+                        fine ? ", finer" : "", before, after[0], after[1]);
             TEST_ASSERT_TRUE(before > 15);
             TEST_ASSERT_TRUE(after[0] < 2.5);
             TEST_ASSERT_TRUE(after[1] < 1.6);
@@ -633,6 +634,62 @@ void flatten_does_not_raise_nothing() {
     std::printf("nothing above 2700 Hz: %.1f there, %.1f in the noise below\n", mean_of(mean, 2800, 3400) / kWidePerDb,
                 mean_of(mean, 500, 2500) / kWidePerDb);
     TEST_ASSERT_TRUE(mean_of(mean, 2800, 3400) <= mean_of(mean, 500, 2500));
+}
+
+// Two carriers 25 Hz apart are one hump in the usual bins, of 11.7 Hz, and two with the finer ones, of 5.9 Hz
+void finer_bins_tell_close_tones_apart() {
+    const Sound sound = [](double t, std::mt19937 &random) {
+        return noise(random, 30) + 2000 * (std::sin(2 * kPi * 700 * t) + std::sin(2 * kPi * 725 * t + 1));
+    };
+    Look look;
+    look.low_hz = 500;
+    look.high_hz = 900;
+    for (const bool fine : {false, true}) {
+        Scope scope(look, sound, fine);
+        TEST_ASSERT_EQUAL(fine ? kFinePoints : kFftPoints, scope.spectrum->points());
+        scope.play(1);
+        const std::vector<double> mean = scope.mean(2);
+        const auto bin = [&scope](double hz) {
+            return static_cast<size_t>(std::lround(hz * scope.spectrum->points() / kRateHz));
+        };
+        const double lower = *std::max_element(mean.begin() + bin(690), mean.begin() + bin(712));
+        const double upper = *std::max_element(mean.begin() + bin(713), mean.begin() + bin(735));
+        const double between = *std::min_element(mean.begin() + bin(706), mean.begin() + bin(720) + 1);
+        const double dip = std::min(lower, upper) - between;
+        std::printf("%s: %.0f and %.0f, %.0f between\n", fine ? "finer" : "usual", lower, upper, between);
+        if (fine) {
+            TEST_ASSERT_GREATER_THAN(30, static_cast<int>(dip));
+        } else {
+            TEST_ASSERT_LESS_THAN(10, static_cast<int>(dip));
+        }
+    }
+}
+
+// Half as many lines, and the noise is learnt as soon: after a jump of 12 dB it is followed again in the same time
+void finer_bins_give_half_the_lines_and_learn_the_noise_as_soon() {
+    Look look;
+    double took[2];
+    for (const bool fine : {false, true}) {
+        double loud_from = 1e9;
+        const Sound jumps = [&loud_from](double t, std::mt19937 &random) {
+            return noise(random, t < loud_from ? 300 : 1200);
+        };
+        Scope scope(look, jumps, fine);
+        scope.play(3);
+        TEST_ASSERT_INT_WITHIN(2, fine ? 90 : 180, static_cast<int>(scope.lines));
+        const int32_t before = scope.spectrum->floor_q8();
+        loud_from = scope.now();
+        double reached = -1;
+        scope.play(4, [&] {
+            if (reached < 0 && scope.spectrum->floor_q8() > before + (11 << 8)) {
+                reached = scope.now() - loud_from;
+            }
+        });
+        TEST_ASSERT_TRUE(reached > 0);
+        took[fine] = reached;
+    }
+    std::printf("the noise 12 dB up is followed after %.2f s, finer %.2f s\n", took[0], took[1]);
+    TEST_ASSERT_TRUE(took[1] < took[0] + 0.3 && took[1] > took[0] - 0.3);
 }
 
 // The line stays what it is for the curve. The waterfall's has its black 7 dB lower and its white at the same level
@@ -940,7 +997,10 @@ void averaging_keeps_signals_bright() {
 // How long a signal of 10 and of 30 dB is still seen after its end: until within 3 dB of the noise, over ten ends
 void averaging_leaves_no_tail() {
     constexpr std::array<double, 4> kBefore{0, 0.118, 0.170, 0.212};  // Before signals were taken as they are
-    for (const double db : {10.0, 30.0}) {
+    // With the finer bins, whose window holds a signal 85 ms longer and whose lines are 33 ms apart. A weight as of a
+    // usual line would make the averaged tail longer
+    constexpr std::array<double, 4> kFiner{0, 0.175, 0.175, 0.180};
+    for (const auto &[db, fine] : {std::pair{10.0, false}, {30.0, false}, {10.0, true}, {30.0, true}}) {
         const double amplitude = amplitude_above(db);
         for (int averaging = 1; averaging <= 3; ++averaging) {
             double total = 0;
@@ -950,22 +1010,25 @@ void averaging_leaves_no_tail() {
                     return t < stop ? amplitude * std::sin(2 * kPi * 85 * kBinHz * t) : 0.0;
                 };
                 Scope scope(narrow({.gain_db = 20, .contrast = 0, .averaging = static_cast<uint8_t>(averaging)}),
-                            both(white(300), carrier));
+                            both(white(300), carrier), fine);
                 scope.play(1.9);
                 double gone = -1;
                 scope.play(1, [&] {
                     const Spectrum::Line &line = scope.spectrum->line();
-                    std::vector<uint8_t> noise_bins(line.begin() + bin_of(1200), line.begin() + bin_of(1800));
+                    const size_t per = fine ? 2 : 1;  // Bins in a usual one
+                    std::vector<uint8_t> noise_bins(line.begin() + per * bin_of(1200),
+                                                    line.begin() + per * bin_of(1800));
                     std::nth_element(noise_bins.begin(), noise_bins.begin() + noise_bins.size() / 2, noise_bins.end());
-                    const double over_noise = (line[85] - noise_bins[noise_bins.size() / 2]) / kWidePerDb;
+                    const double over_noise = (line[per * 85] - noise_bins[noise_bins.size() / 2]) / kWidePerDb;
                     if (gone < 0 && scope.now() > stop && over_noise < 3) {
                         gone = scope.now() - stop;
                     }
                 });
                 total += gone;
             }
-            std::printf("averaging %d: a signal of %.0f dB is gone %.0f ms after it\n", averaging, db, 100 * total);
-            TEST_ASSERT_TRUE(total / 10 < kBefore[averaging]);
+            std::printf("averaging %d%s: a signal of %.0f dB is gone %.0f ms after it\n", averaging,
+                        fine ? ", finer" : "", db, 100 * total);
+            TEST_ASSERT_TRUE(total / 10 < (fine ? kFiner : kBefore)[averaging]);
         }
     }
 }
@@ -1147,6 +1210,8 @@ int main() {
     RUN_TEST(flatten_does_not_raise_nothing);
     RUN_TEST(nothing_stands_at_the_left_edge);
     RUN_TEST(the_classic_colors_have_their_black_lower);
+    RUN_TEST(finer_bins_tell_close_tones_apart);
+    RUN_TEST(finer_bins_give_half_the_lines_and_learn_the_noise_as_soon);
     RUN_TEST(flatten_holds_over_a_change_of_gain);
     RUN_TEST(speech_hardly_moves_flatten);
     RUN_TEST(flatten_keeps_signals_for_a_minute);

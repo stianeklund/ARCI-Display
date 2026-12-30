@@ -17,6 +17,7 @@ constexpr int32_t kMarginQ8 = 3 << 8;    // dB above the median of the noise it 
 // The classic colors are black this far lower, 4 dB below the median, and white where the blue ones are
 constexpr int32_t kClassicDropQ8 = 7 << 8;
 constexpr int32_t kLowestQ8 = 20 << 8;   // Digital silence stays black
+// Counts of lines are of the usual ones, 60 a second: with the finer bins half as many, which is the same time
 constexpr int32_t kFollow = 64;          // Lines: about a second
 constexpr int32_t kFastFollow = 6;       // The same while the gain has just changed
 // The sound shows a change of gain when what a fifth of the bins lies below is this far from before, for so many lines
@@ -103,9 +104,12 @@ void Spectrum::init(int16_t *fft, Transform transform, void *context) {
     transform_ = transform;
     context_ = context;
     decimator_.init();
-    for (size_t i = 0; i < kFftPoints; ++i) {
-        const float turn = 2 * kPi * i / (kFftPoints - 1);
-        hann_[i] = static_cast<int16_t>(std::lround(32767.0f * 0.5f * (1 - std::cos(turn))));
+    size_t at = 0;
+    for (const size_t points : {kFftPoints, kFinePoints}) {
+        for (size_t i = 0; i < points; ++i) {
+            const float turn = 2 * kPi * i / (points - 1);
+            hann_[at++] = static_cast<int16_t>(std::lround(32767.0f * 0.5f * (1 - std::cos(turn))));
+        }
     }
     for (size_t i = 0; i < fraction_.size(); ++i) {
         fraction_[i] = static_cast<uint16_t>(std::lround(256.0f * std::log2(1 + (i + 0.5f) / fraction_.size())));
@@ -113,13 +117,18 @@ void Spectrum::init(int16_t *fft, Transform transform, void *context) {
     set_tuning({});
 }
 
-void Spectrum::set_scale(int low_hz, int high_hz) {
-    first_bin_ = low_hz * kFftPoints / kRateHz;
-    last_bin_ = std::min<size_t>(kBins - 1, high_hz * kFftPoints / kRateHz + 1);
+void Spectrum::set_scale(int low_hz, int high_hz, bool fine) {
+    stands_for_ = fine ? 2 : 1;
+    points_ = fine ? kFinePoints : kFftPoints;
+    hop_ = fine ? kFineHop : kHop;
+    bins_ = fine ? kFineBins : kBins;
+    cell_bins_ = kCellBins * stands_for_;
+    first_bin_ = low_hz * points_ / kRateHz;
+    last_bin_ = std::min<size_t>(bins_ - 1, high_hz * points_ / kRateHz + 1);
     lift_q8_.fill(0);
     if (high_hz - low_hz > kLiftAboveWidthHz) {
         for (size_t k = first_bin_; k <= last_bin_; ++k) {
-            const float hz = static_cast<float>(k * kRateHz) / kFftPoints;
+            const float hz = static_cast<float>(k * kRateHz) / points_;
             if (hz > kLiftFromHz) {
                 lift_q8_[k] = static_cast<uint16_t>(std::lround(256 * kLiftDbPerOctave * std::log2(hz / kLiftFromHz)));
             }
@@ -152,14 +161,14 @@ void Spectrum::set_tuning(const Look &look) {
     size_t first = 0, end = 0;
     if (look.passband_low_hz >= 0 && look.passband_high_hz > look.passband_low_hz) {
         // With the bins at the edges, which the pixels there are drawn from
-        first = std::max<size_t>(first_bin_, look.passband_low_hz * kFftPoints / kRateHz);
-        end = std::min<size_t>(last_bin_, (look.passband_high_hz * kFftPoints + kRateHz - 1) / kRateHz) + 1;
+        first = std::max<size_t>(first_bin_, look.passband_low_hz * points_ / kRateHz);
+        end = std::min<size_t>(last_bin_, (look.passband_high_hz * points_ + kRateHz - 1) / kRateHz) + 1;
         end = std::max(end, first);
     }
     if (first != band_first_ || end != band_end_) {
         band_first_ = first;
         band_end_ = end;
-        const size_t blocks = std::min((end - first) / kBlockBins, kMaxBlocks);
+        const size_t blocks = std::min((end - first) / (kBlockCells * cell_bins_), kMaxBlocks);
         blocks_ = blocks >= kLeastBlocks ? blocks : 0;
         forget_noise();
     }
@@ -220,13 +229,13 @@ bool Spectrum::feed(std::span<const int16_t> &in) {
     }
 }
 
-// A line is due every kHop samples at 12 kHz, made of the last kFftPoints
+// A line is due every hop_ samples at 12 kHz, made of the last points_
 bool Spectrum::push(int16_t sample) {
     samples_[next_] = sample;
-    next_ = (next_ + 1) % kFftPoints;
+    next_ = (next_ + 1) & (points_ - 1);
     silent_ = sample == 0 ? silent_ + 1 : 0;
-    unbroken_ = silent_ >= kSilentSamples ? 0 : std::min(unbroken_ + 1, kFftPoints);
-    if (++fresh_ < kHop) {
+    unbroken_ = silent_ >= kSilentSamples ? 0 : std::min(unbroken_ + 1, points_);
+    if (++fresh_ < hop_) {
         return false;
     }
     fresh_ = 0;
@@ -238,8 +247,10 @@ bool Spectrum::push(int16_t sample) {
 int Spectrum::fill_fft(int32_t &offset) const {
     uint32_t peak = 0;
     int64_t sum = 0;
-    for (size_t i = 0; i < kFftPoints; ++i) {
-        const int32_t product = samples_[(next_ + i) % kFftPoints] * hann_[i];
+    const size_t points = points_;
+    const int16_t *window = hann_.data() + (points == kFftPoints ? 0 : kFftPoints);
+    for (size_t i = 0; i < points; ++i) {
+        const int32_t product = samples_[(next_ + i) & (points - 1)] * window[i];
         const int32_t value = product >> 15;
         sum += product;
         fft_[i] = static_cast<int16_t>(value);
@@ -248,7 +259,7 @@ int Spectrum::fill_fft(int32_t &offset) const {
     offset = static_cast<int32_t>(sum >> 15);
     const int shift = peak == 0 ? 0 : std::max(0, std::countl_zero(peak) - 18);
     if (shift > 0) {
-        for (size_t i = 0; i < kFftPoints; ++i) {
+        for (size_t i = 0; i < points; ++i) {
             fft_[i] = static_cast<int16_t>(fft_[i] * (1 << shift));
         }
     }
@@ -283,10 +294,12 @@ void Spectrum::take_out_offset(int32_t offset, int exponent) {
 
 // The power of each bin as a level, with lift and flatten, and the histogram of them for the noise. Averaged: each
 // level moves 1 / 2^weight of the way to the new one, rounded, so that it does not settle below it, and the further
-// above the noise the more, up to all of it: the noise is calmed, and a signal is as bright as without
+// above the noise the more, up to all of it: the noise is calmed, and a signal is as bright as without. A line of the
+// finer bins comes half as often, so it goes as far as two would
 template <bool kAveraged>
 void Spectrum::take_levels(int exponent, int weight, std::array<uint16_t, kSteps> &count) {
-    const int32_t least = 256 >> weight;  // Of the new line, in 1/256
+    const int32_t rest = 256 - (256 >> weight);
+    const int32_t least = stands_for_ == 1 ? 256 - rest : 256 - ((rest * rest) >> 8);  // Of the new line, in 1/256
     const int32_t from = floor_q8_[static_cast<size_t>(source_)] + kSoftFromQ8;
     for (size_t k = first_bin_; k <= last_bin_; ++k) {
         int32_t level = level_q8(fft_[2 * k], fft_[2 * k + 1], exponent);
@@ -305,11 +318,11 @@ void Spectrum::take_levels(int exponent, int weight, std::array<uint16_t, kSteps
 
 void Spectrum::make_line() {
     int32_t offset;
-    const int exponent = transform_(context_, fft_, fill_fft(offset));
+    const int exponent = transform_(context_, fft_, points_, fill_fft(offset));
     take_out_offset(offset, exponent);
     // Only a window that holds sound all through tells the noise: else digital silence, before PTT opens the
     // microphone, would be taken for it, and the room after it painted white
-    const bool whole = unbroken_ == kFftPoints;
+    const bool whole = unbroken_ == points_;
     // Averaging starts from a line that holds sound, which stands as it is
     const int weight = whole && was_whole_ ? averaging_ : 0;
     was_whole_ = whole;
@@ -340,7 +353,9 @@ void Spectrum::make_line() {
         follow_noise(median, level_of(low_step < 0 ? step : low_step));
         if (flatten_) {
             learn_noise();
-            apply_step();  // What it takes out counts from the next line on
+            for (int part = 0; part < stands_for_; ++part) {
+                apply_part();  // What it takes out counts from the next line on
+            }
         }
     }
     const int32_t known = floor_q8_[static_cast<size_t>(source_)];
@@ -379,28 +394,28 @@ void Spectrum::follow_noise(int32_t median, int32_t low) {
     } else {
         away_ = 0;
     }
-    if (away_ >= kLinesUp || away_ <= -kLinesDown) {
+    if (away_ >= kLinesUp / stands_for_ || away_ <= -kLinesDown / stands_for_) {
         away_ = 0;
         known_low = low;
-        fast_[source] = kFastLines;
+        fast_[source] = static_cast<uint8_t>(kFastLines / stands_for_);
     }
     const bool fast = fast_[source] > 0;
     if (fast) {
         --fast_[source];
     }
-    const int32_t part = fast ? kFastFollow : kFollow;
+    const int32_t part = (fast ? kFastFollow : kFollow) / stands_for_;
     known += (median - known) / part;
     if (fast || away_ == 0) {
         known_low += (low - known_low) / part;
     }
 }
 
-// The level that an eighth of the bins in the filter lie below, as they were heard, from every fourth of them. The
+// The level that an eighth of the bins in the filter lie below, as they were heard, from one in every 47 Hz. The
 // ends of a filter and the gaps beside its signals make it up, so it goes with the gain and not with what is heard
 int32_t Spectrum::quiet_of_line() const {
     std::array<uint8_t, kSteps / 2> count{};  // Of 2 dB each
     int total = 0;
-    for (size_t k = band_first_; k < band_end_; k += 4, ++total) {
+    for (size_t k = band_first_; k < band_end_; k += 2 * cell_bins_, ++total) {
         const int32_t level = level_[k] == 0 ? 0 : level_[k] + lift_q8_[k] - add_q8_[k];
         ++count[std::clamp<int32_t>(level >> 9, 0, kSteps / 2 - 1)];
     }
@@ -422,25 +437,35 @@ int32_t Spectrum::quiet_of_line() const {
 // Of a cell, what was heard: without what flatten takes out
 int32_t Spectrum::heard_q8(size_t cell, int32_t quiet) const {
     int32_t sum = 0, bins = 0;
-    for (size_t k = std::max(cell * kCellBins, band_first_); k < std::min((cell + 1) * kCellBins, band_end_); ++k) {
+    for (size_t k = std::max(cell * cell_bins_, band_first_); k < std::min((cell + 1) * cell_bins_, band_end_); ++k) {
         sum += level_[k] == 0 ? quiet - kNothingQ8 : level_[k] + lift_q8_[k] - add_q8_[k];
         ++bins;
     }
-    return bins == 2 ? sum >> 1 : sum;
+    if (bins == static_cast<int32_t>(cell_bins_)) {
+        return sum >> (std::bit_width(cell_bins_) - 1);
+    }
+    return bins > 1 ? sum / bins : sum;
 }
 
-// A part of the cells a line. The noise of a cell is the mean of what it shows near the noise, which is a running mean
-// at first, to be there in seconds, and then a very slow one. What lies far above is a signal and hardly moves it, and
-// where the level stays far below for a moment, a signal was taken for it. All against the quiet of the line, so that a
-// change of gain is not one of the noise
+// A part of the cells, or with the finer bins two, so that each is looked at as often. The noise of a cell is the mean
+// of what it shows near the noise, which is a running mean at first, to be there in seconds, and then a very slow one.
+// What lies far above is a signal and hardly moves it, and where the level stays far below for a moment, a signal was
+// taken for it. All against the quiet of the line, so that a change of gain is not one of the noise
 void Spectrum::learn_noise() {
     const int32_t quiet = quiet_of_line();
     // Of one line it jumps about, so it is told against its mean lately, which is quicker down than up
-    quiet_q8_ = quiet_q8_ < 0 ? quiet : quiet_q8_ + ((quiet - quiet_q8_) >> (quiet < quiet_q8_ ? 5 : 8));
-    const bool settled = passes_ >= kSettledPasses;
-    if (settled && quiet > quiet_q8_ + kLoudQ8) {
+    const int shift = (quiet < quiet_q8_ ? 6 : 9) - stands_for_;
+    quiet_q8_ = quiet_q8_ < 0 ? quiet : quiet_q8_ + ((quiet - quiet_q8_) >> shift);
+    if (passes_ >= kSettledPasses && quiet > quiet_q8_ + kLoudQ8) {
         return;  // Signals over all of the filter
     }
+    for (int part = 0; part < stands_for_; ++part) {
+        learn_part(quiet);
+    }
+}
+
+void Spectrum::learn_part(int32_t quiet) {
+    const bool settled = passes_ >= kSettledPasses;
     const int32_t share = (1 << 16) / static_cast<int32_t>(std::min(passes_ + 1, kMostLooks));  // Of a look, in 2^-16
     const int32_t far = settled ? kSettledFarQ8 : kFarQ8;
     const int32_t near = settled ? kSettledSignalQ8 : kSignalQ8;
@@ -478,7 +503,7 @@ size_t Spectrum::apply_chunk() const {
     return (end_cell() - first_cell() + kApplyLines - 1) / kApplyLines;
 }
 
-void Spectrum::apply_step() {
+void Spectrum::apply_part() {
     if (passes_ == 0) {
         return;
     }
@@ -493,7 +518,7 @@ void Spectrum::apply_step() {
     }
 }
 
-// The noise of the cells from `from` to `to`, at most a chunk of apply_step(), is taken off their bins. A peak that is
+// The noise of the cells from `from` to `to`, at most a chunk of apply_part(), is taken off their bins. A peak that is
 // narrower than a filter's slope or bump is left out, so that a carrier or a tone stays as strong. Then straight from
 // cell to cell. With `sum`, the cells count for the middle
 void Spectrum::take_out(size_t from, size_t to, bool sum) {
@@ -502,6 +527,7 @@ void Spectrum::take_out(size_t from, size_t to, bool sum) {
     static_assert(kWindow == 9);  // What slide() makes
     const int first = static_cast<int>(first_cell()), last = static_cast<int>(end_cell()) - 1;
     const size_t cells = to - from;
+    const bool fine = cell_bins_ != kCellBins;
     // For the cells from - 2 to to + 1, of which the outer ones are only for the smoothing
     const int start = static_cast<int>(from) - 2;
     std::array<int16_t, kMost + 4 + 4 * kRadius> work;
@@ -553,18 +579,22 @@ void Spectrum::take_out(size_t from, size_t to, bool sum) {
         const int32_t before = at > first ? shape[i - 1] : 2 * here - shape[i + 1];
         const int32_t after = at < last ? shape[i + 1] : 2 * here - shape[i - 1];
         if (sum) {
-            block_sum_[std::min((j - first_cell()) * kCellBins / kBlockBins, blocks_ - 1)] += here;
+            block_sum_[std::min((j - first_cell()) / kBlockCells, blocks_ - 1)] += here;
         }
-        if (middle_known_) {
-            take(j * kCellBins, (3 * here + before) >> 2);
-            take(j * kCellBins + 1, (3 * here + after) >> 2);
+        if (middle_known_ && !fine) {
+            take(j * 2, (3 * here + before) >> 2);
+            take(j * 2 + 1, (3 * here + after) >> 2);
+        } else if (middle_known_) {
+            take(j * 4, (5 * here + 3 * before) >> 3);
+            take(j * 4 + 1, (7 * here + before) >> 3);
+            take(j * 4 + 2, (7 * here + after) >> 3);
+            take(j * 4 + 3, (5 * here + 3 * after) >> 3);
         }
     }
 }
 
 // Each block of cells has its mean, and the middle one of those stays as bright as it is
 void Spectrum::find_middle() {
-    constexpr size_t kBlockCells = kBlockBins / kCellBins;
     std::array<int32_t, kMaxBlocks> means{};
     for (size_t i = 0; i < blocks_; ++i) {
         const size_t cells = i + 1 < blocks_ ? kBlockCells : end_cell() - first_cell() - i * kBlockCells;

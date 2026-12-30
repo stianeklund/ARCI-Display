@@ -60,9 +60,16 @@ bool copy_done(ppa_client_handle_t, ppa_event_data_t *, void *context) {
     return false;
 }
 
-int transform(void *fft, int16_t *data, int exponent) {
+// The tables of both sizes, which the transform takes one of
+struct Ffts {
+    dl_fft_s16_t *usual = nullptr;
+    dl_fft_s16_t *fine = nullptr;
+};
+
+int transform(void *context, int16_t *data, size_t points, int exponent) {
+    const Ffts &ffts = *static_cast<const Ffts *>(context);
     int result = 0;
-    dl_rfft_s16_hp_run(static_cast<dl_fft_s16_t *>(fft), data, exponent, &result);
+    dl_rfft_s16_hp_run(points == kFftPoints ? ffts.usual : ffts.fine, data, exponent, &result);
     return result;
 }
 
@@ -185,18 +192,21 @@ private:
         }
         if (memory_.fft == nullptr) {  // The vector instructions take 16-byte aligned data in internal RAM
             memory_.fft = static_cast<int16_t *>(
-                heap_caps_aligned_alloc(16, kFftPoints * sizeof(int16_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+                heap_caps_aligned_alloc(16, kFinePoints * sizeof(int16_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
         }
-        if (fft_ == nullptr) {
-            fft_ = dl_rfft_s16_init(kFftPoints, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+        if (ffts_.usual == nullptr) {
+            ffts_.usual = dl_rfft_s16_init(kFftPoints, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+        }
+        if (ffts_.fine == nullptr) {
+            ffts_.fine = dl_rfft_s16_init(kFinePoints, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         }
         if (!picture(memory_.background, View::kBackgroundPixels) || !picture(memory_.curve, View::kCurvePixels) ||
             !picture(memory_.ring, View::kRingPixels) || state_ == nullptr || memory_.fft == nullptr ||
-            fft_ == nullptr || !register_ppa()) {
+            ffts_.usual == nullptr || ffts_.fine == nullptr || !register_ppa()) {
             ESP_LOGE(TAG, "No memory for the pictures");
             return false;
         }
-        state_->view.init(memory_, transform, fft_);
+        state_->view.init(memory_, transform, &ffts_);
         ready_ = true;
         return true;
     }
@@ -265,7 +275,7 @@ private:
     uint16_t *frame_buffer_ = nullptr;
     View::Memory memory_{};
     State *state_ = nullptr;  // PSRAM
-    dl_fft_s16_t *fft_ = nullptr;
+    Ffts ffts_{};
     ppa_client_handle_t ppa_ = nullptr;
     std::optional<rrc::SoundSource> source_;  // Of the tap, while it is open
     bool ready_ = false;

@@ -11,7 +11,7 @@
 
 namespace old_lines {
 
-inline int no_transform(void *, int16_t *, int exponent) { return exponent; }
+inline int no_transform(void *, int16_t *, size_t, int exponent) { return exponent; }
 
 struct Input {
     uint32_t state = 2463534242u;
@@ -35,7 +35,7 @@ struct Input {
 // None of the scales begins at 0 Hz: what is drawn at bins 0 and 1 is not the sound there any more
 template <class Spectrum>
 uint64_t hash(Spectrum &spectrum) {
-    static std::array<int16_t, sound_scope::kFftPoints> fft;
+    static std::array<int16_t, sound_scope::kFinePoints> fft;
     spectrum.init(fft.data(), no_transform, nullptr);
     Input input;
     uint64_t result = 14695981039346656037ull;  // FNV-1a
@@ -47,8 +47,8 @@ uint64_t hash(Spectrum &spectrum) {
             }
             std::span<const int16_t> left = sound;
             while (spectrum.feed(left)) {
-                for (const uint8_t value : spectrum.line()) {
-                    result = (result ^ value) * 1099511628211ull;
+                for (size_t k = 0; k < sound_scope::kBins; ++k) {
+                    result = (result ^ spectrum.line()[k]) * 1099511628211ull;
                 }
             }
         }

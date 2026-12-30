@@ -103,7 +103,12 @@ void View::apply(const Look &look) {
     if (look.wave && (fresh_ || !look_.wave)) {
         reset_wave();
     }
-    const bool rescaled = fresh_ || low_of(look) != low_of(look_) || high_of(look) != high_of(look_);
+    const int passband = look.passband_high_hz - look.passband_low_hz;
+    narrow_ = look.passband_low_hz >= 0 && passband > 0 && passband <= (narrow_ ? kCoarseAboveHz : kFineAtHz);
+    const bool fine = narrow_;
+    const bool rescaled =
+        fresh_ || fine != fine_ || low_of(look) != low_of(look_) || high_of(look) != high_of(look_);
+    fine_ = fine;
     const bool restarted = rescaled || look.source != look_.source;
     if (rescaled) {
         reset_spectrum(look);
@@ -130,8 +135,9 @@ void View::apply(const Look &look) {
     // What the peak of some lines puts on the noise stays as many dB, however many dB the colours span
     const int range = range_db(look.tuning.contrast);
     const auto at_contrast = [range](int rise) { return (rise * range_db(Tuning{}.contrast) + range / 2) / range; };
-    pair_rise_ = at_contrast(kPairRise);
-    four_rise_ = at_contrast(kFourRise[std::min<size_t>(look.tuning.averaging, kFourRise.size() - 1)]);
+    const size_t averaging = std::min<size_t>(look.tuning.averaging, kFourRise.size() - 1);
+    fast_rise_ = at_contrast(fine_ ? kFineRise[averaging] : kPairRise);
+    slow_rise_ = at_contrast(fine_ ? kFineSlowRise[averaging] : kFourRise[averaging]);
     // A covered curve still holds what was heard before: all of it is drawn anew before it is seen again
     if (restarted && (look_.wave || look.wave)) {
         stale_ = place_.area.width;
@@ -178,11 +184,11 @@ View::Heard View::columns_heard(const Look &look) const {
 void View::reset_spectrum(const Look &look) {
     const int low = low_of(look);
     const int span = high_of(look) - low;
-    spectrum_.set_scale(low, low + span);
+    spectrum_.set_scale(low, low + span, fine_);
     const uint64_t last = place_.area.width - 1;
     for (int x = 0; x < place_.area.width; ++x) {
         const uint64_t hz_times_last = low * last + static_cast<uint64_t>(x) * span;
-        const auto bin_q8 = static_cast<uint32_t>(hz_times_last * kFftPoints * 256 / (last * kRateHz));
+        const auto bin_q8 = static_cast<uint32_t>(hz_times_last * spectrum_.points() * 256 / (last * kRateHz));
         bin_[x] = static_cast<uint16_t>(bin_q8 >> 8);
         part_[x] = static_cast<uint8_t>(bin_q8 & 0xff);
     }
@@ -305,10 +311,10 @@ void View::feed(std::span<const int16_t> sound) {
 }
 
 // Into the curve's history, and with every other line a row is due on top of the waterfall, when it is slow with every
-// fourth
+// fourth. A line of the finer bins stands for two
 void View::add_line(const Spectrum::Line &line, const Spectrum::Line &shade) {
     history_[history_next_] = line;
-    history_next_ = (history_next_ + 1) % kHistory;
+    history_next_ = (history_next_ + 1) % history_lines();
     heard_ = true;
     heights_old_ = true;
 
@@ -316,11 +322,11 @@ void View::add_line(const Spectrum::Line &line, const Spectrum::Line &shade) {
         return;
     }
     // The peak, so that nothing short is lost
-    for (size_t k = 0; k < kBins; ++k) {
+    for (size_t k = 0; k < spectrum_.bins(); ++k) {
         row_[k] = std::max(row_[k], shade[k]);
     }
     // After a change of the speed the row that was begun may have more lines than one of the new speed takes
-    if (++row_lines_ < (look_.tuning.slow ? 2 * kLinesPerRow : kLinesPerRow)) {
+    if (++row_lines_ < (look_.tuning.slow ? 2 * lines_per_row() : lines_per_row())) {
         return;
     }
     if (waiting_count_ == kWaiting) {  // Only when a copy hangs: the oldest goes
@@ -329,7 +335,7 @@ void View::add_line(const Spectrum::Line &line, const Spectrum::Line &shade) {
     }
     const size_t next = (waiting_first_ + waiting_count_) % kWaiting;
     waiting_[next] = row_;
-    waiting_of_more_[next] = row_lines_ > kLinesPerRow;
+    waiting_of_more_[next] = row_lines_ > lines_per_row();
     ++waiting_count_;
     row_.fill(0);
     row_lines_ = 0;
@@ -353,7 +359,7 @@ void View::add_row(const Spectrum::Line &line, int rise) {
 void View::write_rows() {
     const size_t row_bytes = 2 * size_t(place_.area.width) * sizeof(uint16_t);  // Each line is there twice
     for (size_t i = 0; i < kRowsPerTick && waiting_count_ > 0 && written_ + row_bytes <= kWriteBytesPerTick; ++i) {
-        add_row(waiting_[waiting_first_], waiting_of_more_[waiting_first_] ? four_rise_ : pair_rise_);
+        add_row(waiting_[waiting_first_], waiting_of_more_[waiting_first_] ? slow_rise_ : fast_rise_);
         waiting_first_ = (waiting_first_ + 1) % kWaiting;
         --waiting_count_;
     }
@@ -411,9 +417,9 @@ void View::draw_overlay(const Overlay &overlay, bool erase) {
 
 void View::update_heights() {
     Spectrum::Line peak{};
-    for (const Spectrum::Line &line : history_) {
-        for (size_t k = 0; k < kBins; ++k) {
-            peak[k] = std::max(peak[k], line[k]);
+    for (size_t i = 0; i < history_lines(); ++i) {
+        for (size_t k = 0; k < spectrum_.bins(); ++k) {
+            peak[k] = std::max(peak[k], history_[i][k]);
         }
     }
     const int width = place_.area.width;

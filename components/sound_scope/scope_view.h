@@ -69,13 +69,17 @@ public:
     // The same by the peak of four, which a slow waterfall takes. By Tuning::averaging: the more the lines are
     // averaged, the less two more of them add to the peak
     static constexpr std::array<int, 4> kFourRise = {13, 12, 11, 9};
+    // The same with the finer bins, whose rows are one line, or two when slow, to be as dark as those. By
+    // Tuning::averaging, which goes twice as far there for a line
+    static constexpr std::array<int, 4> kFineRise = {0, 0, 2, 4};
+    static constexpr std::array<int, 4> kFineSlowRise = {5, 7, 7, 7};
 
     // Kept by the caller, of the sizes above. They may hold anything
     struct Memory {
         uint16_t *background;  // Black and the lines: what shows where there is no sound yet
         uint16_t *curve;
         uint16_t *ring;  // kRingPixels
-        int16_t *fft;    // kFftPoints, 16-byte aligned
+        int16_t *fft;    // kFinePoints, 16-byte aligned
     };
 
     void init(const Memory &memory, Transform transform, void *context);
@@ -96,6 +100,7 @@ public:
     size_t take(Pane pane, std::span<Blit, kMaxPaneBlits> out);
     void show_anew();  // What is on the screen is lost
     bool rows_waiting() const { return waiting_count_ > 0; }
+    bool fine() const { return fine_; }  // The spectrum has the finer bins. For the tests
 
     // Bytes written into the pictures since begin()
     size_t written() const { return written_; }
@@ -103,8 +108,12 @@ public:
 
 private:
     static constexpr size_t kHistory = 12;     // Lines, whose peak the curve shows: 200 ms
-    // A row of the waterfall shows the peak of so many: 30 rows a second. A slow one takes twice as many
+    // A row of the waterfall shows the peak of so many: 30 rows a second. A slow one takes twice as many. With the
+    // finer bins the lines come half as often, and both counts and that of the history are half
     static constexpr size_t kLinesPerRow = 2;
+    // The finer bins, for a filter as narrow as this, in Hz, and until it is wider than the second: so that a filter
+    // turned to and fro at the one does not change them each time
+    static constexpr int kFineAtHz = 600, kCoarseAboveHz = 700;
     static constexpr size_t kWaiting = 4;      // Rows that wait for the waterfall's copy to end
     static constexpr size_t kRowsPerTick = 2;  // Which keeps a tick within what it may write
     static constexpr uint32_t kWaveColumnSamples = kInputHz / 60;
@@ -158,6 +167,8 @@ private:
     Marks marks_of(const Look &look) const;
     Heard columns_heard(const Look &look) const;
     void reset_spectrum(const Look &look);
+    size_t lines_per_row() const { return fine_ ? kLinesPerRow / 2 : kLinesPerRow; }  // Not slow
+    size_t history_lines() const { return fine_ ? kHistory / 2 : kHistory; }
     void restart_sound(Source source);
     void reset_wave();
     void set_filter_columns(const Marks &marks, uint16_t color);
@@ -185,8 +196,10 @@ private:
     Spectrum spectrum_;
     Place place_{};
     Look look_{};
-    int pair_rise_ = kPairRise;     // At the contrast of look_
-    int four_rise_ = kFourRise[0];  // At the contrast and the averaging of look_
+    bool narrow_ = false;  // The filter of look_, see kFineAtHz
+    bool fine_ = false;    // The spectrum has the finer bins
+    int fast_rise_ = kPairRise;     // Of a fast row, at the contrast and the averaging of look_
+    int slow_rise_ = kFourRise[0];  // Of a slow one
     bool fresh_ = true;  // Nothing of look_ is applied
     Marks marks_{};
     Heard columns_heard_{};  // Not in marks_: the background and the waterfall know nothing of it
@@ -209,7 +222,7 @@ private:
     Spectrum::Line row_{};  // The peak of the lines that the next row is made of
     size_t row_lines_ = 0;
     std::array<Spectrum::Line, kWaiting> waiting_{};  // Rows that are not written yet, from waiting_first_
-    std::array<bool, kWaiting> waiting_of_more_{};    // Than two lines, so that their noise is that of four
+    std::array<bool, kWaiting> waiting_of_more_{};    // Than a fast row has, so that their noise is that of a slow one
     size_t waiting_first_ = 0;
     size_t waiting_count_ = 0;
 

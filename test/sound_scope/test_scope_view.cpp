@@ -60,7 +60,7 @@ struct Rig {
     Buffer background{View::kBackgroundPixels};
     Buffer curve{View::kCurvePixels};
     Buffer ring{View::kRingPixels};
-    alignas(16) std::array<int16_t, kFftPoints> fft{};
+    alignas(16) std::array<int16_t, kFinePoints> fft{};
     std::unique_ptr<View> view = std::make_unique<View>();
     Place place{};
     std::vector<uint16_t> screen = std::vector<uint16_t>(size_t{kScreenWidth} * kScreenHeight, kUnder);
@@ -953,6 +953,19 @@ void the_curve_falls_as_soon_as_before() {
     }
     // 12 lines of history and the 85 ms of the window, in ticks of 18 ms, and one that the curve may wait
     TEST_ASSERT_INT_WITHIN(3, 15, ticks);
+    // With the finer bins the history is as long, and the window twice as long
+    Look narrow = look;
+    narrow.passband_low_hz = 700;
+    narrow.passband_high_hz = 1100;
+    rig->settle(narrow);
+    play(*rig, narrow, sound, 30);
+    const int as_high = curve_height_at(*rig, x);
+    TEST_ASSERT_GREATER_THAN(30, as_high);
+    for (ticks = 0; ticks < 40 && curve_height_at(*rig, x) > as_high / 2; ++ticks) {
+        rig->tick(narrow, silence.take(kFrameSamples));
+    }
+    std::printf("finer: the curve halved in %d ticks\n", ticks);
+    TEST_ASSERT_INT_WITHIN(4, 18, ticks);
 }
 
 // The rows of the waterfall over a fixed run, as one number
@@ -1059,7 +1072,7 @@ void a_row_of_the_waterfall_is_the_peak_of_two_lines() {
     rig->check_writes = false;
     rig->open(kSpectrum);
     rig->settle(look);
-    alignas(16) std::array<int16_t, kFftPoints> fft{};
+    alignas(16) std::array<int16_t, kFinePoints> fft{};
     auto spectrum = std::make_unique<Spectrum>();
     spectrum->init(fft.data(), transform, nullptr);
     spectrum->set_scale(look.low_hz, look.high_hz);
@@ -1128,6 +1141,78 @@ Rate rate_of(Rig &rig, const Look &look, Sound &sound) {
     return rate;
 }
 
+// A look whose filter is so wide, around 800 Hz, with a scale that does not follow it, so that only the bins differ
+Look filter_of(int width) {
+    Look look = {.low_hz = 200, .high_hz = 2800};
+    look.passband_low_hz = 800 - width / 2;
+    look.passband_high_hz = 800 + width / 2;
+    return look;
+}
+
+void a_narrow_filter_gets_the_finer_bins_until_it_is_well_wider() {
+    auto rig = std::make_unique<Rig>();
+    rig->open(kSpectrum);
+    rig->tick(filter_of(2400));
+    TEST_ASSERT_FALSE(rig->view->fine());
+    const std::array<std::pair<int, bool>, 9> turns = {{{700, false},
+                                                        {650, false},
+                                                        {600, true},
+                                                        {250, true},
+                                                        {650, true},
+                                                        {700, true},
+                                                        {750, false},
+                                                        {650, false},
+                                                        {500, true}}};
+    for (const auto &[width, fine] : turns) {
+        rig->tick(filter_of(width));
+        TEST_ASSERT_EQUAL_MESSAGE(fine, rig->view->fine(), std::to_string(width).c_str());
+    }
+    rig->tick({.low_hz = 200, .high_hz = 2800});  // Edges not known
+    TEST_ASSERT_FALSE(rig->view->fine());
+}
+
+void the_finer_bins_start_an_empty_waterfall() {
+    Sound sound{.tones = {{800, 8000}}, .noise = 200};
+    auto rig = std::make_unique<Rig>();
+    rig->open(kSpectrum);
+    Look look = filter_of(2400);
+    rig->settle(look);
+    play(*rig, look, sound, 150);
+    const int tone = static_cast<int>(std::lround(column_of(kBelow, look, 800)));
+    const auto lit = [&rig, tone] {
+        int count = 0;
+        for (int y = kCurve + 3; y < kBelow.height; ++y) {
+            count += rig->at(tone, y) != kBlack;
+        }
+        return count;
+    };
+    for (const int width : {500, 2400}) {
+        TEST_ASSERT_GREATER_THAN(40, lit());
+        look = filter_of(width);
+        rig->tick(look, sound.take(View::kMaxSamplesPerTick));
+        TEST_ASSERT_LESS_OR_EQUAL(1, lit());
+        play(*rig, look, sound, 60);
+    }
+}
+
+void a_finer_waterfall_gets_as_many_rows() {
+    Look look = filter_of(500);
+    look.line_low_hz = 300;
+    look.line_high_hz = 2700;
+    Sound sound{.tones = {{900, 3000}}, .noise = 1000};
+    auto rig = std::make_unique<Rig>();
+    rig->check_writes = false;
+    rig->open(kLarge);
+    rig->settle(look);
+    play(*rig, look, sound, 30);
+    const Rate fast = rate_of(*rig, look, sound);
+    look.tuning.slow = true;
+    const Rate slow = rate_of(*rig, look, sound);
+    std::printf("finer, in 4 s: fast %d rows, slow %d\n", fast.rows, slow.rows);
+    TEST_ASSERT_INT_WITHIN(1, 120, fast.rows);
+    TEST_ASSERT_INT_WITHIN(1, 60, slow.rows);
+}
+
 void a_slow_waterfall_gets_half_the_rows_and_copies() {
     Look look = {.line_low_hz = 300, .line_high_hz = 2700};
     Sound sound{.tones = {{900, 3000}}, .noise = 1000};
@@ -1157,7 +1242,7 @@ void a_slow_waterfall_gets_half_the_rows_and_copies() {
 // The sound as the rows of a waterfall are made of it: the level of each line in the bin at the right end of
 // 0 to 3000 Hz
 struct Lines {
-    alignas(16) std::array<int16_t, kFftPoints> fft{};
+    alignas(16) std::array<int16_t, kFinePoints> fft{};
     std::unique_ptr<Spectrum> spectrum = std::make_unique<Spectrum>();
 
     explicit Lines(const Look &look) {
@@ -1244,6 +1329,30 @@ double noise_db(const Look &look) {
         }
     }
     return levels / pixels * range_db(look.tuning.contrast) / 255;
+}
+
+// Rows of one finer line, or of two when slow: the noise is as dark as with the usual bins, within 1 dB
+void the_noise_of_a_finer_waterfall_is_as_dark() {
+    constexpr std::array<std::pair<int, int>, 3> kGainContrast = {{{0, 5}, {10, 8}, {6, 5}}};
+    for (uint8_t averaging = 0; averaging < 4; ++averaging) {
+        for (const auto &[gain, contrast] : kGainContrast) {
+            for (const bool slow : {false, true}) {
+                Look look = filter_of(2400);
+                look.tuning = {.gain_db = static_cast<int8_t>(gain), .contrast = static_cast<uint8_t>(contrast),
+                               .averaging = averaging, .slow = slow};
+                const double usual = noise_db(look);
+                Look narrow = filter_of(500);
+                narrow.tuning = look.tuning;
+                const double fine = noise_db(narrow);
+                char message[120];
+                std::snprintf(message, sizeof(message),
+                              "averaging %d, gain %d, contrast %d, %s: usual %.2f, finer %.2f dB", averaging, gain,
+                              contrast, slow ? "slow" : "fast", usual, fine);
+                std::puts(message);
+                TEST_ASSERT_DOUBLE_WITHIN_MESSAGE(1.0, usual, fine, message);
+            }
+        }
+    }
 }
 
 void the_noise_of_a_slow_waterfall_is_as_dark_as_that_of_a_fast_one() {
@@ -2161,6 +2270,10 @@ int main(int argc, char **argv) {
     RUN_TEST(another_scale_starts_an_empty_waterfall);
     RUN_TEST(the_classic_colors_show_the_noise_dark_blue_and_leave_the_curve);
     RUN_TEST(a_change_of_colors_starts_an_empty_waterfall);
+    RUN_TEST(a_narrow_filter_gets_the_finer_bins_until_it_is_well_wider);
+    RUN_TEST(the_finer_bins_start_an_empty_waterfall);
+    RUN_TEST(a_finer_waterfall_gets_as_many_rows);
+    RUN_TEST(the_noise_of_a_finer_waterfall_is_as_dark);
     RUN_TEST(transmit_goes_on_in_the_same_waterfall_and_colours);
     RUN_TEST(a_change_of_source_starts_the_window_afresh);
     RUN_TEST(the_room_after_digital_silence_is_not_painted_white);
