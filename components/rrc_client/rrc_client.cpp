@@ -12,6 +12,7 @@
 #include "cw_test.h"
 #include "engine.h"
 #include "esp_check.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_wifi.h"
 #include "key_inputs.h"
@@ -22,6 +23,7 @@
 #include "settings_model.h"
 #include "settings_store.h"
 #include "sidetone.h"
+#include "sound_tap.h"
 #include "transmit_test.h"
 #include "usb_sound.h"
 
@@ -79,7 +81,8 @@ struct Client {
     KeyingProbe probe;
     Engine engine{sidetone, probe, settings};
     UsbSound usb;
-    AudioLoop audio{codec, sidetone, probe, usb};
+    SoundTap sound;
+    AudioLoop audio{codec, sidetone, probe, usb, sound};
     Connection connection{sidetone, settings};
     StaticTask_t report_task_memory{};
     StackType_t report_stack[kReportStackBytes]{};
@@ -92,6 +95,8 @@ Client &instance() {
     static Client client;  // Holds the tasks' stacks, in internal RAM
     return client;
 }
+
+std::atomic<void (*)(const AudioCounters &)> report_hook{nullptr};
 
 void report_task(void *context) {
     Client &client = *static_cast<Client *>(context);
@@ -120,9 +125,17 @@ void report_task(void *context) {
                      losses.datagram_overflows, losses.datagram_refused, losses.send_errors, losses.cat_rx_overflows,
                      losses.cat_tx_drops, losses.log_drops, losses.event_drops);
         }
+        const ReceiveStats heard = client.online ? client.connection.received() : ReceiveStats{};
         client.usb.report({.speaker_underruns = client.codec.speaker_underruns(),
                            .mic_overruns = client.codec.mic_overruns(),
-                           .received = client.online ? client.connection.received() : ReceiveStats{}});
+                           .received = heard});
+        if (const auto hook = report_hook.load()) {
+            hook({.speaker_underruns = client.codec.speaker_underruns(),
+                  .mic_overruns = client.codec.mic_overruns(),
+                  .frames = heard.frames,
+                  .lost = heard.lost,
+                  .late = heard.late});
+        }
         client.probe.report({.dropped_ticks = dropped,
                              .key_events = client.engine.key_events(),
                              .speaker_underruns = client.codec.speaker_underruns(),
@@ -260,6 +273,36 @@ rrc::ConnectionStatus rrc_client_status() {
 
 std::optional<uint16_t> rrc_client_audio_loss() {
     return rrc::instance().connection.audio_loss();
+}
+
+esp_err_t rrc_client_sound_open(rrc::SoundSource source) {
+    rrc::SoundTap &tap = rrc::instance().sound;
+    if (!tap.has_storage()) {
+        auto *samples = static_cast<int16_t *>(heap_caps_malloc(rrc::SoundTap::kSamples * sizeof(int16_t),
+                                                                MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+        if (samples == nullptr) {
+            return ESP_ERR_NO_MEM;
+        }
+        tap.set_storage(samples);
+    }
+    tap.open(source);
+    return ESP_OK;
+}
+
+void rrc_client_sound_close() {
+    rrc::instance().sound.close();
+}
+
+size_t rrc_client_sound_read(int16_t *samples, size_t max) {
+    return rrc::instance().sound.read(samples, max);
+}
+
+uint32_t rrc_client_sound_dropped() {
+    return rrc::instance().sound.dropped();
+}
+
+void rrc_client_set_report_hook(void (*hook)(const rrc::AudioCounters &)) {
+    rrc::report_hook = hook;
 }
 
 esp_err_t rrc_client_read_settings(rrc::CommonSettings *settings) {

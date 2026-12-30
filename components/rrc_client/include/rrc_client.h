@@ -8,6 +8,7 @@
 #include "esp_err.h"
 #include "esp_event.h"
 #include "rrc_client_settings.h"
+#include "rrc_client_sound.h"
 #include "rrc_client_status.h"
 
 // OpenRRC client of the ESP32-P4 display: a paddle or a straight key on the header gives a sidetone in the speaker,
@@ -48,6 +49,19 @@ rrc::ConnectionStatus rrc_client_status();
 // tenths of a percent (0 to 1000). Nothing out of a call, and while too little is sent to judge, as when muted. Not
 // part of the status, and no event tells of a change
 std::optional<uint16_t> rrc_client_audio_loss();
+
+// The sound of one source, mono at 48 kHz, collected from this call on until it is closed; open() again for another
+// source. All of these from one task. ESP_ERR_NO_MEM if the first open finds no internal RAM for the buffer of 8 KB
+esp_err_t rrc_client_sound_open(rrc::SoundSource source);
+void rrc_client_sound_close();
+// What came since the last call, at most max samples. Returns how many. A buffer of 85 ms: after a longer pause the
+// old sound is dropped
+size_t rrc_client_sound_read(int16_t *samples, size_t max);
+// Samples dropped since start because they were not read in time
+uint32_t rrc_client_sound_dropped();
+
+// Called every 10 s from the client's report task, which may wait for the console. From any task
+void rrc_client_set_report_hook(void (*hook)(const rrc::AudioCounters &));
 
 // Posted to the default event loop at each change of the status, with the rrc::ConnectionStatus as data. A post that
 // does not fit into the loop's queue is lost, so read rrc_client_status() for what holds now. Handlers run above the

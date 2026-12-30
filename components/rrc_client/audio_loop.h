@@ -10,16 +10,17 @@
 #include "keying_probe.h"
 #include "level_meter.h"
 #include "sidetone.h"
+#include "sound_tap.h"
 #include "usb_sound.h"
 
 namespace rrc {
 
 // The audio task: fills each block the speaker has room for, with the connection's sound and the sidetone, takes
-// the microphone blocks and hands the radio's sound to the PC
+// the microphone blocks and hands the radio's sound to the PC, and it or the microphone's to the sound tap
 class AudioLoop {
 public:
-    AudioLoop(board_audio::Codec &codec, Sidetone &sidetone, KeyingProbe &probe, UsbSound &usb)
-        : codec_(codec), sidetone_(sidetone), probe_(probe), usb_(usb) {}
+    AudioLoop(board_audio::Codec &codec, Sidetone &sidetone, KeyingProbe &probe, UsbSound &usb, SoundTap &tap)
+        : codec_(codec), sidetone_(sidetone), probe_(probe), usb_(usb), tap_(tap) {}
     AudioLoop(const AudioLoop &) = delete;
     AudioLoop &operator=(const AudioLoop &) = delete;
 
@@ -46,6 +47,7 @@ private:
     Sidetone &sidetone_;
     KeyingProbe &probe_;
     UsbSound &usb_;
+    SoundTap &tap_;
     Connection *connection_ = nullptr;
     LevelMeter level_;
     std::array<board_audio::Block, kMicrophoneBlocks> microphone_{};
