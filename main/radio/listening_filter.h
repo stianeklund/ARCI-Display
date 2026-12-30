@@ -21,7 +21,7 @@ struct ListeningState {
     // How the radio was opened at a place, so that what it has then is known again
     enum : uint8_t { kNotOpened, kWidest, kForVoice };
     struct Place {
-        int16_t low_hz = 0, high_hz = 0;  // As the radio's filter had them, so they can reach below 0. High 0: none yet
+        int16_t low_hz = 0, high_hz = 0;  // As wanted, so they can reach past what is heard, below 0 too. High 0: none yet
         uint8_t opened = kNotOpened;      // Else the radio has not got these back
         uint8_t unused = 0;
         bool operator==(const Place &) const = default;
@@ -126,7 +126,8 @@ private:
     void set_low(int hz);
     void set_high(int hz);
     void set_around(int center_hz, int width_hz);
-    int value_of_held(const ListeningEdges &edges) const;
+    void shift_to(int center_hz);
+    int value_of_held(const ListeningState::Place &place) const;
 
     Send send_;
     Hear hear_;

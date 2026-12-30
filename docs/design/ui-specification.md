@@ -471,7 +471,9 @@ Only with the client of a radio unit. The radio's own filter stands wide, so tha
 | SHIFT | High cut, 50 Hz a click | Centre, 10 Hz a click, 2 or 5 times as much when turned fast |
 | Held | SSB 300-2700, SSB-DATA 250-2750, AM 100-3000 | 500 around the pitch or the tones |
 
-The edges stay within 50-5000 Hz, the cuts at least 200 Hz apart and any filter at least 50 Hz wide. A finger pulls them as it pulls the radio's filter, on the same grid.
+What is heard and drawn stays within 50-5000 Hz, the cuts at least 200 Hz apart and any filter at least 50 Hz wide. A finger pulls them as it pulls the radio's filter, on the same grid.
+
+**Width and shift** are kept as they are wanted, also where the filter reaches past 50 or 5000 Hz: only what is heard and drawn is cut there, the figures of WIDTH and SHIFT are the wanted ones, and the radio gets these back. WIDTH never moves the center. SHIFT keeps the width and never jumps: a filter up to 500 Hz wide stops at an end with its width whole, a wider one goes down until its center is at 300 Hz.
 
 **The picture** while it is heard: the small and the large filter, the figures and the names are of the listening filter. The title is `LISTEN` in the place of `FILTER`, and the radio's filter is a thin grey bracket behind, with a leg where an end of it is on the ruler. With Waterfall LARGE, without the small picture, the title and the width say it. In the large filter opened by the knob, a line `LISTEN A` stands below `WIDTH` or `SHIFT`. The curve of the sound is blue where it is heard and grey beside that (5.11); with WIDE for both it is blue throughout.
 

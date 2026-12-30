@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <numeric>
 #include <string>
 #include <vector>
@@ -152,6 +153,13 @@ struct Bench {
         TEST_ASSERT_EQUAL_INT((high), s_speaker->high_hz);         \
     } while (false)
 #define EXPECT_NO_SPEAKER() TEST_ASSERT_FALSE(s_speaker.has_value())
+// The width and center of the pictures
+#define EXPECT_SHOWN(width, center)                                      \
+    do {                                                                 \
+        TEST_ASSERT_TRUE(bench.filter.view().has_value());               \
+        TEST_ASSERT_EQUAL_INT((width), bench.filter.view()->width_hz);   \
+        TEST_ASSERT_EQUAL_INT((center), bench.filter.view()->center_hz); \
+    } while (false)
 
 bool any_opened(const ListeningFilter &filter) {
     return std::ranges::any_of(filter.state().places, [](const auto &place) { return place.opened != 0; });
@@ -667,9 +675,10 @@ void test_the_knob_in_cw() {
     EXPECT_SPEAKER(50, 100);
     for (int i = 0; i < 20; i++) bench.filter.turn_shift(9, 5);
     EXPECT_SPEAKER(4950, 5000);
-    bench.filter.turn_width(9);  // At an end the centre gives way to the width
+    bench.filter.turn_width(9);  // The center stays, and the end cuts what is heard
     bench.filter.turn_width(9);
-    EXPECT_SPEAKER(2500, 5000);
+    EXPECT_SPEAKER(3725, 5000);
+    EXPECT_SHOWN(2500, 4975);
 }
 
 void test_the_knob_with_width_and_shift_and_in_fsk() {
@@ -769,14 +778,163 @@ void test_a_finger_on_width_and_shift() {
     bench.filter.hold(FilterControl::Width);
     bench.filter.pull(29, 0.1f);  // 790: the nearest width is 800
     EXPECT_SPEAKER(300, 1100);
-    bench.filter.pull(1000, 0.1f);  // 2500, the centre gives way
-    EXPECT_SPEAKER(50, 2550);
+    bench.filter.pull(1000, 0.1f);  // 2500, the center stays
+    EXPECT_SPEAKER(50, 1950);
+    EXPECT_SHOWN(2500, 700);
     bench.filter.pull(0, 0.1f);  // And comes back
     EXPECT_SPEAKER(450, 950);
     bench.filter.release();
     bench.filter.hold(FilterControl::Shift);
     bench.filter.pull(12.3f, 0.1f);  // 123 Hz, in steps of 10
     EXPECT_SPEAKER(570, 1070);
+}
+
+// ---- A filter that reaches past an end: CW at a pitch of 650
+
+void switch_on_at_650(Bench &bench, int fw) {
+    bench.radio.mode = kCw;
+    bench.radio.pitch = 650;
+    bench.radio.values() = {.fw = fw, .shift = 650};
+    bench.switch_on();
+}
+
+void turn_width_down_to_200(Bench &bench) {
+    for (int i = 0; i < 20 && bench.filter.view()->width_hz > 200; i++) bench.filter.turn_width(-1);
+}
+
+void test_width_down_from_a_cut_filter_keeps_the_center() {
+    for (const int fw : {1500, 2000, 2500}) {
+        Bench bench;
+        switch_on_at_650(bench, fw);
+        EXPECT_SPEAKER(50, 650 + fw / 2);
+        EXPECT_SHOWN(fw, 650);
+        turn_width_down_to_200(bench);
+        EXPECT_SPEAKER(550, 750);
+        EXPECT_SHOWN(200, 650);
+    }
+}
+
+void test_width_to_the_end_and_back_keeps_the_center() {
+    Bench bench;
+    switch_on_at_650(bench, 500);
+    for (int i = 0; i < 20; i++) bench.filter.turn_width(1);
+    EXPECT_SPEAKER(50, 1900);
+    bench.filter.turn_width(-1);  // From the wanted width, not from the cut one
+    EXPECT_SHOWN(2000, 650);
+    for (int i = 0; i < 20; i++) bench.filter.turn_width(1);
+    turn_width_down_to_200(bench);
+    EXPECT_SPEAKER(550, 750);
+}
+
+void test_a_finger_on_the_width_of_a_cut_filter() {
+    Bench bench;
+    switch_on_at_650(bench, 2500);
+    bench.filter.hold(FilterControl::Width);
+    bench.filter.pull(-50, 0.1f);  // 500 less
+    EXPECT_SHOWN(2000, 650);
+    bench.filter.release();
+    bench.filter.hold(FilterControl::Width);
+    bench.filter.pull(-180, 0.1f);
+    EXPECT_SPEAKER(550, 750);
+    bench.filter.pull(1000, 0.1f);
+    EXPECT_SPEAKER(50, 1900);
+    bench.filter.pull(-180, 0.1f);
+    EXPECT_SPEAKER(550, 750);
+}
+
+void test_shift_from_a_cut_filter_does_not_jump() {
+    for (const int way : {1, -1}) {
+        Bench bench;
+        switch_on_at_650(bench, 2500);
+        bench.filter.turn_shift(way, 1);
+        EXPECT_SHOWN(2500, 650 + way * 10);
+        EXPECT_SPEAKER(50, 1900 + way * 10);
+    }
+    Bench bench;
+    switch_on_at_650(bench, 2500);
+    for (int i = 0; i < 30; i++) bench.filter.turn_shift(-9, 5);
+    EXPECT_SHOWN(2500, 300);  // As low as the radio sets its own
+    EXPECT_SPEAKER(50, 1550);
+    for (int i = 0; i < 100; i++) bench.filter.turn_shift(9, 5);
+    EXPECT_SHOWN(2500, 3750);  // Whole at the upper end
+    EXPECT_SPEAKER(2500, 5000);
+    bench.filter.turn_shift(-31, 10);
+    EXPECT_SHOWN(2500, 650);  // And back to where it was
+}
+
+void test_a_finger_on_the_shift_of_a_cut_filter() {
+    Bench bench;
+    switch_on_at_650(bench, 2500);
+    bench.filter.hold(FilterControl::Shift);
+    bench.filter.pull(1, 0.1f);  // 10 Hz
+    EXPECT_SHOWN(2500, 660);
+    bench.filter.pull(-1, 0.1f);
+    EXPECT_SHOWN(2500, 640);
+    bench.filter.pull(-1000, 0.1f);
+    EXPECT_SHOWN(2500, 300);
+}
+
+void test_off_gives_a_cut_filter_back_as_it_is_wanted() {
+    Bench bench;
+    switch_on_at_650(bench, 2500);
+    bench.switch_off();
+    TEST_ASSERT_TRUE(bench.radio.values() == (Values{.fw = 2500, .shift = 650}));
+    TEST_ASSERT_TRUE(bench.toggle());
+    bench.run(3000);
+    bench.filter.turn_width(-1);
+    bench.switch_off();
+    TEST_ASSERT_TRUE(bench.radio.values() == (Values{.fw = 2000, .shift = 650}));
+}
+
+void test_fsk_and_width_and_shift_near_the_ends() {
+    {
+        Bench bench;  // Width 2500 at a shift of 1000
+        bench.radio.width_shift = true;
+        bench.radio.values() = {.sh = 0, .sl = 13};
+        bench.switch_on();
+        EXPECT_SPEAKER(50, 2250);
+        EXPECT_SHOWN(2500, 1000);
+        bench.filter.turn_width(-1);
+        EXPECT_SHOWN(2000, 1000);
+        bench.filter.turn_width(1);
+        bench.filter.turn_shift(1, 1);
+        EXPECT_SPEAKER(50, 2260);
+        EXPECT_SHOWN(2500, 1010);
+        turn_width_down_to_200(bench);
+        EXPECT_SPEAKER(910, 1110);
+    }
+    Bench bench;  // FSK: the tones at 2200
+    bench.radio.mode = kFsk;
+    bench.radio.values().fw = 500;
+    bench.switch_on();
+    for (int i = 0; i < 300; i++) bench.filter.turn_shift(9, 5);
+    EXPECT_SPEAKER(4500, 5000);
+    for (int i = 0; i < 20; i++) bench.filter.turn_width(1);
+    EXPECT_SPEAKER(3500, 5000);
+    EXPECT_SHOWN(2500, 4750);
+    turn_width_down_to_200(bench);
+    EXPECT_SPEAKER(4650, 4850);
+}
+
+// As the settings keep it: the bytes of the state
+void test_a_filter_below_0_is_kept_over_a_restart() {
+    Bench first;
+    switch_on_at_650(first, 2500);
+    const Radio radio = first.radio;
+    std::array<unsigned char, sizeof(ListeningState)> blob;
+    const ListeningState saved = first.filter.state();
+    std::memcpy(blob.data(), &saved, sizeof(saved));
+    ListeningState loaded;
+    std::memcpy(&loaded, blob.data(), sizeof(loaded));
+    TEST_ASSERT_TRUE(std::ranges::any_of(loaded.places, [](const auto &place) { return place.low_hz == -600; }));
+
+    Bench bench(loaded);
+    bench.radio = radio;
+    bench.run(3000);
+    EXPECT_SPEAKER(50, 1900);
+    EXPECT_SHOWN(2500, 650);
+    bench.switch_off();
+    TEST_ASSERT_TRUE(bench.radio.values() == (Values{.fw = 2500, .shift = 650}));
 }
 
 }  // namespace
@@ -816,5 +974,13 @@ int main() {
     RUN_TEST(test_off_after_a_change_gives_the_nearest_steps);
     RUN_TEST(test_a_finger_pulls_the_listening_filter);
     RUN_TEST(test_a_finger_on_width_and_shift);
+    RUN_TEST(test_width_down_from_a_cut_filter_keeps_the_center);
+    RUN_TEST(test_width_to_the_end_and_back_keeps_the_center);
+    RUN_TEST(test_a_finger_on_the_width_of_a_cut_filter);
+    RUN_TEST(test_shift_from_a_cut_filter_does_not_jump);
+    RUN_TEST(test_a_finger_on_the_shift_of_a_cut_filter);
+    RUN_TEST(test_off_gives_a_cut_filter_back_as_it_is_wanted);
+    RUN_TEST(test_fsk_and_width_and_shift_near_the_ends);
+    RUN_TEST(test_a_filter_below_0_is_kept_over_a_restart);
     return UNITY_END();
 }

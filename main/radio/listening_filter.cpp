@@ -13,6 +13,7 @@ enum Group { kSsb, kSsbData, kCw, kFsk, kAm, kNone = -1 };
 
 constexpr int kFar = 100'000;  // Beyond every step: the nearest to it is the last one
 constexpr int kMiddleShift = 1500;
+constexpr int kLowestCenterHz = 300;  // The lowest CW shift and pitch of the radio
 constexpr int kCutStep = 50, kShiftStep = 10;
 constexpr int kWidths[] = {50, 80, 100, 150, 200, 250, 300, 400, 500, 600, 800, 1000, 1500, 2000, 2500};
 
@@ -295,12 +296,19 @@ std::optional<FilterView> ListeningFilter::view() const {
     const FilterReadings &r = radio_.readings;
     if (!heard_ || group_of(r) == kNone) return {};
     const int width = heard_->high_hz - heard_->low_hz;
-    return FilterView{.kind = filter_kind(r),
-                      .low_hz = heard_->low_hz,
-                      .high_hz = heard_->high_hz,
-                      .width_hz = width,
-                      .center_hz = heard_->low_hz + width / 2,
-                      .pitch_hz = filter_view(r).pitch_hz};
+    FilterView shown = {.kind = filter_kind(r),
+                        .low_hz = heard_->low_hz,
+                        .high_hz = heard_->high_hz,
+                        .width_hz = width,
+                        .center_hz = heard_->low_hz + width / 2,
+                        .pitch_hz = filter_view(r).pitch_hz};
+    // Without cuts the width and the center are as they are wanted, also where an end cuts what is heard
+    const ListeningState::Place &place = state_.places[visited_ && visited_->place >= 0 ? visited_->place : state_.last];
+    if (!has_cuts(shown.kind) && edges_of(place) == heard_) {
+        shown.width_hz = place.high_hz - place.low_hz;
+        shown.center_hz = place.low_hz + shown.width_hz / 2;
+    }
+    return shown;
 }
 
 // ---- Changes by the operator
@@ -332,36 +340,42 @@ void ListeningFilter::set_high(int hz) {
     set_edges(edges.low_hz, std::clamp<int>(hz, std::min<int>(edges.low_hz + kBetweenCuts, highest), highest));
 }
 
-// The width stays as it is wanted: at an end the centre gives way
+// Kept as they are wanted: what reaches past an end is cut from what is heard only
 void ListeningFilter::set_around(int center_hz, int width_hz) {
-    const int center = std::clamp<int>(center_hz, kLowestHz + width_hz / 2, kHighestHz - (width_hz - width_hz / 2));
-    set_edges(center - width_hz / 2, center - width_hz / 2 + width_hz);
+    set_edges(center_hz - width_hz / 2, center_hz - width_hz / 2 + width_hz);
+}
+
+// A narrow filter stops at an end with its width whole. A wider one goes on down to where the radio itself can set its
+// filter. From a center that is past these already it never jumps
+void ListeningFilter::shift_to(int center_hz) {
+    const ListeningState::Place &place = state_.places[visited_->place];
+    const int width = place.high_hz - place.low_hz, center = place.low_hz + width / 2;
+    const int lowest = std::min({kLowestHz + width / 2, kLowestCenterHz, center});
+    const int highest = std::max(kHighestHz - (width - width / 2), center);
+    set_around(std::clamp(center_hz, lowest, highest), width);
 }
 
 void ListeningFilter::turn_width(int clicks) {
     const ListeningState::Place *place = editable();
     if (place == nullptr) return;
-    const ListeningEdges edges = *edges_of(*place);
     if (has_cuts(visited_->kind)) {
-        set_low(edges.low_hz / kCutStep * kCutStep + clicks * kCutStep);
+        set_low(edges_of(*place)->low_hz / kCutStep * kCutStep + clicks * kCutStep);
         return;
     }
-    const int before = edges.high_hz - edges.low_hz;
+    const int before = place->high_hz - place->low_hz;
     int width = before;
     for (int i = 0; i < std::abs(clicks); i++) width = next_width(width, clicks);
-    set_around(edges.low_hz + before / 2, width);
+    set_around(place->low_hz + before / 2, width);
 }
 
 void ListeningFilter::turn_shift(int clicks, int speed) {
     const ListeningState::Place *place = editable();
     if (place == nullptr) return;
-    const ListeningEdges edges = *edges_of(*place);
     if (has_cuts(visited_->kind)) {
-        set_high(edges.high_hz / kCutStep * kCutStep + clicks * kCutStep);
+        set_high(edges_of(*place)->high_hz / kCutStep * kCutStep + clicks * kCutStep);
         return;
     }
-    const int width = edges.high_hz - edges.low_hz;
-    set_around(edges.low_hz + width / 2 + clicks * speed * kShiftStep, width);
+    shift_to(place->low_hz + (place->high_hz - place->low_hz) / 2 + clicks * speed * kShiftStep);
 }
 
 void ListeningFilter::reset() {
@@ -379,32 +393,31 @@ void ListeningFilter::reset() {
 
 // ---- A finger
 
-int ListeningFilter::value_of_held(const ListeningEdges &edges) const {
-    const int width = edges.high_hz - edges.low_hz;
+// The cuts as they are heard, the width and the center as they are wanted
+int ListeningFilter::value_of_held(const ListeningState::Place &place) const {
+    const int width = place.high_hz - place.low_hz;
     switch (*held_) {
-        case FilterControl::LowCut: return edges.low_hz;
-        case FilterControl::HighCut: return edges.high_hz;
+        case FilterControl::LowCut: return edges_of(place)->low_hz;
+        case FilterControl::HighCut: return edges_of(place)->high_hz;
         case FilterControl::Width: return width;
-        default: return edges.low_hz + width / 2;
+        default: return place.low_hz + width / 2;
     }
 }
 
 void ListeningFilter::hold(FilterControl control) {
     const ListeningState::Place *place = editable();
     if (place == nullptr || control == FilterControl::Notch) return;
-    const ListeningEdges edges = *edges_of(*place);
     held_ = control;
-    base_value_ = static_cast<float>(value_of_held(edges));
+    base_value_ = static_cast<float>(value_of_held(*place));
     base_distance_ = distance_ = per_hz_ = 0;
-    held_center_ = edges.low_hz + (edges.high_hz - edges.low_hz) / 2;
+    held_center_ = place->low_hz + (place->high_hz - place->low_hz) / 2;
 }
 
 void ListeningFilter::pull(float distance, float per_hz) {
     const ListeningState::Place *place = editable();
     if (!held_ || place == nullptr) return;
-    const ListeningEdges edges = *edges_of(*place);
     if (per_hz_ != 0 && per_hz != per_hz_) {  // Another ruler: the value stays under the finger
-        base_value_ = static_cast<float>(value_of_held(edges));
+        base_value_ = static_cast<float>(value_of_held(*place));
         base_distance_ = distance_;
     }
     per_hz_ = per_hz;
@@ -414,7 +427,7 @@ void ListeningFilter::pull(float distance, float per_hz) {
         case FilterControl::LowCut: set_low(rounded(value, kCutStep)); break;
         case FilterControl::HighCut: set_high(rounded(value, kCutStep)); break;
         case FilterControl::Width: set_around(held_center_, nearest_width(static_cast<int>(std::lround(value)))); break;
-        default: set_around(rounded(value, kShiftStep), edges.high_hz - edges.low_hz); break;
+        default: shift_to(rounded(value, kShiftStep)); break;
     }
 }
 
