@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <climits>
+#include <cstdlib>
 #include <span>
 
 #include "notch.h"
@@ -159,6 +160,16 @@ int next_value(const FilterReadings &r, FilterControl control, int way) {
     // SH and SL have the number of the step
     const FilterCommand command = command_of(view.kind, control);
     return next < 0 || command == FilterCommand::SH || command == FilterCommand::SL ? next : steps[next];
+}
+
+int nearest_value(FilterKind kind, FilterControl control, int hz) {
+    const Steps steps = steps_of(kind, control);
+    size_t best = 0;
+    for (size_t i = 1; i < steps.size(); i++) {
+        if (std::abs(steps[i] - hz) < std::abs(steps[best] - hz)) best = i;
+    }
+    const FilterCommand command = command_of(kind, control);
+    return command == FilterCommand::SH || command == FilterCommand::SL ? static_cast<int>(best) : steps[best];
 }
 
 int hz_of(const FilterReadings &r, FilterControl control) {

@@ -68,4 +68,6 @@ int main() {
 void remote_observe(lv_observer_cb_t, lv_obj_t *) {}
 ui::RemoteStatus remote_status() { return {.state = ui::RemoteState::Connected}; }
 void remote_follow_arci(bool, bool) {}
+void remote_listen(uint16_t, uint16_t) {}
+void remote_listen_off() {}
 bool cat_take_arci_started(void) { return false; }

@@ -3,6 +3,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 
 #include "main_screen/layout.h"
@@ -41,6 +42,9 @@ struct LargeFilterData {
     int marked = -1;                           // The key of the notch where the SHIFT/WIDTH knob of ARCI is
     bool auto_notch = true;                    // AUTO can be chosen
     bool solid = true;                         // Filled, or only the outline
+    std::optional<bool> listen = {};           // The key LISTEN beside A and B, and whether it is on. Empty: no key
+    bool listening = false;                    // The picture is of the listening filter of the display
+    int radio_low_hz = 0, radio_high_hz = -1;  // Then the filter of the radio, an outline behind it
 
     bool known() const { return high_hz >= low_hz; }
     bool operator==(const LargeFilterData &) const = default;
@@ -59,7 +63,7 @@ struct LargeFilterLayout {
         Rect area() const;
         bool operator==(const Label &) const = default;
     };
-    enum : size_t { kName, kValue, kLowFigure, kLowWord, kHighFigure, kHighWord, kNotchWord, kLabels };
+    enum : size_t { kName, kValue, kLowFigure, kLowWord, kHighFigure, kHighWord, kNotchWord, kListen, kLabels };
 
     struct Line {  // From an edge or the notch down to its grip
         float x = 0, top = 0;
@@ -80,6 +84,7 @@ struct LargeFilterLayout {
     static constexpr float kTop = main_layout::kBottomRowY + 49, kBaseY = kTop + 18;  // Of the body
     static constexpr float kFigureY = main_layout::kBottomRowY + 27;
     static constexpr float kKeysWidth = 142, kSignWidth = 56;                         // The keys of the notch, − and +
+    static constexpr float kListenX = main_layout::kMargin + 138, kListenWidth = 92;  // The key LISTEN, apart from A and B
 
     static LargeFilterLayout of(const LargeFilterData &data);
 
@@ -91,6 +96,7 @@ struct LargeFilterLayout {
     float low = 0, high = 0, slope = 0;
     float gap_from = 0, gap_to = 0;  // What the notch takes away
     float mark = 0;                  // The pitch. 0: none
+    float radio_from = 0, radio_to = 0;  // The outline of the radio's filter. None when they are equal
     std::array<Label, kLabels> labels;
     std::array<Line, kLines> lines;
     std::array<Zone, kMaxZones> zones;

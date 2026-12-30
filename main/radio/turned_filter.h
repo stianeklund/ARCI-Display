@@ -24,6 +24,7 @@ public:
     // Often. by_knob is false while another reason is known: a finger, or the answers to our own questions
     void set_radio(const FilterReadings &readings, const Place &place, bool by_knob, uint32_t now_ms);
     void touched(FilterControl control, uint32_t now_ms) { show(control, now_ms, kTouchedMs); }
+    void turned(FilterControl control, uint32_t now_ms) { show(control, now_ms, kTurnedMs); }  // By a knob that is known
     void forget() { control_.reset(); }
     void tick(uint32_t now_ms);
 

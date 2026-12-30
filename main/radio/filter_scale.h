@@ -78,6 +78,9 @@ void set_value(FilterReadings &readings, FilterCommand command, int value);
 // control does not exist now, or the filter is not known
 int next_value(const FilterReadings &readings, FilterControl control, int way);
 
+// The value of the command whose step is nearest to hz, of two equally near the lower one. Not for the notch
+int nearest_value(FilterKind kind, FilterControl control, int hz);
+
 // The place of the cut, the width, the centre or the notch
 int hz_of(const FilterReadings &readings, FilterControl control);
 

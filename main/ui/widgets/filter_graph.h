@@ -17,6 +17,7 @@ public:
         bool notch_marked = false;  // Amber line in the notch, while it is being turned
         bool dimmed = false;        // It has no effect now
         bool solid = true;          // Filled, or only the outline
+        int radio_low_hz = 0, radio_high_hz = -1;  // A wider filter behind, as a thin line above. High below low: none
         bool operator==(const Values &) const = default;
     };
 
@@ -40,6 +41,7 @@ private:
 
     void draw(Painter &painter) const override;
     void draw_shape(Painter &painter) const;
+    void draw_outline(Painter &painter) const;
     Geometry measure(const Values &values) const;
     void make_filled();
     void make_outline();

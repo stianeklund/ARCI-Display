@@ -37,6 +37,7 @@ static user_settings_t s_settings = {
     .sound_flatten = DEFAULT_SOUND_FLATTEN,
     .brightness = DEFAULT_BRIGHTNESS,
     .screensaver_timeout = DEFAULT_SCREENSAVER_TIMEOUT,
+    .listening = {},
 };
 
 static void send_ai_mode_cb(lv_timer_t *timer)

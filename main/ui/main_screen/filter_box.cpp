@@ -20,17 +20,19 @@ void FilterBox::create(lv_obj_t *parent, const Place &place) {
     create_part(parent, {x_ - kTouchMargin, 0, width_ + 2 * kTouchMargin, kTouchHeight});
     width_text_.create(parent, x_ + width_, line_y_, width_ / 2, {.size = kSize, .align = Align::Right});
     if (place.shape_height > 0) graph_.create(parent, {x_, place.shape_y, width_, place.shape_height});
-    set_name('A');
+    set_name('A', false);
 }
 
-void FilterBox::set_name(char name) {
-    std::snprintf(title_.data(), title_.size(), "FILTER %c", name);
+void FilterBox::set_name(char name, bool listening) {
+    name_ = name;
+    listening_ = listening;
+    std::snprintf(title_.data(), title_.size(), "%s %c", listening ? "LISTEN" : "FILTER", name);
     make_down_triangle(triangle_, x_ + text_width(title_.data(), kSize, Weight::Wide) + kTriangleGap, line_y_);
     redraw({x_, line_y_ - kLineHeight / 2, width_, kLineHeight});
 }
 
 void FilterBox::set(const Values &values) {
-    if (values.name != title_[7]) set_name(values.name);
+    if (values.name != name_ || values.listening != listening_) set_name(values.name, values.listening);
     width_text_.set(values.width_text);
     if (graph_.obj() != nullptr) graph_.set(values.graph);
 }

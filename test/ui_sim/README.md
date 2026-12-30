@@ -79,6 +79,7 @@ component.
 | `model/main_view_bench.h` | What all of these share: the messages of the radio, the macros of ARCI, the finger, what was sent, and the comparison with a state |
 | `model/large_filter.cpp` | The large filter on top of its rules: what one step draws, each change against a complete redraw, and no text on another one |
 | `model/large_filter_touch.cpp` | The same with fingers: every line can be taken and every step reached, and the commands for the radio are compared |
+| `model/main_view_listen.cpp` | The listening filter: the key LISTEN, what the made-up radio is set to and the speaker gets, the knob of ARCI, a finger, the other owners of the knob, lock, transmit, no call and FM. It saves a picture of each as `listen_*.png` and checks that nothing was left undrawn |
 | `model/main_view_mute.cpp` | MUTE in every meter layout, with and without the received sound and F-KEYS, and a turned value while muted |
 | `model/screensaver.cpp` | The screensaver: requests of the console, touches, the time without touch, the brightness of the settings |
 | `model/macros_page.cpp` | The macros page of the settings on top of the real `radio::MacroStore`: typing, limits, moving, deleting, and what ARCI is told |

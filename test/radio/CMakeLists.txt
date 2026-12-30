@@ -21,6 +21,7 @@ set(frequency_entry_NEEDS transverter_offset)
 set(filter_editor_NEEDS filter_commands filter_scale)
 set(turned_filter_NEEDS filter_scale)
 set(turned_text_NEEDS filter_scale)
+set(listening_filter_NEEDS filter_commands filter_scale)
 
 # One program for each test file: test_<unit>.cpp tests <unit>.cpp in main/radio
 file(GLOB TESTS CONFIGURE_DEPENDS test_*.cpp)

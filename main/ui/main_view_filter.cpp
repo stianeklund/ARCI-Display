@@ -8,6 +8,9 @@
 #include "radio/bands.h"
 #include "radio/radio_subjects.h"
 #include "radio_model.h"
+#include "remote/remote_client.h"
+#include "remote_built.h"
+#include "settings_boot.h"
 #include "uart.h"
 
 using Form = ui::LargeFilterData::Form;
@@ -38,10 +41,30 @@ bool send(const char *message) {
     const bool notch = std::string_view(message) == "BP;" && radio_model().open_in_arci() == Control::Notch;
     return uart_write_message(notch ? "BP;UIMN0;UINF;" : message) == ESP_OK;
 }
+
+// Only a build with the client of a radio unit has the sound of the radio, and so a filter in it
+radio::ListeningFilter &listening_filter() {
+    static radio::ListeningFilter filter(
+        [](const char *message) { return uart_write_message(message) == ESP_OK; },
+        [](std::optional<radio::ListeningEdges> edges) {
+            if constexpr (kRemoteBuilt) edges ? remote_listen(edges->low_hz, edges->high_hz) : remote_listen_off();
+        });
+    return filter;
+}
+
+bool call_up() {
+    if constexpr (kRemoteBuilt) return remote_status().state == ui::RemoteState::Connected;
+    return false;
+}
+
+bool has_cuts() { return has_control(filter_kind(filter_readings()), FilterControl::LowCut); }
 }  // namespace
+
+std::optional<radio::ListeningEdges> listening_edges() { return listening_filter().heard(); }
 
 void MainViewFilter::create(ui::Action changed) {
     changed_ = changed;
+    if constexpr (kRemoteBuilt) listening_filter().restore(settings_in_use().listening);
     timer_ = lv_timer_create([](lv_timer_t *timer) { static_cast<MainViewFilter *>(lv_timer_get_user_data(timer))->tick(); },
                              kTickMs, this);
     lv_timer_pause(timer_);
@@ -51,7 +74,7 @@ void MainViewFilter::update(std::optional<radio::Touch> strip) {
     read_radio();
     form_ = Form::Closed;
     form_ = form_for(strip);
-    if (connected() && changing()) lv_timer_resume(timer_);
+    if (waits()) lv_timer_resume(timer_);
 }
 
 void MainViewFilter::read_radio() {
@@ -59,13 +82,39 @@ void MainViewFilter::read_radio() {
     if (!connected() || locked()) {
         editor_.cancel();
         held_.reset();
+        listening_filter().release();
     }
     // The answers to the questions of a finger, or of a start, are no knob
-    const bool by_knob = editor_.idle() && radio_model().answers() == RadioModel::Answers::All;
+    bool by_knob = editor_.idle() && radio_model().answers() == RadioModel::Answers::All;
     const radio::FilterReadings readings = filter_readings();
     editor_.set_radio(readings);
+    if constexpr (kRemoteBuilt) {
+        // Nor are the values that the listening filter sets, and behind it those of the radio are not the picture
+        const bool before = listening_filter().working();
+        tick_listening(readings);
+        by_knob = by_knob && !before && !listening_filter().working() && !listening();
+    }
     if (connected()) recent_.set_radio(readings, place_in_use(), by_knob, lv_tick_get());
 }
+
+void MainViewFilter::tick_listening(const radio::FilterReadings &readings) {
+    const RadioModel &model = radio_model();
+    const radio::TxTracker &transmit = model.transmit();
+    listening_filter().tick(
+        lv_tick_get(),
+        {.readings = readings,
+         .heard = connected(),
+         .call = call_up(),
+         .may_change = !locked() && model.transmit_known() && !transmit.transmitting() && !transmit.tuner_active(),
+         .answered = editor_.idle() && model.answers() == RadioModel::Answers::All});
+    // Kept over a restart. The flash is written when nothing has changed for a while
+    if (settings_in_use().listening != listening_filter().state()) {
+        settings_in_use().listening = listening_filter().state();
+        settings_in_use_save();
+    }
+}
+
+bool MainViewFilter::waits() const { return (connected() && changing()) || listening_filter().working(); }
 
 void MainViewFilter::tick() {
     read_radio();
@@ -74,7 +123,7 @@ void MainViewFilter::tick() {
     if (held_) recent_.touched(*held_, now);
     recent_.tick(now);
     changed_();
-    if (!connected() || !changing()) lv_timer_pause(timer_);
+    if (!waits()) lv_timer_pause(timer_);
 }
 
 Form MainViewFilter::form_for(std::optional<radio::Touch> strip) const {
@@ -105,29 +154,79 @@ void MainViewFilter::forget() { recent_.forget(); }
 std::optional<FilterControl> MainViewFilter::active() const {
     std::optional<FilterControl> control = recent_.control();
     const std::optional<radio::Adjustment> &turned = radio_model().turned_value();
-    if (!control && in_filter(turned)) control = turned->control == Control::Notch ? FilterControl::Notch : FilterControl::Shift;
+    // A shift of the radio that the console turns is not in the picture of the listening filter
+    if (!control && in_filter(turned) && !(listening() && turned->control == Control::IfShift)) {
+        control = turned->control == Control::Notch ? FilterControl::Notch : FilterControl::Shift;
+    }
     if (!control && form_ == Form::Notch) control = FilterControl::Notch;
     if (!control) return {};
     const bool there = control == FilterControl::Notch ? manual_notch_hz(readings()) > 0
-                                                       : has_control(filter_kind(readings()), *control);
+                                                       : listening() || has_control(filter_kind(readings()), *control);
     return there ? control : std::nullopt;
 }
 
 ui::LargeFilterData MainViewFilter::large_filter() const {
-    return large_filter_data(editor_, form_, active(), lv_subject_get_int(&radio_solid_filter_graph_subject) > 0);
+    std::optional<HeardFilter> heard;
+    if (listening()) heard = HeardFilter{view(), listening_filter().ruler()};
+    ui::LargeFilterData data =
+        large_filter_data(editor_, form_, active(), lv_subject_get_int(&radio_solid_filter_graph_subject) > 0, heard);
+    if (form_ == Form::Filter && listening_filter().offered()) data.listen = listening_filter().on();
+    return data;
+}
+
+// ---- The listening filter
+
+radio::FilterView MainViewFilter::view() const { return listening() ? *listening_filter().view() : filter_view(readings()); }
+
+bool MainViewFilter::listening() const { return listening_filter().on() && listening_filter().view().has_value(); }
+
+bool MainViewFilter::knob_listens() const { return listening() && listening_filter().offered(); }
+
+bool MainViewFilter::toggle_listening() {
+    if (!listening_filter().toggle()) return false;
+    held_.reset();
+    recent_.forget();  // What was changed before was a value of the other filter
+    lv_timer_resume(timer_);
+    changed_();
+    return true;
+}
+
+void MainViewFilter::turn_width(int clicks) {
+    listening_filter().turn_width(clicks);
+    turned(has_cuts() ? FilterControl::LowCut : FilterControl::Width);
+}
+
+void MainViewFilter::turn_shift(int clicks, int speed) {
+    listening_filter().turn_shift(clicks, speed);
+    turned(has_cuts() ? FilterControl::HighCut : FilterControl::Shift);
+}
+
+// With cuts both lines are amber then, as for a width
+void MainViewFilter::reset_listening() {
+    listening_filter().reset();
+    turned(FilterControl::Width);
+}
+
+// As what a knob of ARCI turns at the radio. Not while the filter may not be changed
+void MainViewFilter::turned(FilterControl control) {
+    if (locked() || radio_model().transmit().transmitting()) return;
+    recent_.turned(control, lv_tick_get());
+    lv_timer_resume(timer_);
+    changed_();
 }
 
 // ---- Fingers
 
 void MainViewFilter::hold(ui::FilterHandle handle) {
     held_ = control_of(handle);
-    editor_.hold(*held_);
+    held_listening_ = listening() && *held_ != FilterControl::Notch;  // The notch is the radio's
+    held_listening_ ? listening_filter().hold(*held_) : editor_.hold(*held_);
     touched(*held_);
 }
 
 void MainViewFilter::pull(float distance, float per_hz) {
     if (!held_) return;
-    editor_.pull(distance, per_hz);
+    held_listening_ ? listening_filter().pull(distance, per_hz) : editor_.pull(distance, per_hz);
     touched(*held_);
 }
 
@@ -139,7 +238,7 @@ void MainViewFilter::step_notch(int steps) {
 void MainViewFilter::release() {
     if (!held_) return;
     held_.reset();
-    editor_.release();
+    held_listening_ ? listening_filter().release() : editor_.release();
     changed_();
 }
 

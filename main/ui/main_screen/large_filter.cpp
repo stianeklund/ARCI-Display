@@ -40,6 +40,13 @@ StripCell::Place filter_key(int number) {
             TextSize::k32};
 }
 
+StripCell::Place listen_key() {
+    constexpr float kX = Layout::kListenX, kWidth = Layout::kListenWidth;
+    return {{kX, kBottomRowY + 44, kWidth, 56},
+            {kX - 8, kBottomRowY + 40, kWidth + 8 + kKeyGap / 2, kHeight - kBottomRowY - 40},
+            TextSize::k20};
+}
+
 // Two rows of two
 StripCell::Place notch_key(int number) {
     constexpr float kKeyWidth = (Layout::kKeysWidth - kKeyGap) / 2, kTouchHeight = 54.5f;
@@ -68,6 +75,7 @@ void LargeFilter::create(lv_obj_t *screen, const Actions &actions) {
 
 void LargeFilter::create_keys() {
     for (int i = 0; i < kFilterKeys; i++) filter_keys_[i].create(obj(), i, actions_.choose_filter);
+    listen_key_.create(obj(), 0, {[](void *filter, int) { static_cast<LargeFilter *>(filter)->actions_.listen(); }, this});
     for (int i = 0; i < kNotchKeys; i++) notch_keys_[i].create(obj(), i, actions_.choose_notch);
     const auto create_sign = [this](Key &key, float x, KeySign sign) {
         key.create(obj(), {x, kBottomRowY + 23, Layout::kSignWidth, 68}, {x, kBottomRowY + 3, Layout::kSignWidth, 108});
@@ -88,6 +96,8 @@ void LargeFilter::show_keys(bool other_form) {
     for (int i = 0; i < kFilterKeys; i++) {
         filter_keys_[i].show({.label = kFilterNames[i], .chosen = data_.filter == i}, filter_key(i));
     }
+    lv_obj_set_hidden(listen_key_.obj(), data_.form != Form::Filter || !data_.listen);
+    if (data_.listen) listen_key_.show({.label = "LISTEN", .chosen = *data_.listen}, listen_key());
     for (int i = 0; i < kNotchKeys; i++) {
         notch_keys_[i].show({.label = kNotchNames[i],
                              .chosen = data_.notch == i,
@@ -113,7 +123,9 @@ void LargeFilter::show(const LargeFilterData &data) {
     }
 
     show_keys(other_form);
-    const bool whole_ruler = data.ruler != old_data.ruler || data.solid != old_data.solid || data.known() != old_data.known();
+    // The key LISTEN moves the start of the ruler, and the outline of the radio's filter is as wide as the ruler
+    const bool whole_ruler = data.ruler != old_data.ruler || data.solid != old_data.solid || data.known() != old_data.known() ||
+                             layout_.left != old.left || layout_.radio_from != old.radio_from || layout_.radio_to != old.radio_to;
     make_shapes(old, other_form || whole_ruler);
     if (other_form) {
         lv_obj_set_hidden(obj(), data.form == Form::Closed);
@@ -122,7 +134,10 @@ void LargeFilter::show(const LargeFilterData &data) {
         if (data.form == Form::Knob || old_data.form == Form::Knob) actions_.ignore_touch();
         return;
     }
-    if (whole_ruler) redraw({layout_.left - 10, Layout::kTop - 8, layout_.right - layout_.left + 20, Layout::kBaseY + 38 - (Layout::kTop - 8)});
+    if (whole_ruler) {
+        const float from = std::min(layout_.left, old.left) - 10;
+        redraw({from, Layout::kTop - 8, layout_.right - from + 10, Layout::kBaseY + 38 - (Layout::kTop - 8)});
+    }
     redraw_changes(old);
 }
 
@@ -236,6 +251,14 @@ void LargeFilter::draw(Painter &painter) const {
     const Layout &at = layout_;
     painter.rect({0, kBottomRowY, kWidth, 3}, color::kOn);
     draw_ruler(painter);
+    if (at.radio_to > at.radio_from) {
+        // The radio's filter is the wider one: a thin grey bracket, with a leg where an end of it is on the ruler
+        constexpr float kRadioY = Layout::kTop - 5;
+        painter.rect({at.radio_from, kRadioY, at.radio_to - at.radio_from, 2}, color::kIdle);
+        const float hz_from = static_cast<float>(data_.radio_low_hz), hz_to = static_cast<float>(data_.radio_high_hz);
+        if (hz_from >= at.ruler.from_hz) painter.rect({at.radio_from, kRadioY, 2, Layout::kBaseY - kRadioY}, color::kIdle);
+        if (hz_to <= at.ruler.to_hz) painter.rect({at.radio_to - 2, kRadioY, 2, Layout::kBaseY - kRadioY}, color::kIdle);
+    }
     if (data_.known()) shape_.draw(painter, color::kFilter);
     if (at.gap_to > at.gap_from) painter.rect({at.gap_from, Layout::kTop - 1, at.gap_to - at.gap_from, 19}, color::kPanel);
     if (at.mark > 0) painter.rect(mark_at(at.mark), color::kValue);

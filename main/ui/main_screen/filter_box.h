@@ -16,6 +16,7 @@ public:
         char name = 'A';              // FILTER A or B. '\0': not known
         const char *width_text = "";  // As "2.6k" or "500"
         FilterGraph::Values graph;
+        bool listening = false;       // All of it is of the listening filter of the display: LISTEN A or B
     };
 
     struct Place {
@@ -30,10 +31,12 @@ public:
 
 private:
     void draw(Painter &painter) const override;
-    void set_name(char name);
+    void set_name(char name, bool listening);
 
     float x_ = 0, width_ = 0, line_y_ = 0;
     std::array<char, 9> title_ = {};
+    char name_ = 0;
+    bool listening_ = false;
     TextPart width_text_;
     ShapeMask triangle_;
     FilterGraph graph_;

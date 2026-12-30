@@ -19,6 +19,7 @@ public:
         Callback<int> choose_notch;        // OFF AUTO MAN WIDE
         Callback<int> step_notch;          // -1 or 1. Repeats while held
         Action ignore_touch;               // The form for a knob has come or gone. The strip does it for the others
+        Action listen;                     // The key LISTEN
     };
 
     // Directly after the strip: it lies on the strip, but below what makes it ignore touch
@@ -49,6 +50,7 @@ private:
     std::array<ShapeMask, LargeFilterLayout::kLines> grips_;
     std::array<StripCell, kFilterKeys> filter_keys_;
     std::array<StripCell, kNotchKeys> notch_keys_;
+    StripCell listen_key_;
     Key minus_, plus_;
     Actions actions_;
 

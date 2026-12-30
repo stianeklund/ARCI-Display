@@ -28,15 +28,20 @@ LargeFilterData::Handles handles_of(FilterKind kind) {
 }  // namespace
 
 LargeFilterData large_filter_data(const radio::FilterEditor &editor, LargeFilterData::Form form,
-                                  std::optional<FilterControl> active, bool solid) {
+                                  std::optional<FilterControl> active, bool solid, const std::optional<HeardFilter> &heard) {
     const radio::FilterReadings &readings = editor.shown();
-    const radio::FilterView view = filter_view(readings);
+    const radio::FilterView radio_view = filter_view(readings);
+    const radio::FilterView view = heard ? heard->view : radio_view;
     const int notch_hz = manual_notch_hz(readings);
     if (form == LargeFilterData::Form::Notch && notch_hz > 0) active = FilterControl::Notch;
     const bool notch_active = active == FilterControl::Notch;
-    const radio::FilterRuler &ruler = notch_active ? editor.ruler_with_notch() : editor.ruler();
+    radio::FilterRuler ruler = notch_active ? editor.ruler_with_notch() : editor.ruler();
+    if (heard) ruler = notch_active ? radio::notch_ruler(view, notch_hz) : heard->ruler;
+    LargeFilterData::Handles handles = handles_of(view.kind);
+    // The listening filter has a centre of its own in every mode without cuts, also where the radio has none
+    if (heard && handles == LargeFilterData::Handles::Width) handles = LargeFilterData::Handles::WidthAndShift;
     return {.form = form,
-            .handles = handles_of(view.kind),
+            .handles = handles,
             .ruler = {ruler.from_hz, ruler.to_hz, ruler.minor_hz, ruler.major_hz},
             .low_hz = view.low_hz,
             .high_hz = view.high_hz,
@@ -49,7 +54,10 @@ LargeFilterData large_filter_data(const radio::FilterEditor &editor, LargeFilter
             .filter = readings.filter > 0 ? readings.filter - 1 : -1,
             .notch = readings.notch,
             .auto_notch = view.kind != FilterKind::Cw,
-            .solid = solid};
+            .solid = solid,
+            .listening = heard.has_value(),
+            .radio_low_hz = heard ? radio_view.low_hz : 0,
+            .radio_high_hz = heard ? radio_view.high_hz : -1};
 }
 
 FilterControl control_of(FilterHandle handle) {

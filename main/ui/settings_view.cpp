@@ -7,6 +7,7 @@
 #include "esp_log.h"
 #include "esp_system.h"
 #include "macro_library.h"
+#include "main_view.h"
 #include "radio/antenna_choice.h"
 #include "radio/radio_subjects.h"
 #include "radio/section_questions.h"
@@ -221,7 +222,7 @@ void SettingsView::restart_when_saved() {
 
 void SettingsView::close() {
     radio_settings().open_section(nullptr);
-    if (uart_write_message(radio::kSettingsClosed) != ESP_OK) ESP_LOGW(kTag, "ARCI keeps the knob here for some seconds");
+    main_view_settings_closed();
     ui_show_main();
     // The finger is still on CLOSE. Without this it would press what the main screen has there. The knob has no finger
     if (lv_indev_t *finger = lv_indev_active(); finger != nullptr) lv_indev_wait_release(finger);

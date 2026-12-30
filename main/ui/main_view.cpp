@@ -114,8 +114,11 @@ private:
     void close_strip();
     void end_strip();
     void check_strip();
+    bool tell_knob();
     void work_knob();
     void take_knob(const radio::KnobEvent &event);
+    void take_listening_knob(const radio::KnobEvent &event);
+    void toggle_listening();
     void choose_marked();
     void open_level();
     void on_link();
@@ -124,6 +127,10 @@ private:
     void strip_changed();
     bool filter_may_change();
 
+public:
+    void settings_closed();
+
+private:
     std::optional<bool> split() const {
         if (touched_split_ || !radio_model().vfo().split_known) return touched_split_;
         return radio_model().vfo().split;
@@ -146,10 +153,13 @@ private:
     MainViewSound sound_;
     bool strip_changed_ = false;  // Since the last update
 
-    // The SHIFT/WIDTH knob of ARCI in the strip
-    lv_timer_t *knob_timer_ = nullptr;  // Paused without such a strip
-    bool knob_here_ = false;            // ARCI was told so
+    // The SHIFT/WIDTH knob of ARCI: in the strip, or for the listening filter
+    enum class Knob : uint8_t { Radio, Strip, Listening };
+    lv_timer_t *knob_timer_ = nullptr;  // Paused while ARCI keeps the knob
+    Knob told_knob_ = Knob::Radio;      // What ARCI was told
+    bool in_settings_ = false;          // They have the knob then
     uint32_t told_knob_at_ = 0, knob_turned_at_ = 0;
+    radio::KnobSpeed knob_speed_;
 
     // The split as it was touched. The parser does not repeat an equal state, so a radio that refuses is only
     // seen by the time that went by
@@ -245,6 +255,7 @@ ui::MainScreen::Actions MainView::actions() {
             .choose_filter = {[](void *view, int option) { of(view).on_option(option); }, this},
             .choose_notch = {[](void *view, int option) { of(view).on_option(option); }, this},
             .step_notch = {[](void *view, int steps) { if (of(view).filter_may_change()) of(view).filter_.step_notch(steps); }, this},
+            .listen = {[](void *view) { of(view).toggle_listening(); }, this},
         },
     };
 }
@@ -260,6 +271,7 @@ void MainView::update() {
     check_strip();
     filter_.update(strip_.key());
     radio_model().set_screen_busy(filter_.changing());
+    tell_knob();
     const bool strip_open = strip_.key().has_value(), covered = strip_open || filter_.covers_rows();
     const Parts later = covered ? kBehindStrip : 0;  // Until it closes: nobody sees them
     Parts parts = changed_ & ~later;
@@ -297,6 +309,7 @@ void MainView::on_link() {
 // The call to the radio unit came up or went down, or the client tells why it failed
 void MainView::on_remote(const ui::RemoteStatus &status) {
     if (const char *message = remote_notice_.take(status)) screen_.show_message(message);
+    changed(kFilter);  // The listening filter is only there while the call is up
     if (const bool lost = ui::remote_lost(status); lost != std::exchange(remote_lost_, lost)) {
         tell_antenna_link();
         changed(kAllParts);
@@ -384,7 +397,6 @@ void MainView::open_strip(radio::Touch key) {
     strip_.open(key, state);
     if (key == radio::Touch::Macros) macro_library_check_f_keys();
     strip_changed();
-    lv_timer_resume(knob_timer_);
     work_knob();
     update();
 }
@@ -409,7 +421,16 @@ void MainView::end_strip() {
 void MainView::open_settings() {
     filter_.forget();
     radio_model().close_turned_value();
+    in_settings_ = true;
+    tell_knob();
     ui_show_settings();
+}
+
+// The settings had the knob. It goes back to ARCI, or at once to what wants it here
+void MainView::settings_closed() {
+    in_settings_ = false;
+    told_knob_ = Knob::Radio;
+    if (!tell_knob()) send(radio::kSettingsClosed);
 }
 
 void MainView::strip_changed() {
@@ -431,29 +452,63 @@ void MainView::check_strip() {
     }
 }
 
-// ---- The SHIFT/WIDTH knob of ARCI in an open strip
+// ---- The SHIFT/WIDTH knob of ARCI in an open strip and for the listening filter
 
-// ARCI sends the knob here for as long as it hears that such a strip is open
-void MainView::work_knob() {
-    if (!strip_.takes_knob()) {
-        if (std::exchange(knob_here_, false)) send(radio::kStripClosed);
+// ARCI sends the knob here for as long as it hears what it is for. False: it is for the filter of the radio
+bool MainView::tell_knob() {
+    if (in_settings_) {  // Which tell ARCI themselves
+        told_knob_ = Knob::Radio;
         lv_timer_pause(knob_timer_);
-        return;
+        return false;
     }
-    if (!knob_here_) {
+    const Knob wanted = strip_.takes_knob() ? Knob::Strip : filter_.knob_listens() ? Knob::Listening : Knob::Radio;
+    if (wanted == Knob::Radio) {
+        if (std::exchange(told_knob_, wanted) != Knob::Radio) send(radio::kStripClosed);
+        lv_timer_pause(knob_timer_);
+        return false;
+    }
+    const bool other = wanted != told_knob_;
+    if (other) {
         while (cat_take_knob_event().kind != radio::KnobEvent::Kind::None) {}  // From after the last time
     }
-    if (!knob_here_ || lv_tick_elaps(told_knob_at_) >= radio::kTellOpenMs) {
-        knob_here_ = true;
+    if (other || lv_tick_elaps(told_knob_at_) >= radio::kTellOpenMs) {
+        told_knob_ = wanted;
         told_knob_at_ = lv_tick_get();
-        send(radio::kStripOpen);
+        send(wanted == Knob::Strip ? radio::kStripOpen : radio::kListening);
     }
-    while (knob_here_) {
+    lv_timer_resume(knob_timer_);
+    return true;
+}
+
+void MainView::work_knob() {
+    if (!tell_knob()) return;
+    while (told_knob_ != Knob::Radio) {
         const radio::KnobEvent event = cat_take_knob_event();
         if (event.kind == radio::KnobEvent::Kind::None) break;
-        take_knob(event);
+        told_knob_ == Knob::Strip ? take_knob(event) : take_listening_knob(event);
     }
     if (strip_.chooses_by_turning() && strip_.marked() && lv_tick_elaps(knob_turned_at_) >= kKnobRestMs) choose_marked();
+}
+
+// As the radio's filter with the knob: WIDTH and SHIFT turn it, held brings the usual one. A push means nothing
+void MainView::take_listening_knob(const radio::KnobEvent &event) {
+    using Kind = radio::KnobEvent::Kind;
+    screensaver_request_wake();
+    const int speed = knob_speed_.steps(event);
+    switch (event.kind) {
+        case Kind::Width: filter_.turn_width(event.clicks); break;
+        case Kind::Shift: filter_.turn_shift(event.clicks, speed); break;
+        case Kind::Hold: filter_.reset_listening(); break;
+        case Kind::Push:
+        case Kind::None: break;
+    }
+}
+
+void MainView::toggle_listening() {
+    if (!filter_may_change()) return;
+    if (!filter_.toggle_listening() && radio_model().transmit().transmitting()) {
+        screen_.show_message(radio::refusal_text(radio::TouchResult::Kind::OnAir));
+    }
 }
 
 void MainView::take_knob(const radio::KnobEvent &event) {
@@ -515,3 +570,5 @@ void MainView::end_touched_split() {
 }  // namespace
 
 lv_obj_t *main_view_create() { return main_view().create(); }
+
+void main_view_settings_closed() { main_view().settings_closed(); }

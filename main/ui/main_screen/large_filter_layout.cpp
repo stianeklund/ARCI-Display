@@ -19,6 +19,7 @@ using Zone = Layout::Zone;
 constexpr float kCloseX = kWidth - 112;       // CLOSE of the strip
 constexpr float kFrameEnd = kCloseX - 20;     // What the strip leaves for the filter and its keys
 constexpr float kFilterX = kMargin + 142;     // The keys A and B, or the value, come before it
+constexpr float kListeningX = Layout::kListenX + Layout::kListenWidth + 16;  // With the key LISTEN too
 constexpr float kNotchX = kMargin + Layout::kKeysWidth + 86;
 constexpr float kFigureGap = 9, kSmallFigureGap = 8, kWordGap = 7;
 constexpr float kRoomInside = 130;            // Of a filter with both figures in it
@@ -124,7 +125,7 @@ LargeFilterLayout LargeFilterLayout::of(const LargeFilterData &data) {
     LargeFilterLayout at;
     if (data.form == Form::Closed) return at;
     at.ruler = data.ruler;
-    at.left = data.form == Form::Notch ? kNotchX : kFilterX;
+    at.left = data.form == Form::Notch ? kNotchX : data.form == Form::Filter && data.listen ? kListeningX : kFilterX;
     at.right = data.form == Form::Notch ? kFrameEnd - kSignWidth - 10 : data.form == Form::Filter ? kFrameEnd : kWidth - kMargin;
 
     const float high_line = kFigureY - 13;
@@ -135,6 +136,10 @@ LargeFilterLayout LargeFilterLayout::of(const LargeFilterData &data) {
         at.lines[kLow] = {at.low, high_line, true, moves_low(data.active)};
         at.lines[kHigh] = {at.high, high_line, true, moves_high(data.active)};
         if (data.pitch_hz > 0 && data.form != Form::Notch) at.mark = at.place(static_cast<float>(data.pitch_hz));
+    }
+    if (data.listening && data.radio_high_hz >= data.radio_low_hz) {
+        at.radio_from = at.place(static_cast<float>(data.radio_low_hz));
+        at.radio_to = at.place(static_cast<float>(data.radio_high_hz));
     }
     if (data.notch_hz > 0) {
         const float notch = at.place(static_cast<float>(data.notch_hz)), half = data.notch_wide ? kWideNotchHalf : kNotchHalf;
@@ -253,9 +258,13 @@ void LargeFilterLayout::place_name(const LargeFilterData &data) {
         return;
     }
     const std::array<char, 16> own = name != nullptr ? Number(value, " Hz").text : width;
-    if (name == nullptr) {
-        name = data.active == FilterHandle::Width ? "WIDTH" : data.filter == 0 ? "FILTER A" : data.filter == 1 ? "FILTER B" : "FILTER";
-    }
+    const char letter = data.filter == 0 ? 'A' : data.filter == 1 ? 'B' : '\0';
+    std::array<char, 16> title;
+    std::snprintf(title.data(), title.size(), "%s %c", data.listening ? "LISTEN" : "FILTER", letter);
+    if (name == nullptr && data.active == FilterHandle::Width) name = "WIDTH";
+    // Where the name is that of the control, a line below says whose it is
+    if (name != nullptr && data.listening) labels[kListen] = label(title.data(), kMargin, kFigureY + 66, TextSize::k16, Ink::On, Align::Left);
+    if (name == nullptr) name = title.data();
     labels[kName] = label(name, kMargin, kFigureY, TextSize::k20, Ink::On, Align::Left);
     labels[kName].weight = Weight::Wide;  // As in the small filter
     labels[kValue] = label(own.data(), kMargin, kFigureY + 36, TextSize::k28, Ink::Value, Align::Left);

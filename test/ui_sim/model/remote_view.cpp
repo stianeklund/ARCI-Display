@@ -1066,6 +1066,9 @@ bool remote_save_profile(int index, const ui::RemoteProfile &profile, const char
     return true;
 }
 
+void remote_listen(uint16_t, uint16_t) {}
+void remote_listen_off() {}
+
 void remote_set_cw(int speed_wpm, int pitch_hz) {
     client.cw_calls++;
     client.speed_wpm = speed_wpm;

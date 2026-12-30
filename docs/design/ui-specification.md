@@ -169,6 +169,7 @@ With Waterfall LARGE the frequency stands at the top of the right half, and the 
 - It is solid or an outline, as the operator chose.
 - A manual notch is cut out of the shape. It takes at most a third of the filter, so that a narrow filter stays visible.
 - On transmit it is dimmed, because it has no effect.
+- While the listening filter is heard, all of it is of that filter: the title is `LISTEN A` or `LISTEN B`, and the radio's filter is a thin grey bracket behind the shape, with a leg where an end of it is on the scale. A listening filter above the scale makes it 3600 or 5000. See 6.3.
 
 ### 5.5 AF and RF gain, and the value being turned
 
@@ -393,7 +394,7 @@ With SMALL it ends above y 368, so a strip never covers it. With LARGE it ends 3
 - A strip closes by itself when its choice is no longer allowed: on air, locked, or the link is lost.
 - WATERFALL holds settings of the display, so it stays open after a key, and the picture above it shows the change at once. It stays on air. It also closes with Waterfall off and with the radio off.
 
-**The SHIFT/WIDTH knob of the console** works in every strip but FILTER, where it is the filter.
+**The SHIFT/WIDTH knob of the console** works in every strip but FILTER, where it is the filter, or the listening filter while that is heard (6.3).
 
 - WIDTH goes to the next option, from the last to the first and back. It passes options that are not available and keys without a macro. The first click counts from the chosen option.
 - In NR, NB, NOTCH and AGC the option is chosen when the knob rests for 150 ms. The strip stays open, also with OFF. SHIFT turns the level of the option. A push closes the strip.
@@ -410,7 +411,7 @@ With SMALL it ends above y 368, so a strip never covers it. With LARGE it ends 3
 | NR | OFF NR1 NR2 |
 | NB | OFF NB1 NB2 NB3 |
 | TUNER | OFF ON TUNE (transmits) |
-| FILTER | A B, with the large filter |
+| FILTER | A B and LISTEN (6.3), with the large filter |
 | NOTCH | OFF AUTO MAN WIDE, with the large filter |
 | ANTENNA | 8 names, or ANT 1 and ANT 2 |
 | F-KEYS | The macros of F1 to F6, in the order of the keys |
@@ -437,6 +438,38 @@ It opens when FILTER or NOTCH is tapped, and also when a filter knob is turned. 
 | Voice | 0-3600 Hz, 0-4200 above 3400, 0-5200 above 4000 |
 | AM, FM | 0-5200 Hz |
 | CW, FSK | the pitch in the middle, at least 750 Hz to both sides, in steps of 250 |
+
+### 6.3 The listening filter
+
+Only with the client of a radio unit. The radio's own filter stands wide, so that the waterfall shows much, and the operator hears a part of it through a filter in the sound of the display. It changes what the speaker plays and nothing else.
+
+**The key LISTEN** stands in the strip FILTER, x 154-246, apart from A and B and as high as they are. Amber is on. The ruler then starts at x 262. It is there while the call to the radio unit is up, in SSB, SSB-DATA, CW, FSK and AM. FM has no listening filter.
+
+**Places.** Each of the five mode groups has its own edges with filter A and with filter B. On or off is one switch for all of them. Both are kept over a restart.
+
+| | |
+|---|---|
+| On | The radio's filter becomes the listening filter. Then the radio's is opened: low cut lowest and high cut highest; else the widest, with the shift in the middle of 1500 Hz and in CW at the pitch |
+| Off | The radio gets the listening edges back, as the nearest steps it has (of two equally near the lower). The display's filter goes when the radio has said so, or after 1 s |
+| Another mode or filter, while on | The edges of that place count, and the radio is opened there. The first time in a place, as on |
+| Another mode or filter, while off | A place that was opened and never got its filter back gets it now. What the operator has changed there since is kept |
+| Without the call | The radio gets its filter back. The switch stays on |
+
+- The values of a new mode or filter arrive one after another. Nothing is set until they have been asked for and have rested for 1 s.
+- **The radio is opened only when the listening filter is switched on and when a place is entered.** A filter that is changed at the radio or the console while on is left as it is. So nothing can loop.
+- Nothing is sent and nothing changes while the console is locked, the link is lost, the radio is off or it transmits. What waited is done afterwards. At most 10 commands a second.
+
+**The knob.** While the listening filter is heard the display says `UISN3;`, every 2 s, and the console sends the SHIFT/WIDTH knob. A strip or the settings take it as usual, and it comes back at once when they close. In the strip FILTER it stays with the listening filter. The notch stays the radio's. An older console ignores `UISN3;`: the knob then changes the radio's filter, which is heard only where it cuts into the listening filter.
+
+| | Voice and AM | CW and FSK, width and shift |
+|---|---|---|
+| WIDTH | Low cut, 50 Hz a click | Width: 50 80 100 150 200 250 300 400 500 600 800 1000 1500 2000 2500 |
+| SHIFT | High cut, 50 Hz a click | Centre, 10 Hz a click, 2 or 5 times as much when turned fast |
+| Held | SSB 300-2700, SSB-DATA 250-2750, AM 100-3000 | 500 around the pitch or the tones |
+
+The edges stay within 50-5000 Hz, the cuts at least 200 Hz apart and any filter at least 50 Hz wide. A finger pulls them as it pulls the radio's filter, on the same grid.
+
+**The picture** while it is heard: the small and the large filter, the figures and the names are of the listening filter. The title is `LISTEN` in the place of `FILTER`, and the radio's filter is a thin grey bracket behind, with a leg where an end of it is on the ruler. With Waterfall LARGE, without the small picture, the title and the width say it. In the large filter opened by the knob, a line `LISTEN A` stands below `WIDTH` or `SHIFT`.
 
 ## 7. Touch rules
 
@@ -627,6 +660,7 @@ Do not bring these back without a new reason.
 | 5.11 The sound and the frequencies with it | `main/ui/main_screen/field*.cpp`, `main/ui/main_screen/large_meter_row.*`, `main/ui/main_screen/turned_line.*`, `main/ui/main_screen/layout.h`, `main/ui/main_view_sound.*`, `main/ui/main_screen/sound_strip.*`, `main/ui/widgets/hold_area.*`, `main/radio/sound_scale.*`, `components/sound_scope` |
 | 6.1 Strips | `main/ui/main_screen/strip*.cpp`, `main/radio/choices.*` |
 | 6.2 Large filter | `main/ui/main_screen/large_filter*.cpp`, `main/radio/filter_scale.*` |
+| 6.3 Listening filter | `main/radio/listening_filter.*`, `main/ui/main_view_filter.*`, the knob in `main/ui/main_view.cpp`, the sound in `components/rrc_client` |
 | 7 Touch rules | `main/radio/touch_policy.*`, `main/ui/widgets/touch_pause.h` |
 | 8 Settings | `main/ui/settings/`, with the client of a radio unit also `main/remote/` |
 | 9 Macros | `main/radio/macro_store.*`, `main/ui/settings/macro*` |

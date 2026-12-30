@@ -48,6 +48,13 @@ ui::FilterGraph::Values small_filter(const MainViewFilter &filter, const radio::
     graph.low_hz = view.low_hz;
     graph.high_hz = view.high_hz;
     graph.full_scale_hz = radio::small_picture_end_hz(view.kind);
+    if (filter.listening()) {
+        // The listening filter can be higher than the radio's of this kind. That one stands behind it
+        if (view.high_hz > graph.full_scale_hz) graph.full_scale_hz = view.high_hz > 3600 ? 5000 : 3600;
+        const radio::FilterView radio = filter_view(filter.readings());
+        graph.radio_low_hz = radio.low_hz;
+        graph.radio_high_hz = radio.high_hz;
+    }
     graph.notch_hz = manual_notch_hz(filter.readings());
     graph.notch_wide = filter.readings().notch == NOTCH_MANUAL_WIDE;
     return graph;
@@ -100,7 +107,9 @@ struct Turned {
 Turned::Turned(const MainViewFilter &filter) {
     const auto &adjustment = radio_model().turned_value();
     if (const auto control = filter.active()) {  // Newer than the one of the console, or the same
-        if (!filter.large()) text = radio::turned_text(filter.readings(), *control);
+        // Not the radio's value while the pictures are of the listening filter. The notch is the radio's either way
+        const bool radios = !filter.listening() || control == radio::FilterControl::Notch;
+        if (!filter.large() && radios) text = radio::turned_text(filter.readings(), *control);
     } else if (adjustment) {
         text = radio::turned_text(*adjustment);
     }
@@ -245,7 +254,7 @@ ui::MetersAtTop meters_at_top() { return static_cast<ui::MetersAtTop>(value_of(r
 
 void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_open) {
     const auto clock = radio::clock_text(std::time(nullptr));
-    const radio::FilterView view = filter_view(filter.readings());
+    const radio::FilterView view = filter.view();
     const auto width = radio::filter_width_text(width_of(view));
     const Turned turned(filter);
 
@@ -256,7 +265,10 @@ void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_o
         .processor = processor_works() && is_on(radio_proc_subject),
         .meters = meters(),
         .clock = clock.data(),
-        .filter = {.name = filter_name(), .width_text = width.data(), .graph = small_filter(filter, view)},
+        .filter = {.name = filter_name(),
+                   .width_text = width.data(),
+                   .graph = small_filter(filter, view),
+                   .listening = filter.listening()},
         .muted = value_of(radio_af_gain_subject) == 0,
         .turned = turned.text ? &turned.value : nullptr,
         .large_filter_open = filter.large(),

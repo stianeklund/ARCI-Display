@@ -74,7 +74,8 @@ void FilterGraph::set(const Values &values) {
     const bool notch_moved = now.notch != old.notch || now.notch_width != old.notch_width;
     if (notch_moved) make_notch();
 
-    if (values.solid != old_values.solid || known(values) != known(old_values)) {
+    if (values.solid != old_values.solid || known(values) != known(old_values) ||
+        values.radio_low_hz != old_values.radio_low_hz || values.radio_high_hz != old_values.radio_high_hz) {
         redraw();
         return;
     }
@@ -175,7 +176,21 @@ void FilterGraph::draw_shape(Painter &painter) const {
     }
 }
 
+// The filter of the radio behind: a thin grey bracket, with a leg where an end of it is inside the scale
+void FilterGraph::draw_outline(Painter &painter) const {
+    const Values &v = values_;
+    if (v.radio_high_hz < v.radio_low_hz) return;
+    const float scale = static_cast<float>(v.full_scale_hz), y = shape_.y - kNotchMarkRise;
+    const float from = shape_.x + std::clamp(v.radio_low_hz / scale, 0.0f, 1.0f) * shape_.w;
+    const float to = shape_.x + std::clamp(v.radio_high_hz / scale, 0.0f, 1.0f) * shape_.w;
+    const float leg = shape_.y + shape_.h - y;
+    painter.rect({from, y, to - from, 1}, color::kIdle);
+    if (v.radio_low_hz >= 0) painter.rect({from, y, 1, leg}, color::kIdle);
+    if (v.radio_high_hz <= v.full_scale_hz) painter.rect({to - 1, y, 1, leg}, color::kIdle);
+}
+
 void FilterGraph::draw(Painter &painter) const {
+    draw_outline(painter);
     if (known(values_)) draw_shape(painter);
     painter.rect({shape_.x, shape_.y + shape_.h, shape_.w, 2}, color::kIdle);
     const Figure &low = geometry_.low, &high = geometry_.high;

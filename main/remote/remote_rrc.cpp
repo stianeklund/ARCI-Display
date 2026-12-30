@@ -207,6 +207,13 @@ void remote_set_cw(int speed_wpm, int pitch_hz) {
     if (error != ESP_OK) ESP_LOGD(kTag, "CW speed and pitch not taken: %s", esp_err_to_name(error));
 }
 
+void remote_listen(uint16_t low_hz, uint16_t high_hz) {
+    const esp_err_t error = rrc_client_set_listen_filter(low_hz, high_hz);
+    if (error != ESP_OK) ESP_LOGW(kTag, "Listening filter %u to %u Hz not taken: %s", low_hz, high_hz, esp_err_to_name(error));
+}
+
+void remote_listen_off() { rrc_client_listen_filter_off(); }
+
 void remote_start(i2c_master_bus_handle_t i2c_bus) {
     if (lvgl_port_lock(0)) {
         init_status_subject();

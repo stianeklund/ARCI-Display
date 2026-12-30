@@ -113,6 +113,21 @@ static esp_err_t save_sound_choices(const user_settings_t *settings) {
     return err;
 }
 
+// Of another size, as of another version, it is left out
+static void load_listening(user_settings_t *settings) {
+    size_t size = sizeof(settings->listening);
+    const esp_err_t err = nvs_get_blob(settings_nvs_handle, KEY_LISTENING, &settings->listening, &size);
+    if (err != ESP_OK || size != sizeof(settings->listening)) settings->listening = {};
+}
+
+static esp_err_t save_listening(const user_settings_t *settings) {
+    const esp_err_t err = nvs_set_blob(settings_nvs_handle, KEY_LISTENING, &settings->listening, sizeof(settings->listening));
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to save %s: %s", KEY_LISTENING, esp_err_to_name(err));
+    }
+    return err;
+}
+
 static esp_err_t save_main_screen_choices(const user_settings_t *settings) {
     esp_err_t err = save_choice(KEY_SECOND_VFO_SHOWN, settings->second_vfo_shown);
     if (err == ESP_OK) err = save_choice(KEY_METERS_AT_TOP, settings->meters_at_top);
@@ -279,6 +294,7 @@ esp_err_t settings_load(user_settings_t *settings) {
 
     load_main_screen_choices(settings);
     load_sound_choices(settings);
+    load_listening(settings);
 
     // Load brightness. 0 is refused: the display would start up black
     required_size = sizeof(value_u8);
@@ -424,6 +440,7 @@ esp_err_t settings_save(const user_settings_t *settings) {
 
     err = save_main_screen_choices(settings);
     if (err == ESP_OK) err = save_sound_choices(settings);
+    if (err == ESP_OK) err = save_listening(settings);
     if (err != ESP_OK) {
         return err;
     }

@@ -278,6 +278,23 @@ void test_the_filter_always_fits_its_ruler() {
     }
 }
 
+void test_the_nearest_value() {
+    using Kind = FilterKind;
+    const auto check = [](Kind kind, FilterControl control, int hz, int wanted) {
+        TEST_ASSERT_EQUAL_INT(wanted, nearest_value(kind, control, hz));
+    };
+    check(Kind::Cuts, FilterControl::LowCut, -100, 0);  // SL has the number of the step
+    check(Kind::Cuts, FilterControl::LowCut, 340, 4);
+    check(Kind::Cuts, FilterControl::LowCut, 350, 4);  // Of two equally near the lower one
+    check(Kind::Cuts, FilterControl::HighCut, 100'000, 13);
+    check(Kind::AmCuts, FilterControl::HighCut, 100'000, 3);
+    check(Kind::WidthShift, FilterControl::Width, 100'000, 13);
+    check(Kind::WidthShift, FilterControl::Shift, 1500, 5);
+    check(Kind::Cw, FilterControl::Width, 1900, 2000);  // FW and IS are in Hz
+    check(Kind::Cw, FilterControl::Shift, 1200, 1000);
+    check(Kind::Fsk, FilterControl::Width, 100'000, 1500);
+}
+
 }  // namespace
 
 void setUp() {}
@@ -300,5 +317,6 @@ int main() {
     RUN_TEST(test_ruler_of_each_mode);
     RUN_TEST(test_ruler_with_the_notch);
     RUN_TEST(test_the_filter_always_fits_its_ruler);
+    RUN_TEST(test_the_nearest_value);
     return UNITY_END();
 }

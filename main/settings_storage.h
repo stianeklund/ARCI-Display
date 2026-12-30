@@ -3,6 +3,7 @@
 #include "esp_err.h"
 #include "cat_polling.h"
 #include "screensaver.h"
+#include "radio/listening_filter.h"
 #include "ui/main_screen/main_screen_choices.h"
 
 #ifdef __cplusplus
@@ -34,6 +35,7 @@ extern "C" {
 #define KEY_SOUND_FLATTEN "sound_flatten"
 #define KEY_BRIGHTNESS "brightness"
 #define KEY_SCREENSAVER_TIMEOUT "saver_timeout"
+#define KEY_LISTENING "listening"
 
 // Settings structure for easy access
 typedef struct {
@@ -60,6 +62,7 @@ typedef struct {
     bool sound_flatten;
     uint8_t brightness;                       // 1-255
     screensaver_timeout_t screensaver_timeout;
+    radio::ListeningState listening;          // Only a build with the client changes it
 } user_settings_t;
 
 // Default settings values
