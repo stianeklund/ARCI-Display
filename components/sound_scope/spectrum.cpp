@@ -388,7 +388,7 @@ int32_t Spectrum::quiet_of_line() const {
     }
     low = low < 0 ? step : low;
     // Where much of the filter holds nothing, that is not the quiet of the sound
-    return std::max((low << 9) + 256, (step << 9) + 256 - kMostCutQ8);
+    return std::max<int32_t>((low << 9) + 256, (step << 9) + 256 - kMostCutQ8);
 }
 
 // Of a cell, what was heard: without what flatten takes out
