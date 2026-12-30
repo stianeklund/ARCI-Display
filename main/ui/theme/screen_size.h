@@ -6,12 +6,15 @@
 
 namespace ui {
 
+// kFrameMs: how often the screen is drawn. The 1280x720 panel scans at 55 Hz
 #if CONFIG_IDF_TARGET_ESP32P4
 inline constexpr int kScreenWidthPx = 1280;
 inline constexpr int kScreenHeightPx = 720;
+inline constexpr uint32_t kFrameMs = 18;
 #else
 inline constexpr int kScreenWidthPx = 800;
 inline constexpr int kScreenHeightPx = 480;
+inline constexpr uint32_t kFrameMs = 33;
 #endif
 
 inline constexpr float kHeight = 480.0f;

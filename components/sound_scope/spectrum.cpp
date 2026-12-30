@@ -17,7 +17,7 @@ constexpr int32_t kSteps = 192;          // dB: a full-scale sine is 138, and th
 constexpr int32_t kMarginQ8 = 3 << 8;    // dB above the median of the noise it is still black
 constexpr int32_t kRangeQ8 = 48 << 8;    // dB from black to white
 constexpr int32_t kLowestQ8 = 20 << 8;   // Digital silence stays black
-constexpr int32_t kFollow = 32;          // Lines: about a second
+constexpr int32_t kFollow = 64;          // Lines: about a second
 constexpr size_t kSilentSamples = 64;    // Zeros in a row, 5 ms: digital silence, which sound does not have
 
 // Voices are weak at the top of a wide view
@@ -127,7 +127,7 @@ bool Spectrum::feed(std::span<const int16_t> &in) {
         if (in.empty()) {
             return false;
         }
-        const size_t count = std::min<size_t>(in.size(), kDecimation * chunk_out_.size());
+        const size_t count = std::min(in.size(), Decimator::kMaxInput);
         chunk_count_ = decimator_.process(in.first(count), chunk_out_.data());
         chunk_next_ = 0;
         in = in.subspan(count);

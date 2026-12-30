@@ -35,7 +35,13 @@ struct Blit {
     int stride, rows;  // Of the picture
     int x, y, width, height;
     int to_x, to_y;  // On the screen
+    bool operator==(const Blit &) const = default;
 };
+
+// The two parts of the picture, which are copied each on their own: the curve or the waveform changes much more
+// often than the waterfall below it, and is much smaller
+enum class Pane : uint8_t { kCurve, kWaterfall };
+constexpr size_t kPanes = 2;
 
 class View {
 public:
@@ -50,8 +56,11 @@ public:
     // are a pixel wider than two lines of the waterfall, so there is one more pixel for each row of the curve
     static constexpr size_t kRingPixels = 2 * size_t{kMaxWidth} * kMaxHeight + kMaxCurveHeight;
     static constexpr size_t kWriteBytesPerTick = 32 * 1024;
-    static constexpr size_t kMaxSamplesPerTick = 3072;  // More would be more lines than a tick may write
-    static constexpr size_t kMaxBlits = 4;              // Two for the waveform or one for the curve, two below
+    // Painting what is black takes half of that at most: a tick is short, and the writes a second should not grow
+    static constexpr size_t kPaintBytesPerTick = kWriteBytesPerTick / 2;
+    static constexpr size_t kMaxSamplesPerTick = 3072;  // 64 ms: what waited longer comes over several ticks
+    static constexpr size_t kMaxPaneBlits = 2;
+    static constexpr int kPairRise = 5;  // Of the noise by the peak of two lines, about 1 dB, taken off the rows
 
     // Kept by the caller, of the sizes above. They may hold anything
     struct Memory {
@@ -65,18 +74,28 @@ public:
     // The picture begins empty. False for a place that does not fit
     bool open(const Place &place);
 
-    // A tick: begin(), feed() for the new sound, finish(). After that blits() is what there is to show
+    // A tick: begin(), feed() for the new sound, finish(). After that take() is what there is to copy. While a copy
+    // of the curve's pane is under way, there is no tick. While one of the waterfall is, finish() is told so: then
+    // nothing is drawn into what it reads, and the new rows wait
     void begin(const Look &look);
     void feed(std::span<const int16_t> sound);
-    void finish();
-    // Returns how many of them make up the picture, 0 while there is nothing to show yet
-    size_t blits(std::array<Blit, kMaxBlits> &out) const;
+    void finish(bool waterfall_copying = false);
+    // The copies that make up a pane, none while there is nothing to show yet. Returns how many
+    size_t blits(Pane pane, std::span<Blit, kMaxPaneBlits> out) const;
+    // The same, but none while the screen shows the pane as it is. What is returned counts as shown from now on
+    size_t take(Pane pane, std::span<Blit, kMaxPaneBlits> out);
+    void show_anew();  // What is on the screen is lost
+    bool rows_waiting() const { return waiting_count_ > 0; }
 
     // Bytes written into the pictures since begin()
     size_t written() const { return written_; }
+    uint16_t color_of(uint8_t level) const { return palette_[level]; }  // In the waterfall
 
 private:
-    static constexpr size_t kHistory = 6;  // Lines, whose peak the curve shows
+    static constexpr size_t kHistory = 12;     // Lines, whose peak the curve shows: 200 ms
+    static constexpr size_t kLinesPerRow = 2;  // A row of the waterfall shows the peak of so many, 30 rows a second
+    static constexpr size_t kWaiting = 4;      // Rows that wait for the waterfall's copy to end
+    static constexpr size_t kRowsPerTick = 2;  // Which keeps a tick within what it may write
     static constexpr uint32_t kWaveColumnSamples = kInputHz / 60;
 
     // One column of the curve: black above top, the line down to bottom, the fill below. A mark covers all of it
@@ -97,11 +116,20 @@ private:
         uint16_t filter_color = kFilterColor;
         bool operator==(const Overlay &) const = default;
     };
+    // What take() gave the last time
+    struct Shown {
+        std::array<Blit, kMaxPaneBlits> blits{};
+        size_t count = 0;
+        bool changed = true;  // Pixels of it were drawn anew
+    };
 
     bool opened() const { return place_.area.width != 0; }
     int waterfall_height() const { return place_.area.height - place_.curve_height; }
     // The waveform, which stands in the curve's place
     bool wave_shown() const;
+    bool wave_covers() const;  // It can be shown, so the curve is hidden
+    uint16_t filter_color() const { return look_.transmit ? kTransmitFilterColor : kFilterColor; }
+    void changed(Pane pane) { shown_[static_cast<size_t>(pane)].changed = true; }
     int ring_width() const;  // In whole columns
     size_t black_pixels() const { return size_t(place_.area.width) * place_.curve_height; }
     uint16_t *wave_ring() const { return memory_.ring + kRingPixels - size_t(ring_width()) * place_.curve_height; }
@@ -114,6 +142,8 @@ private:
     void set_filter_columns(const Marks &marks, uint16_t color);
     void mark_line(size_t row, uint16_t *pixels);
     void add_line(const Spectrum::Line &line);
+    void add_row(const Spectrum::Line &line);
+    void write_rows();
     void add_column(uint32_t peak);
     void paint(uint16_t *picture, size_t pixels, size_t &painted, uint16_t color);
     void draw_overlay(const Overlay &overlay, bool erase);
@@ -124,6 +154,7 @@ private:
     void draw_column(int x, const Column &next, bool all);
     void draw_curve();
     size_t wave_blits(std::span<Blit> out) const;
+    Blit background_blit(int top, int height) const;
 
     Memory memory_{};
     Spectrum spectrum_;
@@ -135,6 +166,7 @@ private:
     size_t background_painted_ = 0;  // Pixels of the background that have been painted black once
     size_t black_painted_ = 0;       // The same of black(), anew after each open()
     Overlay overlay_{};              // As drawn
+    std::array<Shown, kPanes> shown_{};
     std::array<uint16_t, 256> palette_{};
 
     // The waterfall
@@ -146,6 +178,11 @@ private:
     std::array<std::array<uint16_t, 4>, kMaxHeight> under_filter_{};  // What the filter lines cover, for each row
     std::array<uint16_t, kMaxWidth> bin_{};  // Each pixel's place between the bins
     std::array<uint8_t, kMaxWidth> part_{};
+    Spectrum::Line row_{};  // The peak of the lines that the next row is made of
+    size_t row_lines_ = 0;
+    std::array<Spectrum::Line, kWaiting> waiting_{};  // Rows that are not written yet, from waiting_first_
+    size_t waiting_first_ = 0;
+    size_t waiting_count_ = 0;
 
     // The curve
     std::array<Spectrum::Line, kHistory> history_{};

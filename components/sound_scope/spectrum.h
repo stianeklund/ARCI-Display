@@ -14,7 +14,7 @@ constexpr uint32_t kInputHz = 48000;
 constexpr uint32_t kDecimation = 4;
 constexpr uint32_t kRateHz = kInputHz / kDecimation;
 constexpr size_t kFftPoints = 1024;
-constexpr size_t kHop = 400;  // 30 lines a second
+constexpr size_t kHop = 200;  // 60 lines a second
 constexpr int kMaxHz = 5000;
 constexpr size_t kBins = kMaxHz * kFftPoints / kRateHz + 2;  // The last one only to interpolate to
 
@@ -63,6 +63,7 @@ private:
     uint32_t log2_q8(uint32_t value) const;
     int32_t level_q8(int32_t re, int32_t im, int exponent) const;
 
+    static_assert(Decimator::kMaxInput <= kDecimation * 64 * kDecimation);  // What chunk_out_ takes
     Decimator decimator_;
     std::array<int16_t, kDecimation * 64> chunk_out_{};  // What one step of the decimator gives
     size_t chunk_count_ = 0;

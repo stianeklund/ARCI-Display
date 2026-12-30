@@ -68,12 +68,14 @@ void check_look(const Look &wanted, const std::string &what) {
     check(scope.look == wanted, what + ": told " + text_of(scope.look) + ", not " + text_of(wanted));
 }
 
-// About 30 pictures a second
+// At the screen's rate
 void check_ticking(const std::string &what) {
+    constexpr int kExpected = 1000 / ui::kFrameMs;
     const int before = scope.ticks;
     run_with_messages(1000);
     const int ticks = scope.ticks - before;
-    check(scope.open && ticks >= 28 && ticks <= 31, what + ": " + std::to_string(ticks) + " ticks in a second");
+    check(scope.open && ticks >= kExpected - 2 && ticks <= kExpected + 1,
+          what + ": " + std::to_string(ticks) + " ticks in a second");
 }
 
 void check_still(const std::string &what) {

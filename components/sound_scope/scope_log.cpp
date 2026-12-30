@@ -22,6 +22,7 @@ struct Times {
 
 std::array<Times, static_cast<size_t>(Part::kCount)> times;
 std::atomic<uint32_t> skips{0};
+std::atomic<uint32_t> waterfall_skips{0};
 
 void report(const rrc::AudioCounters &client) {
     std::array<uint32_t, times.size()> count{}, mean{}, max{};
@@ -31,16 +32,22 @@ void report(const rrc::AudioCounters &client) {
         max[i] = times[i].max_us.exchange(0, std::memory_order_relaxed);
         mean[i] = count[i] > 0 ? sum / count[i] : 0;
     }
+    const auto of = [](Part part) { return static_cast<size_t>(part); };
+    const size_t sound = of(Part::kSound), draw = of(Part::kDraw), call = of(Part::kCopyCall),
+                 curve = of(Part::kCurveDone), waterfall = of(Part::kWaterfallDone);
     ESP_LOGI(TAG,
              "mean/max us: sound %" PRIu32 "/%" PRIu32 ", draw %" PRIu32 "/%" PRIu32 ", copy call %" PRIu32 "/%" PRIu32
-             ", copy done %" PRIu32 "/%" PRIu32,
-             mean[0], max[0], mean[1], max[1], mean[2], max[2], mean[3], max[3]);
+             ", curve done %" PRIu32 "/%" PRIu32 ", waterfall done %" PRIu32 "/%" PRIu32,
+             mean[sound], max[sound], mean[draw], max[draw], mean[call], max[call], mean[curve], max[curve],
+             mean[waterfall], max[waterfall]);
     ESP_LOGI(TAG,
-             "copies=%" PRIu32 " skipped=%" PRIu32 " dropped_samples=%" PRIu32 " ram_free=%u spk_under=%" PRIu32
-             " mic_over=%" PRIu32 " frames=%" PRIu32 " lost=%" PRIu32 " late=%" PRIu32,
-             count[static_cast<size_t>(Part::kCopyCall)], skips.exchange(0, std::memory_order_relaxed),
-             rrc_client_sound_dropped(), static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
-             client.speaker_underruns, client.mic_overruns, client.frames, client.lost, client.late);
+             "curve_copies=%" PRIu32 " skipped=%" PRIu32 " waterfall_copies=%" PRIu32 " waterfall_skipped=%" PRIu32
+             " dropped_samples=%" PRIu32 " ram_free=%u spk_under=%" PRIu32 " mic_over=%" PRIu32 " frames=%" PRIu32
+             " lost=%" PRIu32 " late=%" PRIu32,
+             count[curve], skips.exchange(0, std::memory_order_relaxed), count[waterfall],
+             waterfall_skips.exchange(0, std::memory_order_relaxed), rrc_client_sound_dropped(),
+             static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)), client.speaker_underruns,
+             client.mic_overruns, client.frames, client.lost, client.late);
 }
 
 }  // namespace
@@ -61,6 +68,10 @@ void took(Part part, int64_t us) {
 
 void skipped() {
     skips.fetch_add(1, std::memory_order_relaxed);
+}
+
+void waterfall_skipped() {
+    waterfall_skips.fetch_add(1, std::memory_order_relaxed);
 }
 
 }  // namespace sound_scope::log

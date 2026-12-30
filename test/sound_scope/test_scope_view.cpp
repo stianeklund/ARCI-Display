@@ -1,5 +1,6 @@
 // The pictures as the display would show them: the blits of View, put together on a screen. The buffers start out full
-// of junk and lie between guards, and every tick is checked against the bound of what it may write.
+// of junk and lie between guards, and every tick is checked against the bound of what it may write. A second screen
+// only gets what take() gives, as the display does, and must show the same.
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -24,6 +25,7 @@ namespace {
 
 constexpr double kPi = std::numbers::pi;
 constexpr size_t kTickSamples = 1584;  // 33 ms
+constexpr size_t kFrameSamples = 864;  // 18 ms: a tick at the panel's rate
 constexpr uint16_t kJunk = 0xdead;     // No colour of a picture
 constexpr uint16_t kUnder = 0x0821;    // What LVGL has on the screen: no colour of a picture either
 constexpr uint16_t kGap = 0x10a3;      // Between the parts of a picture that is written out
@@ -101,6 +103,8 @@ struct Rig {
     std::unique_ptr<View> view = std::make_unique<View>();
     Place place{};
     std::vector<uint16_t> screen = std::vector<uint16_t>(size_t{kScreenWidth} * kScreenHeight, kUnder);
+    std::vector<uint16_t> shown = screen;  // Only what take() gave
+    std::array<std::vector<Blit>, kPanes> taken;  // The last time
     size_t most_written = 0;
     size_t most_blits = 0;
     bool check_writes = true;
@@ -113,9 +117,10 @@ struct Rig {
         place = with;
         TEST_ASSERT_TRUE(view->open(place));
         std::fill(screen.begin(), screen.end(), kUnder);
+        std::fill(shown.begin(), shown.end(), kUnder);
     }
 
-    void tick(const Look &look, std::span<const int16_t> sound = {}) {
+    void tick(const Look &look, std::span<const int16_t> sound = {}, bool waterfall_copying = false) {
         std::array<std::vector<uint16_t>, 3> before;
         if (check_writes) {
             for (size_t b = 0; b < before.size(); ++b) {
@@ -126,7 +131,7 @@ struct Rig {
         for (size_t at = 0; at < sound.size(); at += 512) {
             view->feed(sound.subspan(at, std::min<size_t>(512, sound.size() - at)));
         }
-        view->finish();
+        view->finish(waterfall_copying);
         TEST_ASSERT_LESS_OR_EQUAL(View::kWriteBytesPerTick, view->written());
         most_written = std::max(most_written, view->written());
         if (check_writes) {
@@ -143,16 +148,49 @@ struct Rig {
             TEST_ASSERT_TRUE(buffer->guards_whole());
         }
         compose();
+        copy(waterfall_copying);
+    }
+
+    // All that makes up the picture
+    std::vector<Blit> blits() const {
+        std::vector<Blit> all;
+        for (const Pane pane : {Pane::kCurve, Pane::kWaterfall}) {
+            std::array<Blit, View::kMaxPaneBlits> part;
+            const size_t count = view->blits(pane, part);
+            all.insert(all.end(), part.begin(), part.begin() + count);
+        }
+        return all;
+    }
+
+    // As the display does: what take() gives, and of the waterfall only while none of its copies is under way
+    void copy(bool waterfall_copying) {
+        for (const Pane pane : {Pane::kCurve, Pane::kWaterfall}) {
+            if (pane == Pane::kWaterfall && waterfall_copying) {
+                continue;
+            }
+            std::array<Blit, View::kMaxPaneBlits> part;
+            const size_t count = view->take(pane, part);
+            auto &last = taken[static_cast<size_t>(pane)];
+            last.assign(part.begin(), part.begin() + count);
+            for (const Blit &b : last) {
+                for (int y = 0; y < b.height; ++y) {
+                    std::copy_n(b.picture + static_cast<size_t>(b.y + y) * b.stride + b.x, b.width,
+                                shown.begin() + static_cast<size_t>(b.to_y + y) * kScreenWidth + b.to_x);
+                }
+            }
+        }
+        if (!waterfall_copying) {
+            TEST_ASSERT_TRUE_MESSAGE(shown == screen, "take() left something old on the screen");
+        }
     }
 
     // As the copies would, checking that they stay inside the area, and cover all of it once or nothing
     void compose() {
-        std::array<Blit, View::kMaxBlits> blits;
-        const size_t count = view->blits(blits);
-        most_blits = std::max(most_blits, count);
+        const std::vector<Blit> all = blits();
+        most_blits = std::max(most_blits, all.size());
         std::vector<uint8_t> covered(screen.size(), 0);
-        for (size_t i = 0; i < count; ++i) {
-            const Blit &b = blits[i];
+        for (size_t i = 0; i < all.size(); ++i) {
+            const Blit &b = all[i];
             const Buffer *source = nullptr;
             for (const Buffer *buffer : buffers()) {
                 const uint16_t *start = buffer->all.data() + kGuard;
@@ -192,7 +230,7 @@ struct Rig {
 
     // Long enough without sound for everything that was spread over ticks
     void settle(const Look &look) {
-        for (int i = 0; i < 40; ++i) {
+        for (int i = 0; i < 60; ++i) {
             tick(look);
         }
     }
@@ -618,9 +656,8 @@ void the_tall_picture_is_complete_after_some_ticks() {
     rig->settle(look);  // The background is painted once, after the first open ever
     rig->open(kTall);
     const auto live = [&] {
-        std::array<Blit, View::kMaxBlits> blits;
-        const size_t count = rig->view->blits(blits);
-        return std::any_of(blits.begin(), blits.begin() + count, [&](const Blit &b) {
+        const std::vector<Blit> blits = rig->blits();
+        return std::any_of(blits.begin(), blits.end(), [&](const Blit &b) {
             const uint16_t *curve = rig->curve.data();
             return b.picture == curve;
         });
@@ -629,7 +666,7 @@ void the_tall_picture_is_complete_after_some_ticks() {
     for (; ticks < 100 && !live(); ++ticks) {
         rig->tick(look, sound.take(kTickSamples));
     }
-    TEST_ASSERT_LESS_OR_EQUAL(18, ticks);
+    TEST_ASSERT_LESS_OR_EQUAL(22, ticks);
     TEST_ASSERT_LESS_OR_EQUAL(View::kWriteBytesPerTick, rig->most_written);
 }
 
@@ -702,6 +739,157 @@ void equal_to_a_complete_redraw() {
         }
         TEST_ASSERT_EQUAL_HEX16_ARRAY(expected.data(), changed->pixels(with.area).data(), expected.size());
     }
+}
+
+// At the panel's rate the curve is new at every tick, and the waterfall still moves 30 rows a second
+void the_curve_moves_at_every_tick_and_the_waterfall_30_rows_a_second() {
+    const Look look = {.filter_low_hz = 300, .filter_high_hz = 2700};
+    Sound sound{.tones = {{900, 3000}}, .noise = 1000};
+    auto rig = std::make_unique<Rig>();
+    rig->check_writes = false;
+    rig->open(kTall);
+    rig->settle(look);
+    const auto &waterfall = rig->taken[static_cast<size_t>(Pane::kWaterfall)];
+    int curve_copies = 0, waterfall_copies = 0;
+    constexpr int kSecond = kInputHz / kFrameSamples;  // 55 ticks
+    for (int i = 0; i < kSecond; ++i) {
+        rig->tick(look, sound.take(kFrameSamples));
+        curve_copies += !rig->taken[static_cast<size_t>(Pane::kCurve)].empty();
+        waterfall_copies += !waterfall.empty();
+    }
+    TEST_ASSERT_EQUAL(kSecond, curve_copies);
+    TEST_ASSERT_INT_WITHIN(1, 30 * kSecond * static_cast<int>(kFrameSamples) / static_cast<int>(kInputHz),
+                           waterfall_copies);
+    rig->view->show_anew();
+    rig->tick(look);
+    TEST_ASSERT_EQUAL(waterfall_copies, waterfall.front().height);  // One row each, the ring first
+}
+
+// A row is the peak of two lines, so a short tone shows in whichever half of the row's time it comes
+void a_row_of_the_waterfall_is_the_peak_of_two_lines() {
+    const Look look = {.low_hz = 0, .high_hz = 3000};  // 3000 Hz is one bin, at the right end
+    constexpr size_t kBin = 3000 * kFftPoints / kRateHz;
+    std::vector<int16_t> sound = Sound{.noise = 200}.take(kInputHz);
+    constexpr size_t kRowSamples = 2 * kHop * kDecimation;
+    for (size_t burst = 0; burst < 8; ++burst) {  // 4 ms, each an eighth of a row later
+        const size_t at = 3 * kRowSamples * burst + burst * kRowSamples / 8;
+        for (size_t i = at; i < at + 192; ++i) {
+            sound[i] = static_cast<int16_t>(8000 * std::sin(2 * kPi * 3000 * i / kInputHz));
+        }
+    }
+    auto rig = std::make_unique<Rig>();
+    rig->check_writes = false;
+    rig->open(kSpectrum);
+    rig->settle(look);
+    alignas(16) std::array<int16_t, kFftPoints> fft{};
+    auto spectrum = std::make_unique<Spectrum>();
+    spectrum->init(fft.data(), transform, nullptr);
+    spectrum->set_scale(look.low_hz, look.high_hz);
+    spectrum->set_source(Source::Radio);
+    std::vector<uint8_t> levels;
+    for (size_t at = 0; at + kFrameSamples <= sound.size(); at += kFrameSamples) {
+        const std::span<const int16_t> piece(sound.data() + at, kFrameSamples);
+        rig->tick(look, piece);
+        for (std::span<const int16_t> in = piece; spectrum->feed(in);) {
+            levels.push_back(spectrum->line()[kBin]);
+        }
+    }
+    const int rows = static_cast<int>(levels.size() / 2);
+    TEST_ASSERT_GREATER_THAN(25, rows);
+    int first_stronger = 0, second_stronger = 0;
+    for (int row = 0; row < rows; ++row) {
+        const int first = levels[2 * row], second = levels[2 * row + 1];
+        first_stronger += first > second + 20;
+        second_stronger += second > first + 20;
+        const int peak = std::max(0, std::max(first, second) - View::kPairRise);
+        TEST_ASSERT_EQUAL_HEX16(rig->view->color_of(static_cast<uint8_t>(peak)),
+                                rig->at(kBelow.width - 1, kCurve + rows - 1 - row));
+    }
+    TEST_ASSERT_GREATER_THAN(0, first_stronger);
+    TEST_ASSERT_GREATER_THAN(0, second_stronger);
+}
+
+// While a copy of the waterfall is under way, nothing it reads is drawn into: the new rows and the lines wait, and
+// none is lost
+void nothing_is_drawn_into_what_a_copy_still_reads() {
+    for (const Place &place : {kSpectrum, kTall, Place{.area = kTall.area, .curve_height = 0}}) {
+        std::mt19937 random(5);
+        const auto any = [&](int from, int to) { return std::uniform_int_distribution<int>(from, to)(random); };
+        Sound sound{.tones = {{700, 12000}, {2100, 6000}}, .noise = 1500};
+        auto rig = std::make_unique<Rig>();
+        auto plain = std::make_unique<Rig>();  // Its copies take no time
+        plain->check_writes = false;
+        rig->open(place);
+        plain->open(place);
+        Look look = {.filter_low_hz = 300, .filter_high_hz = 2700, .pitch_hz = 700};
+        rig->settle(look);
+        plain->settle(look);
+        const auto read = [&] {
+            std::vector<uint16_t> pixels;
+            for (const Blit &b : rig->taken[static_cast<size_t>(Pane::kWaterfall)]) {
+                for (int y = b.y; y < b.y + b.height; ++y) {
+                    const uint16_t *row = b.picture + static_cast<size_t>(y) * b.stride + b.x;
+                    pixels.insert(pixels.end(), row, row + b.width);
+                }
+            }
+            return pixels;
+        };
+        std::vector<uint16_t> under_way;
+        int left = 0, waited = 0;
+        for (int i = 0; i < 600; ++i) {
+            const int what = any(0, 30);
+            if (what == 0) {
+                look.wave = !look.wave;
+            } else if (what == 1) {
+                look.transmit = !look.transmit;
+                look.source = look.transmit ? Source::Sent : Source::Radio;
+            } else if (what < 5) {
+                look.filter_low_hz = any(0, 1) ? any(0, 1500) : -1;
+                look.filter_high_hz = any(0, 1) ? any(1500, 3500) : -1;
+            } else if (what == 5 && i % 7 == 0) {
+                look.high_hz = look.high_hz == 3600 ? 3000 : 3600;
+            }
+            const std::vector<int16_t> piece = sound.take(i % 97 ? kFrameSamples : View::kMaxSamplesPerTick);
+            plain->tick(look, piece);
+            rig->check_writes = i % 20 == 0;
+            rig->tick(look, piece, left > 0);
+            if (left > 0) {
+                waited += rig->view->rows_waiting();
+                TEST_ASSERT_TRUE_MESSAGE(under_way == read(), "drawn into what is being copied");
+                --left;
+            } else if (!rig->taken[static_cast<size_t>(Pane::kWaterfall)].empty()) {
+                under_way = read();
+                left = any(1, 3);
+            }
+        }
+        TEST_ASSERT_GREATER_THAN(20, waited);
+        rig->settle(look);
+        plain->settle(look);
+        TEST_ASSERT_TRUE(rig->shown == plain->shown);
+    }
+}
+
+void only_what_changed_is_copied() {
+    const Look look = {.filter_low_hz = 300, .filter_high_hz = 2700};
+    auto rig = std::make_unique<Rig>();
+    rig->open(kSpectrum);
+    rig->settle(look);
+    const auto copies = [&](Pane pane) { return rig->taken[static_cast<size_t>(pane)].size(); };
+    for (int i = 0; i < 5; ++i) {
+        rig->tick(look);
+        TEST_ASSERT_EQUAL(0, copies(Pane::kCurve) + copies(Pane::kWaterfall));
+    }
+    rig->view->show_anew();  // As after LVGL drew over it
+    rig->tick(look);
+    TEST_ASSERT_EQUAL(1, copies(Pane::kCurve));
+    TEST_ASSERT_EQUAL(1, copies(Pane::kWaterfall));
+    // Moved lines of the filter change both
+    const Look moved = {.filter_low_hz = 500, .filter_high_hz = 2700};
+    rig->tick(moved);
+    TEST_ASSERT_EQUAL(1, copies(Pane::kCurve));
+    TEST_ASSERT_EQUAL(1, copies(Pane::kWaterfall));
+    rig->tick(moved);
+    TEST_ASSERT_EQUAL(0, copies(Pane::kCurve) + copies(Pane::kWaterfall));
 }
 
 int bar_for(int peak, int height) {
@@ -845,7 +1033,7 @@ void the_curve_after_the_wave_shows_nothing_old() {
                 rig->tick(receive, radio.take(kTickSamples));
                 check_whole_curve(*rig);
                 for (int x = 0; x < kBelow.width; ++x) {
-                    if (std::abs(x - heard) > 40) {
+                    if (std::abs(x - heard) > 50) {
                         TEST_ASSERT_LESS_THAN(30, curve_height_at(*rig, x));
                     }
                 }
@@ -869,10 +1057,10 @@ void switching_the_wave_at_every_tick() {
                 look.source = i % 8 < 4 ? Source::Sent : Source::Radio;
             }
             rig->tick(look, sound.take(i % 3 ? kTickSamples : View::kMaxSamplesPerTick));
-            if (i > 40 && !look.wave) {
+            if (i > 60 && !look.wave) {
                 check_whole_curve(*rig);
             }
-            if (i > 40 && look.wave) {
+            if (i > 60 && look.wave) {
                 TEST_ASSERT_EQUAL_HEX16(kBlack, rig->at(0, 0));  // Empty again each time
                 TEST_ASSERT_EQUAL_HEX16(kBlack, rig->at(100, curve - 1));
             }
@@ -887,11 +1075,10 @@ void places_that_do_not_fit_are_refused() {
                                place_of(100, 60, 61), place_of(100, 100, -1),
                                place_of(100, 200, View::kMaxCurveHeight + 1)}) {
         TEST_ASSERT_FALSE(rig->view->open(place));
-        std::array<Blit, View::kMaxBlits> blits;
         rig->view->begin({.wave = true});
         rig->view->feed(std::vector<int16_t>(View::kMaxSamplesPerTick, 1000));
         rig->view->finish();
-        TEST_ASSERT_EQUAL(0, rig->view->blits(blits));
+        TEST_ASSERT_EQUAL(0, rig->blits().size());
         TEST_ASSERT_EQUAL(0, rig->view->written());
     }
 }
@@ -1040,6 +1227,10 @@ int main(int argc, char **argv) {
     RUN_TEST(a_change_over_stays_within_the_write_bound);
     RUN_TEST(the_tall_picture_is_complete_after_some_ticks);
     RUN_TEST(equal_to_a_complete_redraw);
+    RUN_TEST(the_curve_moves_at_every_tick_and_the_waterfall_30_rows_a_second);
+    RUN_TEST(a_row_of_the_waterfall_is_the_peak_of_two_lines);
+    RUN_TEST(nothing_is_drawn_into_what_a_copy_still_reads);
+    RUN_TEST(only_what_changed_is_copied);
     RUN_TEST(the_wave_in_the_curve_scrolls_above_the_waterfall);
     RUN_TEST(the_curve_is_back_as_soon_as_the_wave_ends);
     RUN_TEST(the_curve_after_the_wave_shows_nothing_old);

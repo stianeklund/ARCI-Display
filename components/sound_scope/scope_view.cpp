@@ -67,6 +67,8 @@ bool View::open(const Place &place) {
     lines_ = 0;
     columns_ = 0;
     black_painted_ = 0;
+    waiting_count_ = 0;
+    show_anew();
     return good;
 }
 
@@ -92,9 +94,7 @@ void View::apply(const Look &look) {
     if (restarted && (look_.wave || look.wave)) {
         stale_ = place_.area.width;
     }
-    const Marks marks = marks_of(look);
-    set_filter_columns(marks, look.transmit ? kTransmitFilterColor : kFilterColor);
-    marks_ = marks;
+    marks_ = marks_of(look);
     look_ = look;
     fresh_ = false;
 }
@@ -128,6 +128,7 @@ void View::reset_spectrum(const Look &look) {
     restart_sound(look.source);
     newest_ = 0;
     lines_ = 0;
+    waiting_count_ = 0;  // Rows of the old scale
 }
 
 // The curve begins anew; the lines of the waterfall stay
@@ -137,6 +138,8 @@ void View::restart_sound(Source source) {
         line.fill(0);
     }
     history_next_ = 0;
+    row_.fill(0);
+    row_lines_ = 0;
     height_.fill(0);
     heard_ = false;
     heights_old_ = false;
@@ -165,6 +168,9 @@ void View::set_filter_columns(const Marks &marks, uint16_t color) {
         return;
     }
     filter_color_ = color;
+    if (lines_ > 0) {
+        changed(Pane::kWaterfall);
+    }
     const size_t height = waterfall_height();
     const size_t width = place_.area.width;
     if (moved) {
@@ -203,6 +209,10 @@ bool View::wave_shown() const {
     return look_.wave && place_.curve_height >= kWaveMinBar;
 }
 
+bool View::wave_covers() const {
+    return wave_shown() && black_painted_ == black_pixels();
+}
+
 int View::ring_width() const {
     return (place_.area.width + kWaveColumnWidth - 1) / kWaveColumnWidth * kWaveColumnWidth;
 }
@@ -226,27 +236,54 @@ void View::feed(std::span<const int16_t> sound) {
     }
 }
 
-// Into the curve's history and on top of the waterfall
+// Into the curve's history, and with every other line a row is due on top of the waterfall
 void View::add_line(const Spectrum::Line &line) {
     history_[history_next_] = line;
     history_next_ = (history_next_ + 1) % kHistory;
     heard_ = true;
     heights_old_ = true;
 
-    const size_t height = waterfall_height();
-    if (height == 0) {
+    if (waterfall_height() == 0) {
         return;
     }
+    // The peak, so that nothing short is lost
+    for (size_t k = 0; k < kBins; ++k) {
+        row_[k] = std::max(row_[k], line[k]);
+    }
+    if (++row_lines_ < kLinesPerRow) {
+        return;
+    }
+    if (waiting_count_ == kWaiting) {  // Only when a copy hangs: the oldest goes
+        waiting_first_ = (waiting_first_ + 1) % kWaiting;
+        --waiting_count_;
+    }
+    waiting_[(waiting_first_ + waiting_count_) % kWaiting] = row_;
+    ++waiting_count_;
+    row_.fill(0);
+    row_lines_ = 0;
+}
+
+void View::add_row(const Spectrum::Line &line) {
+    const size_t height = waterfall_height();
     const size_t width = place_.area.width;
     newest_ = (newest_ + height - 1) % height;
     uint16_t *row = memory_.ring + newest_ * width;
     for (size_t x = 0; x < width; ++x) {
-        row[x] = palette_[between(line, bin_[x], part_[x])];
+        row[x] = palette_[std::max(0, between(line, bin_[x], part_[x]) - kPairRise)];
     }
     mark_line(newest_, row);
     std::memcpy(row + height * width, row, width * sizeof(uint16_t));
     lines_ = std::min(lines_ + 1, height);
     written_ += 2 * width * sizeof(uint16_t);
+    changed(Pane::kWaterfall);
+}
+
+void View::write_rows() {
+    for (size_t i = 0; i < kRowsPerTick && waiting_count_ > 0; ++i) {
+        add_row(waiting_[waiting_first_]);
+        waiting_first_ = (waiting_first_ + 1) % kWaiting;
+        --waiting_count_;
+    }
 }
 
 // On the right of the waveform
@@ -264,11 +301,13 @@ void View::add_column(uint32_t peak) {
     column_next_ = (column_next_ + 1) % columns;
     columns_ = std::min(columns_ + 1, columns);
     written_ += size_t{kWaveColumnWidth} * height * sizeof(uint16_t);
+    changed(Pane::kCurve);
 }
 
-// As much of a picture as the tick may still write
+// As much of a picture as the tick may still write, and no more than it paints
 void View::paint(uint16_t *picture, size_t pixels, size_t &painted, uint16_t color) {
-    const size_t room = written_ < kWriteBytesPerTick ? (kWriteBytesPerTick - written_) / sizeof(uint16_t) : 0;
+    const size_t left = written_ < kWriteBytesPerTick ? kWriteBytesPerTick - written_ : 0;
+    const size_t room = std::min(left, kPaintBytesPerTick) / sizeof(uint16_t);
     const size_t count = std::min(pixels - painted, room);
     std::fill_n(picture + painted, count, color);
     painted += count;
@@ -325,7 +364,7 @@ uint16_t View::mark_at(int x) const {
     if (on(marks_.pitch)) {
         return kPitchColor;
     }
-    return on(marks_.filter_low) || on(marks_.filter_high) ? filter_color_ : 0;
+    return on(marks_.filter_low) || on(marks_.filter_high) ? filter_color() : 0;
 }
 
 View::Column View::target(int x) const {
@@ -368,6 +407,9 @@ void View::draw_column(int x, const Column &next, bool all) {
         if (all || pixel != color(old, y)) {
             memory_.curve[static_cast<size_t>(y) * place_.area.width + x] = pixel;
             written_ += sizeof(uint16_t);
+            if (!wave_covers()) {
+                changed(Pane::kCurve);
+            }
         }
     }
     drawn_[x] = next;
@@ -390,17 +432,23 @@ void View::draw_curve() {
     }
 }
 
-void View::finish() {
+void View::finish(bool waterfall_copying) {
     if (!opened()) {
         return;
+    }
+    if (!waterfall_copying) {
+        // The lines first, so that the new rows have them
+        set_filter_columns(marks_, filter_color());
+        write_rows();
     }
     if (background_painted_ == kBackgroundPixels) {
         const Overlay wanted = {.height = place_.area.height,
                                 .curve_height = place_.curve_height,
                                 .width = place_.area.width,
                                 .marks = marks_,
-                                .filter_color = filter_color_};
-        if (wanted != overlay_) {
+                                .filter_color = filter_color()};
+        // The waterfall's copy may read the background, below the rows there are
+        if (wanted != overlay_ && !waterfall_copying) {
             Overlay recoloured = overlay_;
             recoloured.filter_color = wanted.filter_color;
             if (recoloured != wanted) {
@@ -408,6 +456,8 @@ void View::finish() {
             }
             draw_overlay(wanted, false);
             overlay_ = wanted;
+            changed(Pane::kCurve);
+            changed(Pane::kWaterfall);
         }
         // Before the curve, which could take all of every tick
         paint(black(), black_pixels(), black_painted_, kBlack);
@@ -422,43 +472,60 @@ void View::finish() {
     paint(memory_.background, kBackgroundPixels, background_painted_, kBlack);
 }
 
-size_t View::blits(std::array<Blit, kMaxBlits> &out) const {
+Blit View::background_blit(int top, int height) const {
+    const Area &area = place_.area;
+    return {memory_.background, kMaxWidth, kMaxHeight, 0, top, area.width, height, area.left, area.top + top};
+}
+
+size_t View::blits(Pane pane, std::span<Blit, kMaxPaneBlits> out) const {
     if (fresh_ || background_painted_ < kBackgroundPixels || overlay_.width == 0) {
         return 0;
     }
-    size_t count = 0;
     const Area &area = place_.area;
     const int width = area.width;
-    const auto background = [&](int top, int high) {
-        out[count++] = {memory_.background, kMaxWidth, kMaxHeight, 0, top, width, high, area.left, area.top + top};
-    };
-
     const int curve = place_.curve_height;
+    if (pane == Pane::kCurve) {
+        if (curve == 0) {
+            return 0;
+        }
+        if (wave_covers()) {
+            return wave_blits(out);
+        }
+        const bool ready = known_ == width && stale_ == 0;
+        out[0] = ready ? Blit{memory_.curve, width, curve, 0, 0, width, curve, area.left, area.top}
+                       : background_blit(0, curve);
+        return 1;
+    }
+    size_t count = 0;
     const int waterfall = waterfall_height();
     const int lines = static_cast<int>(lines_);
-    const bool covered = wave_shown() && black_painted_ == black_pixels();
-    const bool curve_ready = curve == 0 || (known_ == width && stale_ == 0);
-    if (!covered && !curve_ready && lines == 0) {
-        background(0, area.height);
-        return count;
-    }
-    if (curve > 0) {
-        if (covered) {
-            count += wave_blits(std::span(out).subspan(count));
-        } else if (curve_ready) {
-            out[count++] = {memory_.curve, width, curve, 0, 0, width, curve, area.left, area.top};
-        } else {
-            background(0, curve);
-        }
-    }
     if (lines > 0) {
         out[count++] = {memory_.ring, width,     2 * waterfall, 0,
                         static_cast<int>(newest_), width, lines, area.left, area.top + curve};
     }
     if (lines < waterfall) {
-        background(curve + lines, waterfall - lines);
+        out[count++] = background_blit(curve + lines, waterfall - lines);
     }
     return count;
+}
+
+size_t View::take(Pane pane, std::span<Blit, kMaxPaneBlits> out) {
+    const size_t count = blits(pane, out);
+    Shown &shown = shown_[static_cast<size_t>(pane)];
+    if (count == 0 || (!shown.changed && count == shown.count &&
+                       std::equal(out.begin(), out.begin() + count, shown.blits.begin()))) {
+        return 0;
+    }
+    std::copy_n(out.begin(), count, shown.blits.begin());
+    shown.count = count;
+    shown.changed = false;
+    return count;
+}
+
+void View::show_anew() {
+    for (Shown &shown : shown_) {
+        shown.changed = true;
+    }
 }
 
 // Black where there is no column yet, then the ring, in two parts where it wraps

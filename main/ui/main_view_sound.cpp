@@ -9,8 +9,6 @@
 // The component is only in a build with the client, so every call to it stands behind kRemoteBuilt
 namespace {
 
-constexpr uint32_t kTickMs = 33;
-
 sound_scope::Place place_in_pixels() {
     const ui::main_layout::SoundArea sound = ui::main_layout::sound_area(key_names_shown(), waterfall_shown());
     const lv_area_t area = ui::to_px(sound.area);
@@ -30,7 +28,8 @@ lv_area_t pixels_of(const sound_scope::Area &area) {
 void MainViewSound::create(lv_obj_t *screen) {
     screen_ = screen;
     timer_ = lv_timer_create(
-        [](lv_timer_t *timer) { static_cast<MainViewSound *>(lv_timer_get_user_data(timer))->tick(); }, kTickMs, this);
+        [](lv_timer_t *timer) { static_cast<MainViewSound *>(lv_timer_get_user_data(timer))->tick(); },
+        ui::kFrameMs, this);
     lv_timer_pause(timer_);
 
     // Whatever LVGL is about to draw there, another screen or the screensaver as much as the field itself

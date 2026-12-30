@@ -24,12 +24,12 @@
 #include "remote_built.h"
 #include "remote_notice.h"
 #include "screensaver.h"
+#include "theme/screen_size.h"
 #include "uart.h"
 #include "ui.h"
 
 namespace {
 constexpr char kTag[] = "MAIN_VIEW";
-constexpr uint32_t kFrameMs = 33;
 constexpr uint32_t kClockMs = 200;          // The clock of the chip changes at any moment within a tick
 constexpr uint32_t kSplitAnswerMs = 1000;  // The radio answers within a tenth of this
 constexpr uint32_t kKnobRestMs = 150;      // As the menu of the settings: what the knob only passes is not sent
@@ -162,10 +162,11 @@ MainView &main_view() {
 lv_obj_t *MainView::create() {
     lv_obj_t *screen = screen_.create(actions());
     frame_timer_ = lv_timer_create(
-        [](lv_timer_t *timer) { of(lv_timer_get_user_data(timer)).update(); }, kFrameMs, this);
+        [](lv_timer_t *timer) { of(lv_timer_get_user_data(timer)).update(); }, ui::kFrameMs, this);
     lv_timer_create([](lv_timer_t *timer) { of(lv_timer_get_user_data(timer)).on_clock_tick(); },
                     kClockMs, this);
-    knob_timer_ = lv_timer_create([](lv_timer_t *timer) { of(lv_timer_get_user_data(timer)).work_knob(); }, kFrameMs, this);
+    knob_timer_ = lv_timer_create(
+        [](lv_timer_t *timer) { of(lv_timer_get_user_data(timer)).work_knob(); }, ui::kFrameMs, this);
     lv_timer_pause(knob_timer_);
     filter_.create({[](void *view) { of(view).changed(kFilter); }, this});
     if constexpr (kRemoteBuilt) sound_.create(screen);

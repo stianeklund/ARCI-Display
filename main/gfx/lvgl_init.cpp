@@ -19,6 +19,7 @@
 #include "lcd_config.h"
 #include "sdkconfig.h"
 #include "radio/radio_subjects.h"  // For radio_subjects_init()
+#include "theme/screen_size.h"
 
 #if CONFIG_IDF_TARGET_ESP32S3
 #include "esp_lcd_panel_rgb.h"
@@ -155,6 +156,8 @@ esp_err_t lvgl_init(esp_lcd_panel_handle_t panel_handle, esp_lcd_touch_handle_t 
     // Rotate 270 degrees (-90) for landscape (720x1280 -> 1280x720)
     if (lvgl_port_lock(1000)) {
         lv_display_set_rotation(s_disp, LV_DISPLAY_ROTATION_270);
+        // At the panel's rate, set here and not in sdkconfig, which also sets how often the touch is read
+        lv_timer_set_period(lv_display_get_refr_timer(s_disp), ui::kFrameMs);
         log_draw_buffer();
         lvgl_port_unlock();
         ESP_LOGI(TAG, "Display rotation set to 270 degrees (landscape %dx%d)", H_RES, V_RES);

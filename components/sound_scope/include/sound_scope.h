@@ -16,7 +16,7 @@ void start(esp_lcd_panel_handle_t panel);
 // nothing is shown then
 bool open(const Place &place);
 
-// Takes the sound since the last call and shows it. Every 33 ms while something of it is in sight
+// Takes the sound since the last call and shows it. At the screen's rate while something of it is in sight
 void tick(const Look &look);
 
 // Returns when nothing is on its way to the screen any more, so that LVGL can draw there. Call it before another

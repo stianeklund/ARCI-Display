@@ -330,6 +330,7 @@ It ends above y 368, so a strip never covers it.
 
 - **The scale** is what the receive filter passes, with 4 % of its width more on each side, within 0 - 5000 Hz, and lines at the edges of the filter. In CW there is also a line at the pitch.
 - When the edges are not known or cannot be true, or the CW pitch or the middle of the CW filter is not within 300 - 1200 Hz, the scale is 0 - 3600 Hz without lines.
+- The curve and the waveform change up to 55 times a second. The waterfall gets 30 lines a second, each the stronger of two looks at the sound, so a short sound is not lost.
 - A new scale empties the waterfall. So while the filter is turned, the scale changes only when the edges have rested for 300 ms.
 - The scale, the filter's edges and the CW pitch are those of the receive filter on transmit too. So the waterfall goes on through PTT without being emptied.
 - The waveform does not depend on the meter layout or the large filter, and begins empty each time. PTT neither opens the picture again nor makes the library draw.
@@ -542,7 +543,7 @@ These rules keep the smallest board fast. A full screen takes 135 to 240 ms ther
 4. Bars that have a long way to go share the steps: 40 segments in one step at most, or 8 while something else moves.
 5. Settings pages never scroll. They fit, or they have page keys.
 
-The sound of 5.11 moves all over its area, about 30 times a second, which the graphics library cannot draw fast enough. So it goes past the library, straight to the screen (`components/sound_scope`). The two never draw in the same place at once:
+The sound of 5.11 moves all over its area: the curve or waveform about 55 times a second, at the wide screen's own rate, and the waterfall by 30 lines a second. The graphics library cannot draw that fast enough. So it goes past the library, straight to the screen (`components/sound_scope`). The two never draw in the same place at once:
 
 - Its area is black in the graphics library, and no part of the screen draws into it.
 - It pauses before the library draws anything that touches its area: a change of the layout, another screen, the screensaver.

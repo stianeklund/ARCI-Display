@@ -40,13 +40,22 @@ struct State {
     std::array<int16_t, kReadSamples> sound{};
 };
 
-// The copies under way, counted down in the interrupt: in internal RAM
-std::atomic<uint32_t> copies_under_way{0};
-int64_t copy_started_us = 0;
+// The copies of a pane under way, counted down in the interrupt: in internal RAM
+struct Copies {
+    log::Part done;  // What the log calls the time they took
+    std::atomic<uint32_t> under_way{0};
+    int64_t started_us = 0;
+};
+std::array<Copies, kPanes> copies = {{{log::Part::kCurveDone}, {log::Part::kWaterfallDone}}};
 
-bool copy_done(ppa_client_handle_t, ppa_event_data_t *, void *) {
-    if (copies_under_way.fetch_sub(1, std::memory_order_acq_rel) == 1) {
-        log::took(log::Part::kCopyDone, esp_timer_get_time() - copy_started_us);
+bool copying(Pane pane) {
+    return copies[static_cast<size_t>(pane)].under_way.load(std::memory_order_acquire) != 0;
+}
+
+bool copy_done(ppa_client_handle_t, ppa_event_data_t *, void *context) {
+    Copies &of = *static_cast<Copies *>(context);
+    if (of.under_way.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+        log::took(of.done, esp_timer_get_time() - of.started_us);
     }
     return false;
 }
@@ -74,7 +83,8 @@ public:
         if (!open_) {
             return;
         }
-        if (copies_under_way.load(std::memory_order_acquire) != 0) {
+        // Only the curve's own copy: the waterfall's takes longer than a tick, and the curve goes on beside it
+        if (copying(Pane::kCurve)) {
             log::skipped();  // The sound waits in the tap
             return;
         }
@@ -97,15 +107,29 @@ public:
             taken += count;
         }
         const int64_t fed = esp_timer_get_time();
-        view.finish();
+        const bool waterfall_copying = copying(Pane::kWaterfall);  // From here on it can only end
+        view.finish(waterfall_copying);
         const int64_t drawn = esp_timer_get_time();
         log::took(log::Part::kSound, fed - start);
         log::took(log::Part::kDraw, drawn - fed);
-        copy();
+
+        // The curve first: its copy is short, and the next tick waits for it
+        bool started = copy(Pane::kCurve);
+        if (!waterfall_copying) {
+            started |= copy(Pane::kWaterfall);
+        } else if (view.rows_waiting()) {
+            log::waterfall_skipped();
+        }
+        if (started) {
+            log::took(log::Part::kCopyCall, esp_timer_get_time() - drawn);
+        }
     }
 
     void pause() {
         wait_for_copies();
+        if (ready_) {
+            state_->view.show_anew();  // LVGL draws over it
+        }
         if (source_) {
             rrc_client_sound_rest();  // Nothing takes the sound until the next tick
         }
@@ -128,7 +152,7 @@ private:
 
     static void wait_for_copies() {
         const int64_t until = esp_timer_get_time() + kPauseUs;
-        while (copies_under_way.load(std::memory_order_acquire) != 0 && esp_timer_get_time() < until) {
+        while ((copying(Pane::kCurve) || copying(Pane::kWaterfall)) && esp_timer_get_time() < until) {
             vTaskDelay(1);
         }
     }
@@ -183,8 +207,8 @@ private:
         }
         ppa_client_config_t config = {};
         config.oper_type = PPA_OPERATION_SRM;
-        // Twice the copies of a tick: a driver may call back before it has taken the finished one back
-        config.max_pending_trans_num = 2 * View::kMaxBlits;
+        // Twice the copies of both panes: a driver may call back before it has taken the finished one back
+        config.max_pending_trans_num = 2 * kPanes * View::kMaxPaneBlits;
         if (ppa_register_client(&config, &ppa_) != ESP_OK) {
             return false;
         }
@@ -192,24 +216,27 @@ private:
         return ppa_client_register_event_callbacks(ppa_, &callbacks) == ESP_OK;
     }
 
-    void copy() {
-        std::array<Blit, View::kMaxBlits> blits;
-        const size_t count = state_->view.blits(blits);
+    // What of the pane the screen does not show yet. False when there is nothing
+    bool copy(Pane pane) {
+        std::array<Blit, View::kMaxPaneBlits> blits;
+        const size_t count = state_->view.take(pane, blits);
         if (count == 0) {
-            return;
+            return false;
         }
-        copy_started_us = esp_timer_get_time();
-        copies_under_way.store(count, std::memory_order_release);
+        Copies &of = copies[static_cast<size_t>(pane)];
+        of.started_us = esp_timer_get_time();
+        of.under_way.store(count, std::memory_order_release);
         for (size_t i = 0; i < count; ++i) {
-            if (start_copy(blits[i]) != ESP_OK) {
-                copies_under_way.fetch_sub(1, std::memory_order_acq_rel);
+            if (start_copy(blits[i], of) != ESP_OK) {
+                of.under_way.fetch_sub(1, std::memory_order_acq_rel);
+                state_->view.show_anew();  // Again at the next tick
             }
         }
-        log::took(log::Part::kCopyCall, esp_timer_get_time() - copy_started_us);
+        return true;
     }
 
     // Turned on the way, as lv_display_rotate_area() has it for 270 degrees
-    esp_err_t start_copy(const Blit &blit) {
+    esp_err_t start_copy(const Blit &blit, Copies &of) {
         ppa_srm_oper_config_t config = {};
         config.in.buffer = blit.picture;
         config.in.pic_w = blit.stride;
@@ -230,6 +257,7 @@ private:
         config.scale_x = 1.0f;
         config.scale_y = 1.0f;
         config.mode = PPA_TRANS_MODE_NON_BLOCKING;
+        config.user_data = &of;
         return ppa_do_scale_rotate_mirror(ppa_, &config);
     }
 
