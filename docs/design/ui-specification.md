@@ -469,14 +469,16 @@ Only with the client of a radio unit. The radio's own filter stands wide, so tha
 
 | | |
 |---|---|
-| On | The radio's filter becomes the listening filter. Then the radio's is opened: low cut lowest and high cut highest, in SSB 3400 Hz unless the filter was wider before, and the listening filter ends there too; else the widest, with the shift in the middle of 1500 Hz and in CW at the pitch |
+| On | The radio's filter becomes the listening filter. Then the radio's is opened: low cut lowest and high cut highest, in SSB and SSB-DATA 3400 Hz unless the filter was wider before, and the listening filter ends there too (in SSB see **SSB view** below); else the widest, with the shift in the middle of 1500 Hz and in CW at the pitch |
 | Off | The radio gets the listening edges back, as the nearest steps it has (of two equally near the lower). The display's filter goes when the radio has said so, or after 1 s |
 | Another mode or filter, while on | The edges of that place count, and the radio is opened there. The first time in a place, as on |
 | Another mode or filter, while off | A place that was opened and never got its filter back gets it now. What the operator has changed there since is kept |
 | Without the call | The radio gets its filter back. The switch stays on |
 
+**SSB view in LISTEN** (Settings, Audio) says how far the radio is opened in SSB, without DATA, and so how far the waterfall shows: 5 kHz as it comes, or 3.4 kHz. With 5 kHz the listening filter can be turned up to 5000 Hz, and what is heard is otherwise the same. SSB-DATA is always opened to 3400 Hz, so that the picture of FT8 does not get narrower; a radio filter wider than that before is opened to 5000 Hz in both, as ever. A change of the setting while LISTEN is on opens the radio anew at once. A high cut that was set on the radio since it was opened is left as it is, and going back to 3.4 kHz leaves the radio wide while the listening filter reaches past 3400 Hz.
+
 - The values of a new mode or filter arrive one after another. Nothing is set until they have been asked for and have rested for 1 s.
-- **The radio is opened only when the listening filter is switched on and when a place is entered.** A filter that is changed at the radio or the console while on is left as it is. So nothing can loop.
+- **The radio is opened only when the listening filter is switched on, when a place is entered and when the SSB view is changed.** A filter that is changed at the radio or the console while on is left as it is. So nothing can loop.
 - Nothing is sent and nothing changes while the console is locked, the link is lost, the radio is off or it transmits. What waited is done afterwards. At most 10 commands a second.
 
 **The knob.** While the listening filter is heard the display says `UISN3;`, every 2 s, and the console sends the SHIFT/WIDTH knob. A strip or the settings take it as usual, and it comes back at once when they close. In the strip FILTER it stays with the listening filter. The notch stays the radio's. An older console ignores `UISN3;`: the knob then changes the radio's filter, which is heard only where it cuts into the listening filter.
@@ -571,7 +573,7 @@ Only a build with the client (`CONFIG_RRC_CLIENT`) has what follows. All other b
 | Remote | CONNECTION: Connection, Profile, Radio unit, Connect at start. TIMING: RX jitter delay, Key delay, TX time limit |
 | Display | The right column goes on with Deck size (SLIM is `One line, more waterfall`, TALL is `Two lines with headings`), see 5.11. Without Waterfall SMALL it is dim, with the note `Needs Waterfall SMALL`, and keeps its value. It counts when the main screen is shown again. Below it Waterfall colors (BLUE is `Noise black, signals blue and white`, CLASSIC is `Noise dark blue, signals to red`), see 5.11. Without Waterfall it is dim, with the note `Needs Waterfall` |
 | Meters & waterfall | In the place of Meters. METERS: Meter layout, S-meter smoothing, Peak hold, PEP peak, Peak decay, TX waveform (off is `Curve on transmit`, on is `Your audio in the curve's place`). WATERFALL: Waterfall (OFF is `Large frequency`, SMALL is `Small frequency, sound below`, LARGE is `Frequency at the top`), Gain (`Higher shows weaker sounds`), Contrast (`Higher sets signals apart`), Averaging (`Calms the noise`), Flatten (`Levels received noise`) and Speed (RAPID is `About 60 rows a second`, FAST is `About 30 rows a second`, SLOW is `Twice as far back`, LONG is `Over a minute, for FT8`), see 5.11. Without Waterfall TX waveform and all rows below Waterfall are dim, with the note `Needs Waterfall`, and keep their values. All count when the main screen is shown again |
-| Audio | TRANSMIT begins with Mic gain and ends with Full duplex and PTT-off mute delay (0 to 500 ms in steps of 50). RECEIVE begins with Speaker volume (0 to 20) and ends with Speaker in LISTEN and, with the USB sound card, USB in LISTEN (6.3) |
+| Audio | TRANSMIT begins with Mic gain and ends with Full duplex and PTT-off mute delay (0 to 500 ms in steps of 50). RECEIVE begins with Speaker volume (0 to 20) and ends with SSB view in LISTEN, Speaker in LISTEN and, with the USB sound card, USB in LISTEN (6.3) |
 | CW | KEYING & SPLIT: Keyer speed (10 to 40 WPM, of the radio and the display), KEY jack (paddle, reverse, straight: a straight key on the dot contact), Auto filter A/B. SIDETONE: Radio volume, CW pitch, Display volume (0 to 20), Display pitch (Radio: the radio's CW pitch; or 300 to 1000 Hz in steps of 50), and with the USB sound card PC volume (0 to 20) |
 
 None of these settings exists in a build without the client. Connection, Profile and Radio unit answer SHIFT and push with `TOUCH ONLY`, so that a turn by accident cannot drop the call.
@@ -589,6 +591,7 @@ The rows of the display work without the radio and without the console, and the 
 | TX time limit | 1 to 10 min | Releases PTT |
 | Full duplex | Off, on | Hear on TX. RTP Tx mode: Continuous |
 | PTT-off mute delay | 0 to 500 ms | Speaker silent after transmit. Dim while Full duplex is on |
+| SSB view in LISTEN | 3.4 kHz, 5 kHz | How far the waterfall shows in SSB |
 | Speaker in LISTEN | FILTERED, WIDE | WIDE plays all of the radio's sound |
 | USB in LISTEN | FILTERED, WIDE | WIDE suits FT8 and other digital modes |
 

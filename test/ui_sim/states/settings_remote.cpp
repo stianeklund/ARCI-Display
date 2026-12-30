@@ -106,6 +106,7 @@ bool show_remote(lv_obj_t *screen, const char *state) {
                                       : is("Settings_remote_audio_mute_delay")    ? AudioClientRow::PttOffMute
                                       : is("Settings_remote_audio_listen_speaker") ? AudioClientRow::ListenSpeaker
                                       : is("Settings_remote_audio_listen_usb")     ? AudioClientRow::ListenUsb
+                                      : is("Settings_remote_audio_listen_view")    ? AudioClientRow::ListenView
                                                                                   : AudioClientRow::MicGain;
         show_page(screen, Section::Audio, audio_client_page(data.usb_sound), audio_client_rows(audio, data),
                   static_cast<int>(chosen));

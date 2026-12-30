@@ -134,7 +134,7 @@ void test_page_labels() {
     };
     constexpr const char *kAudioClient =
         "TRANSMIT: Mic gain, FM mic gain, USB TX audio, ACC2 TX audio, Full duplex, PTT-off mute delay | "
-        "RECEIVE: Speaker volume, USB RX audio, ACC2 RX audio, Speaker in LISTEN";
+        "RECEIVE: Speaker volume, USB RX audio, ACC2 RX audio, SSB view in LISTEN, Speaker in LISTEN";
     constexpr const char *kCwClient =
         "KEYING & SPLIT: Keyer speed, KEY jack, Auto filter A/B | SIDETONE: Radio volume, CW pitch, Display volume, "
         "Display pitch";
@@ -260,7 +260,9 @@ int main(int count, char **) {
         check_rows(cw_client_page(usb_sound), cw_client_rows({}, client));
         const PageSpec audio = audio_client_page(usb_sound);
         for (const ListenSound where : {ListenSound::Filtered, ListenSound::Wide}) {
-            const auto values = audio_client_rows({.listen_speaker = where, .listen_usb = where}, client);
+            const ListenView view = where == ListenSound::Wide ? ListenView::Wide : ListenView::Voice;
+            const auto values =
+                audio_client_rows({.listen_speaker = where, .listen_usb = where, .listen_view = view}, client);
             check_rows(audio, std::span(values).first(audio.rows.size()));
         }
     }

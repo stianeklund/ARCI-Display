@@ -121,11 +121,14 @@ static esp_err_t save_sound_choices(const user_settings_t *settings) {
 static void load_listen_sounds(user_settings_t *settings) {
     settings->listen_speaker = load_choice(KEY_LISTEN_SPEAKER, ui::ListenSound::Wide, DEFAULT_LISTEN_SPEAKER);
     settings->listen_usb = load_choice(KEY_LISTEN_USB, ui::ListenSound::Wide, DEFAULT_LISTEN_USB);
+    settings->listen_view = load_choice(KEY_LISTEN_VIEW, ui::ListenView::Wide, DEFAULT_LISTEN_VIEW);
 }
 
 static esp_err_t save_listen_sounds(const user_settings_t *settings) {
-    const esp_err_t err = save_choice(KEY_LISTEN_SPEAKER, settings->listen_speaker);
-    return err == ESP_OK ? save_choice(KEY_LISTEN_USB, settings->listen_usb) : err;
+    esp_err_t err = save_choice(KEY_LISTEN_SPEAKER, settings->listen_speaker);
+    if (err == ESP_OK) err = save_choice(KEY_LISTEN_USB, settings->listen_usb);
+    if (err == ESP_OK) err = save_choice(KEY_LISTEN_VIEW, settings->listen_view);
+    return err;
 }
 
 // Of another size, as of another version, it is left out
@@ -325,7 +328,7 @@ esp_err_t settings_load(user_settings_t *settings) {
                                         ? (screensaver_timeout_t)value_u8
                                         : DEFAULT_SCREENSAVER_TIMEOUT;
 
-    ESP_LOGI(TAG, "Settings loaded: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, DeckSize=%d, Waterfall=%d, TxWave=%s, SoundGain=%d, SoundContrast=%u, SoundAvg=%d, SoundFlatten=%s, SoundSpeed=%d, SoundColors=%d, ListenSpeaker=%s, ListenUsb=%s, Brightness=%u, Screensaver=%dmin",
+    ESP_LOGI(TAG, "Settings loaded: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, DeckSize=%d, Waterfall=%d, TxWave=%s, SoundGain=%d, SoundContrast=%u, SoundAvg=%d, SoundFlatten=%s, SoundSpeed=%d, SoundColors=%d, ListenSpeaker=%s, ListenUsb=%s, ListenView=%s, Brightness=%u, Screensaver=%dmin",
              settings->xvtr_offset_mix_enabled ? "ON" : "OFF",
              settings->cat_polling_enabled ? "ON" : "OFF",
              settings->ai_mode,
@@ -352,6 +355,7 @@ esp_err_t settings_load(user_settings_t *settings) {
              static_cast<int>(settings->sound_colors),
              settings->listen_speaker == ui::ListenSound::Wide ? "WIDE" : "FILTERED",
              settings->listen_usb == ui::ListenSound::Wide ? "WIDE" : "FILTERED",
+             settings->listen_view == ui::ListenView::Wide ? "5kHz" : "3.4kHz",
              settings->brightness,
              (int)settings->screensaver_timeout);
 
@@ -491,7 +495,7 @@ esp_err_t settings_save(const user_settings_t *settings) {
         return err;
     }
 
-    ESP_LOGI(TAG, "Settings saved: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, DeckSize=%d, Waterfall=%d, TxWave=%s, SoundGain=%d, SoundContrast=%u, SoundAvg=%d, SoundFlatten=%s, SoundSpeed=%d, SoundColors=%d, ListenSpeaker=%s, ListenUsb=%s, Brightness=%u, Screensaver=%dmin",
+    ESP_LOGI(TAG, "Settings saved: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, DeckSize=%d, Waterfall=%d, TxWave=%s, SoundGain=%d, SoundContrast=%u, SoundAvg=%d, SoundFlatten=%s, SoundSpeed=%d, SoundColors=%d, ListenSpeaker=%s, ListenUsb=%s, ListenView=%s, Brightness=%u, Screensaver=%dmin",
              settings->xvtr_offset_mix_enabled ? "ON" : "OFF",
              settings->cat_polling_enabled ? "ON" : "OFF",
              settings->ai_mode,
@@ -518,6 +522,7 @@ esp_err_t settings_save(const user_settings_t *settings) {
              static_cast<int>(settings->sound_colors),
              settings->listen_speaker == ui::ListenSound::Wide ? "WIDE" : "FILTERED",
              settings->listen_usb == ui::ListenSound::Wide ? "WIDE" : "FILTERED",
+             settings->listen_view == ui::ListenView::Wide ? "5kHz" : "3.4kHz",
              settings->brightness,
              (int)settings->screensaver_timeout);
 

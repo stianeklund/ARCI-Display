@@ -90,6 +90,7 @@ std::optional<ListeningFilter::Key> ListeningFilter::key_now() const {
     if (group == kNone) return key;
     if (r.filter != 1 && r.filter != 2) return {};
     key.place = group * 2 + r.filter - 1;
+    key.wide = key.listens && group == kSsb && has_cuts(key.kind) && radio_.wide_view;
     return key;
 }
 
@@ -122,6 +123,10 @@ void ListeningFilter::tick(uint32_t now_ms, const Radio &radio) {
 
 void ListeningFilter::visit(const Key &key) {
     if (visited_ && visited_->place >= 0 && visited_->place != key.place) capture_ = false;
+    // Only Key::wide differs. Not when the radio is half opened: then all of it is sent again
+    const bool same = visited_ && visited_->place == key.place && visited_->kind == key.kind &&
+                      visited_->listens == key.listens;
+    reopen_ = same && (reopen_ || phase_ != Phase::Set);
     visited_ = key;
     held_.reset();
     phase_ = Phase::Rest;
@@ -184,19 +189,26 @@ void ListeningFilter::order(int low_hz, int high_hz) {
     }
 }
 
-// Above the end of a voice an SSB waterfall is mostly empty, and what is there would leave less room for the voice
+// Above the end of a voice an SSB waterfall is mostly empty, and what is there would leave less room for the voice. The
+// operator can ask for that room all the same. With DATA not: the picture of FT8 would only get narrower. A radio that
+// is open wider than a voice for the operator's own filter stays so
 uint8_t ListeningFilter::opening() const {
     const ListeningState::Place &place = state_.places[visited_->place];
-    if (place.opened != ListeningState::kNotOpened) return place.opened;
+    if (place.opened == ListeningState::kWidest) return ListeningState::kWidest;
     const int group = visited_->place / 2;
-    const bool voice = has_cuts(visited_->kind) && (group == kSsb || group == kSsbData) && place.high_hz <= kVoiceEndHz;
+    const bool cuts = has_cuts(visited_->kind);
+    const bool wide = radio_.wide_view && cuts && group == kSsb;
+    if (place.opened == ListeningState::kForVoice && !wide) return ListeningState::kForVoice;
+    // Also back from the wide view, where the listening filter may reach past the end of a voice by now
+    const bool voice = cuts && (group == kSsb || group == kSsbData) && place.high_hz <= kVoiceEndHz;
+    if (wide && (place.opened != ListeningState::kNotOpened || voice)) return ListeningState::kForWideView;
     return voice ? ListeningState::kForVoice : ListeningState::kWidest;
 }
 
 // Low cut lowest and high cut high. Else the widest, the shift in the middle, in CW at the pitch
-void ListeningFilter::order_open() {
+void ListeningFilter::order_open(uint8_t how) {
     if (has_cuts(visited_->kind)) {
-        order(0, opening() == ListeningState::kForVoice ? kVoiceEndHz : kFar);
+        order(0, how == ListeningState::kForVoice ? kVoiceEndHz : kFar);
         return;
     }
     const int center = visited_->kind == FilterKind::Cw ? filter_view(radio_.readings).pitch_hz : kMiddleShift;
@@ -208,7 +220,7 @@ void ListeningFilter::order_open() {
 void ListeningFilter::keep_opened_orders() {
     const std::array<Order, 2> wanted = orders_;
     const int wanted_count = count_;
-    order_open();
+    order_open(state_.places[visited_->place].opened);
     const std::array<Order, 2> open = orders_;
     count_ = 0;
     for (int i = 0; i < wanted_count; i++) {
@@ -231,7 +243,13 @@ void ListeningFilter::act() {
             place.low_hz = static_cast<int16_t>(low);
             place.high_hz = static_cast<int16_t>(has_cuts(view.kind) ? view.high_hz : low + view.width_hz);
         }
-        order_open();
+        order_open(opening());
+        if (reopen_ && place.opened) {  // What the operator has set on the radio since it was opened is kept
+            keep_opened_orders();
+            const auto there = [this](const Order &o) { return value_of(radio_.readings, o.command) == o.value; };
+            const auto end = std::remove_if(orders_.begin(), orders_.begin() + count_, there);
+            count_ = static_cast<int>(end - orders_.begin());
+        }
     }
     capture_ = false;
     next_ = 0;
@@ -260,7 +278,7 @@ bool ListeningFilter::toggle() {
                        phase_ != Phase::Ask && phase_ != Phase::Wait;
     if (!on() && known && state_.places[visited_->place].opened) {
         const ListeningState::Place &place = state_.places[visited_->place];
-        visited_->listens = false;
+        visited_->listens = visited_->wide = false;  // As key_now() gives it from now on
         order(place.low_hz, place.high_hz);
         giving_back_ = true;
         phase_ = Phase::Set;

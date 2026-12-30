@@ -104,7 +104,9 @@ struct Radio {
 struct Bench {
     ListeningFilter filter{send, hear};
     Radio radio;
-    ListeningFilter::Radio inputs = {.readings = {}, .heard = true, .call = true, .may_change = true, .answered = true};
+    // The view of SSB up to a voice, which most tests are about. The wide one, the default, has tests of its own
+    ListeningFilter::Radio inputs = {
+        .readings = {}, .heard = true, .call = true, .may_change = true, .answered = true, .wide_view = false};
     size_t taken = 0;  // Commands the radio has got
 
     explicit Bench(const ListeningState &state = {}) {
@@ -937,6 +939,216 @@ void test_a_filter_below_0_is_kept_over_a_restart() {
     TEST_ASSERT_TRUE(bench.radio.values() == (Values{.fw = 2500, .shift = 650}));
 }
 
+// ---- The view in SSB: up to 3400 or up to 5000
+
+constexpr int kLsb = 1;
+constexpr Values kOwn = {.sh = 9, .sl = 3}, kVoiceView = {.sh = 11, .sl = 0}, kWideView = {.sh = 13, .sl = 0};
+
+// The setting, changed
+void set_view(Bench &bench, bool wide) {
+    bench.forget();
+    bench.inputs.wide_view = wide;
+    bench.run(3000);
+}
+
+uint8_t opened(const ListeningFilter &filter, int place = 0) { return filter.state().places[place].opened; }
+
+void test_the_view_of_ssb_is_5000_unless_set_otherwise() {
+    TEST_ASSERT_TRUE(ListeningFilter::Radio{}.wide_view);
+    for (const int mode : {kLsb, kUsb}) {
+        Bench bench;
+        bench.inputs.wide_view = true;
+        bench.radio.mode = mode;
+        check_on_and_off(bench, kOwn, kWideView, 200, 2800);  // Heard is the same
+        bench.switch_on();
+        TEST_ASSERT_EQUAL_INT(ListeningState::kForWideView, opened(bench.filter));
+        bench.forget();
+        bench.run(60'000);
+        TEST_ASSERT_TRUE(s_sent.empty());
+        for (int i = 0; i < 9; i++) bench.filter.turn_shift(9, 1);
+        EXPECT_SPEAKER(200, 5000);  // All that the radio lets through
+    }
+}
+
+void test_the_view_does_not_touch_the_other_modes() {
+    for (const bool data : {true, false}) {
+        Bench bench;
+        bench.inputs.wide_view = true;
+        bench.radio.data = data;
+        if (!data) bench.radio.mode = kAm;
+        const Values before = bench.radio.values();
+        bench.switch_on();
+        const Values open = bench.radio.values();
+        TEST_ASSERT_TRUE(open == (data ? kVoiceView : Values{.sh = 3, .sl = 0}));
+        set_view(bench, false);
+        TEST_ASSERT_TRUE(s_sent.empty());
+        set_view(bench, true);
+        TEST_ASSERT_TRUE(s_sent.empty());
+        bench.switch_off();
+        TEST_ASSERT_TRUE(bench.radio.values() == before);
+    }
+}
+
+void test_a_change_of_the_view_opens_the_radio_anew() {
+    Bench bench;
+    bench.switch_on();
+    TEST_ASSERT_TRUE(bench.radio.values() == kVoiceView);
+    for (int i = 0; i < 2; i++) {
+        set_view(bench, true);
+        TEST_ASSERT_EQUAL_STRING("SH13;", set_commands().c_str());
+        TEST_ASSERT_EQUAL_INT(ListeningState::kForWideView, opened(bench.filter));
+        set_view(bench, false);
+        TEST_ASSERT_EQUAL_STRING("SH11;", set_commands().c_str());
+        TEST_ASSERT_EQUAL_INT(ListeningState::kForVoice, opened(bench.filter));
+        for (const std::string &line : s_log) TEST_ASSERT_FALSE(line.starts_with("hear"));
+        EXPECT_SPEAKER(200, 2800);
+    }
+    set_view(bench, true);
+    bench.switch_off();  // The radio's own filter is not lost on the way
+    TEST_ASSERT_TRUE(bench.radio.values() == kOwn);
+    TEST_ASSERT_FALSE(any_opened(bench.filter));
+}
+
+void test_a_change_of_the_view_keeps_what_the_operator_has_set() {
+    for (const bool wide : {true, false}) {  // To the wide view, and from it
+        Bench bench;
+        bench.inputs.wide_view = !wide;
+        bench.switch_on();
+        bench.radio.values().sh = 8;  // The high cut, on the radio
+        set_view(bench, wide);
+        TEST_ASSERT_EQUAL_STRING("", set_commands().c_str());
+        TEST_ASSERT_TRUE(bench.radio.values() == (Values{.sh = 8, .sl = 0}));
+        bench.switch_off();  // Here, where the values are known, the radio gets all of them back, as before
+        TEST_ASSERT_TRUE(bench.radio.values() == kOwn);
+    }
+    Bench bench;
+    bench.switch_on();
+    bench.radio.values().sl = 4;  // The low cut
+    set_view(bench, true);
+    TEST_ASSERT_EQUAL_STRING("SH13;", set_commands().c_str());
+    TEST_ASSERT_TRUE(bench.radio.values() == (Values{.sh = 13, .sl = 4}));
+}
+
+// What is heard past the end of a voice keeps the radio open for it
+void test_back_from_the_wide_view_with_a_wide_listening_filter() {
+    Bench bench;
+    bench.inputs.wide_view = true;
+    bench.switch_on();
+    for (int i = 0; i < 9; i++) bench.filter.turn_shift(9, 1);
+    set_view(bench, false);
+    TEST_ASSERT_EQUAL_STRING("", set_commands().c_str());
+    TEST_ASSERT_TRUE(bench.radio.values() == kWideView);
+    EXPECT_SPEAKER(200, 5000);
+    bench.filter.turn_shift(-45, 1);
+    EXPECT_SPEAKER(200, 2750);
+    set_view(bench, true);
+    TEST_ASSERT_EQUAL_STRING("", set_commands().c_str());
+    set_view(bench, false);  // Now it fits
+    TEST_ASSERT_EQUAL_STRING("SH11;", set_commands().c_str());
+    TEST_ASSERT_TRUE(bench.radio.values() == kVoiceView);
+    EXPECT_SPEAKER(200, 2750);
+}
+
+void test_a_radio_filter_wider_than_a_voice_has_no_view_to_change() {
+    for (const bool wide : {true, false}) {
+        Bench bench;
+        bench.inputs.wide_view = wide;
+        const Values own = {.sh = 12, .sl = 3};  // 200 to 4000
+        bench.radio.values() = own;
+        bench.switch_on();
+        TEST_ASSERT_TRUE(bench.radio.values() == kWideView);
+        TEST_ASSERT_EQUAL_INT(ListeningState::kWidest, opened(bench.filter));
+        set_view(bench, !wide);
+        TEST_ASSERT_EQUAL_STRING("", set_commands().c_str());
+        EXPECT_SPEAKER(200, 4000);
+        bench.switch_off();
+        TEST_ASSERT_TRUE(bench.radio.values() == own);
+    }
+}
+
+void test_a_change_of_the_view_elsewhere_or_on_the_air() {
+    Bench bench;
+    bench.switch_on();
+    bench.radio.mode = kCw;
+    bench.run(3000);
+    set_view(bench, true);
+    TEST_ASSERT_TRUE(s_sent.empty());
+    bench.radio.mode = kUsb;
+    bench.run(3000);
+    TEST_ASSERT_TRUE(bench.radio.values() == kWideView);
+
+    bench.inputs.may_change = false;
+    set_view(bench, false);
+    TEST_ASSERT_TRUE(s_sent.empty());
+    bench.inputs.may_change = true;
+    bench.run(3000);
+    TEST_ASSERT_EQUAL_STRING("SH11;", set_commands().c_str());
+    bench.switch_off();
+    TEST_ASSERT_TRUE(bench.radio.values() == kOwn);
+}
+
+void test_a_restart_while_opened_with_either_view() {
+    for (const bool before : {true, false}) {
+        for (const bool after : {true, false}) {
+            ListeningState saved;
+            Radio radio;
+            {
+                Bench bench;
+                bench.inputs.wide_view = before;
+                bench.switch_on();
+                saved = bench.filter.state();
+                radio = bench.radio;
+            }
+            {
+                Bench bench(saved);  // Still on
+                bench.inputs.wide_view = after;
+                bench.radio = radio;
+                bench.run(3000);
+                EXPECT_SPEAKER(200, 2800);
+                TEST_ASSERT_TRUE(bench.radio.values() == (after ? kWideView : kVoiceView));
+                bench.switch_off();
+                TEST_ASSERT_TRUE(bench.radio.values() == kOwn);
+                TEST_ASSERT_FALSE(any_opened(bench.filter));
+            }
+            {  // Switched off elsewhere before the restart: the radio is still open here
+                Bench first;
+                first.inputs.wide_view = before;
+                first.switch_on();
+                first.radio.mode = kCw;
+                first.run(3000);
+                first.switch_off();
+                Bench bench(first.filter.state());
+                bench.inputs.wide_view = after;
+                bench.radio = first.radio;
+                bench.radio.mode = kUsb;
+                bench.run(3000);
+                TEST_ASSERT_TRUE(bench.radio.values() == kOwn);
+                TEST_ASSERT_FALSE(any_opened(bench.filter));
+            }
+        }
+    }
+}
+
+// As a display without the setting has stored it
+void test_a_state_from_before_the_wide_view() {
+    for (const bool on : {true, false}) {
+        ListeningState saved;
+        saved.places[0] = {.low_hz = 200, .high_hz = 2800, .opened = ListeningState::kForVoice};
+        saved.on = on;
+        Bench bench(saved);
+        bench.inputs.wide_view = true;
+        bench.radio.values() = kVoiceView;
+        bench.run(3000);
+        if (on) {
+            TEST_ASSERT_TRUE(bench.radio.values() == kWideView);
+            bench.switch_off();
+        }
+        TEST_ASSERT_TRUE(bench.radio.values() == kOwn);
+        TEST_ASSERT_FALSE(any_opened(bench.filter));
+    }
+    static_assert(ListeningState::kForVoice == 2 && ListeningState::kForWideView == 3);
+}
+
 }  // namespace
 
 void setUp() {}
@@ -982,5 +1194,14 @@ int main() {
     RUN_TEST(test_off_gives_a_cut_filter_back_as_it_is_wanted);
     RUN_TEST(test_fsk_and_width_and_shift_near_the_ends);
     RUN_TEST(test_a_filter_below_0_is_kept_over_a_restart);
+    RUN_TEST(test_the_view_of_ssb_is_5000_unless_set_otherwise);
+    RUN_TEST(test_the_view_does_not_touch_the_other_modes);
+    RUN_TEST(test_a_change_of_the_view_opens_the_radio_anew);
+    RUN_TEST(test_a_change_of_the_view_keeps_what_the_operator_has_set);
+    RUN_TEST(test_back_from_the_wide_view_with_a_wide_listening_filter);
+    RUN_TEST(test_a_radio_filter_wider_than_a_voice_has_no_view_to_change);
+    RUN_TEST(test_a_change_of_the_view_elsewhere_or_on_the_air);
+    RUN_TEST(test_a_restart_while_opened_with_either_view);
+    RUN_TEST(test_a_state_from_before_the_wide_view);
     return UNITY_END();
 }

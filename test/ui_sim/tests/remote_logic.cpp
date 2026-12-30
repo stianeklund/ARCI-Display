@@ -172,9 +172,9 @@ void test_client_rows() {
     const auto cw = cw_client_rows({.sidetone = 5, .speed_wpm = 50, .radio = {.locked = true}}, data);
     const std::span<const RowSpec> specs = cw_client_page(false).rows;
     const auto at = [](CwClientRow row) { return static_cast<size_t>(row); };
-    CHECK(specs.size() == 7 && cw_client_rows({}, data).size() == 7 && audio_client_page(false).rows.size() == 10 &&
-              audio_client_page(true).rows.size() == 11,
-          "seven rows, and ten and eleven");
+    CHECK(specs.size() == 7 && cw_client_rows({}, data).size() == 7 && audio_client_page(false).rows.size() == 11 &&
+              audio_client_page(true).rows.size() == 12,
+          "seven rows, and eleven and twelve");
     const RowSpec &speed_row = specs[at(CwClientRow::KeyerSpeed)];
     CHECK(std::strcmp(speed_row.label, "Keyer speed") == 0, "%s", speed_row.label);
     CHECK(cw[at(CwClientRow::KeyerSpeed)].value == 50, "a speed above the range is shown as it is");
@@ -242,6 +242,13 @@ void test_client_rows() {
     // Where the listening filter is heard is the display's own, live without the radio
     CHECK(audio[of(AudioClientRow::ListenSpeaker)].value == 0 && audio[of(AudioClientRow::ListenUsb)].value == 1,
           "FILTERED in the speaker and WIDE over USB as they come");
+    CHECK(audio[of(AudioClientRow::ListenView)].value == 1 && !audio[of(AudioClientRow::ListenView)].dead,
+          "the view of SSB up to 5 kHz as it comes");
+    CHECK(audio_client_rows({.listen_view = ListenView::Voice}, data)[of(AudioClientRow::ListenView)].value == 0,
+          "and up to 3.4 kHz");
+    const RowSpec &view = audio_client_page(false).rows[of(AudioClientRow::ListenView)];
+    CHECK(view.type == RowType::Keys && view.options.size() == 2 && std::strcmp(view.options[0], "3.4 kHz") == 0 &&
+              std::strcmp(view.options[1], "5 kHz") == 0, "%s", view.label);
     audio = audio_client_rows({.radio = {.link = false}, .listen_speaker = ListenSound::Wide,
                                .listen_usb = ListenSound::Filtered}, data);
     CHECK(audio[of(AudioClientRow::ListenSpeaker)].value == 1 && !audio[of(AudioClientRow::ListenSpeaker)].dead &&

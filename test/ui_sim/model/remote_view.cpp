@@ -928,6 +928,16 @@ void test_listen_sound_rows() {
     choose(usb);
     knob(Kind::Shift, 1);
     CHECK((now() == std::array{0, 1, 0, 1, 1, 0}), "the knob");
+
+    // The view of SSB, which the display alone uses
+    const int view = at(AudioClientRow::ListenView);
+    CHECK(shows("SSB view in LISTEN") && device.saved.listen_view == ui::ListenView::Wide, "%s", letters().c_str());
+    tap(option(view, 0));
+    run(420);
+    CHECK(device.saved.listen_view == ui::ListenView::Voice, "3.4 kHz");
+    tap(option(view, 1));
+    run(420);
+    CHECK(device.saved.listen_view == ui::ListenView::Wide, "5 kHz again");
     leave_page();
     show_main_screen();
     client.data.usb_sound = false;
@@ -1223,6 +1233,7 @@ int main() {
                     .screensaver_timeout = SCREENSAVER_5_MIN};
     device.saved.sound_contrast = ui::kSoundContrastDefault;  // As settings_load gives it without a stored one
     device.saved.listen_usb = ui::ListenSound::Wide;           // The same
+    device.saved.listen_view = ui::ListenView::Wide;           // The same
     client.data.settings = {0, 8, 5, 80, 0, 12, 300, 80, ui::kRemotePitchOfRadio, 0, 0, 0, 100};
     ui_init();
     s_main = lv_screen_active();

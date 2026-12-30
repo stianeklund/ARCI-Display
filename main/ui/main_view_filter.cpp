@@ -107,7 +107,8 @@ void MainViewFilter::tick_listening(const radio::FilterReadings &readings) {
          .heard = connected(),
          .call = call_up(),
          .may_change = !locked() && model.transmit_known() && !transmit.transmitting() && !transmit.tuner_active(),
-         .answered = editor_.idle() && model.answers() == RadioModel::Answers::All});
+         .answered = editor_.idle() && model.answers() == RadioModel::Answers::All,
+         .wide_view = settings_in_use().listen_view == ui::ListenView::Wide});
     // Kept over a restart. The flash is written when nothing has changed for a while
     if (settings_in_use().listening != listening_filter().state()) {
         settings_in_use().listening = listening_filter().state();

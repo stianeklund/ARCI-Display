@@ -433,6 +433,7 @@ void MainView::settings_closed() {
     in_settings_ = false;
     told_knob_ = Knob::Radio;
     if (!tell_knob()) send(radio::kSettingsClosed);
+    changed(kFilter);  // A setting of the listening filter may be another one, also while the radio is quiet
 }
 
 void MainView::strip_changed() {

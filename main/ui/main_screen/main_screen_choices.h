@@ -90,6 +90,12 @@ enum class ListenSound : uint8_t {
     Wide = 1,  // All of the radio's sound, as without LISTEN
 };
 
+// How far the radio is opened in SSB while LISTEN is on, and so how far the waterfall shows
+enum class ListenView : uint8_t {
+    Voice = 0,  // Up to 3400 Hz
+    Wide = 1,   // Up to 5000 Hz
+};
+
 // The settings below the frequency stand on one line, not in columns. The received sound then reaches down to it.
 // The deck size only counts with Waterfall::Small: the large sound always has the line
 constexpr bool has_bottom_line(KeyNamesShown names, Waterfall waterfall, DeckSize deck) {

@@ -18,8 +18,8 @@ namespace radio {
 // Kept over a restart. All zero: off, and nothing known
 struct ListeningState {
     static constexpr int kPlaces = 10;  // SSB, SSB-DATA, CW, FSK and AM, each with filter A and B
-    // How the radio was opened at a place, so that what it has then is known again
-    enum : uint8_t { kNotOpened, kWidest, kForVoice };
+    // How the radio was opened at a place, so that what it has then is known again. These are stored: the numbers stay
+    enum : uint8_t { kNotOpened, kWidest, kForVoice, kForWideView };
     struct Place {
         int16_t low_hz = 0, high_hz = 0;  // As wanted, so they can reach past what is heard, below 0 too. High 0: none yet
         uint8_t opened = kNotOpened;      // Else the radio has not got these back
@@ -45,7 +45,8 @@ public:
 
     static constexpr uint16_t kLowestHz = 50, kHighestHz = 5000, kNarrowestHz = 50;  // What the sound filter takes
     static constexpr int kBetweenCuts = 200;
-    static constexpr int kVoiceEndHz = 3400;  // In SSB the radio is opened to here, unless the filter was wider before
+    // In SSB and SSB-DATA the radio is opened to here, unless the filter was wider before. See Radio::wide_view
+    static constexpr int kVoiceEndHz = 3400;
 
     static constexpr uint32_t kIntervalMs = 100;    // Between two messages
     static constexpr uint32_t kSettleMs = 1000;     // The values of a new mode or filter come one after another
@@ -60,6 +61,7 @@ public:
         bool call = false;        // Only then the sound of the radio goes through the display
         bool may_change = false;  // Not locked and not transmitting
         bool answered = false;    // All that was asked is answered, and no finger changes the radio's filter
+        bool wide_view = true;    // Set: in SSB, without DATA, the radio is opened to 5000 Hz, for the waterfall
     };
 
     ListeningFilter(Send send, Hear hear) : send_(send), hear_(hear) {}
@@ -99,6 +101,7 @@ private:
         int place = -1;  // -1: the mode has none
         FilterKind kind = FilterKind::Unknown;
         bool listens = false;
+        bool wide = false;  // Opened for the wide view, which is a setting
         bool operator==(const Key &) const = default;
     };
 
@@ -115,7 +118,7 @@ private:
     bool send(const char *message, uint32_t now_ms);
     void order(int low_hz, int high_hz);  // For the kind of the place visited
     uint8_t opening() const;              // How the radio is to be opened, or was
-    void order_open();                    // As wide as is of use
+    void order_open(uint8_t how);         // As wide as that way of opening is
     void keep_opened_orders();
     bool complete() const;
     std::optional<ListeningEdges> wanted() const;
@@ -138,6 +141,7 @@ private:
     Phase phase_ = Phase::Rest;
     bool capture_ = false;      // Switched on: the radio's present filter is the one to listen with
     bool giving_back_ = false;  // Of the orders
+    bool reopen_ = false;       // Only the setting of the view has changed at this visit
     std::array<Order, 2> orders_ = {};
     int count_ = 0, next_ = 0;  // Of the orders, or of the questions
     uint32_t changed_ms_ = 0, since_ms_ = 0;

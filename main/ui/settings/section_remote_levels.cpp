@@ -9,6 +9,7 @@ namespace {
 constexpr const char *kOffOn[] = {"OFF", "ON"};
 constexpr const char *kKeyJack[] = {"PADDLE", "REVERSE", "STRAIGHT"};  // In the order of KeyJack
 constexpr const char *kListenSound[] = {"FILTERED", "WIDE"};            // In the order of ListenSound
+constexpr const char *kListenView[] = {"3.4 kHz", "5 kHz"};             // In the order of ListenView
 constexpr SliderRange kKeyerSpeed = {10, 40, 1};  // The keyer of the display does no more
 
 void format_volume(int value, char *out, size_t size) {
@@ -57,6 +58,8 @@ constexpr RowSpec kMuteDelay = {.label = "PTT-off mute delay", .note = "Speaker 
                                 .type = RowType::Step, .range = remote_range(RemoteSetting::PttOffMuteMs),
                                 .format = format_ms};
 
+constexpr RowSpec kListenViewRow = {.label = "SSB view in LISTEN", .note = "How far the waterfall shows in SSB",
+                                    .options = kListenView};
 constexpr RowSpec kListenSpeaker = {.label = "Speaker in LISTEN", .note = "WIDE plays all of the radio's sound",
                                     .options = kListenSound};
 constexpr RowSpec kListenUsb = {.label = "USB in LISTEN", .note = "WIDE suits FT8 and other digital modes",
@@ -108,6 +111,7 @@ PageSpec audio_client_page(bool usb_sound) {
         kSpeaker,
         of_radio(AudioRow::UsbOutput),
         of_radio(AudioRow::Acc2Output),
+        kListenViewRow,
         kListenSpeaker,
         kListenUsb,
     };
@@ -130,6 +134,7 @@ std::array<RowValue, kAudioClientRows> audio_client_rows(const AudioValues &radi
         {.value = client.value(RemoteSetting::SpeakerVolume)},
         radio_row(AudioRow::UsbOutput),
         radio_row(AudioRow::Acc2Output),
+        {.value = static_cast<int>(radio.listen_view)},
         {.value = static_cast<int>(radio.listen_speaker)},
         {.value = static_cast<int>(radio.listen_usb)},
     }};

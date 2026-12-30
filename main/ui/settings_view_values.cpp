@@ -100,7 +100,8 @@ ui::AudioValues audio_values() {
             .fm_mic_gain = value_of(RadioSetting::FmMicGain),
             .radio = radio_access(),
             .listen_speaker = settings_in_use().listen_speaker,
-            .listen_usb = settings_in_use().listen_usb};
+            .listen_usb = settings_in_use().listen_usb,
+            .listen_view = settings_in_use().listen_view};
 }
 
 std::optional<ui::AutoInformation> auto_information() {

@@ -36,10 +36,11 @@ enum class AudioClientRow : uint8_t {
     SpeakerVolume,  // From here the right column
     UsbOutput,
     Acc2Output,
+    ListenView,
     ListenSpeaker,
     ListenUsb,
 };
-inline constexpr size_t kAudioClientRows = 11;  // At most
+inline constexpr size_t kAudioClientRows = 12;  // At most
 
 // The values of the rows that are there
 struct CwClientRows {

@@ -64,6 +64,7 @@ void check_default_choices(const user_settings_t &s, const char *what) {
               !s.sound_flatten && s.sound_speed == ui::SoundSpeed::Fast && s.sound_colors == ui::SoundColors::Blue,
           what);
     check(s.listen_speaker == ui::ListenSound::Filtered && s.listen_usb == ui::ListenSound::Wide, what);
+    check(s.listen_view == ui::ListenView::Wide, what);
 }
 
 void test_empty_flash() {
@@ -196,11 +197,17 @@ void test_listen_sounds() {
             check_older_settings(again);
         }
     }
+    for (const auto view : {ui::ListenView::Voice, ui::ListenView::Wide, ui::ListenView::Voice}) {
+        settings.listen_view = view;
+        check(settings_save(&settings) == ESP_OK, "saving the view of SSB");
+        check(load().listen_view == view, "the view of SSB is kept");
+    }
     for (const auto &[key, value] : s_flash) check(key.size() <= 15, "a key of NVS has at most 15 characters");
-    check(s_flash.erase("listen_speaker") == 1 && s_flash.erase("listen_usb") == 1, "they have keys of their own");
+    check(s_flash.erase("listen_speaker") == 1 && s_flash.erase("listen_usb") == 1 &&
+              s_flash.erase("listen_view") == 1, "they have keys of their own");
     const user_settings_t before = load();
-    check(before.listen_speaker == ui::ListenSound::Filtered && before.listen_usb == ui::ListenSound::Wide,
-          "as they come without saved ones");
+    check(before.listen_speaker == ui::ListenSound::Filtered && before.listen_usb == ui::ListenSound::Wide &&
+              before.listen_view == ui::ListenView::Wide, "as they come without saved ones");
 }
 
 // Displays that had a choice for the large filter and for the touch of the functions still have the numbers

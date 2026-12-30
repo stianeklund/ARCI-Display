@@ -41,6 +41,7 @@ extern "C" {
 #define KEY_LISTENING "listening"
 #define KEY_LISTEN_SPEAKER "listen_speaker"
 #define KEY_LISTEN_USB "listen_usb"
+#define KEY_LISTEN_VIEW "listen_view"
 
 // Settings structure for easy access
 typedef struct {
@@ -71,8 +72,9 @@ typedef struct {
     uint8_t brightness;                       // 1-255
     screensaver_timeout_t screensaver_timeout;
     radio::ListeningState listening;          // Only a build with the client changes it
-    ui::ListenSound listen_speaker;           // The same, these two
+    ui::ListenSound listen_speaker;           // The same, these three
     ui::ListenSound listen_usb;
+    ui::ListenView listen_view;
 } user_settings_t;
 
 // Default settings values
@@ -102,6 +104,7 @@ typedef struct {
 #define DEFAULT_SOUND_COLORS ui::SoundColors::Blue
 #define DEFAULT_LISTEN_SPEAKER ui::ListenSound::Filtered
 #define DEFAULT_LISTEN_USB ui::ListenSound::Wide  // Programs for digital modes need all of it
+#define DEFAULT_LISTEN_VIEW ui::ListenView::Wide
 #define DEFAULT_BRIGHTNESS 200
 #define DEFAULT_SCREENSAVER_TIMEOUT SCREENSAVER_15_MIN
 

@@ -123,6 +123,19 @@ void test_on_ssb() {
     check(told == "UISN3;UISN3;", "told again every 2 s: " + told);
 }
 
+// The setting of the view reaches the radio when the settings are closed, also with nothing else to draw
+void test_view() {
+    for (const auto &[view, sh] : {std::pair{ui::ListenView::Wide, 13}, std::pair{ui::ListenView::Voice, 11}}) {
+        s_settings.listen_view = view;
+        main_view_settings_closed();
+        run_with_messages(3000);
+        check_ssb_radio(sh, 0, "the view is changed");
+        check_speaker(200, 2800, "and what is heard stays");
+    }
+    take_told();
+    take_got();
+}
+
 void test_knob_in_strip() {
     take_got();
     knob(Kn::Width, 3);
@@ -362,6 +375,7 @@ int main() {
     lv_timer_create([](lv_timer_t *) { radio_takes(); }, 5, nullptr);
     test_off();
     test_on_ssb();
+    test_view();
     test_knob_in_strip();
     test_knob_on_main_screen();
     test_top_panel();

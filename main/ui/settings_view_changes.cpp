@@ -274,6 +274,10 @@ Reason change_cat(ui::CatRow row, int value) {
         case ui::AudioClientRow::Acc2Output: return change_audio(ui::AudioRow::Acc2Output, value);
         case ui::AudioClientRow::FullDuplex: remote_set(ui::RemoteSetting::FullDuplex, value); break;
         case ui::AudioClientRow::PttOffMute: remote_set(ui::RemoteSetting::PttOffMuteMs, value); break;
+        case ui::AudioClientRow::ListenView:  // The main screen opens the radio anew when it draws again
+            settings_in_use().listen_view = static_cast<ui::ListenView>(value);
+            settings_in_use_save();
+            break;
         case ui::AudioClientRow::ListenSpeaker:
         case ui::AudioClientRow::ListenUsb: change_listen_sound(row, value); break;
     }

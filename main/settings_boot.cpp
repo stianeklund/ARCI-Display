@@ -45,6 +45,7 @@ static user_settings_t s_settings = {
     .listening = {},
     .listen_speaker = DEFAULT_LISTEN_SPEAKER,
     .listen_usb = DEFAULT_LISTEN_USB,
+    .listen_view = DEFAULT_LISTEN_VIEW,
 };
 
 static void send_ai_mode_cb(lv_timer_t *timer)
