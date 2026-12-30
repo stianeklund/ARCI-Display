@@ -88,7 +88,7 @@ void Frequency::redraw_changed(const char *text) {
         redraw_columns(start(text, true) + width(text, same), px(std::max(caret_x(text_), caret_x(text)) + kCaretWidth));
         return;
     }
-    // From the last digit to the first. Neighbours that change together are one area
+    // From the last digit to the first. Neighbors that change together are one area
     int x = start(text, false) + width(text, length);
     if (x != start(text_, false) + width(text_, old_length)) {  // At the bound, where the last digit moves
         redraw();

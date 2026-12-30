@@ -38,7 +38,7 @@ LargeFilterData large_filter_data(const radio::FilterEditor &editor, LargeFilter
     radio::FilterRuler ruler = notch_active ? editor.ruler_with_notch() : editor.ruler();
     if (heard) ruler = notch_active ? radio::notch_ruler(view, notch_hz) : heard->ruler;
     LargeFilterData::Handles handles = handles_of(view.kind);
-    // The listening filter has a centre of its own in every mode without cuts, also where the radio has none
+    // The listening filter has a center of its own in every mode without cuts, also where the radio has none
     if (heard && handles == LargeFilterData::Handles::Width) handles = LargeFilterData::Handles::WidthAndShift;
     return {.form = form,
             .handles = handles,

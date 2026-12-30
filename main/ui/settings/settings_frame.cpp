@@ -36,7 +36,7 @@ static_assert(std::size(kSections) == kSectionCount + 1);
 
 constexpr const SectionInfo &info(Section section) { return kSections[static_cast<size_t>(section)]; }
 
-constexpr float kSymbolX = 28, kNameX = 48;  // The centre of the symbol, the start of the name
+constexpr float kSymbolX = 28, kNameX = 48;  // The center of the symbol, the start of the name
 constexpr float kNameRoom = 200 - kNameX;    // A longer name would crowd the right edge, and gets narrower letters
 constexpr TextSize kNameSizes[] = {TextSize::k18};
 constexpr Rect kMark = {16, 13, 50, 30};

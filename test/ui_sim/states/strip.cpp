@@ -60,9 +60,9 @@ ui::StripData f_keys_not_told(bool answers) {
     return data;
 }
 
-ui::StripData band(const char *metres) {
+ui::StripData band(const char *meters) {
     ui::StripData data = ui::band_strip(-1);
-    for (ui::StripOption &option : data.options) option.chosen = option.label != nullptr && std::strcmp(option.label, metres) == 0;
+    for (ui::StripOption &option : data.options) option.chosen = option.label != nullptr && std::strcmp(option.label, meters) == 0;
     return data;
 }
 

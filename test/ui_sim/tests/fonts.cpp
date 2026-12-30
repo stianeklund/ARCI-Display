@@ -177,7 +177,7 @@ static void check_symbols() {
         if (!found) continue;
         check(glyph.box_w <= side && glyph.box_h <= side, "symbols %d: U+%04X is larger than its square", size, code);
         const float beside = glyph.ofs_x + glyph.box_w / 2.0f - advance_px(symbol_font(used.size), code, 0) / 2;
-        const float above = glyph.ofs_y + glyph.box_h / 2.0f - px(static_cast<float>(size) * kSymbolCentre);
+        const float above = glyph.ofs_y + glyph.box_h / 2.0f - px(static_cast<float>(size) * kSymbolCenter);
         check(std::fabs(beside) <= 1 && std::fabs(above) <= 1, "symbols %d: U+%04X is %.2f, %.2f beside its middle", size,
               code, beside, above);
     }

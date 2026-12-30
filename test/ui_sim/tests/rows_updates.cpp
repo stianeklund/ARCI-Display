@@ -107,7 +107,7 @@ void step(Rows &rows, const std::string &name, const Data &data, const std::vect
             const lv_area_t inside = ui::to_px(place);
             allowed |= area.x1 >= inside.x1 && area.x2 <= inside.x2 && area.y1 >= inside.y1 && area.y2 <= inside.y2;
         }
-        check(allowed, name, "a neighbour is drawn again");
+        check(allowed, name, "a neighbor is drawn again");
     }
 
     const auto updated = picture();

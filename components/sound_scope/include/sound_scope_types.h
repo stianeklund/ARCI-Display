@@ -46,7 +46,7 @@ constexpr int range_db(int contrast) { return 68 - 4 * contrast; }
 
 struct Look {
     Source source = Source::Radio;
-    // While transmitting: the filter's lines are grey, because they do not apply to what is sent. All other colours of the
+    // While transmitting: the filter's lines are gray, because they do not apply to what is sent. All other colors of the
     // spectrum stay
     bool transmit = false;
     bool wave = false;  // The waveform stands in the place of the curve. It begins empty each time
@@ -58,7 +58,7 @@ struct Look {
     int line_low_hz = -1, line_high_hz = -1;
     int pitch_hz = -1;                            // A line in the curve, -1 for none
     // What the listening filter lets the speaker have of the received sound, -1 without one: then all of it is heard.
-    // Only the curve shows it, grey beside these edges, and not with the sent sound
+    // Only the curve shows it, gray beside these edges, and not with the sent sound
     int heard_low_hz = -1, heard_high_hz = -1;
     int covered_rows = 0;  // At the bottom, in pixels: something of LVGL lies over them
     Tuning tuning{};

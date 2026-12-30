@@ -26,7 +26,7 @@ public:
         NameByValue,  // The name right before the value: what is at x is not part of the line
     };
 
-    // From x to right, y is the centre of the capitals
+    // From x to right, y is the center of the capitals
     void create(lv_obj_t *parent, float x, float right, float y, Form form);
     void set(const TurnedValue &turned);
     void show(bool shown) { lv_obj_set_hidden(area_, !shown); }

@@ -142,7 +142,7 @@ void MainViewSound::tick() {
     // The settings are read here, because they change while the main screen is not shown
     const bool wave = transmit_ && lv_subject_get_int(&radio_tx_wave_subject) > 0;
     // Not from update(): the edges follow the knob between two changes of the screen too
-    // With WIDE for both nothing is heard through it, so nothing is grey
+    // With WIDE for both nothing is heard through it, so nothing is gray
     const auto filtered = [](lv_subject_t &where) {
         return lv_subject_get_int(&where) == static_cast<int>(ui::ListenSound::Filtered);
     };

@@ -1,4 +1,4 @@
-// All colours of the new UI.
+// All colors of the new UI.
 #pragma once
 
 #include <cstdint>
@@ -7,8 +7,8 @@
 
 namespace ui {
 
-// The nearest colour a 16-bit screen can show. LVGL cuts the low bits instead, which turns the
-// blue-grey panels plain grey.
+// The nearest color a 16-bit screen can show. LVGL cuts the low bits instead, which turns the
+// blue-gray panels plain gray.
 constexpr lv_color_t screen_color(uint32_t rgb) {
     const uint32_t r = ((rgb >> 16 & 255) * 31 + 127) / 255;
     const uint32_t g = ((rgb >> 8 & 255) * 63 + 127) / 255;

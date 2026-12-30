@@ -83,7 +83,7 @@ public:
 
     // Changes of the listening filter. Nothing happens unless it is on, in force here and may be changed
     void turn_width(int clicks);             // With cuts the low cut
-    void turn_shift(int clicks, int speed);  // With cuts the high cut, else the centre
+    void turn_shift(int clicks, int speed);  // With cuts the high cut, else the center
     void reset();                            // The usual filter of the mode
 
     // As FilterEditor, but the value follows the finger

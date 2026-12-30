@@ -12,7 +12,7 @@ namespace {
 using namespace main_layout;
 using Kind = FieldLayout::Kind;
 
-constexpr float kLockCentre = 12;  // From the start of the line
+constexpr float kLockCenter = 12;  // From the start of the line
 constexpr float kLockTextX = 31;
 constexpr char kLockText[] = "LOCK";
 
@@ -289,7 +289,7 @@ void Field::draw(Painter &painter) const {
     if (layout_.kind != Kind::Tall) return;
     const Point line = layout_.message.at;
     if (locked_ && message_[0] == 0) {
-        painter.symbol(Symbol::Lock, line.x + kLockCentre, line.y, SymbolSize::k24, color::kOn);
+        painter.symbol(Symbol::Lock, line.x + kLockCenter, line.y, SymbolSize::k24, color::kOn);
         painter.text(kLockText, line.x + kLockTextX, line.y, kMessageStyle);
     }
     painter.text(message_, line.x, line.y, kMessageStyle);

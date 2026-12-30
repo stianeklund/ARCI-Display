@@ -1,4 +1,4 @@
-// Every value the radio can report, 0 to 30 dots, on every meter: the segments that are lit, their width and colour.
+// Every value the radio can report, 0 to 30 dots, on every meter: the segments that are lit, their width and color.
 // Also that every figure of the scales is there, with room beside it.
 #include <cstdio>
 

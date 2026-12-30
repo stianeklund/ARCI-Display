@@ -21,7 +21,7 @@ public:
         bool operator==(const Values &) const = default;
     };
 
-    static constexpr float kFigureY = kWide ? 40 / 3.0f : 13;  // Centre of the figures below the shape
+    static constexpr float kFigureY = kWide ? 40 / 3.0f : 13;  // Center of the figures below the shape
 
     // The area of the shape. The base line and the figures come below it
     void create(lv_obj_t *parent, const Rect &shape);
@@ -30,7 +30,7 @@ public:
 private:
     struct Figure {
         std::array<char, 12> text = {};
-        float x = 0;  // Centre
+        float x = 0;  // Center
         bool operator==(const Figure &) const = default;
     };
     struct Geometry {

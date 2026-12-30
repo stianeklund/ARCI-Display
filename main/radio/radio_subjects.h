@@ -122,7 +122,7 @@ extern lv_subject_t radio_sl_filter_subject;
 /** CW and FSK bandwidth (Hz), 0 until reported */
 extern lv_subject_t radio_cw_bandwidth_subject;
 
-/** CW filter centre as sent by IS (Hz), 0 until reported */
+/** CW filter center as sent by IS (Hz), 0 until reported */
 extern lv_subject_t radio_cw_shift_hz_subject;
 
 /** SSB filter mode (0=Hi/Lo, 1=Width/Shift) */

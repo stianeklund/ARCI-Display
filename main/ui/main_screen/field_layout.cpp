@@ -28,7 +28,7 @@ constexpr float kLeft =
 constexpr float kDigitsRight = kLeft + width_of_digits(kMainPlace);
 constexpr float kSecondLeft = kDigitsRight - frequency_width(DigitFont::Second);
 constexpr float kMarkX = kDigitsRight + kMarkGap;
-constexpr float kMarkCentre = kMarkX + kMarkSize / 2;
+constexpr float kMarkCenter = kMarkX + kMarkSize / 2;
 
 constexpr float kLineX = kLeft + 8;
 constexpr float kAboveWords = 28;  // The line, when SPLIT, RIT and XIT have its place
@@ -43,25 +43,25 @@ constexpr float kTouchHeightWithoutNames = 133;  // Here its upper edge does
 FieldLayout tall_layout(KeyNamesShown names, float bottom) {
     const bool low_row = !names_at_bottom(names), words = names == KeyNamesShown::PressAndHold;
     constexpr float kTogether = kMainPlace + kLineGap + kSecondHeight;
-    const float centred = floor_px((kTopPanelHeight + bottom - kTogether) / 2 + 0.5f);
-    const float main_y = low_row ? std::min(centred, kBottomRowY - kAboveStrip - kTogether) : centred;
+    const float centered = floor_px((kTopPanelHeight + bottom - kTogether) / 2 + 0.5f);
+    const float main_y = low_row ? std::min(centered, kBottomRowY - kAboveStrip - kTogether) : centered;
     const float foot = main_y + kMainPlace;  // Of the main frequency
     const float second_y = foot + kLineGap;
-    const float second_centre = second_y + kSecondHeight / 2;
+    const float second_center = second_y + kSecondHeight / 2;
     const float line_x = words ? kMargin : kLineX;
     const float touch_height = low_row ? kTouchHeightWithoutNames : foot + kTouchBelow - kTouchY;
-    const FieldLine line = {{line_x, second_centre - (words ? kAboveWords : 0)}, kSecondLeft - line_x - 10};
+    const FieldLine line = {{line_x, second_center - (words ? kAboveWords : 0)}, kSecondLeft - line_x - 10};
     return {.main = {kDigitsRight - frequency_width(DigitFont::Main), foot - kMainHeight},
             .second = {kSecondLeft, second_y},
             .mark_x = kMarkX,
             .mark_size = kMarkSize,
             .mark_y = foot - kMainHeight / 2,
-            .second_letter = {kMarkCentre, second_centre},
+            .second_letter = {kMarkCenter, second_center},
             .frame = kFrameSize,
-            .name = {{kDigitsRight, second_centre}, kNameWidth, Align::Right},
+            .name = {{kDigitsRight, second_center}, kNameWidth, Align::Right},
             .message = line,
             .transmit_message = line,
-            .words_y = second_centre,
+            .words_y = second_center,
             .words_right = kSecondLeft,
             .words_above = kWordsTouchHeight / 2,
             .touch = {kLeft, kTouchY, kWidth - 2 * kLeft, touch_height}};
@@ -81,9 +81,9 @@ constexpr float kRowTouchBelow = 24;
 FieldLayout row_layout(KeyNamesShown names) {
     const bool words = names == KeyNamesShown::PressAndHold;
     const float top = kRowDigitsBottom - kSecondHeight;
-    const float centre = top + kSecondHeight / 2;
+    const float center = top + kSecondHeight / 2;
     const float touch_bottom = words ? kRowWordsY - kRowWordsAbove : kRowDigitsBottom + kRowTouchBelow;
-    const FieldLine line = {{kRowRight, centre}, kRowRight - kRowSecondLeft, Align::Right};
+    const FieldLine line = {{kRowRight, center}, kRowRight - kRowSecondLeft, Align::Right};
     return {.kind = Kind::Row,
             .main_font = DigitFont::Second,
             .main = {kMargin, top},
@@ -92,10 +92,10 @@ FieldLayout row_layout(KeyNamesShown names) {
             .mark_x = kRowMarkX,
             .mark_size = kRowMarkSize,
             .mark_gap = kRowGap,
-            .mark_y = centre,
+            .mark_y = center,
             .letter = TextSize::k28,
             .channel = TextSize::k18,
-            .second_letter = {kRowRight - kRowFrameSize / 2, centre},
+            .second_letter = {kRowRight - kRowFrameSize / 2, center},
             .frame = kRowFrameSize,
             .name = line,
             .message = line,

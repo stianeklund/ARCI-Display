@@ -748,7 +748,7 @@ void test_with_a_transverter() {
     ssb_again();
 }
 
-void test_60_metres_come_back() {
+void test_60_meters_come_back() {
     frequencies(5'357'000, 14'200'000);
     run_with_messages(100);
     frequencies(7'100'000, 14'200'000);
@@ -863,7 +863,7 @@ int main() {
     test_one_strip_after_the_other();
     test_typed_frequency();
     test_with_a_transverter();
-    test_60_metres_come_back();
+    test_60_meters_come_back();
     test_with_one_large_meter();
     test_cost();
     test_nothing_grows();

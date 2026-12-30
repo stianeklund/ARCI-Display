@@ -12,7 +12,7 @@ The display is made for ARCI, a control unit with knobs and keys that sits betwe
 - **Meters with one segment for each step the radio reports:** S, power, ALC, compression and SWR.
 - **The filter as it is:** its real edges in Hz, and the notch cut out of it.
 - **What changes rarely stays out of the way.** AF and RF gain show while they are turned, and MUTE while the AF gain is 0. Data mode is a `-D` after the mode.
-- **Colour has a meaning:** amber is on, green is receive, red is transmit or past a limit, grey is off.
+- **Color has a meaning:** amber is on, green is receive, red is transmit or past a limit, gray is off.
 - **Nothing jumps** between receive and transmit.
 
 | Transmit | CW with RIT |
@@ -31,7 +31,7 @@ Tap a word with a triangle and its choices open in a strip at the bottom. The fr
 
 | Band | Typed frequency |
 |---|---|
-| ![Band keys from 160 to 6 metres](assets/ui/Choose_band.png) | ![Number keys and a typed frequency](assets/ui/Type_a_frequency_complete.png) |
+| ![Band keys from 160 to 6 meters](assets/ui/Choose_band.png) | ![Number keys and a typed frequency](assets/ui/Type_a_frequency_complete.png) |
 | Tap BAND or the frequency | TYPE opens the number keys |
 
 Mode, AGC, NR, NB, the antenna tuner and the antennas work the same way. What must not change on air, such as the band or the antenna, is refused while transmitting, and the screen says why.
@@ -73,7 +73,7 @@ The knob does the same in the choices that open at the bottom of the main screen
 
 So nothing transmits, runs a macro or changes the band by turning alone. With FILTER open the knob is the filter, as always. The console needs a version of ARCI that knows `UISN2`.
 
-The pictures are drawn by the firmware's own UI code in the [PC simulator](test/ui_sim/README.md), with example values. Both boards have the same layout. The [design specification](docs/design/ui-specification.md) describes every part: places, colours, and what each touch does.
+The pictures are drawn by the firmware's own UI code in the [PC simulator](test/ui_sim/README.md), with example values. Both boards have the same layout. The [design specification](docs/design/ui-specification.md) describes every part: places, colors, and what each touch does.
 
 ## Supported hardware
 
@@ -138,7 +138,7 @@ main/
   cat_parser, cat_polling, uart   # CAT: reads the answers, asks the questions
   gfx/                            # Panel, touch and LVGL start
   radio/                          # The rules, without LVGL: meters, transmit state, filter, macros
-  ui/theme/, ui/widgets/          # Colours, scale and fonts, and the parts that are drawn
+  ui/theme/, ui/widgets/          # Colors, scale and fonts, and the parts that are drawn
   ui/main_screen/, ui/settings/   # The two screens
 assets/fonts/                     # The font Vernier
 test/radio/                       # Tests of the rules, on the PC

@@ -24,18 +24,18 @@ import numpy as np
 from PIL import Image
 
 HERE = pathlib.Path(__file__).parent
-# The colours in main/ui/theme/palette.h
+# The colors in main/ui/theme/palette.h
 PALETTE = (0x000000, 0x111317, 0x23272E, 0x2E333A, 0x363B43, 0x1A86E8, 0xD46AD0, 0xF2A93B, 0xFF4232, 0x55D884, 0xFFFFFF,
            0x969CA5, 0x5F656E)
 SIZES = {"800x480": 1.0, "1280x720": 1.5}
-EDGE_LIMIT = 48         # of 255: smooth edges may differ this much. Everywhere else the colour must be the same
-STRAY = 8               # of 255: one step of a 16-bit colour. One pixel at the tip of a smooth edge may be that much off
+EDGE_LIMIT = 48         # of 255: smooth edges may differ this much. Everywhere else the color must be the same
+STRAY = 8               # of 255: one step of a 16-bit color. One pixel at the tip of a smooth edge may be that much off
 INK = 48                # of 255: more than this away from the background is ink
 SIDE_LIMIT = 1.5        # logical units a word may start or end away from the design,
 SIDE_SHARE = 0.015      # or this part of its width: over a long word the parts of a pixel add up
 VERTICAL_LIMIT = 1.0
 TOUCH_LIMIT = 1.0       # logical units an edge of a touch area may differ
-INK_COLOR_LIMIT = 20    # of 255: the strongest ink of a word. The greys of an idle and an unlit word are 55 apart
+INK_COLOR_LIMIT = 20    # of 255: the strongest ink of a word. The grays of an idle and an unlit word are 55 apart
 SHARE_LIMIT = 0.45      # part of the ink that may differ, which catches a wrong weight or place
 TYPED_IN = ("NAME", "CAT COMMANDS")     # Touch areas of the fields with a cursor. It stands after a word
 CURSOR_Y, CURSOR_H = 29, 26
@@ -47,7 +47,7 @@ def load(path):
 
 
 def screen_colors(image):
-    """The same rounding to 16-bit colour as main/ui/theme/palette.h. The reference pictures are stored this way."""
+    """The same rounding to 16-bit color as main/ui/theme/palette.h. The reference pictures are stored this way."""
     out = np.empty_like(image)
     for channel, bits in enumerate((5, 6, 5)):
         top = (1 << bits) - 1
@@ -70,12 +70,12 @@ def word_box(text, scale, shape):
 
 
 def plain(image):
-    """Pixels in a colour of the palette, in the middle of five equal ones across or down. So not a smooth edge."""
+    """Pixels in a color of the palette, in the middle of five equal ones across or down. So not a smooth edge."""
     colors = screen_colors(np.array([[c >> 16, c >> 8 & 255, c & 255] for c in PALETTE])[None])[0]
     code = image[..., 0] << 16 | image[..., 1] << 8 | image[..., 2]
 
     def in_run(code):
-        """Along the second axis. A pixel between two other colours is a smooth edge"""
+        """Along the second axis. A pixel between two other colors is a smooth edge"""
         run, edge = np.zeros(code.shape, bool), np.zeros(code.shape, bool)
         run[:, 2:-2] = np.all([code[:, 2:-2] == code[:, i:code.shape[1] - 4 + i] for i in range(5)], axis=0)
         above, here, below = code[:-2], code[1:-1], code[2:]
@@ -236,7 +236,7 @@ def check(render, size, state, only, out, approving):
             problems.append(f'{where}: the text is "{drawn}"')
         colors = ink_color(theirs, background, ink_a), ink_color(mine, background, ink_b)
         if np.abs(colors[0] - colors[1]).max() > INK_COLOR_LIMIT:
-            problems.append(f"{where}: the colour is {colors[1].astype(int).tolist()}, not {colors[0].astype(int).tolist()}")
+            problems.append(f"{where}: the color is {colors[1].astype(int).tolist()}, not {colors[0].astype(int).tolist()}")
         share = (np.abs(theirs - mine).max(axis=2) > 96).sum() / max(1, (ink_a | ink_b).sum())
         if share > SHARE_LIMIT:
             problems.append(f"{where}: {share:.0%} of the ink differs, wrong weight?")

@@ -182,7 +182,7 @@ void Spectrum::set_tuning(const Look &look) {
     if (!tuning.flatten) {
         forget_noise();  // Switched on again it learns anew
     }
-    // Received sound only. What was learnt is kept over a transmission
+    // Received sound only. What was learned is kept over a transmission
     const bool was = flatten_;
     flatten_ = tuning.flatten && !look.transmit && source_ == Source::Radio && blocks_ > 0;
     if (!flatten_) {

@@ -66,7 +66,7 @@ void Painter::digit(char digit, float cell_x, float cell_width, float bottom, Di
 void Painter::symbol(Symbol symbol, float x, float y, SymbolSize size, lv_color_t color) {
     const lv_font_t *face = symbol_font(size);
     const auto character = static_cast<uint32_t>(symbol);
-    const int baseline = px(y) + px(static_cast<float>(size) * kSymbolCentre);
+    const int baseline = px(y) + px(static_cast<float>(size) * kSymbolCenter);
     letter(character, face, floor_px(x * kScale - advance_px(face, character, 0) / 2 + 0.5f), baseline, color);
 }
 

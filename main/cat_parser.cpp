@@ -360,7 +360,7 @@ bool parse_split_operation_status(const char *response) {
     bool operation_in_progress = (p1 == '1');
 
     ESP_LOGD(TAG, "SP command: split frequency operation %s",
-             p1 == '0' ? "complete/idle" : (p1 == '1' ? "in progress" : "cancelled"));
+             p1 == '0' ? "complete/idle" : (p1 == '1' ? "in progress" : "canceled"));
 
     // Do NOT update split mode status here - IF command P12 is the authoritative source
     return operation_in_progress;

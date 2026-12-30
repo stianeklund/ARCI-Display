@@ -7,7 +7,7 @@ cmake_minimum_required(VERSION 3.20)
 project(rrc_client_tests C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_C_STANDARD 17)
-# The client tests simulate hours. CMake's own default may be a debug build (clang on Windows): optimised all the same,
+# The client tests simulate hours. CMake's own default may be a debug build (clang on Windows): optimized all the same,
 # with the assertions and the library's checks left in
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE RelWithDebInfo)

@@ -15,7 +15,7 @@ public:
     void create(lv_obj_t *parent, const Rect &area, SliderRange range);
 
     void set_value(int value);
-    void set_dim(bool dim);  // Grey, and ignores touch
+    void set_dim(bool dim);  // Gray, and ignores touch
 
     // Called for each new value under the finger. The slider itself only moves when set_value is called
     void set_action(Callback<int> action);

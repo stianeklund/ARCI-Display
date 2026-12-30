@@ -14,7 +14,7 @@ constexpr int kSmooth = 2;            // Pixels to each side, for the curve
 struct Stop {
     int at, r, g, b;
 };
-// Black, deep, the colour, pale, white
+// Black, deep, the color, pale, white
 constexpr std::array<Stop, 5> kBlue = {
     {{0, 0, 0, 0}, {64, 0x08, 0x1c, 0x60}, {128, 0x1a, 0x86, 0xe8}, {192, 0xb0, 0xd8, 0xff}, {255, 255, 255, 255}}};
 // Black, dark blue, which the noise is, blue, pale yellow, yellow, orange, orange-red
@@ -138,7 +138,7 @@ void View::apply(const Look &look) {
         look.passband_low_hz != look_.passband_low_hz || look.passband_high_hz != look_.passband_high_hz) {
         spectrum_.set_tuning(look);
     }
-    // What the peak of some lines puts on the noise stays as many dB, however many dB the colours span
+    // What the peak of some lines puts on the noise stays as many dB, however many dB the colors span
     const int range = range_db(look.tuning.contrast);
     const auto at_contrast = [range](int rise) { return (rise * range_db(Tuning{}.contrast) + range / 2) / range; };
     const size_t averaging = std::min<size_t>(look.tuning.averaging, kFourRise.size() - 1);
@@ -499,7 +499,7 @@ View::Column View::target(int x) const {
     const int baseline = place_.curve_height - 1;
     Column column = {static_cast<uint8_t>(baseline), static_cast<uint8_t>(baseline), side_at(x), mark_at(x)};
     if (heard_ && place_.curve_height >= 4) {
-        // The line reaches to its left neighbour, so that it has no gaps where it is steep
+        // The line reaches to its left neighbor, so that it has no gaps where it is steep
         const int here = place_.curve_height - 3 - height_[x];
         const int left = x > 0 ? place_.curve_height - 3 - height_[x - 1] : here;
         column.top = static_cast<uint8_t>(std::min(here, left));
@@ -596,9 +596,9 @@ void View::update_overlay() {
     if (wanted == overlay_) {
         return;
     }
-    Overlay recoloured = overlay_;
-    recoloured.filter_color = wanted.filter_color;
-    if (recoloured != wanted) {
+    Overlay recolored = overlay_;
+    recolored.filter_color = wanted.filter_color;
+    if (recolored != wanted) {
         draw_overlay(overlay_, true);
     }
     draw_overlay(wanted, false);

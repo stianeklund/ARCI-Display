@@ -256,7 +256,7 @@ void test_cw() {
     save("strip_on_cw");
     knob(Kn::Width, -1);
     knob(Kn::Shift, 5);
-    check_speaker(550, 950, "CW: WIDTH is the width, SHIFT the centre");
+    check_speaker(550, 950, "CW: WIDTH is the width, SHIFT the center");
     check_cw_radio(2500, 700, "CW: the radio stays");
     save("strip_on_cw_turned");
     leave_knob_form();
@@ -331,7 +331,7 @@ void test_curve() {
     check_curve_told(300, 2700, "while listening");
     knob(Kn::Width, 4);
     check_curve_told(500, 2700, "at once after the knob");
-    // With WIDE for both, nothing is heard through the filter and nothing is grey
+    // With WIDE for both, nothing is heard through the filter and nothing is gray
     choose(radio_listen_speaker_subject, ui::ListenSound::Wide);
     run_with_messages(500);
     check_curve_told(-1, -1, "WIDE in the speaker and over USB");

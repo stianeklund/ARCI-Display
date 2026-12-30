@@ -1,6 +1,6 @@
 # Display design specification
 
-This is the design of the screen as it is built: what is on it, where it stands, what the colours mean and what a touch does. It names no products and needs no pictures. "The radio" is the transceiver, and "the console" is the control unit with knobs and keys that the display sits in and gets its data through.
+This is the design of the screen as it is built: what is on it, where it stands, what the colors mean and what a touch does. It names no products and needs no pictures. "The radio" is the transceiver, and "the console" is the control unit with knobs and keys that the display sits in and gets its data through.
 
 The code is the final word. If this text and the code disagree, correct this text. Section 12 says where each part is in the code.
 
@@ -10,7 +10,7 @@ The code is the final word. If this text and the code disagree, correct this tex
 2. **The frequency in use comes first.** Nothing covers it, and within the layout in use it never moves.
 3. **Only show what the radio reports.** No invented signals, no guesses. An unknown value is shown as unknown. A spectrum is allowed when it is made from the sound really received.
 4. **Nothing transmits or switches an antenna by accident.**
-5. **Colour carries meaning**, never decoration.
+5. **Color carries meaning**, never decoration.
 6. **Nothing jumps** between receive and transmit. Position becomes memory.
 7. **Flat and quiet.** No shadows, gradients, transparency, rounded corners, slides or fades.
 8. **Physical size is the limit, not pixels.** The screen is about 5 inches, seen from 15 to 30 cm. More pixels make things sharper, not more numerous.
@@ -26,11 +26,11 @@ One layout in logical units, always **480 high**.
 | Logical width | 800 | 853.33 |
 
 - Where two numbers are given below, the first is for the small screen and the second for the wide one.
-- An edge in pixels is `round(value x scale)`. A width is the difference between two rounded edges, so that neighbours never leave a gap.
+- An edge in pixels is `round(value x scale)`. A width is the difference between two rounded edges, so that neighbors never leave a gap.
 - Side margin: 16.
 - The function words and the bottom row share **nine columns**, pitch 84.22 / 90.15, with 26 extra after the sixth. The bars in the columns are 16 apart.
 
-## 3. Colours
+## 3. Colors
 
 | Name | Hex | Means |
 |---|---|---|
@@ -48,8 +48,8 @@ One layout in logical units, always **480 high**.
 | Idle | `#969ca5` | The second frequency, resting meters, notes |
 | Off | `#5f656e` | Off, not available, or no link |
 
-- On a 16-bit screen each colour is rounded to the nearest one it can show. Cutting the low bits turns the panels plain grey.
-- In a choice where one option is OFF, a chosen OFF has the Idle colour, because amber means on.
+- On a 16-bit screen each color is rounded to the nearest one it can show. Cutting the low bits turns the panels plain gray.
+- In a choice where one option is OFF, a chosen OFF has the Idle color, because amber means on.
 
 ## 4. Type
 
@@ -65,17 +65,17 @@ One layout in logical units, always **480 high**.
 | Clock | The same. Only the size 40 | 40 |
 | Symbols: gear, lock, settings menu | The one of the two that is sharpest at that size | 24 28 32 |
 
-- The font is Vernier, version 2.100, under the SIL Open Font License. Its letters and digits are based on the font Milford by Roger White, 1994, who declared it public domain. The font files, the licence and `ORIGIN.md` are in `assets/fonts`.
+- The font is Vernier, version 2.100, under the SIL Open Font License. Its letters and digits are based on the font Milford by Roger White, 1994, who declared it public domain. The font files, the license and `ORIGIN.md` are in `assets/fonts`.
 - No place depends on the exact width of a letter: there is room for wide letters that are 3% wider.
 - **Wide letters are the normal ones** for the words a finger can press and for their values. Narrow letters are for the places without room: the meters and values of the top panel. Apart from the names of macros, the keys of one row never mix them.
 - **Names of macros and function words** are wide in the first size of their place. If that does not fit, the narrow letters take its place, first in the same size and then in the smaller ones. So a name gets narrow before it gets small, and small before it is cut.
 - Digits of the frequency have equal width: 0.528 of the em. A point takes 0.33. The em is the height in the table divided by 0.77.
 - Capitals and digits are 0.74 of the em high. So a frequency is a little lower than its height in the table, and stands on the lower edge of it.
-- Text is centred on its **capital letters**, not on its line box.
+- Text is centered on its **capital letters**, not on its line box.
 - Text that does not fit first tries the smaller sizes allowed at that place. Then it is cut and ends in "…".
 - Negative numbers use the true minus sign (U+2212).
 - The clock always has the same width, so the seconds do not move it.
-- Symbols are in the font too, at the codes U+E000 (lock) and U+E010 to U+E018 (gear, then the items of the settings menu; the one of the former Main screen page is not used). A symbol is centred in a square of its size; the middle of it is 0.365 of the size above the baseline.
+- Symbols are in the font too, at the codes U+E000 (lock) and U+E010 to U+E018 (gear, then the items of the settings menu; the one of the former Main screen page is not used). A symbol is centered in a square of its size; the middle of it is 0.365 of the size above the baseline.
 - Arrows, triangles, the infinity sign, + and − are drawn, not letters.
 
 ## 5. Main screen
@@ -130,12 +130,12 @@ Peak hold, when it is on, leaves one lit segment at the highest S or power. It f
 | Meters | names at x 16, size 22; bars x 64-334 / 64-344, height **22** |
 | Tops of the bars | y 25, 52, 79 / 25.33, 52.67, 80 |
 | Segment pitch | 9 / 9.33 |
-| Figures | size 22; S and PWR centred at y 12.5, SWR at 113 / 114 |
+| Figures | size 22; S and PWR centered at y 12.5, SWR at 113 / 114 |
 | With speech processor on transmit | ALC and COMP share the second row, 15 segments each, COMP in size 20 |
 | Filter | x 360 / 370, width 160 / 200, height 34 / 38, foot y 100 / 100.67 |
 | Right column | from x 546 / 596 to the margin |
-| Receive mark, clock, gear | centre y 20; the clock size 40, 52 from the left side of the mark; the gear 28. There is at least 9 between them |
-| MUTE, only while the AF gain is 0 | amber, size 20, ends at width - 16, centre y 48 |
+| Receive mark, clock, gear | center y 20; the clock size 40, 52 from the left side of the mark; the gear 28. There is at least 9 between them |
+| MUTE, only while the AF gain is 0 | amber, size 20, ends at width - 16, center y 48 |
 
 - On receive the first row is S, on transmit PWR.
 - The receive mark is a 44 x 30 frame with green "RX". On transmit it is filled red with white "TX". Without a link it is red, its text in size 20 with 15 on each side: "NO ARCI" while nothing is heard from the console, "REMOTE LOST" while the call to the radio unit is down (section 7).
@@ -151,12 +151,12 @@ The panel has two halves with a thin line between them, at x 391 / 432.67.
 |---|---|
 | Left half | x 16-376 / 16-416 |
 | Right half | x 406 / 449.33 to the margin |
-| S or PWR | top y 92, height **22**, pitch 12 / 13.33. Its name and figures stand above it, centre y 79 |
+| S or PWR | top y 92, height **22**, pitch 12 / 13.33. Its name and figures stand above it, center y 79 |
 | ALC, SWR (transmit only) | tops y 9 and 92, height 22, pitch 11 / 11.33 |
 | ALC beside COMP | 15 segments each, pitch 8 / 8.67 |
 | Receive mark, clock, gear | x 16, x 68, and a gear of 32 at x 344 / 384 |
 | Filter (receive) | the whole right half, height 38, foot y 94; the bandwidth ends at width - 16 |
-| MUTE, only while the AF gain is 0 | ends 14 before the gear, on its line. With `F-KEYS` beside the gear, below that word, centre y 48 |
+| MUTE, only while the AF gain is 0 | ends 14 before the gear, on its line. With `F-KEYS` beside the gear, below that word, center y 48 |
 
 The bar is as high as each of the three meters. Higher bars were tried (38 and 24) and took over the screen.
 
@@ -169,7 +169,7 @@ With Waterfall LARGE the frequency stands at the top of the right half, and the 
 - It is solid or an outline, as the operator chose.
 - A manual notch is cut out of the shape. It takes at most a third of the filter, so that a narrow filter stays visible.
 - On transmit it is dimmed, because it has no effect.
-- While the listening filter is heard, all of it is of that filter: the title is `LISTEN A` or `LISTEN B`, and the radio's filter is a thin grey bracket behind the shape, with a leg where an end of it is on the scale. A listening filter above the scale makes it 3600 or 5000. See 6.3.
+- While the listening filter is heard, all of it is of that filter: the title is `LISTEN A` or `LISTEN B`, and the radio's filter is a thin gray bracket behind the shape, with a leg where an end of it is on the scale. A listening filter above the scale makes it 3600 or 5000. See 6.3.
 
 ### 5.5 AF and RF gain, and the value being turned
 
@@ -205,7 +205,7 @@ The filter never changes its size while a knob is turned.
 
 ### 5.6 Function words
 
-`VOX XVTR AT PROC PRE ATT NOTCH NR NB`, one in each column, text centre y 147, with a lamp bar at y 163, 5 high. The bars are 78.2 / 84.1 wide with a gap of 6 between them, and 16 more after the sixth.
+`VOX XVTR AT PROC PRE ATT NOTCH NR NB`, one in each column, text center y 147, with a lamp bar at y 163, 5 high. The bars are 78.2 / 84.1 wide with a gap of 6 between them, and 16 more after the sixth.
 
 | State | Word | Lamp |
 |---|---|---|
@@ -230,7 +230,7 @@ The filter never changes its size while a knob is turned.
 
 - The main digits begin at x 122 / 123 and end at x 642.2 / 693.9. The last digit of both frequencies stands at the same x and never moves.
 - **Main:** the VFO in use, white. **Second:** the other VFO, in Idle, only while split is on or always, as the operator chose. Without it its place stays empty and nothing moves. The lamp SPLIT and the second frequency change together, also on a tap that the radio has not confirmed yet. RIT is added to the frequency on receive and XIT on transmit.
-- **The square,** 56 x 56 at x 660.2 / 711.9, centred on the height of the main digits, holds A or B, or M and the channel number in memory mode. It is blue on receive and red on transmit.
+- **The square,** 56 x 56 at x 660.2 / 711.9, centered on the height of the main digits, holds A or B, or M and the channel number in memory mode. It is blue on receive and red on transmit.
 - The letter of the second VFO stands under the square. **In split** it has a red frame of 44 x 44 on receive, because that VFO will transmit.
 - In memory mode the name of the channel takes the place of the second frequency.
 - Left of the second frequency is **the message line**, amber, size 20. A message stays for 1.4 seconds. While the console is locked, a lock and `LOCK` stand there.
@@ -253,14 +253,14 @@ The texts stand in the middle of their columns, except for small shifts that kee
 | SPLIT, RIT, XIT | ON or OFF, or the offset; with a lamp bar on top | switches |
 | ANT | the antenna, two columns wide | nothing, or the choice, see 5.10 |
 
-- Names that open a choice are amber with a triangle. ANT is grey with a white value when it is only shown. As a touch key it reads ANTENNA in the normal row.
+- Names that open a choice are amber with a triangle. ANT is gray with a white value when it is only shown. As a touch key it reads ANTENNA in the normal row.
 - An unknown value reads `---`.
 - On transmit the triangles of MODE and BAND go. AGC keeps its triangle, because it can be changed on air.
 - **Data mode** has no field of its own. The mode reads `LSB-D`, `USB-D`, `AM-D` or `FM-D`. CW, CW-R, FSK and FSK-R have no data mode, so they never have the suffix, and neither has any mode while it is not known whether data mode is on. It is switched with DATA in the mode strip, which is not there in CW and FSK.
 
 ### 5.9 Names of the console keys F1 to F6
 
-The names of the macros stand above the keys of the console, six cells centred at x = width x (88 + 148n) / 905. A key without a macro shows its own name in Off.
+The names of the macros stand above the keys of the console, six cells centered at x = width x (88 + 148n) / 905. A key without a macro shows its own name in Off.
 
 | Setting | Bottom of the screen |
 |---|---|
@@ -292,7 +292,7 @@ The top panel is as above.
 | Second digits begin at | x 432.5 | x 460.5 |
 | Letter of the second VFO, frame 38 x 38 | ends at width - 16 | ends at width - 16 |
 
-- Both frequencies have the digits of the second frequency. Colours, the frame in split, the rules for when the second frequency is shown, and RIT and XIT are as in 5.7. The last digit of each never moves.
+- Both frequencies have the digits of the second frequency. Colors, the frame in split, the rules for when the second frequency is shown, and RIT and XIT are as in 5.7. The last digit of each never moves.
 - Nine digits push the square to the right. The main frequency never begins left of x 16: with nine digits, shown or typed, its last digit gives way instead.
 - **LOCK** is only the lock symbol, 24, in the middle of the gap between the square and the second frequency. Between two frequencies of nine digits there is no gap, and it takes the place of the letter in the square.
 - **A message** takes the place of the second frequency for 1.4 seconds, right-aligned at width - 16, size 20, amber. The name of a memory channel stands there as well.
@@ -312,7 +312,7 @@ The sound begins right below the function words. What the frequency takes the pl
 | Second frequency | in the row of the filter's name, from x 360 / 370 | at the right end of the filter's row |
 | Its letter, frame 21.3 x 21.3 | after it | ends at width - 16 |
 
-- **FILTER**, its triangle and the width stay, without the picture. The second frequency, grey, takes their place with three meters whenever it is shown. On transmit it stays, without the red frame; beside one large meter it is not shown on transmit.
+- **FILTER**, its triangle and the width stay, without the picture. The second frequency, gray, takes their place with three meters whenever it is shown. On transmit it stays, without the red frame; beside one large meter it is not shown on transmit.
 - **One large meter on transmit:** short ALC at the left and short SWR with its figures at the right of the lower row. With the processor on, COMP stands above ALC. ALC and SWR are at the same place with and without COMP.
 - **A memory channel** has M and its number in the square, and its name in the place of the second frequency.
 - **A message** takes the place of the second frequency, size 20 to 16. With one large meter it stands at the right of the filter's row, and on transmit in the place of ALC and COMP. SWR stays.
@@ -322,7 +322,7 @@ The sound begins right below the function words. What the frequency takes the pl
 - **MUTE** stands where it does without the received sound, see 5.2 and 5.3, also while a value is turned.
 - Nine digits may begin 16 left of the place above with three meters, and 4 right of the line between the halves with one. The square gets smaller where the digits reach it.
 - The frequency answers to touch and opens the bands. A tap on the sound opens the filter choice, as FILTER does, which the second frequency can hide; it acts when the finger is lifted. Neither answers while a strip is open.
-- With the radio off, `RADIO OFF` stands where it always does, and with the link lost the frequencies are grey.
+- With the radio off, `RADIO OFF` stands where it always does, and with the link lost the frequencies are gray.
 
 #### The one line
 
@@ -355,22 +355,22 @@ With SMALL TALL it ends above y 368, so a strip never covers it. Where the one l
 | Radio | Shown |
 |---|---|
 | Receive | The spectrum as a curve, and below it a waterfall |
-| Transmit | The same in the same colours, of the sent sound: the microphone, and in CW the radio's sound, which holds the sidetone. A line of a filter that is being changed is grey then |
+| Transmit | The same in the same colors, of the sent sound: the microphone, and in CW the radio's sound, which holds the sidetone. A line of a filter that is being changed is gray then |
 | Transmit with TX waveform on | The waveform of the sent sound in the place of the curve, on black. The waterfall below it goes on |
 | Off, or no link | Nothing |
 
-- **With a listening filter** (6.3) the curve shows what is heard. The columns inside it are as ever, on a field of #161c26 from the top of the curve. The columns beside it have a grey line, #474c52, and a grey fill, #1b1d1f, on black. The edges are those of the listening filter, at the column nearest to each, and follow the knob and the finger at once. It is shown so while the speaker or the sound for the PC is FILTERED; with WIDE for both, nothing is grey. An edge outside the scale counts as at its end, so a filter wholly outside leaves all of the curve grey. The lines of the radio's filter and the CW pitch lie over both as they are. The waterfall does not change. Nothing is grey while the sound of the microphone is shown; in CW it stays as on receive, so that keying does not change it.
+- **With a listening filter** (6.3) the curve shows what is heard. The columns inside it are as ever, on a field of #161c26 from the top of the curve. The columns beside it have a gray line, #474c52, and a gray fill, #1b1d1f, on black. The edges are those of the listening filter, at the column nearest to each, and follow the knob and the finger at once. It is shown so while the speaker or the sound for the PC is FILTERED; with WIDE for both, nothing is gray. An edge outside the scale counts as at its end, so a filter wholly outside leaves all of the curve gray. The lines of the radio's filter and the CW pitch lie over both as they are. The waterfall does not change. Nothing is gray while the sound of the microphone is shown; in CW it stays as on receive, so that keying does not change it.
 - **The scale** is just what the receive filter passes, from its low to its high edge, within 0 - 5000 Hz: the passband fills the width. A signal narrower than the filter takes only its part, as the scale never follows the sound. In CW there is a line at the pitch.
 - **Lines at the edges of the filter** are there only while the filter is changed: from the first change until the new scale is taken, each edge that moved stands where it now is in the old scale. An edge outside that scale, or one that has not moved, has no line. There is none when the edges become known, nor for another mode or the other filter (A or B).
 - When the edges are not known or cannot be true, or the CW pitch or the middle of the CW filter is not within 300 - 1200 Hz, the scale is 0 - 3600 Hz without lines.
 - The waveform changes up to 55 times a second. The curve changes once for each line of the waterfall, right after it: 30 times a second, or 15 with Speed on SLOW. With LONG it changes 15 times a second, not with the few lines of the waterfall, so that it stays lively while the radio is tuned. A new scale, a line that moves or anything else about it shows at once, and it goes on also while the waterfall stands still. It shows the peak of the last fifth of a second, so a short sound is not lost at 15 a second either. The waterfall gets 30 lines a second, each the stronger of two looks at the sound, so a short sound is not lost. With Speed on SLOW it gets 15, on receive and on transmit alike, each the strongest of four looks, and so holds twice as much of the past: in LARGE about 16 to 20 seconds instead of 8 to 10. There too a short sound is not lost, and the noise is as dark as at 30 lines.
 - **Speed LONG** holds over a minute, about 80 seconds in LARGE, for FT8 and other slow signals. A line comes about every quarter of a second, always with the finer picture of the narrow filter below, and is the mean of the power of its 8 looks, not the strongest: the noise is calm, a steady signal is as bright as before, and one that is there for only a part of the line is dimmer. The noise is as dark on average as at 30 lines. A part without sound, as while the microphone is shut, stays black.
-- **A narrow filter** is drawn finer: with a filter of 600 Hz or less the picture has a step every 6 Hz instead of 12, from looks at the sound that are twice as long, 170 ms, and half as many. So two carriers 25 Hz apart show as two, and a weak one stands 3 dB higher above the noise. A row of the waterfall is then one look, two with Speed on slow, and there are as many rows, and the noise is as dark. It stays so until the filter is wider than 700 Hz, so that a filter turned to and fro at one width does not change it each time. When it changes, the waterfall begins empty and the noise is learnt anew, as with a new scale; so it does when Speed goes to or from LONG while the filter is wide.
+- **A narrow filter** is drawn finer: with a filter of 600 Hz or less the picture has a step every 6 Hz instead of 12, from looks at the sound that are twice as long, 170 ms, and half as many. So two carriers 25 Hz apart show as two, and a weak one stands 3 dB higher above the noise. A row of the waterfall is then one look, two with Speed on slow, and there are as many rows, and the noise is as dark. It stays so until the filter is wider than 700 Hz, so that a filter turned to and fro at one width does not change it each time. When it changes, the waterfall begins empty and the noise is learned anew, as with a new scale; so it does when Speed goes to or from LONG while the filter is wide.
 - A new scale empties the waterfall. So while the filter is turned, the scale changes only when the edges have rested for 300 ms.
 - The scale, the filter's edges and the CW pitch are those of the receive filter on transmit too. So the waterfall goes on through PTT without being emptied.
 - The waveform does not depend on the meter layout or the large filter, and begins empty each time. PTT neither opens the picture again nor makes the library draw.
 
-#### The noise and the colours
+#### The noise and the colors
 
 - 0 Hz holds no sound, only what is off from zero, the radio's own offset and the rounding of the calculation. Where a scale begins there, it shows what the next step, 12 or 6 Hz, does, with the offset taken out of that too.
 - Black is what lies up to 3 dB above the noise, 4 dB below it in the waterfall with the classic colors. The noise is the median of the bins in view, followed over about a second, for the radio's sound and the sent sound each on its own.
@@ -385,8 +385,8 @@ With SMALL TALL it ends above y 368, so a strip never covers it. Where the one l
 | Speed | **Fast**, slow, long | Slow gives the waterfall half as many lines, long about 4 a second, see above |
 | Colors | **Blue**, classic | Those of the waterfall. Blue goes from black over dark blue and light blue to white. Classic goes from black over dark blue, blue, pale yellow, yellow and orange to orange-red, and its black lies 7 dB lower: the noise shows as dark blue, and orange-red is as strong as white in Blue |
 
-- Gain and contrast are relative to the noise, in both sets of colors alike. The first four count for the curve and the waterfall. Speed and Colors count only for the waterfall, and the curve is the same with either set of colors. After a change of speed what is on the screen stays where it is, new lines come at the new speed, and the noise is not learnt anew. All six are kept over a restart. Colors is chosen on the page Display (8), not in the strip. The first five change the picture without emptying it; a change of colors empties the waterfall, which would else show two sorts of colors for a minute.
-- **Flatten** works on the radio's sound while receiving only, between the edges of the scale, and only where these are at least 750 Hz apart. The noise of each 23 Hz is the mean of what it shows near the noise, told against the quiet of its line, so that a change of gain is not one of its shape. It is learnt in about a second, settled in about three, and then followed very slowly, so speech hardly moves it, and what lies far above the noise does not count. What the noise lies above the middle one is taken off, at most 30 dB, and what lies below is lifted, at most 33 dB; where there is practically nothing, nothing is lifted. A rise narrower than 200 Hz, as of a carrier or a CW tone, is left in and stays as strong. What is outside the filter is not raised. It is learnt anew after a new scale and when Flatten is switched on. A signal that is there then and never pauses is taken for noise until it stops.
+- Gain and contrast are relative to the noise, in both sets of colors alike. The first four count for the curve and the waterfall. Speed and Colors count only for the waterfall, and the curve is the same with either set of colors. After a change of speed what is on the screen stays where it is, new lines come at the new speed, and the noise is not learned anew. All six are kept over a restart. Colors is chosen on the page Display (8), not in the strip. The first five change the picture without emptying it; a change of colors empties the waterfall, which would else show two sorts of colors for a minute.
+- **Flatten** works on the radio's sound while receiving only, between the edges of the scale, and only where these are at least 750 Hz apart. The noise of each 23 Hz is the mean of what it shows near the noise, told against the quiet of its line, so that a change of gain is not one of its shape. It is learned in about a second, settled in about three, and then followed very slowly, so speech hardly moves it, and what lies far above the noise does not count. What the noise lies above the middle one is taken off, at most 30 dB, and what lies below is lifted, at most 33 dB; where there is practically nothing, nothing is lifted. A rise narrower than 200 Hz, as of a carrier or a CW tone, is left in and stays as strong. What is outside the filter is not raised. It is learned anew after a new scale and when Flatten is switched on. A signal that is there then and never pauses is taken for noise until it stops.
 
 **Holding the sound** for 500 ms, in SMALL and LARGE, opens the strip WATERFALL (6.1) with the first five of these settings. A shorter touch does what a tap did. A finger that slides off does neither.
 
@@ -481,14 +481,14 @@ Only with the client of a radio unit. The radio's own filter stands wide, so tha
 | | Voice and AM | CW and FSK, width and shift |
 |---|---|---|
 | WIDTH | Low cut, 50 Hz a click | Width: 50 80 100 150 200 250 300 400 500 600 800 1000 1500 2000 2500 |
-| SHIFT | High cut, 50 Hz a click | Centre, 10 Hz a click, 2 or 5 times as much when turned fast |
+| SHIFT | High cut, 50 Hz a click | Center, 10 Hz a click, 2 or 5 times as much when turned fast |
 | Held | SSB 300-2700, SSB-DATA 250-2750, AM 100-3000 | 500 around the pitch or the tones |
 
 What is heard and drawn stays within 50-5000 Hz, the cuts at least 200 Hz apart and any filter at least 50 Hz wide. A finger pulls them as it pulls the radio's filter, on the same grid.
 
 **Width and shift** are kept as they are wanted, also where the filter reaches past 50 or 5000 Hz: only what is heard and drawn is cut there, the figures of WIDTH and SHIFT are the wanted ones, and the radio gets these back. WIDTH never moves the center. SHIFT keeps the width and never jumps: a filter up to 500 Hz wide stops at an end with its width whole, a wider one goes down until its center is at 300 Hz.
 
-**The picture** while it is heard: the small and the large filter, the figures and the names are of the listening filter. The title is `LISTEN` in the place of `FILTER`, and the radio's filter is a thin grey bracket behind, with a leg where an end of it is on the ruler. With Waterfall LARGE, without the small picture, the title and the width say it. In the large filter opened by the knob, a line `LISTEN A` stands below `WIDTH` or `SHIFT`. The curve of the sound is blue where it is heard and grey beside that (5.11); with WIDE for both it is blue throughout.
+**The picture** while it is heard: the small and the large filter, the figures and the names are of the listening filter. The title is `LISTEN` in the place of `FILTER`, and the radio's filter is a thin gray bracket behind, with a leg where an end of it is on the ruler. With Waterfall LARGE, without the small picture, the title and the width say it. In the large filter opened by the knob, a line `LISTEN A` stands below `WIDTH` or `SHIFT`. The curve of the sound is blue where it is heard and gray beside that (5.11); with WIDE for both it is blue throughout.
 
 ## 7. Touch rules
 
@@ -526,7 +526,7 @@ The whole screen. A menu at the left chooses a page. A page shows all its settin
 | Header | 56 high, title in size 26, messages at the right |
 | Columns | two, 16 apart, with a heading in capitals at y 60. Rows from y 72, 58 apart and 54 high. A page with a column of six has them 50 apart and 46 high, in both columns |
 | Column row | name at the left and value at the right, both in size 18. The chosen row has the key background, and an amber bar while the knob is on it. An amber value is ON, a red one is a fault, a dim row cannot be changed now |
-| Editor | a line at y 372, then from y 374, 104 high: name in size 20, a grey note in size 16 below it, the control at the right |
+| Editor | a line at y 372, then from y 374, 104 high: name in size 20, a gray note in size 16 below it, the control at the right |
 | Keys | up to 56 high, in a control of 258, or 389 for long texts, sliders and where a key would be narrower than 74; gap 4; text in size 18, four keys in 16 |
 
 A touch anywhere on a column row chooses it. The settings open on Display after a restart, and then on the page used last; every page remembers its chosen setting. Both are kept until the next restart. A value that changes redraws only its row.
@@ -674,7 +674,7 @@ Do not bring these back without a new reason.
 | Section here | Code |
 |---|---|
 | 2 Units | `main/ui/theme/screen_size.h`, `main/ui/main_screen/layout.h` |
-| 3 Colours | `main/ui/theme/palette.h` |
+| 3 Colors | `main/ui/theme/palette.h` |
 | 4 Type | `main/ui/theme/typography.h`, `tools/make_ui_fonts.py` |
 | 5.1 Meters | `main/ui/main_screen/meter_marks.h`, `main/radio/meter_ballistics.*` |
 | 5.2, 5.3 Top panel | `main/ui/main_screen/top_layout.h` and the `*_top.cpp` files beside it |

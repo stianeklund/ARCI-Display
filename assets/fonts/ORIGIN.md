@@ -7,7 +7,7 @@ Vernier 2.100 in four cuts: `Vernier-Bold.otf`, `VernierText-Bold.otf`, `Vernier
   changed for this use. He declared his fonts public domain and asked that the source is acknowledged. Thank you,
   Roger White.
 - **Added.** The symbols, the arrows and a few signs were drawn for Vernier.
-- **Licence.** Vernier is under the SIL Open Font License, see `OFL.txt`.
+- **License.** Vernier is under the SIL Open Font License, see `OFL.txt`.
 
 The project of the font has the source files, the statement about the rights and a list of all changes.
 

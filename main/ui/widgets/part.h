@@ -58,7 +58,7 @@ private:
     void draw(Painter &) const override {}
 };
 
-// A plain filled rectangle, or a container when it is given the colour of what is behind it
+// A plain filled rectangle, or a container when it is given the color of what is behind it
 lv_obj_t *create_panel(lv_obj_t *parent, const Rect &area, lv_color_t color);
 
 // A container that shows nothing and takes no touch, for parts that are deleted together

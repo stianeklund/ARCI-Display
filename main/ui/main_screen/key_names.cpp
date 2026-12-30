@@ -18,9 +18,9 @@ constexpr float kPressedY = kTwoLineNamesY + 22, kHeldY = kTwoLineNamesY + 48;
 constexpr TextSize kOnlySizes[] = {TextSize::k18, TextSize::k16}, kHeldSizes[] = {TextSize::k16};
 constexpr TextSize kPressedSizes[] = {TextSize::k22, TextSize::k20, TextSize::k18, TextSize::k16};
 
-constexpr float centre_x(int key) { return kWidth * (88 + 148 * key) / 905; }
+constexpr float center_x(int key) { return kWidth * (88 + 148 * key) / 905; }
 // Room for the ring on Å and for what hangs below Ç
-constexpr Rect area_of(int key, float y) { return {centre_x(key) - kNameWidth / 2 - 2, y - 16, kNameWidth + 4, 30}; }
+constexpr Rect area_of(int key, float y) { return {center_x(key) - kNameWidth / 2 - 2, y - 16, kNameWidth + 4, 30}; }
 
 }  // namespace
 
@@ -56,7 +56,7 @@ void KeyNames::show_pressed(int key, const char *name) {
     Name next = {.letters = fitting_letters(name, kNameWidth, sizes), .dim = link_lost_ || !named};
     fit_text(name, kNameWidth, next.letters.size, next.text, sizeof next.text, next.letters.weight);
     if (next == pressed_[key]) return;
-    next.x = centre_x(key) - text_width(next.text, next.letters.size, next.letters.weight) / 2;
+    next.x = center_x(key) - text_width(next.text, next.letters.size, next.letters.weight) / 2;
     pressed_[key] = next;
     redraw(area_of(key, two_lines_ ? kPressedY : kOnlyY));
 }
@@ -66,7 +66,7 @@ void KeyNames::show_held(int key, const char *name) {
     Name next = {.letters = fitting_letters(name, kNameWidth, kHeldSizes), .dim = link_lost_};
     fit_text(name, kNameWidth, next.letters.size, next.text, sizeof next.text, next.letters.weight);
     if (next == held_[key]) return;
-    next.x = centre_x(key) - text_width(next.text, next.letters.size, next.letters.weight) / 2;
+    next.x = center_x(key) - text_width(next.text, next.letters.size, next.letters.weight) / 2;
     held_[key] = next;
     redraw(area_of(key, kHeldY));
 }
@@ -78,7 +78,7 @@ void KeyNames::draw(Painter &painter) const {
     painter.rect({0, top, kWidth, 1}, color::kLine);
     for (int i = 0; i < KeyNamesValues::kKeys; i++) {
         if (i > 0) {
-            const float divider = floor_px(centre_x(i) - kCellWidth / 2 + 0.5f);  // On a whole logical unit
+            const float divider = floor_px(center_x(i) - kCellWidth / 2 + 0.5f);  // On a whole logical unit
             painter.rect({divider, top + gap, 1, kHeight - top - 2 * gap}, color::kLine);
         }
         const Name &pressed = pressed_[i], &held = held_[i];

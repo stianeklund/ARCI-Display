@@ -79,7 +79,7 @@ void FilterGraph::set(const Values &values) {
         redraw();
         return;
     }
-    // Only the colour of the shape. A transmission starts with this, together with most of the screen
+    // Only the color of the shape. A transmission starts with this, together with most of the screen
     if (values.dimmed != old_values.dimmed) redraw_edge(now.left, now.left + now.slope, now.right - now.slope, now.right);
     if (left_moved) redraw_edge(old.left, old.left + old.slope, now.left, now.left + now.slope);
     if (right_moved) redraw_edge(old.right, old.right - old.slope, now.right, now.right - now.slope);
@@ -176,7 +176,7 @@ void FilterGraph::draw_shape(Painter &painter) const {
     }
 }
 
-// The filter of the radio behind: a thin grey bracket, with a leg where an end of it is inside the scale
+// The filter of the radio behind: a thin gray bracket, with a leg where an end of it is inside the scale
 void FilterGraph::draw_outline(Painter &painter) const {
     const Values &v = values_;
     if (v.radio_high_hz < v.radio_low_hz) return;

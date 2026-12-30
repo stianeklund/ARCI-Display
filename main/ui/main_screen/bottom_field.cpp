@@ -36,11 +36,11 @@ void BottomField::create(lv_obj_t *parent, const Lines &lines, const char *name,
     const float name_width = text_width(name, kNameSize, Weight::Wide);
     x_ = column_x(column);
     width_ = columns * kColumnPitch;
-    centre_ = x_ + width_ / 2 + shift;
-    // The values of one column are short and are not cut. The antenna keeps away from its neighbours
+    center_ = x_ + width_ / 2 + shift;
+    // The values of one column are short and are not cut. The antenna keeps away from its neighbors
     longest_value_ = columns > 1 ? width_ - 2 * shift - 8 : kWidth;
     name_ = name;
-    name_x_ = centre_ - (name_width + (triangle ? kTriangleGap + kDownTriangleWidth : 0)) / 2;
+    name_x_ = center_ - (name_width + (triangle ? kTriangleGap + kDownTriangleWidth : 0)) / 2;
     if (triangle) make_down_triangle(triangle_, name_x_ + name_width + kTriangleGap, name_y());
     create_part(parent, {x_ + 1, lines.top - kBottomTouchAbove, width_ - 2, lines.end - lines.top + kBottomTouchAbove});
     if (columns > 1) return;
@@ -78,7 +78,7 @@ void BottomField::show(const char *value, const BottomLook &look, const Suffix &
 
     // Only the changed lines are redrawn, and a value alone only as wide as it is or was
     const float head_width = text_width(shown, size, Weight::Wide), value_width = head_width + suffix_width;
-    float top = lines_->end, bottom = lines_->top, left = centre_, right = centre_;
+    float top = lines_->end, bottom = lines_->top, left = center_, right = center_;
     const auto changed = [&](float from, float to, float x, float width) {
         top = std::min(top, from);
         bottom = std::max(bottom, to);
@@ -92,7 +92,7 @@ void BottomField::show(const char *value, const BottomLook &look, const Suffix &
     if (std::strcmp(shown, value_) != 0 || !lv_color_eq(look.value_color, look_.value_color) ||
         std::strcmp(suffix.text, suffix_.text) != 0 || !lv_color_eq(suffix.color, suffix_.color)) {
         const float width = std::max(value_width, value_width_) + 2;
-        changed(value_y() - 18, value_y() + 18, centre_ - width / 2, width);
+        changed(value_y() - 18, value_y() + 18, center_ - width / 2, width);
     }
 
     lv_obj_set_clickable(obj(), look.touch);
@@ -112,7 +112,7 @@ void BottomField::draw(Painter &painter) const {
     }
     painter.text(name_, name_x_, name_y(), {.size = kNameSize, .color = look_.name_color, .weight = Weight::Wide});
     if (look_.triangle) painter.mask(triangle_, look_.name_color);
-    const float x = centre_ - value_width_ / 2;
+    const float x = center_ - value_width_ / 2;
     painter.text(value_, x, value_y(), {.size = value_size_, .color = look_.value_color, .weight = Weight::Wide});
     painter.text(suffix_.text, x + head_width_, value_y(), {.size = value_size_, .color = suffix_.color, .weight = Weight::Wide});
 }

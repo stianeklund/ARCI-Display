@@ -13,7 +13,7 @@
 
 namespace sound_scope {
 
-// The nearest colour the screen can show, as screen_color() of the theme takes it, so that both draw alike
+// The nearest color the screen can show, as screen_color() of the theme takes it, so that both draw alike
 constexpr uint16_t rgb565(uint32_t rgb) {
     const uint32_t r = ((rgb >> 16 & 255) * 31 + 127) / 255;
     const uint32_t g = ((rgb >> 8 & 255) * 63 + 127) / 255;
@@ -130,12 +130,12 @@ private:
 
     // Where a column lies to the listening filter. kAll: there is none
     enum class Side : uint8_t { kAll, kHeard, kUnheard };
-    // One column of the curve: the ground above top, the line down to bottom, the fill below, in the colours of its
+    // One column of the curve: the ground above top, the line down to bottom, the fill below, in the colors of its
     // side. A mark covers all of it
     struct Column {
         uint8_t top, bottom;
         Side side;
-        uint16_t mark;  // Its colour, 0 for none
+        uint16_t mark;  // Its color, 0 for none
         bool operator==(const Column &) const = default;
     };
     // First of the two columns of each line, -1 for none

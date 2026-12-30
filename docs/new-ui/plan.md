@@ -27,7 +27,7 @@ Not proven yet: speed and look of the new UI on the real panels, strips, icons a
 | How to set the notch | Tap NOTCH. The large filter strip opens with OFF, AUTO, MAN, WIDE, − and + keys, and the notch as an amber line with its value. Drag anywhere on the graph, or use − and +. Holding NOTCH on the console and turning MULTI shows the same strip without keys. |
 | TUNING label and thick SWR meter | Removed. The AT lamp turns red while tuning. |
 | HIGH SWR label | Removed, and high SWR no longer changes the meters. Above SWR 3 the segments and the letters "SWR" turn red (the letters are my addition). They stay red for 2 s so they do not flicker between words. |
-| Antenna, show only | Moved to the empty place in the bottom row: grey "ANT", white name below. |
+| Antenna, show only | Moved to the empty place in the bottom row: gray "ANT", white name below. |
 | Settings drawing | Removed. Main screen is six plain rows. |
 | Settings grounded in LVGL | Built from standard LVGL objects with one shared style set, see 4.3. |
 
@@ -41,7 +41,7 @@ Defaults: second frequency only in split, three meters, F-key labels on press, A
 
 ### Where the firmware must differ from the mockup
 - **Top panel:** 168 high instead of 140, and the frequencies are 14 lower. Each meter has 30 segments, one for each dot the radio reports, and its bars, names and figures are larger. So are the clock and the gear. The filter picture keeps its shape. You chose this from several versions. Section 3.4 has the measurements.
-- **One large meter at the top:** the same panel height, segments, text sizes and colours. The S and PWR bar is 22 high, as the three meters are (18 in the mockup), and fills the left half, with its name on the line of the scale figures. ALC, COMP and SWR are as high. On 26 December you found 38 far too heavy, and then 24 still a little too high. A filter knob opens the large filter, as with three meters and as in the mockup (you decided this on 26 December). Only while another strip is open, or when a knob must not open the large filter, is the turned place a text at the top right: the small filter stays as it is and the value replaces AF and RF. The mockup stretches the filter over the whole half then.
+- **One large meter at the top:** the same panel height, segments, text sizes and colors. The S and PWR bar is 22 high, as the three meters are (18 in the mockup), and fills the left half, with its name on the line of the scale figures. ALC, COMP and SWR are as high. On 26 December you found 38 far too heavy, and then 24 still a little too high. A filter knob opens the large filter, as with three meters and as in the mockup (you decided this on 26 December). Only while another strip is open, or when a knob must not open the large filter, is the turned place a text at the top right: the small filter stays as it is and the value replaces AF and RF. The mockup stretches the filter over the whole half then.
 - **Notch in a narrow filter:** the drawn notch takes at most a third of the filter. In the mockup it hides a CW filter of 100 Hz completely.
 - **SSB in width/shift mode** (radio menus 28 and 29): the filter strip needs handles for width and shift instead of low and high cut.
 - **Antennas:** the mockup invents which antenna covers which band, and picks one by itself. The firmware uses only the "available" flag from your antenna server.
@@ -69,7 +69,7 @@ One layout in logical units, always 480 high. 800x480: scale 1.0, 800 wide. 1280
 
 Pixel edges are `round(v * scale)`, and a width is the difference between two rounded edges. This gives the zero-pixel result. The present `ui_sx`/`ui_sy` stretch 1.6 across and 1.5 down, so the new UI does not use them.
 
-### 3.2 Colours
+### 3.2 Colors
 | bg | panel | raise | line | unlit | meas | filt |
 |---|---|---|---|---|---|---|
 | 000000 | 111317 | 23272e | 2e333a | 363b43 | 1a86e8 | d46ad0 |
@@ -80,7 +80,7 @@ Pixel edges are `round(v * scale)`, and a width is the difference between two ro
 
 `unlit` is lighter than in the mockup (272b31), so that the scale of an empty meter can be seen. Names and figures of the meters that rest on receive are `idle`, not `off`. They are `off` only without the link.
 
-LVGL cuts the low bits for 16-bit colour, which turns the blue-grey panel plain grey. The palette is rounded to the nearest 16-bit colour at compile time.
+LVGL cuts the low bits for 16-bit color, which turns the blue-gray panel plain gray. The palette is rounded to the nearest 16-bit color at compile time.
 
 ### 3.3 Fonts
 The font is Vernier 2.100, based on the public domain font Milford by Roger White (`assets/fonts/ORIGIN.md`): Vernier Wide for the words on keys and lamps, Vernier Keys for the large keys of a strip, Vernier Text for the places with less room, and Vernier for the frequency, the clock and the notes. `tools/make_ui_fonts.py` names the font files. 4 bits per pixel.
@@ -90,7 +90,7 @@ The font is Vernier 2.100, based on the public domain font Milford by Roger Whit
 | Wide | 16 18 20 22 24 26 28 | 24 27 30 33 36 39 42 |
 | Keys | 32 | 48 |
 | Bold (narrow) | 16 18 20 22 24 28 40 | 24 27 30 33 36 42 60 |
-| Vernier for notes (grey notes 16, messages 18) | 16 18 | 24 27 |
+| Vernier for notes (gray notes 16, messages 18) | 16 18 | 24 27 |
 | Frequency, main / second | 114 / 62 | 187 / 101 |
 | Clock, in the digits of the frequency | 40 | 60 |
 | Symbols: menu and lock, gear | 24, 28 and 32 | 36, 42 and 48 |
@@ -100,7 +100,7 @@ The font is Vernier 2.100, based on the public domain font Milford by Roger Whit
 - `python tools/make_ui_fonts.py` makes every font file again, byte for byte.
 - The generated `.c` files are committed, so a build never needs npm.
 - All fonts are made without the converter's automatic hinting. It gives sharper edges, but it made words 3 to 8 % too wide or too tall, by another amount in each size. `tools/test_ui_fonts.py` compares every font file with the proportions of its source.
-- One helper centres text on its capital letters. `LV_ALIGN_CENTER` centres the line box and sits wrong.
+- One helper centers text on its capital letters. `LV_ALIGN_CENTER` centers the line box and sits wrong.
 - The gear, the lock and the symbols of the settings menu are glyphs of Vernier. Their small fonts only have the symbols in use, from the cut (Vernier or Vernier Text) whose lines fall best on whole pixels.
 - Arrows, triangles, the infinity sign, + and − are drawn.
 - Antenna names can contain æøå, so the sizes that show them also get Latin-1. ARCI drops those letters in memory and macro names, so the macro keyboard stays plain ASCII.
@@ -115,20 +115,20 @@ The drawing code in the mockup is the full source, except for the top panel and 
 | Side margin | 16 |
 | Column pitch, 9 columns | 84.22 / 90.15 with bars of 78.22 / 84.15, and 16 more after column 6 |
 | Meters | x 16, bars x 64-334 / 64-344, tops y 25, 52, 79 / 25.33, 52.67, 80, height 22, 30 segments, pitch 9 / 9.33 (14 px) |
-| Names and figures of the meters | size 22, figures centre y 12.5 above and 113 / 114 below |
+| Names and figures of the meters | size 22, figures center y 12.5 above and 113 / 114 below |
 | With PROC on transmit | ALC and COMP share a row, two equal bars of 15 segments, COMP in size 20 |
-| Small filter | shape x 360 w 160 h 34 / x 370 w 200 h 38, foot y 100 / 100.67, title centre y 20, figures size 20, centre y 113 / 114 |
-| State, clock, AF, RF | from x 546 / 596, centre y 20, 20, 68, 109, clock size 40, gear 28 |
-| Value being turned | label size 20 and value size 28, centre y 68, track y 106. Without a track centre y 88.5 |
+| Small filter | shape x 360 w 160 h 34 / x 370 w 200 h 38, foot y 100 / 100.67, title center y 20, figures size 20, center y 113 / 114 |
+| State, clock, AF, RF | from x 546 / 596, center y 20, 20, 68, 109, clock size 40, gear 28 |
+| Value being turned | label size 20 and value size 28, center y 68, track y 106. Without a track center y 88.5 |
 | One large meter: halves | left x 16-376 / 16-416, line x 391 / 432.67, right from x 406 / 449.33, all between y 6 and 114 |
-| One large meter: S, PWR | top y 92, height 22, 30 segments, pitch 12 / 13.33 (20 px), name and figures size 22 centre y 79 |
+| One large meter: S, PWR | top y 92, height 22, 30 segments, pitch 12 / 13.33 (20 px), name and figures size 22 center y 79 |
 | One large meter: ALC, SWR | tops y 9 (on the line of the clock) and 92, height 22, bar 330 / 340 after a name of 48, pitch 11 / 11.33 (17 px). ALC and COMP beside each other: 15 segments, pitch 8 / 8.67 (13 px) |
 | One large meter: state, clock, gear | state x 16, clock x 71 size 40, gear 32 at x 344 / 384 with a touch area of 55 x 54 |
-| One large meter: filter, AF, RF | shape w 180 / 200, h 38, foot y 94, figures size 20; AF and RF centre y 42 and 87 |
+| One large meter: filter, AF, RF | shape w 180 / 200, h 38, foot y 94, figures size 20; AF and RF center y 42 and 87 |
 | One large meter: value being turned | label size 22 and value size 28, track 10 thick with a marker of 34, scale figures size 20 |
-| Lamps | text centre y 147, bar y 163 h 5, touch 86 / 92 x 54 |
-| Main frequency digits | 88 / 96 high, centre y 232 / 229 |
-| Second frequency digits | 48 / 52 high, centre y 324 / 329 |
+| Lamps | text center y 147, bar y 163 h 5, touch 86 / 92 x 54 |
+| Main frequency digits | 88 / 96 high, center y 232 / 229 |
+| Second frequency digits | 48 / 52 high, center y 324 / 329 |
 | A/B square | 56 x 56 at 648,204 / 698,201 |
 | Bottom row | label y 390, value y 420, touch 82 / 88 x 76. Texts beside the middle of their column: MODE +2, BAND −4, AGC and ANT +4 |
 | Strip | y 368-480, 3 px amber line, CLOSE 112 wide at the right |
@@ -375,7 +375,7 @@ Done with today's screens, results in section 5:
 - [x] Startup log and free memory.
 - [x] Drawing time for one digit, a meter swing, the whole screen and opening settings.
 - [x] The same with hardware rotation (PPA) and with DMA2D.
-- [x] Webcam check for tearing, wrong colours and picture shift.
+- [x] Webcam check for tearing, wrong colors and picture shift.
 - [x] 10 minutes with live radio data: no restarts, no lost messages, steady free memory.
 
 **Left for this board:** the CAT transmit pin, before it is wired to a radio.

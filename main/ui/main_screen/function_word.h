@@ -14,7 +14,7 @@ enum class FunctionKey : uint8_t { Vox, Xvtr, Tuner, Proc, Preamp, Attenuator, N
 enum class LampState : uint8_t {
     Off,
     On,
-    OnWithoutEffect,  // Grey word, amber bar: a receive function during transmit
+    OnWithoutEffect,  // Gray word, amber bar: a receive function during transmit
     Busy,             // Red: the tuner is tuning
     Blocked,          // Cannot work in this mode: no bar and no triangle. A touch on one with a strip still says why
 };

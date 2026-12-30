@@ -9,7 +9,7 @@ namespace ui {
 
 class TextPart final : public Part {
 public:
-    // y is the centre of the capitals. max_width is the room the text has beside x
+    // y is the center of the capitals. max_width is the room the text has beside x
     void create(lv_obj_t *parent, float x, float y, float max_width, const TextStyle &style, const char *text = "");
     void set(const char *text);
     void move_to(float y);

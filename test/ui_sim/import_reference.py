@@ -1,4 +1,4 @@
-"""Copies pictures of the mockup to the reference folder, in the colours a 16-bit screen can show.
+"""Copies pictures of the mockup to the reference folder, in the colors a 16-bit screen can show.
 
     python import_reference.py IMAGES_DIR [state...]     IMAGES_DIR has the folders 800x480 and 1280x720
 """

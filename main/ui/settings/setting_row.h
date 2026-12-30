@@ -25,7 +25,7 @@ struct RowSpec {
     const char *note = "";
     RowType type = RowType::Keys;
     std::span<const char *const> options = {};
-    bool first_is_off = false;                                      // Grey instead of amber when chosen
+    bool first_is_off = false;                                      // Gray instead of amber when chosen
     SliderRange range = {};                                         // Step and Slide
     void (*format)(int value, char *out, size_t size) = nullptr;    // Step and Slide
     bool touch_only = false;  // The knob does not change it: a turn by accident must not drop the link
@@ -50,7 +50,7 @@ enum class Reason : uint8_t {
     NoArci,      // Nothing is heard from ARCI
     RemoteLost,  // The call to the radio unit is down
     RadioOff,
-    ConnectionOn,  // To a radio unit. The header does not tell it, the row's neighbours do
+    ConnectionOn,  // To a radio unit. The header does not tell it, the row's neighbors do
 };
 
 // What a row shows now. Only the addresses of texts are kept and compared: they are constants, but for a note that is

@@ -73,14 +73,14 @@ void Slider::on_touch(lv_event_t *event) {
 }
 
 void Slider::draw(Painter &painter) const {
-    const float middle = area_.y + area_.h / 2, left = handle_left(value_), centre = left + kHandleWidth / 2;
+    const float middle = area_.y + area_.h / 2, left = handle_left(value_), center = left + kHandleWidth / 2;
     const Rect track = {area_.x, middle - kTrackHeight / 2, area_.w, kTrackHeight};
     painter.rect(track, color::kKey);
-    if (!dim_) painter.rect({track.x, track.y, centre - track.x, track.h}, color::kReceive);
+    if (!dim_) painter.rect({track.x, track.y, center - track.x, track.h}, color::kReceive);
     painter.rect({left, middle - kHandleHeight / 2, kHandleWidth, kHandleHeight}, dim_ ? color::kKey : color::kValue);
     if (dim_) return;
     for (int i = -1; i <= 1; i++) {
-        painter.rect({centre + i * kGripPitch - kGripWidth / 2, middle - kGripHeight / 2, kGripWidth, kGripHeight}, color::kOff);
+        painter.rect({center + i * kGripPitch - kGripWidth / 2, middle - kGripHeight / 2, kGripWidth, kGripHeight}, color::kOff);
     }
 }
 

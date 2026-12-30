@@ -32,7 +32,7 @@ struct FilterReadings {
     int sh = -1, sl = -1;
     int fw_hz = -1;
     int pitch_hz = -1;     // Menu 40
-    int shift_hz = -1;     // IS: the centre of the CW filter
+    int shift_hz = -1;     // IS: the center of the CW filter
     int notch = -1;        // 0 off, 1 auto, 2 manual, 3 manual and wide
     int notch_position = -1;
 
@@ -81,7 +81,7 @@ int next_value(const FilterReadings &readings, FilterControl control, int way);
 // The value of the command whose step is nearest to hz, of two equally near the lower one. Not for the notch
 int nearest_value(FilterKind kind, FilterControl control, int hz);
 
-// The place of the cut, the width, the centre or the notch
+// The place of the cut, the width, the center or the notch
 int hz_of(const FilterReadings &readings, FilterControl control);
 
 // Where the manual notch is, 0: there is none

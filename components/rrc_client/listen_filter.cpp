@@ -37,7 +37,7 @@ ListenFilter::Design ListenFilter::design(uint16_t low_hz, uint16_t high_hz) {
     constexpr float kPerHz = kPi / static_cast<float>(board_audio::kSampleRateHz);
     const float low = std::tan(kPerHz * static_cast<float>(low_hz));
     const float high = std::tan(kPerHz * static_cast<float>(high_hz));
-    const float centre_squared = low * high;
+    const float center_squared = low * high;
     const float width = high - low;
     const unsigned order = high_hz > 3 * low_hz ? 7 : 5;
 
@@ -47,16 +47,16 @@ ListenFilter::Design ListenFilter::design(uint16_t low_hz, uint16_t high_hz) {
     for (unsigned i = 0; i < order / 2; ++i) {
         const float angle = kPi * (0.5f + static_cast<float>(2 * i + 1) / static_cast<float>(2 * order));
         const std::complex<float> half = 0.5f * width * std::complex<float>(std::cos(angle), std::sin(angle));
-        const std::complex<float> first = half - std::sqrt(half * half - centre_squared);
+        const std::complex<float> first = half - std::sqrt(half * half - center_squared);
         // The other root from the product of the two: as a difference it would lose digits
-        const std::complex<float> second = centre_squared / first;
+        const std::complex<float> second = center_squared / first;
         for (const std::complex<float> pole : {first, second}) {
             const float g = std::abs(pole);
             add(g, -2.0f * pole.real() / g);
         }
     }
     // The order is odd: the real pole gives one
-    const float g = std::sqrt(centre_squared);
+    const float g = std::sqrt(center_squared);
     add(g, width / g);
     return design;
 }

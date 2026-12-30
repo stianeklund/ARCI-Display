@@ -35,7 +35,7 @@ class Font:
         return {chr(int(name, 16)): number + 1 for number, name in enumerate(names)}
 
     def ink(self, character: str) -> tuple:
-        """Width and height in pixels. A grey edge counts as a part of a pixel."""
+        """Width and height in pixels. A gray edge counts as a part of a pixel."""
         start, width, height = self.glyphs[self.characters[character]]
         pixels = [self.bitmap[start + i // 2] >> (0 if i % 2 else 4) & 15 for i in range(width * height)]
         rows = [pixels[row * width:(row + 1) * width] for row in range(height)]

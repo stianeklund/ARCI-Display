@@ -93,17 +93,17 @@ void ShapeMask::add_polygon(const Point *corners, size_t count) {
     }, 1);
 }
 
-void ShapeMask::add_circle(Point centre, float radius, int sign) {
-    const float cx = centre.x * kScale, cy = centre.y * kScale, r = radius * kScale;
+void ShapeMask::add_circle(Point center, float radius, int sign) {
+    const float cx = center.x * kScale, cy = center.y * kScale, r = radius * kScale;
     add_rows(cy - r, cy + r, [&](float y) {
         const float half = std::sqrt(std::max(0.0f, r * r - (y - cy) * (y - cy)));
         return Span{cx - half, cx + half};
     }, sign);
 }
 
-void ShapeMask::add_ring(Point centre, float radius, float width) {
-    add_circle(centre, radius + width / 2, 1);
-    add_circle(centre, radius - width / 2, -1);
+void ShapeMask::add_ring(Point center, float radius, float width) {
+    add_circle(center, radius + width / 2, 1);
+    add_circle(center, radius - width / 2, -1);
 }
 
 }  // namespace ui

@@ -32,7 +32,7 @@ inline constexpr float kMeterPitch = kWide ? 82 / 3.0f : 27;
 inline constexpr float kFirstMeterY = kWide ? 76 / 3.0f : 25;
 inline constexpr float kMeterBarX = kMargin + kMeterNameWidth;
 inline constexpr float kMetersWidth = kMeterNameWidth + kMeterBarWidth;
-inline constexpr float kUpperFiguresY = 12.5f;              // Centre of the figures of S and PWR
+inline constexpr float kUpperFiguresY = 12.5f;              // Center of the figures of S and PWR
 inline constexpr float kLowerFiguresY = kWide ? 114 : 113;  // Of SWR
 
 // Beside them
@@ -62,7 +62,7 @@ inline constexpr float kMiddleX = (kMargin + kLeftWidth + kRightX) / 2;  // The 
 inline constexpr float kTopY = 6, kFootY = 114;  // Of all that is in the panel
 inline constexpr float kMeterY = kFootY - kMeterBarHeight;
 inline constexpr float kUpperMeterY = main_layout::kFirstLineY - kMeterBarHeight / 2;  // ALC, on the line of the clock
-inline constexpr float kScaleY = kMeterY - 13;  // Centre of the figures above the meters
+inline constexpr float kScaleY = kMeterY - 13;  // Center of the figures above the meters
 inline constexpr float kClockX = kMargin + kClockStart;
 inline constexpr SymbolSize kGearSize = SymbolSize::k32;
 inline constexpr float kGearX = kMargin + kLeftWidth - static_cast<float>(kGearSize);

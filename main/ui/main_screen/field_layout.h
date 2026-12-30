@@ -10,7 +10,7 @@
 
 namespace ui {
 
-// A line of text: its left or its right end and the centre of its capitals
+// A line of text: its left or its right end and the center of its capitals
 struct FieldLine {
     Point at = {};
     float width = 0;

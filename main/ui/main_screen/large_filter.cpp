@@ -252,7 +252,7 @@ void LargeFilter::draw(Painter &painter) const {
     painter.rect({0, kBottomRowY, kWidth, 3}, color::kOn);
     draw_ruler(painter);
     if (at.radio_to > at.radio_from) {
-        // The radio's filter is the wider one: a thin grey bracket, with a leg where an end of it is on the ruler
+        // The radio's filter is the wider one: a thin gray bracket, with a leg where an end of it is on the ruler
         constexpr float kRadioY = Layout::kTop - 5;
         painter.rect({at.radio_from, kRadioY, at.radio_to - at.radio_from, 2}, color::kIdle);
         const float hz_from = static_cast<float>(data_.radio_low_hz), hz_to = static_cast<float>(data_.radio_high_hz);

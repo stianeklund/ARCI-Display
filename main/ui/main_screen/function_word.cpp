@@ -73,12 +73,12 @@ void FunctionWord::show(const char *text, LampState state, bool touch) {
 }
 
 void FunctionWord::lay_out() {
-    const float centre = column_x(static_cast<int>(key_)) + kColumnPitch / 2;
+    const float center = column_x(static_cast<int>(key_)) + kColumnPitch / 2;
     // The room for the triangle also counts while it is hidden, so that the letters stay the same
     const float room = kBarWidth + 2 * kBesideBar - (opens_strip(key_) ? kTriangleRoom : 0);
     letters_ = fitting_letters(text_, room, kSizes);
     const float width = text_width(text_, letters_.size, letters_.weight);
-    text_x_ = centre - (width + (has_triangle_ ? kTriangleRoom : 0)) / 2;
+    text_x_ = center - (width + (has_triangle_ ? kTriangleRoom : 0)) / 2;
     if (has_triangle_) make_down_triangle(triangle_, text_x_ + width + kTriangleGap, kTextY);
 }
 

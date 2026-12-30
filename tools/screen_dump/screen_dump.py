@@ -69,13 +69,13 @@ def read_pictures(lines):
 
 def make_png(width, height, rows):
     """Returns the file and the number of rows that are missing or not whole."""
-    colours = [bytes(((v >> 11) * 255 // 31, (v >> 5 & 63) * 255 // 63, (v & 31) * 255 // 31)) for v in range(65536)]
+    colors = [bytes(((v >> 11) * 255 // 31, (v >> 5 & 63) * 255 // 63, (v & 31) * 255 // 31)) for v in range(65536)]
     picture, missing = bytearray(), 0
     for y in range(height):
         row = rows.get(y, b"")
         picture.append(0)  # PNG: this row is not filtered
         if len(row) == 2 * width:
-            picture += b"".join(colours[v] for v in struct.unpack(f"<{width}H", row))
+            picture += b"".join(colors[v] for v in struct.unpack(f"<{width}H", row))
         else:
             picture += MAGENTA * width
             missing += 1

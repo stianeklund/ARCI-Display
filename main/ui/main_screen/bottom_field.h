@@ -34,7 +34,7 @@ private:
 
     const Lines *lines_ = nullptr;
     float x_ = 0, width_ = 0;
-    float centre_ = 0;  // Of the texts
+    float center_ = 0;  // Of the texts
     float longest_value_ = 0;
     const char *name_ = "";
     float name_x_ = 0;

@@ -15,7 +15,7 @@ public:
     };
     enum class Origin : uint8_t { Left, Middle };
 
-    // y is the centre of the line. The marker reaches half its width outside both ends
+    // y is the center of the line. The marker reaches half its width outside both ends
     void create(lv_obj_t *parent, float x, float y, float width, const Look &look);
     void move_to(float x, float width);
     void set(float fraction, Origin origin = Origin::Left);

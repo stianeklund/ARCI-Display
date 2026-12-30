@@ -19,7 +19,7 @@ constexpr float line_top(KeyNamesShown names) {
     return (names == KeyNamesShown::Press ? kKeyNamesY : kHeight) - kLineHeight;
 }
 static_assert(line_top(KeyNamesShown::PressAndHold) == kBottomRowY);
-inline constexpr float kFirstLineY = 20;    // Centre of the first line of text in the top panel
+inline constexpr float kFirstLineY = 20;    // Center of the first line of text in the top panel
 
 // Touch areas are higher than what is seen
 inline constexpr float kWordsTouchY = kTopPanelHeight - 43, kWordsTouchHeight = 54;  // Function words. The frequency starts below them
@@ -52,7 +52,7 @@ constexpr SoundArea sound_area(KeyNamesShown names, Waterfall waterfall = Waterf
 // Nine columns shared by the function words and the bottom row, with a gap after the sixth
 inline constexpr int kColumns = 9;
 inline constexpr float kColumnGap = 16;     // The extra space after column 5
-inline constexpr float kBarGap = 6;         // Between the bars of two neighbours
+inline constexpr float kBarGap = 6;         // Between the bars of two neighbors
 inline constexpr float kTriangleGap = 4;    // Between a name and its triangle
 inline constexpr float kColumnPitch = (kWidth - 2 * kMargin - kColumnGap + kBarGap) / kColumns;
 inline constexpr float kBarWidth = kColumnPitch - kBarGap;

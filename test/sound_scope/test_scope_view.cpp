@@ -29,8 +29,8 @@ namespace {
 constexpr double kPi = std::numbers::pi;
 constexpr size_t kTickSamples = 1584;  // 33 ms
 constexpr size_t kFrameSamples = 864;  // 18 ms: a tick at the panel's rate
-constexpr uint16_t kJunk = 0xdead;     // No colour of a picture
-constexpr uint16_t kUnder = 0x0821;    // What LVGL has on the screen: no colour of a picture either
+constexpr uint16_t kJunk = 0xdead;     // No color of a picture
+constexpr uint16_t kUnder = 0x0821;    // What LVGL has on the screen: no color of a picture either
 constexpr uint16_t kGap = 0x10a3;      // Between the parts of a picture that is written out
 constexpr size_t kGuard = 4096;
 constexpr int kScreenWidth = 1280, kScreenHeight = 720;
@@ -103,7 +103,7 @@ struct Rig {
             size_t changed = 0;
             for (size_t b = 0; b < before.size(); ++b) {
                 const std::vector<uint16_t> &after = buffers()[b]->all;
-                // Alike blocks are passed over: the buffers are large, and the tests have no optimiser
+                // Alike blocks are passed over: the buffers are large, and the tests have no optimizer
                 for (size_t at = 0; at < before[b].size(); at += 256) {
                     const size_t end = std::min(before[b].size(), at + 256);
                     if (std::memcmp(&before[b][at], &after[at], (end - at) * sizeof(uint16_t)) == 0) {
@@ -189,7 +189,7 @@ struct Rig {
                        b.to_y + b.height <= area.top + area.height;
             };
             TEST_ASSERT_TRUE(inside(place.area));
-            for (int y = 0; y < b.height; ++y) {  // By the row, which is fast also without an optimiser
+            for (int y = 0; y < b.height; ++y) {  // By the row, which is fast also without an optimizer
                 const size_t to = static_cast<size_t>(b.to_y + y) * kScreenWidth + b.to_x;
                 const uint16_t *from = b.picture + static_cast<size_t>(b.y + y) * b.stride + b.x;
                 TEST_ASSERT_TRUE(std::count(from, from + b.width, kJunk) == 0);
@@ -396,14 +396,14 @@ void filter_and_pitch_lines_are_where_they_belong() {
         play(*rig, look, sound, 8);
         rig->settle(look);
         check_lines(*rig, look);
-        // Grey while transmitting, in every row of the waterfall at once, and back
+        // Gray while transmitting, in every row of the waterfall at once, and back
         for (const bool transmit : {true, false}) {
             look.transmit = transmit;
             play(*rig, look, sound, 1);
-            const uint16_t grey_or_not = transmit ? kTransmitFilterColor : kFilterColor;
+            const uint16_t gray_or_not = transmit ? kTransmitFilterColor : kFilterColor;
             const int x = static_cast<int>(std::lround(column_of(kBelow, look, look.line_low_hz)));
             for (int y = kCurve; y < kBelow.height; ++y) {
-                const bool drawn = rig->at(std::max(x - 1, 0), y) == grey_or_not || rig->at(x, y) == grey_or_not;
+                const bool drawn = rig->at(std::max(x - 1, 0), y) == gray_or_not || rig->at(x, y) == gray_or_not;
                 TEST_ASSERT_TRUE(drawn);
             }
             rig->settle(look);
@@ -416,7 +416,7 @@ void filter_and_pitch_lines_are_where_they_belong() {
 }
 
 // The lines of a filter being changed come, move and go over a picture that is otherwise as it would be without them:
-// nothing is restarted or emptied, the noise is not learnt again, and nothing stays where a line was
+// nothing is restarted or emptied, the noise is not learned again, and nothing stays where a line was
 void the_lines_of_a_changing_filter_leave_nothing_behind() {
     for (const bool transmit : {false, true}) {
         const Look plain = {.transmit = transmit,
@@ -599,8 +599,8 @@ void a_change_of_colors_starts_an_empty_waterfall() {
     TEST_ASSERT_LESS_OR_EQUAL(View::kWriteBytesPerTick, rig->most_written);
 }
 
-// Receive, transmit, receive: one waterfall in one set of colours, only the filter's lines turn grey
-void transmit_goes_on_in_the_same_waterfall_and_colours() {
+// Receive, transmit, receive: one waterfall in one set of colors, only the filter's lines turn gray
+void transmit_goes_on_in_the_same_waterfall_and_colors() {
     Look receive = {.line_low_hz = 300, .line_high_hz = 2700};
     Look transmit = receive;
     transmit.source = Source::Sent;
@@ -637,7 +637,7 @@ void transmit_goes_on_in_the_same_waterfall_and_colours() {
     TEST_ASSERT_GREATER_THAN(100, count(kFillColor));
     TEST_ASSERT_GREATER_THAN(1000, count(kCurveColor));
     TEST_ASSERT_GREATER_THAN(1000, count(kRuleColor));
-    check_lines(*rig, transmit);  // Grey
+    check_lines(*rig, transmit);  // Gray
 
     play(*rig, receive, radio, 30);
     TEST_ASSERT_GREATER_THAN(100, brightness(rig->at(received_tone, kCurve)));
@@ -1329,7 +1329,7 @@ double noise_db(const Look &look) {
     auto rig = std::make_unique<Rig>();
     rig->check_writes = false;
     rig->open(kSpectrum);
-    // A colour of the palette stands for a few levels: their middle
+    // A color of the palette stands for a few levels: their middle
     std::vector<double> sum(65536, 0), count(65536, 0);
     for (int level = 0; level < 256; ++level) {
         sum[rig->view->color_of(static_cast<uint8_t>(level))] += level;
@@ -1571,7 +1571,7 @@ void a_long_waterfall_of_digital_silence_stays_black() {
 }
 
 // Changed at any point of a row, both ways, also while a copy is under way: the rows that are there stay, each line of
-// the sound goes into one row, and what is learnt of the sound stays. The curve shows what that of a view that never
+// the sound goes into one row, and what is learned of the sound stays. The curve shows what that of a view that never
 // changes shows
 void a_change_of_speed_leaves_the_waterfall_and_the_noise_as_they_are() {
     Look look = {.low_hz = 0, .high_hz = 3000, .passband_low_hz = 0, .passband_high_hz = 3000};
@@ -2089,8 +2089,8 @@ int heard_column(const Area &area, const Look &look, int hz) {
     return std::clamp(static_cast<int>(std::lround(column_of(area, look, hz))), 0, area.width - 1);
 }
 
-// The curve of a picture without a listening filter, in the colours of one with it: the columns from first to before
-// end are heard, the others not. The lines keep their colours, and the waterfall is the same
+// The curve of a picture without a listening filter, in the colors of one with it: the columns from first to before
+// end are heard, the others not. The lines keep their colors, and the waterfall is the same
 void check_heard(const Rig &rig, const Rig &plain, int first, int end) {
     const Area &area = rig.place.area;
     for (int y = 0; y < rig.place.curve_height; ++y) {
@@ -2147,7 +2147,7 @@ struct Pair {
 const Look kListening = {.low_hz = 100, .high_hz = 2600, .line_low_hz = 300, .line_high_hz = 2400, .pitch_hz = 700,
                          .heard_low_hz = 575, .heard_high_hz = 825};
 
-void the_curve_is_blue_inside_the_listening_filter_and_grey_beside_it() {
+void the_curve_is_blue_inside_the_listening_filter_and_gray_beside_it() {
     for (const Place &place : {kSpectrum, kLarge, place_of(801, 150, 42)}) {
         Look look = kListening;
         Pair pair(place, look);
@@ -2161,12 +2161,12 @@ void the_curve_is_blue_inside_the_listening_filter_and_grey_beside_it() {
         };
         // The pitch inside, both lines of the radio's filter beside
         check(575, 825);
-        // The pitch and a line on grey columns
+        // The pitch and a line on gray columns
         check(1000, 2000);
         TEST_ASSERT_EQUAL_HEX16(kPitchColor, pair.rig->at(heard_column(place.area, look, 700), 0));
         // A line inside
         check(200, 500);
-        // The lines go from grey and blue columns, and leave the side's colours
+        // The lines go from gray and blue columns, and leave the side's colors
         look.line_low_hz = look.line_high_hz = look.pitch_hz = -1;
         check(575, 825);
     }
@@ -2270,7 +2270,7 @@ void a_moved_listening_edge_redraws_only_the_columns_between() {
     }
 }
 
-// The edges follow the knob while the sound goes on: the waterfall is neither emptied nor learnt again, and after the
+// The edges follow the knob while the sound goes on: the waterfall is neither emptied nor learned again, and after the
 // filter is off nothing of it stays
 void the_waterfall_knows_nothing_of_the_listening_filter() {
     Look look = kListening;
@@ -2292,7 +2292,7 @@ void the_waterfall_knows_nothing_of_the_listening_filter() {
 }
 
 // The microphone is not filtered
-void with_the_sent_sound_no_column_is_grey() {
+void with_the_sent_sound_no_column_is_gray() {
     for (const bool wave : {false, true}) {
         Look receive = kListening;
         Pair pair(kSpectrum, receive);
@@ -2322,8 +2322,8 @@ void with_the_sent_sound_no_column_is_grey() {
     }
 }
 
-// In CW the radio's sound is shown on transmit too. With fast break-in the key would else colour the curve anew each time
-void keying_does_not_change_what_is_grey() {
+// In CW the radio's sound is shown on transmit too. With fast break-in the key would else color the curve anew each time
+void keying_does_not_change_what_is_gray() {
     Look look = kListening;
     Pair pair(kSpectrum, look);
     pair.play(look, 20);
@@ -2358,7 +2358,7 @@ void a_listening_filter_switched_on_is_soon_all_there() {
     }
 }
 
-// Rows of pixels, what is not of the picture in grey
+// Rows of pixels, what is not of the picture in gray
 void write_pixels(const std::string &path, const std::vector<uint16_t> &pixels, int width) {
     FILE *file = std::fopen(path.c_str(), "wb");
     TEST_ASSERT_NOT_NULL(file);
@@ -2392,8 +2392,8 @@ std::vector<int16_t> speech(size_t at, size_t count, std::mt19937 &random) {
         double sum = 0;
         for (int h = 2; h * pitch < 3000; ++h) {
             const double f = h * pitch;
-            const auto formant = [f](double centre, double width) {
-                return std::exp(-std::pow((f - centre) / width, 2));
+            const auto formant = [f](double center, double width) {
+                return std::exp(-std::pow((f - center) / width, 2));
             };
             sum += (formant(f1, 250) + 0.4 * formant(f2, 300) + 0.15 * formant(2500, 300) + 0.02) * std::sin(h * phase);
         }
@@ -2474,7 +2474,7 @@ int main(int argc, char **argv) {
     RUN_TEST(the_finer_bins_start_an_empty_waterfall);
     RUN_TEST(a_finer_waterfall_gets_as_many_rows);
     RUN_TEST(the_noise_of_a_finer_waterfall_is_as_dark);
-    RUN_TEST(transmit_goes_on_in_the_same_waterfall_and_colours);
+    RUN_TEST(transmit_goes_on_in_the_same_waterfall_and_colors);
     RUN_TEST(a_change_of_source_starts_the_window_afresh);
     RUN_TEST(the_room_after_digital_silence_is_not_painted_white);
     RUN_TEST(each_source_keeps_its_own_noise_floor);
@@ -2511,13 +2511,13 @@ int main(int argc, char **argv) {
     RUN_TEST(the_curve_after_the_wave_shows_nothing_old);
     RUN_TEST(switching_the_wave_at_every_tick);
     RUN_TEST(places_that_do_not_fit_are_refused);
-    RUN_TEST(the_curve_is_blue_inside_the_listening_filter_and_grey_beside_it);
+    RUN_TEST(the_curve_is_blue_inside_the_listening_filter_and_gray_beside_it);
     RUN_TEST(a_listening_edge_outside_the_scale_is_at_its_end);
     RUN_TEST(without_a_listening_filter_the_curve_is_as_before);
     RUN_TEST(a_moved_listening_edge_redraws_only_the_columns_between);
     RUN_TEST(the_waterfall_knows_nothing_of_the_listening_filter);
-    RUN_TEST(with_the_sent_sound_no_column_is_grey);
-    RUN_TEST(keying_does_not_change_what_is_grey);
+    RUN_TEST(with_the_sent_sound_no_column_is_gray);
+    RUN_TEST(keying_does_not_change_what_is_gray);
     RUN_TEST(a_listening_filter_switched_on_is_soon_all_there);
     RUN_TEST(the_decimator_lets_no_aliases_through);
     if (argc > 1) {

@@ -40,7 +40,7 @@ enum class Symbol : uint16_t {
 enum class SymbolSize : uint8_t { k24 = 24, k28 = 28, k32 = 32 };
 
 inline constexpr float kCapitalHeight = 0.74f;  // Share of the text size
-inline constexpr float kSymbolCentre = 0.365f;  // Above the baseline, share of the symbol size
+inline constexpr float kSymbolCenter = 0.365f;  // Above the baseline, share of the symbol size
 
 const lv_font_t *font(TextSize size, Weight weight = Weight::Bold);
 const lv_font_t *digit_font(DigitFont which);

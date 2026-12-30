@@ -483,7 +483,7 @@ static void check_unsaved() {
     tap(kCancel);  // Back in the list
     CHECK_SENT("");
     tap(kEditMacro);
-    CHECK(picture() == before, "a cancelled text is still there");
+    CHECK(picture() == before, "a canceled text is still there");
     tap(kSave);  // Nothing is changed, so nothing is sent
     CHECK_SENT("");
 

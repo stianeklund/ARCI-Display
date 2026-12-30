@@ -14,9 +14,9 @@ void MeterScale::create(lv_obj_t *parent, const Mark *marks, size_t count, float
     for (size_t i = 0; i < count && count_ < kMaxMarks; i++) {
         const Mark &mark = marks[i];
         const float half = (mark.text != nullptr ? text_width(mark.text, kSize) : infinity_width(kSize)) / 2;
-        const float centre = mark.at <= 0 ? x + half : mark.at < 1 ? x + mark.at * width : x + width - half;
-        figures_[count_++] = {mark.text, centre, mark.at > hot_from + 0.001f};
-        if (mark.text == nullptr) make_infinity(infinity_, centre, y, kSize);
+        const float center = mark.at <= 0 ? x + half : mark.at < 1 ? x + mark.at * width : x + width - half;
+        figures_[count_++] = {mark.text, center, mark.at > hot_from + 0.001f};
+        if (mark.text == nullptr) make_infinity(infinity_, center, y, kSize);
     }
     create_part(parent, {x, y - kLineHeight / 2, width + kSideRoom, kLineHeight});
 }

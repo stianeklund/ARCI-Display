@@ -23,7 +23,7 @@ public:
 private:
     struct Figure {
         const char *text;
-        float x;  // Centre
+        float x;  // Center
         bool hot;
     };
     void draw(Painter &painter) const override;

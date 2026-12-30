@@ -61,7 +61,7 @@ component.
 | `tests/strip.cpp` | The strip, with three meters and with one large meter: what opening, changing and closing draw, the 400 ms without touch, and that TUNE only answers to a finger put down and lifted on it |
 | `tests/strip_choices.cpp` | The strips with choices and the keys to type a frequency: every key pressed, held and slid onto, the 400 ms, keys that are not available, what is drawn |
 | `tests/word_places.cpp` | The ink of the function words and the bottom row: every word with its triangle at its own bar, and room between the widest values |
-| `tests/meter_dots.cpp` | Every meter of both arrangements with 0 to 30 dots: the segments that are lit and their colour, and the room between the figures of the scales |
+| `tests/meter_dots.cpp` | Every meter of both arrangements with 0 to 30 dots: the segments that are lit and their color, and the room between the figures of the scales |
 | `tests/remote_logic.cpp` | The rules of the client settings without drawing: what the connection row says, which rows can be used, what the editor takes, what becomes of the password |
 | `tests/settings_texts.cpp` | No text wider than its place, and the complete list of the labels of every page, with and without the client and the USB sound card |
 | `tests/settings_touch.cpp` | The same for the settings pages: choosing a row, every key, holding, sliding, and that only a changed row is drawn again |

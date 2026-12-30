@@ -36,7 +36,7 @@ struct BottomLook {
     bool touch = false;
 };
 
-// The end of a value, in a colour of its own
+// The end of a value, in a color of its own
 struct Suffix {
     const char *text = "";
     lv_color_t color = {};

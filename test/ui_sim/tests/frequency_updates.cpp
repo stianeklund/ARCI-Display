@@ -254,7 +254,7 @@ int main() {
     step(field, "14.200.000 to 9.999.990", data, 8 * kMainCell, 4);
     data.main_hz = 10000000;
     step(field, "9.999.990 to 10.000.000", data, 7 * kMainCell, 3);
-    data.main_hz = 1;  // 0 is not known, and has another colour
+    data.main_hz = 1;  // 0 is not known, and has another color
     step(field, "to 0.000.001", data, 3 * kMainCell, 2);
     data.main_hz = 999999999;
     step(field, "to 999.999.999", data, 9 * kMainCell, 3);

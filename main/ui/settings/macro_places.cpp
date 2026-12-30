@@ -21,11 +21,11 @@ constexpr TextSize kNameSizes[] = {TextSize::k18, TextSize::k16};
 constexpr float kHintY = 445, kHintWidth = kWidth - 2 * kMargin - 160;
 constexpr Rect kNoneKey = {kWidth - kMargin - 136, 418, 136, 54};
 
-constexpr float centre_x(int column) { return kWidth * (88 + 148 * column) / 905; }
+constexpr float center_x(int column) { return kWidth * (88 + 148 * column) / 905; }
 
 constexpr Rect face(int row, int column) {
-    const float left = std::max(kMargin, centre_x(column) - kCellWidth / 2);
-    const float right = std::min(kWidth - kMargin, centre_x(column) + kCellWidth / 2);
+    const float left = std::max(kMargin, center_x(column) - kCellWidth / 2);
+    const float right = std::min(kWidth - kMargin, center_x(column) + kCellWidth / 2);
     return {left, kRowsY[row] + 20, right - left, kCellHeight};
 }
 
@@ -71,7 +71,7 @@ void MacroPlaces::create(lv_obj_t *parent, Callback<int> choose) {
     for (int i = 0; i < kMacroPlaces; i++) {
         const int row = i / kColumns, column = i % kColumns;
         const Rect cell = face(row, column);
-        cells_[i].create(obj(), cell, {centre_x(column) - kPitch / 2, cell.y - 4, kPitch, kCellHeight + 8}, i + 1, choose);
+        cells_[i].create(obj(), cell, {center_x(column) - kPitch / 2, cell.y - 4, kPitch, kCellHeight + 8}, i + 1, choose);
     }
     none_.create(obj(), kNoneKey);
     none_.set_text("NO F-KEY");

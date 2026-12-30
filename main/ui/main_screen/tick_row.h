@@ -12,7 +12,7 @@ class TickRow final : public Part {
 public:
     using Ticks = std::array<TurnedValue::Tick, TurnedValue::kMaxTicks>;
 
-    // y is the centre of the figures. They stay between x and x + width, also at the ends of the track
+    // y is the center of the figures. They stay between x and x + width, also at the ends of the track
     void create(lv_obj_t *parent, float x, float y, float width, float track_x, float track_width);
     void set(const Ticks &ticks);  // Texts are copied
 

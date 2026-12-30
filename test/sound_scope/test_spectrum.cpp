@@ -515,12 +515,12 @@ Sound shaped(const std::function<double(double)> &db, double rms) {
 Sound radio_noise(const std::array<int, 18> &shape, double top = 3600) {
     return shaped(
         [&shape, top](double hz) {
-            const auto centre = [](int i) { return (1 + (i + 0.5) * 290.0 / 18) * kBinHz; };
+            const auto center = [](int i) { return (1 + (i + 0.5) * 290.0 / 18) * kBinHz; };
             int i = 0;
-            while (i < 16 && hz >= centre(i + 1)) {
+            while (i < 16 && hz >= center(i + 1)) {
                 ++i;
             }
-            const double t = std::clamp((hz - centre(i)) / (centre(i + 1) - centre(i)), 0.0, 1.0);
+            const double t = std::clamp((hz - center(i)) / (center(i + 1) - center(i)), 0.0, 1.0);
             double db = (shape[i] + t * (shape[i + 1] - shape[i])) / 256 - (hz > 300 ? 5 * std::log2(hz / 300) : 0);
             db -= 27 * std::clamp((100 - hz) / 100, 0.0, 1.0) + 27 * std::clamp((hz - 3300) / 100, 0.0, 1.0);
             db -= std::max(0.0, hz - 3400) * 0.3;
@@ -604,9 +604,9 @@ void flatten_evens_the_radios_noise_to_the_edges() {
             const double before = worst(slices(off, 4));
             double after[2];
             int i = 0;
-            for (const double learnt : {1.0, 3.0}) {
+            for (const double learned : {1.0, 3.0}) {
                 Scope flat(wide(true, averaging), sound, fine);
-                flat.play(learnt);
+                flat.play(learned);
                 const std::vector<double> at = slices(flat, 4);
                 for (const double value : at) {
                     std::printf(" %.1f", value);
@@ -665,7 +665,7 @@ void finer_bins_tell_close_tones_apart() {
     }
 }
 
-// Half as many lines, and the noise is learnt as soon: after a jump of 12 dB it is followed again in the same time
+// Half as many lines, and the noise is learned as soon: after a jump of 12 dB it is followed again in the same time
 void finer_bins_give_half_the_lines_and_learn_the_noise_as_soon() {
     Look look;
     double took[2];
@@ -857,7 +857,7 @@ void flatten_keeps_a_narrow_voice_narrow() {
     struct Case {
         const char *what;
         Sound over;
-        bool learnt;  // From noise alone, before it starts
+        bool learned;  // From noise alone, before it starts
         double seconds;
     };
     const Sound data = shaped([](double hz) { return hz >= 300 && hz <= 2400 ? 0.0 : -200.0; }, 3000);
@@ -870,7 +870,7 @@ void flatten_keeps_a_narrow_voice_narrow() {
         Over with(wide(true), radio_noise(kRadioShape), of.over);
         Scope ref(wide(true), radio_noise(kRadioShape));
         ref.play(8);
-        if (of.learnt) {
+        if (of.learned) {
             with.scope.play(6);
         }
         *with.on = true;
