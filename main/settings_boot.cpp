@@ -39,6 +39,7 @@ static user_settings_t s_settings = {
     .sound_averaging = DEFAULT_SOUND_AVERAGING,
     .sound_flatten = DEFAULT_SOUND_FLATTEN,
     .sound_speed = DEFAULT_SOUND_SPEED,
+    .sound_colors = DEFAULT_SOUND_COLORS,
     .brightness = DEFAULT_BRIGHTNESS,
     .screensaver_timeout = DEFAULT_SCREENSAVER_TIMEOUT,
     .listening = {},
@@ -85,6 +86,7 @@ void settings_boot(void)
     lv_subject_set_int(&radio_sound_averaging_subject, static_cast<int>(s_settings.sound_averaging));
     lv_subject_set_int(&radio_sound_flatten_subject, s_settings.sound_flatten ? 1 : 0);
     lv_subject_set_int(&radio_sound_speed_subject, static_cast<int>(s_settings.sound_speed));
+    lv_subject_set_int(&radio_sound_colors_subject, static_cast<int>(s_settings.sound_colors));
     lv_subject_set_int(&radio_listen_speaker_subject, static_cast<int>(s_settings.listen_speaker));
     lv_subject_set_int(&radio_listen_usb_subject, static_cast<int>(s_settings.listen_usb));
     if constexpr (kRemoteBuilt) {

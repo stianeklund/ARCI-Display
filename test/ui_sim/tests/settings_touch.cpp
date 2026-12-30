@@ -85,7 +85,9 @@ struct Owner {
     void show() {
         switch (section) {
             case Section::Meters: show_rows(std::span<const RowValue>(meter_rows(meters)).first(meters_page(false).rows.size())); break;
-            case Section::Display: show_rows(display_rows(display)); break;
+            case Section::Display:
+                show_rows(std::span<const RowValue>(display_rows(display)).first(display_page(false).rows.size()));
+                break;
             case Section::Cw: show_rows(cw_rows(cw)); break;
             case Section::Audio: show_rows(audio_rows(audio)); break;
             case Section::Cat: show_rows(cat_rows(cat)); break;

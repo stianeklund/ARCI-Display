@@ -61,7 +61,7 @@ void check_default_choices(const user_settings_t &s, const char *what) {
               s.key_names_shown == ui::KeyNamesShown::Press && s.waterfall == ui::Waterfall::Off && !s.tx_wave_enabled, what);
     check(s.deck_size == ui::DeckSize::Slim, what);
     check(s.sound_gain_db == 0 && s.sound_contrast == 5 && s.sound_averaging == ui::SoundAveraging::Off &&
-              !s.sound_flatten && s.sound_speed == ui::SoundSpeed::Fast,
+              !s.sound_flatten && s.sound_speed == ui::SoundSpeed::Fast && s.sound_colors == ui::SoundColors::Blue,
           what);
     check(s.listen_speaker == ui::ListenSound::Filtered && s.listen_usb == ui::ListenSound::Wide, what);
 }
@@ -143,11 +143,13 @@ void test_sound_choices() {
         settings.sound_flatten = true;
         const auto speed = gain < 0 ? ui::SoundSpeed::Fast : gain == 0 ? ui::SoundSpeed::Slow : ui::SoundSpeed::Long;
         settings.sound_speed = speed;
+        const auto colors = gain < 0 ? ui::SoundColors::Blue : ui::SoundColors::Classic;
+        settings.sound_colors = colors;
         check(settings_save(&settings) == ESP_OK, "saving the sound");
         const user_settings_t again = load();
         check(again.sound_gain_db == gain && again.sound_contrast == (gain < 0 ? 0 : 10) &&
                   again.sound_averaging == ui::SoundAveraging::High && again.sound_flatten &&
-                  again.sound_speed == speed,
+                  again.sound_speed == speed && again.sound_colors == colors,
               "how the sound is drawn is kept");
         check_older_settings(again);
     }
@@ -156,9 +158,11 @@ void test_sound_choices() {
     store<uint8_t>("sound_avg", 4);
     store<uint8_t>("sound_flatten", 2);
     store<uint8_t>("sound_speed", 3);
+    store<uint8_t>("sound_colors", 2);
     const user_settings_t bad = load();
     check(bad.sound_gain_db == 0 && bad.sound_contrast == 5 && bad.sound_averaging == ui::SoundAveraging::Off &&
-              !bad.sound_flatten && bad.sound_speed == ui::SoundSpeed::Fast,
+              !bad.sound_flatten && bad.sound_speed == ui::SoundSpeed::Fast &&
+              bad.sound_colors == ui::SoundColors::Blue,
           "numbers that are no choice");
     // Of a version that had the other four settings of the picture, but no speed
     settings.sound_speed = ui::SoundSpeed::Slow;
@@ -168,6 +172,11 @@ void test_sound_choices() {
     check(before.sound_speed == ui::SoundSpeed::Fast && before.sound_contrast == settings.sound_contrast &&
               before.sound_flatten,
           "without a saved speed the waterfall is fast");
+    // Of a version that had the speed, but no choice of colors
+    settings.sound_colors = ui::SoundColors::Classic;
+    check(settings_save(&settings) == ESP_OK, "saving the sound");
+    check(s_flash.erase("sound_colors") == 1, "the colors have their own key");
+    check(load().sound_colors == ui::SoundColors::Blue, "without saved colors the waterfall is blue");
 }
 
 // Where the listening filter is heard, each on its own

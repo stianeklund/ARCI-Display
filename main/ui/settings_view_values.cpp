@@ -65,7 +65,8 @@ ui::DisplayValues display_values() {
             .antenna_touch = settings_in_use().antenna_touch,
             .key_names_shown = settings_in_use().key_names_shown,
             .waterfall = settings_in_use().waterfall,
-            .deck_size = settings_in_use().deck_size};
+            .deck_size = settings_in_use().deck_size,
+            .sound_colors = settings_in_use().sound_colors};
 }
 
 ui::AntennasValues antennas_values() {

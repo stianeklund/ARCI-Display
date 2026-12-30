@@ -35,6 +35,7 @@ extern "C" {
 #define KEY_SOUND_AVERAGING "sound_avg"
 #define KEY_SOUND_FLATTEN "sound_flatten"
 #define KEY_SOUND_SPEED "sound_speed"
+#define KEY_SOUND_COLORS "sound_colors"
 #define KEY_BRIGHTNESS "brightness"
 #define KEY_SCREENSAVER_TIMEOUT "saver_timeout"
 #define KEY_LISTENING "listening"
@@ -61,11 +62,12 @@ typedef struct {
     ui::DeckSize deck_size;   // Only counts with Waterfall SMALL, so only in a build with the client
     ui::Waterfall waterfall;  // Only a build with the client shows it
     bool tx_wave_enabled;    // The same
-    int8_t sound_gain_db;    // Of the picture of the sound, these five
+    int8_t sound_gain_db;    // Of the picture of the sound, these six
     uint8_t sound_contrast;
     ui::SoundAveraging sound_averaging;
     bool sound_flatten;
     ui::SoundSpeed sound_speed;
+    ui::SoundColors sound_colors;
     uint8_t brightness;                       // 1-255
     screensaver_timeout_t screensaver_timeout;
     radio::ListeningState listening;          // Only a build with the client changes it
@@ -97,6 +99,7 @@ typedef struct {
 #define DEFAULT_SOUND_AVERAGING ui::SoundAveraging::Off
 #define DEFAULT_SOUND_FLATTEN false
 #define DEFAULT_SOUND_SPEED ui::SoundSpeed::Fast
+#define DEFAULT_SOUND_COLORS ui::SoundColors::Blue
 #define DEFAULT_LISTEN_SPEAKER ui::ListenSound::Filtered
 #define DEFAULT_LISTEN_USB ui::ListenSound::Wide  // Programs for digital modes need all of it
 #define DEFAULT_BRIGHTNESS 200

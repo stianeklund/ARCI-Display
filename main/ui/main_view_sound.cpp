@@ -20,7 +20,8 @@ sound_scope::Tuning tuning() {
             .contrast = static_cast<uint8_t>(lv_subject_get_int(&radio_sound_contrast_subject)),
             .averaging = static_cast<uint8_t>(lv_subject_get_int(&radio_sound_averaging_subject)),
             .flatten = lv_subject_get_int(&radio_sound_flatten_subject) > 0,
-            .speed = static_cast<sound_scope::Speed>(lv_subject_get_int(&radio_sound_speed_subject))};
+            .speed = static_cast<sound_scope::Speed>(lv_subject_get_int(&radio_sound_speed_subject)),
+            .colors = static_cast<sound_scope::Colors>(lv_subject_get_int(&radio_sound_colors_subject))};
 }
 
 sound_scope::Place place_in_pixels() {

@@ -17,7 +17,8 @@ enum class DisplayRow : uint8_t {
     Filter,
     Antenna,
     KeyNames,
-    DeckSize,  // Only with the client, so it stays the last
+    DeckSize,  // From here on only with the client of a radio unit, whose sound the waterfall shows
+    WaterfallColors,
 };
 
 // The options of DisplayRow::ScreenOff
@@ -32,14 +33,15 @@ struct DisplayValues {
     bool solid_filter = true;
     AntennaTouch antenna_touch = AntennaTouch::ShowOnly;
     KeyNamesShown key_names_shown = KeyNamesShown::Press;
-    Waterfall waterfall = Waterfall::Off;  // The deck size only counts with Waterfall::Small
+    Waterfall waterfall = Waterfall::Off;  // The deck size only counts with Waterfall::Small, the colors not without it
     DeckSize deck_size = DeckSize::Slim;
+    SoundColors sound_colors = SoundColors::Blue;
 };
 
-inline constexpr size_t kDisplayRows = static_cast<size_t>(DisplayRow::DeckSize) + 1;
+inline constexpr size_t kDisplayRows = static_cast<size_t>(DisplayRow::WaterfallColors) + 1;
 
+// Without the client the page takes only the rows before DeckSize
 PageSpec display_page(bool client);
-// Without the client the page has one row less than there are values
 std::array<RowValue, kDisplayRows> display_rows(const DisplayValues &values);
 
 }  // namespace ui

@@ -245,6 +245,9 @@ extern lv_subject_t radio_sound_flatten_subject;
 /** How fast the waterfall runs (ui::SoundSpeed: 0=FAST, 1=SLOW, 2=LONG) */
 extern lv_subject_t radio_sound_speed_subject;
 
+/** The colors of the waterfall (ui::SoundColors: 0=BLUE, 1=CLASSIC) */
+extern lv_subject_t radio_sound_colors_subject;
+
 /** Where the listening filter is heard, in the speaker and over USB (ui::ListenSound: 0=FILTERED, 1=WIDE) */
 extern lv_subject_t radio_listen_speaker_subject;
 extern lv_subject_t radio_listen_usb_subject;

@@ -74,7 +74,8 @@ void show_settings(lv_obj_t *screen, const char *state) {
         static std::array<RowValue, kDisplayRows> rows;  // The page points into it
         values.brightness = 78;
         rows = display_rows(values);
-        show_page(screen, Section::Display, display_page(false), rows, static_cast<int>(chosen));
+        const PageSpec page = display_page(false);
+        show_page(screen, Section::Display, page, std::span(rows).first(page.rows.size()), static_cast<int>(chosen));
     };
 
     frame.create(screen, {}, {[](void *) {}});

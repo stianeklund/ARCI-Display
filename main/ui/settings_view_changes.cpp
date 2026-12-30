@@ -137,6 +137,10 @@ void change_display(ui::DisplayRow row, int value) {
             settings.deck_size = static_cast<ui::DeckSize>(value);
             lv_subject_set_int(&radio_deck_size_subject, value);
             break;
+        case ui::DisplayRow::WaterfallColors:
+            settings.sound_colors = static_cast<ui::SoundColors>(value);
+            lv_subject_set_int(&radio_sound_colors_subject, value);
+            break;
     }
     settings_in_use_save();
 }

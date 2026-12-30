@@ -109,6 +109,22 @@ bool show_remote(lv_obj_t *screen, const char *state) {
                                                                                   : AudioClientRow::MicGain;
         show_page(screen, Section::Audio, audio_client_page(data.usb_sound), audio_client_rows(audio, data),
                   static_cast<int>(chosen));
+    } else if (std::strncmp(state, "Settings_remote_display_deck_size", 33) == 0) {
+        // The deck size: with the small waterfall, and dim with the large one, its value kept
+        static std::array<RowValue, kDisplayRows> values;
+        const bool dead = is("Settings_remote_display_deck_size_without_small_waterfall");
+        values = display_rows({.brightness = 78,
+                               .waterfall = dead ? Waterfall::Large : Waterfall::Small,
+                               .deck_size = dead ? DeckSize::Tall : DeckSize::Slim});
+        show_page(screen, Section::Display, display_page(true), values, static_cast<int>(DisplayRow::DeckSize));
+    } else if (std::strncmp(state, "Settings_remote_display", 23) == 0) {
+        // The colors of the waterfall, which only this build has: chosen, and dead without Waterfall
+        static std::array<RowValue, kDisplayRows> values;
+        const bool dead = is("Settings_remote_display_without_waterfall");
+        values = display_rows({.brightness = 78,
+                               .waterfall = dead ? Waterfall::Off : Waterfall::Large,
+                               .sound_colors = SoundColors::Classic});
+        show_page(screen, Section::Display, display_page(true), values, static_cast<int>(DisplayRow::WaterfallColors));
     } else if (std::strncmp(state, "Settings_remote_meters", 22) == 0) {
         const bool waterfall = is("Settings_remote_meters_waterfall");
         const bool large = is("Settings_remote_meters_waterfall_large");
@@ -136,14 +152,6 @@ bool show_remote(lv_obj_t *screen, const char *state) {
                              .sound_speed = SoundSpeed::Slow});
         const MeterRow chosen = is("Settings_remote_sound_averaging") ? MeterRow::SoundAveraging : MeterRow::SoundGain;
         show_page(screen, Section::Meters, meters_page(true), values, static_cast<int>(chosen));
-    } else if (std::strncmp(state, "Settings_remote_display", 23) == 0) {
-        // The deck size: with the small waterfall, and dim with the large one, its value kept
-        static std::array<RowValue, kDisplayRows> values;
-        const bool dead = is("Settings_remote_display_deck_size_without_small_waterfall");
-        values = display_rows({.brightness = 78,
-                               .waterfall = dead ? Waterfall::Large : Waterfall::Small,
-                               .deck_size = dead ? DeckSize::Tall : DeckSize::Slim});
-        show_page(screen, Section::Display, display_page(true), values, static_cast<int>(DisplayRow::DeckSize));
     } else if (is("Settings_radio_unit_address")) {
         edit(RemoteField::Address, KeyboardLayer::Lower, "");
     } else if (is("Settings_radio_unit_password")) {

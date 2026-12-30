@@ -842,6 +842,38 @@ void test_waterfall_tuning_rows() {
     CHECK(!scope.open, "switched off");
 }
 
+// The colors of the waterfall are on the page Display: dead without the waterfall, saved and told to the picture
+void test_waterfall_colors() {
+    show_main_screen();
+    open_page(Section::Display);
+    const int colors = static_cast<int>(ui::DisplayRow::WaterfallColors);
+    tap(option(colors, 1));
+    run(420);
+    CHECK(shows("Needs Waterfall") && lv_subject_get_int(&radio_sound_colors_subject) == 0, "a dead row: %s",
+          letters().c_str());
+    open_page(Section::Meters);
+    tap(third(static_cast<int>(ui::MeterRow::Waterfall), 1));
+    run(420);
+    open_page(Section::Display);
+    tap(option(colors, 1));
+    run(420);
+    CHECK(lv_subject_get_int(&radio_sound_colors_subject) == 1 && device.saved.sound_colors == ui::SoundColors::Classic,
+          "colors: %d", lv_subject_get_int(&radio_sound_colors_subject));
+    tap(kSettingsClose);
+    run(1000);
+    CHECK(scope.look.tuning.colors == sound_scope::Colors::Classic, "the picture is not told the colors");
+    open_page(Section::Display);
+    tap(option(colors, 0));
+    run(420);
+    CHECK(lv_subject_get_int(&radio_sound_colors_subject) == 0 && device.saved.sound_colors == ui::SoundColors::Blue,
+          "colors back");
+    open_page(Section::Meters);
+    tap(third(static_cast<int>(ui::MeterRow::Waterfall), 0));
+    run(420);
+    tap(kSettingsClose);
+    run(1000);
+}
+
 // A firmware with the USB sound card has one row more. It is asked when the settings open
 void test_sidetone_to_pc() {
     show_main_screen();
@@ -1214,6 +1246,7 @@ int main() {
     test_tx_wave_row();
     test_waterfall_tuning_rows();
     test_listen_sound_rows();
+    test_waterfall_colors();
 
     if (s_failures == 0) std::printf("ok\n");
     return s_failures == 0 ? 0 : 1;

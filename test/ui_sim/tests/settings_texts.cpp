@@ -141,6 +141,9 @@ void test_page_labels() {
     constexpr const char *kMetersClient =
         "METERS: Meter layout, S-meter smoothing, Peak hold, PEP peak, Peak decay, TX waveform | WATERFALL: Waterfall, "
         "Gain, Contrast, Averaging, Flatten, Speed";
+    constexpr const char *kDisplayClient =
+        "SCREEN: Brightness, Screen off after, Wake on transmit, Restart display | "
+        "LAYOUT: VFO B, Filter style, ANT button, F-key labels, Deck size, Waterfall colors";
     constexpr const char *kRemote =
         "CONNECTION: Connection, Profile, Radio unit, Connect at start | TIMING: RX jitter delay, Key delay, "
         "TX time limit";
@@ -148,7 +151,7 @@ void test_page_labels() {
         for (const bool usb_sound : {false, true}) {
             for (const Page &expected : kWithout) {
                 std::string want = expected.labels;
-                if (client && expected.section == Section::Display) want += ", Deck size";
+                if (client && expected.section == Section::Display) want = kDisplayClient;
                 if (client && expected.section == Section::Meters) want = kMetersClient;
                 if (client && expected.section == Section::Audio) {
                     want = std::string(kAudioClient) + (usb_sound ? ", USB in LISTEN" : "");
@@ -191,13 +194,15 @@ void check_antennas(const AntennasValues &antennas) {
 
 // The rows of LAYOUT on the page Display, and those of the page Meters & waterfall
 void check_layout_and_meters() {
-    for (int option = 0; option < 4; option++) {
-        const bool second = option > 0;
-        for (const bool client : {false, true}) {
+    for (const bool client : {false, true}) {
+        for (int option = 0; option < 4; option++) {
+            const bool second = option > 0;
             const auto values = display_rows({.second_vfo_shown = static_cast<SecondVfoShown>(second),
                                               .solid_filter = second,
                                               .antenna_touch = static_cast<AntennaTouch>(second),
-                                              .key_names_shown = static_cast<KeyNamesShown>(option)});
+                                              .key_names_shown = static_cast<KeyNamesShown>(option),
+                                              .waterfall = static_cast<Waterfall>(option % 3),
+                                              .sound_colors = static_cast<SoundColors>(second)});
             const PageSpec page = display_page(client);
             check_rows(page, std::span(values).first(page.rows.size()));
         }

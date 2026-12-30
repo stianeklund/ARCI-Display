@@ -67,6 +67,12 @@ enum class SoundSpeed : uint8_t {
     Long = 2,
 };
 
+// Of the waterfall. In the order of sound_scope::Colors
+enum class SoundColors : uint8_t {
+    Blue = 0,
+    Classic = 1,
+};
+
 // Where the listening filter is heard while LISTEN is on: in the speaker, and in what the PC records over USB
 enum class ListenSound : uint8_t {
     Filtered = 0,

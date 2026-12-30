@@ -14,12 +14,14 @@ constexpr const char *kFilter[] = {"OUTLINE", "SOLID"};
 constexpr const char *kAntennaKey[] = {"OFF", "ON"};
 constexpr const char *kKeyNames[] = {"OFF", "PRESS", "PRESS + HOLD", "TOUCH KEY"};
 constexpr const char *kDeckSize[] = {"SLIM", "TALL"};
+constexpr const char *kColors[] = {"BLUE", "CLASSIC"};
 
 constexpr const char *kSecondVfoNotes[] = {"Only while SPLIT is on", "Also with SPLIT off"};
 constexpr const char *kAntennaKeyNotes[] = {"ANT only shows the antenna", "Tap ANT to choose"};
 constexpr const char *kKeyNamesNotes[] = {"No names above F1-F6", "Macros above F1-F6",
                                           "Two lines: press, hold", "F-KEYS key at the top"};
 constexpr const char *kDeckSizeNotes[] = {"One line, more waterfall", "Two lines with headings"};
+constexpr const char *kColorsNotes[] = {"Noise black, signals blue and white", "Noise dark blue, signals to red"};
 
 void format_percent(int value, char *out, size_t size) { std::snprintf(out, size, "%d %%", value); }
 
@@ -34,6 +36,7 @@ constexpr RowSpec kRows[kDisplayRows] = {
     {.label = "ANT button", .options = kAntennaKey, .first_is_off = true},
     {.label = "F-key labels", .options = kKeyNames, .first_is_off = true},
     {.label = "Deck size", .options = kDeckSize},
+    {.label = "Waterfall colors", .options = kColors},
 };
 
 template <typename Choice, size_t kCount>
@@ -57,6 +60,8 @@ std::array<RowValue, kDisplayRows> display_rows(const DisplayValues &values) {
         deck.note = "Needs Waterfall SMALL";
         deck.dead = true;
     }
+    const bool waterfall = values.waterfall != Waterfall::Off;
+    const int colors = static_cast<int>(values.sound_colors);
     return {{
         {.value = values.brightness},
         {.value = static_cast<int>(values.screen_off), .note = never ? "The screen stays on" : nullptr},
@@ -67,6 +72,7 @@ std::array<RowValue, kDisplayRows> display_rows(const DisplayValues &values) {
         with_note(values.antenna_touch, kAntennaKeyNotes),
         with_note(values.key_names_shown, kKeyNamesNotes),
         deck,
+        {.value = colors, .note = waterfall ? kColorsNotes[colors] : "Needs Waterfall", .dead = !waterfall},
     }};
 }
 
