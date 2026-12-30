@@ -46,10 +46,12 @@ constexpr const char *kStates[] = {
     "Names_off_Link_lost", "Names_off_Radio_off", "Names_off_Refused_on_air", "Antenna_key_Names_off_SSB_receive",
     "Names_off_Choose_mode",
 
-    "Large_Names_off_SSB_receive", "Large_Names_off_SSB_transmit", "Large_Names_off_Turn_AF_gain", "Large_Names_off_Link_lost",
-    "Large_Names_off_Radio_off", "Large_Names_off_Choose_F_key", "Large_Names_off_Choose_F_key_refused_when_locked",
-    "Large_Names_off_Choose_F_key_while_asked", "Large_Names_off_Choose_F_key_without_an_answer",
-    "Large_Antenna_key_Names_off_Choose_F_key_with_long_names", "Large_Antenna_key_Names_off_Largest_offsets",
+    "Large_Names_off_SSB_receive", "Large_Antenna_key_Names_off_Largest_offsets",
+
+    "Large_Touch_key_SSB_receive", "Large_Touch_key_SSB_transmit", "Large_Touch_key_Turn_AF_gain", "Large_Touch_key_Link_lost",
+    "Large_Touch_key_Radio_off", "Large_Touch_key_Choose_F_key", "Large_Touch_key_Choose_F_key_refused_when_locked",
+    "Large_Touch_key_Choose_F_key_while_asked", "Large_Touch_key_Choose_F_key_without_an_answer",
+    "Large_Antenna_key_Touch_key_Choose_F_key_with_long_names", "Large_Antenna_key_Touch_key_Largest_offsets",
 
     // The received sound below small frequencies
     "Waterfall_SSB_receive", "Waterfall_SSB_transmit", "Waterfall_Split_pile_up", "Waterfall_CW_with_RIT",
@@ -68,7 +70,10 @@ constexpr const char *kStates[] = {
     "Waterfall_top_Turn_RF_power_at_high_SWR", "Waterfall_top_Nine_digits", "Waterfall_top_Second_always_Nine_digits",
     "Waterfall_top_Nine_digits_locked", "Waterfall_top_Link_lost", "Waterfall_top_Radio_off", "Waterfall_top_Names_off_SSB_receive",
     "Waterfall_top_Names_held_SSB_receive", "Waterfall_top_Names_held_Everything_on", "Waterfall_top_Choose_mode",
-    "Waterfall_top_Turn_low_cut",
+    "Waterfall_top_Turn_low_cut", "Waterfall_top_Longest_line", "Waterfall_top_Antenna_key_SSB_receive",
+    "Waterfall_top_Names_off_SSB_transmit", "Waterfall_top_Names_off_Longest_line", "Waterfall_top_Names_off_Split_with_RIT",
+    "Waterfall_top_Antenna_key_Names_off_Longest_line", "Waterfall_top_Names_off_Link_lost",
+    "Waterfall_top_Names_off_Radio_off", "Waterfall_top_Names_off_Choose_mode",
     // And beside one large meter
     "Waterfall_top_Large_SSB_receive", "Waterfall_top_Large_Split_pile_up", "Waterfall_top_Large_Second_always_SSB_receive",
     "Waterfall_top_Large_SSB_transmit", "Waterfall_top_Large_CW_with_RIT", "Waterfall_top_Large_CW_transmit",
@@ -81,7 +86,9 @@ constexpr const char *kStates[] = {
     "Waterfall_top_Large_Nine_digits", "Waterfall_top_Large_Second_always_Nine_digits",
     "Waterfall_top_Large_Nine_digits_locked", "Waterfall_top_Large_Link_lost", "Waterfall_top_Large_Radio_off",
     "Waterfall_top_Large_Names_off_SSB_receive", "Waterfall_top_Large_Names_held_SSB_receive",
-    "Waterfall_top_Large_Choose_tuner", "Waterfall_top_Large_Turn_low_cut",
+    "Waterfall_top_Large_Choose_tuner", "Waterfall_top_Large_Turn_low_cut", "Waterfall_top_Large_Names_off_Longest_line",
+    "Waterfall_top_Large_Antenna_key_Names_off_Longest_line", "Waterfall_top_Large_Names_off_Split_with_RIT",
+    "Waterfall_top_Large_Touch_key_SSB_receive", "Waterfall_top_Large_Touch_key_Choose_F_key",
 };
 
 constexpr const char *kMessages[][2] = {
@@ -109,6 +116,7 @@ constexpr ChoiceName kChoices[] = {
     {"Second_always_", [](MainScreenChoices &c) { c.second_vfo_shown = ui::SecondVfoShown::Always; }},
     {"Names_off_", [](MainScreenChoices &c) { c.key_names_shown = ui::KeyNamesShown::Off; }},
     {"Names_held_", [](MainScreenChoices &c) { c.key_names_shown = ui::KeyNamesShown::PressAndHold; }},
+    {"Touch_key_", [](MainScreenChoices &c) { c.key_names_shown = ui::KeyNamesShown::TouchKey; }},
 };
 
 const char *read_choices(const char *state, MainScreenChoices &choices) {
@@ -149,12 +157,12 @@ MainScreenState main_screen_state(const char *state) {
                               .strip = strip_state(state),
                               .large_filter = large_filter_state(state)};
     result.top.meters_at_top = choices.meters_at_top;
-    result.top.macros_key = choices.key_names_shown == ui::KeyNamesShown::Off;
+    result.top.macros_key = choices.key_names_shown == ui::KeyNamesShown::TouchKey;
     result.bottom.antenna_touch = choices.antenna_touch;
     result.field.shifts = result.bottom.shifts;
     result.field.second_shown &= choices.second_vfo_shown == ui::SecondVfoShown::Always || result.field.shifts.split.value_or(false);
-    if (choices.antenna_touch == ui::AntennaTouch::TouchKey && choices.key_names_shown != ui::KeyNamesShown::PressAndHold &&
-        std::strcmp(result.bottom.antenna, "2") == 0) {
+    if (choices.antenna_touch == ui::AntennaTouch::TouchKey &&
+        !ui::has_bottom_line(choices.key_names_shown, choices.waterfall) && std::strcmp(result.bottom.antenna, "2") == 0) {
         result.bottom.antenna = "ANT 2";
     }
     return result;

@@ -11,7 +11,7 @@
 namespace ui {
 
 enum class RowType : uint8_t {
-    Keys,    // Two or three options side by side
+    Keys,    // Two to four options side by side
     List,    // Arrow keys on both sides of the chosen option
     Step,    // Minus key, value, plus key
     Slide,   // A long range
@@ -70,7 +70,7 @@ struct RowValue {
 float control_width(const RowSpec &spec);
 
 // Of the keys of a row with options
-inline constexpr size_t kMostOptionKeys = 3;
+inline constexpr size_t kMostOptionKeys = 4;
 using OptionWidths = std::array<float, kMostOptionKeys>;
 OptionWidths option_widths(const RowSpec &spec);
 

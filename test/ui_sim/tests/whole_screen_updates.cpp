@@ -128,7 +128,7 @@ int main() {
         LV_EVENT_INVALIDATE_AREA, nullptr);
     MainScreen shown;
     lv_screen_load(shown.create({}));
-    for (const KeyNamesShown names : {KeyNamesShown::Press, KeyNamesShown::PressAndHold, KeyNamesShown::Off}) {
+    for (const KeyNamesShown names : {KeyNamesShown::Press, KeyNamesShown::PressAndHold, KeyNamesShown::Off, KeyNamesShown::TouchKey}) {
         shown.arrange(names);
         show(shown, ssb());
         sim_refresh_us();

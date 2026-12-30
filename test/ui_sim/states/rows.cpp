@@ -58,6 +58,10 @@ const Scene kScenes[] = {
     {.name = "Largest_offsets", .antenna = "2", .rit = true, .xit = true, .split = "+198", .offset = "\u22129.99"},
     {.name = "Lowest_frequency", .mode = "LSB", .band = "\u2013"},
     {.name = "Split_pile_up", .split = "+7.3"},
+    {.name = "Split_with_RIT", .rit = true, .split = "+7.3", .offset = "+0.12"},
+    // Every word of the bottom line at its widest
+    {.name = "Longest_line", .mode = "FSK-R", .band = "160 m", .antenna = "Long wire to the north", .data = true, .rit = true,
+     .xit = true, .split = "+198", .offset = "\u22129.99"},
     {.name = "Split_transmit", .radio = RadioState::Transmit, .preamp = Idle, .nr = Idle, .nb = Idle, .split = "+7.3"},
 };
 

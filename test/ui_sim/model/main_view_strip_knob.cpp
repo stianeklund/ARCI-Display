@@ -270,7 +270,7 @@ void test_antennas_that_are_there() {
 void test_a_macro_needs_a_push() {
     const auto tap_macros = [] { tap(ui::top_layout::half::kGearX - 60, 27); };
     choose(radio_meters_at_top_subject, ui::MetersAtTop::OneLarge);
-    choose(radio_key_names_shown_subject, ui::KeyNamesShown::Off);
+    choose(radio_key_names_shown_subject, ui::KeyNamesShown::TouchKey);
     run_with_messages(500);
     tap_macros();
     run_with_messages(500);

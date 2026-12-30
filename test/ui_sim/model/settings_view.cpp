@@ -108,6 +108,16 @@ Point option(int row, int number, int count = 2) {
     choose(row);
     return {kRight - (count - number - 0.5f) * kUnit - (count - number - 1) * 4, kEditorMiddle};
 }
+// The keys of the F-key labels are not all equally wide
+Point key_names_option(ui::KeyNamesShown names) {
+    const int row = static_cast<int>(ui::MainScreenRow::KeyNames);
+    const ui::RowSpec &spec = ui::main_screen_page(true).rows[static_cast<size_t>(row)];
+    const ui::OptionWidths widths = ui::option_widths(spec);
+    float x = kRight - ui::control_width(spec);
+    for (int before = 0; before < static_cast<int>(names); before++) x += widths[static_cast<size_t>(before)] + ui::settings_layout::kKeyGap;
+    choose(row);
+    return {x + widths[static_cast<size_t>(names)] / 2, kEditorMiddle};
+}
 // Where a row of the main screen stands on the page. A build without the client has neither Waterfall nor TX waveform,
 // so the rows behind them stand two places higher than their number
 constexpr int place(ui::MainScreenRow row) {
@@ -217,8 +227,9 @@ void test_main_screen_and_meters() {
         CHECK(saved.antenna_touch == antenna && lv_subject_get_int(&radio_antenna_touch_subject) == static_cast<int>(antenna),
               "antenna %d", static_cast<int>(antenna));
     }
-    for (const auto names : {ui::KeyNamesShown::Off, ui::KeyNamesShown::PressAndHold, ui::KeyNamesShown::Press}) {
-        tap(main_screen_option(ui::MainScreenRow::KeyNames, names, 3));
+    for (const auto names : {ui::KeyNamesShown::Off, ui::KeyNamesShown::PressAndHold, ui::KeyNamesShown::TouchKey,
+                             ui::KeyNamesShown::Press}) {
+        tap(key_names_option(names));
         CHECK(saved.key_names_shown == names && lv_subject_get_int(&radio_key_names_shown_subject) == static_cast<int>(names),
               "key names %d", static_cast<int>(names));
     }

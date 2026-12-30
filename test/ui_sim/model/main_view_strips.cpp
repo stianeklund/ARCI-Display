@@ -231,7 +231,7 @@ void test_antennas_of_the_server() {
 void test_the_keys_under_a_strip_do_not_answer() {
     choose(radio_key_names_shown_subject, ui::KeyNamesShown::PressAndHold);
     ssb_again();
-    const float line = ui::main_layout::kBottomLineY;
+    const float line = ui::main_layout::line_top(ui::KeyNamesShown::PressAndHold) + ui::main_layout::kLineHeight / 2;
     const auto strip_picture = [] {
         const auto all = picture();
         return std::vector(all.begin() + ui::px(ui::main_layout::kBottomRowY) * ui::kScreenWidthPx, all.end());

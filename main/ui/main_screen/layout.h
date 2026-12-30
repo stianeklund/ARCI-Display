@@ -12,7 +12,13 @@ inline constexpr float kBottomRowY = 368;   // Also the top of every strip
 inline constexpr float kKeyNamesY = 442;    // Names of F1 to F6
 inline constexpr float kLowBottomRowY = 390;  // Without these names
 inline constexpr float kTwoLineNamesY = 414;  // Pressed and held. Above them the bottom line instead of the row
-inline constexpr float kBottomLineY = kBottomRowY + 23;  // Centre of its text
+inline constexpr float kLineHeight = 46;  // Of the bottom line, which stands right above the names or at the lower edge
+
+constexpr float line_top(KeyNamesShown names) {
+    if (names == KeyNamesShown::PressAndHold) return kTwoLineNamesY - kLineHeight;
+    return (names == KeyNamesShown::Press ? kKeyNamesY : kHeight) - kLineHeight;
+}
+static_assert(line_top(KeyNamesShown::PressAndHold) == kBottomRowY);
 inline constexpr float kFirstLineY = 20;    // Centre of the first line of text in the top panel
 
 // Touch areas are higher than what is seen
@@ -23,13 +29,10 @@ inline constexpr float kLineTouchBefore = 8, kLineTouchHeight = 52;  // Of the b
 inline constexpr float kCoverY = kBottomRowY - kLineTouchBefore;  // What lies over the bottom of the screen takes the finger from here
 static_assert(kCoverY <= kBottomTouchY);
 
-// With the received sound below them, the frequencies stand small in one row, or in the top panel. The sound ends above
-// every strip
+// With the received sound below them, the frequencies stand small in one row, or in the top panel. The small sound ends
+// above every strip. The large one ends above the bottom line, and a strip lies over its lowest part
 inline constexpr float kRowDigitsBottom = 225;
-// SPLIT, RIT and XIT, directly below the function words, when the frequencies are in the top panel
-inline constexpr float kTopWordsY = 186;
-inline constexpr float kSoundBottom = 365;
-static_assert(kSoundBottom < kBottomRowY);
+inline constexpr float kSoundAbove = 3;  // Between the sound and what is below it
 
 struct SoundArea {
     Rect area;
@@ -37,11 +40,12 @@ struct SoundArea {
 };
 
 constexpr SoundArea sound_area(KeyNamesShown names, Waterfall waterfall = Waterfall::Small) {
-    const bool words = names == KeyNamesShown::PressAndHold;  // SPLIT, RIT and XIT have a row above it
+    const bool words = names == KeyNamesShown::PressAndHold;  // SPLIT, RIT and XIT have a row above the small sound
     const bool large = waterfall == Waterfall::Large;
-    const float top = large ? (words ? 212 : kTopPanelHeight + 4) : (words ? 268 : 235);
+    const float top = large ? kTopPanelHeight + 4 : words ? 268 : 235;
+    const float bottom = (large ? line_top(names) : kBottomRowY) - kSoundAbove;
     const float curve = (large ? 88 : words ? 42 : 62) / 1.5f;  // Whole pixels on the wide screen
-    return {{kMargin, top, kWidth - 2 * kMargin, kSoundBottom - top}, curve};
+    return {{kMargin, top, kWidth - 2 * kMargin, bottom - top}, curve};
 }
 
 // Nine columns shared by the function words and the bottom row, with a gap after the sixth

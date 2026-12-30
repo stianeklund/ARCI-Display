@@ -22,7 +22,8 @@ There are two sets of pictures, because the top panel and the place of the frequ
 
 - `reference/` is the mockup. The main screen from y 368 down (bottom row, key names, strips) must equal
   it. Above that it only decides which texts and touch areas exist.
-- `approved/` is our own top panel and frequencies, y 0 to 368, with a list of the touch areas.
+- `approved/` is our own top panel and frequencies, y 0 to 368 (the whole screen for `Waterfall_top_`), with a list of
+  the touch areas.
   Every pixel must be the same; `<build>/pictures/<state>_<size>_approved.png` shows a difference. After a change that is
   wanted, look at the new pictures, then save them with `--approve`.
 
@@ -37,14 +38,17 @@ The mockup still says LINK LOST. In the states without ARCI the changed words co
 undo this.
 
 The choices of the user stand before the name of a state: `Large_` one large meter, `Antenna_key_` the antenna as a touch
-key, `Second_always_` the second frequency also without split, `Names_off_` and `Names_held_` the names of the F-keys.
+key, `Second_always_` the second frequency also without split, `Names_off_`, `Names_held_` and `Touch_key_` the F-key labels
+(OFF, PRESS + HOLD, TOUCH KEY).
 `Large_Antenna_key_SSB_receive` has two of them.
 
 `Waterfall_` and `Waterfall_top_` stand before all of these: the setting Waterfall at SMALL (the frequencies in one row)
 and at LARGE (the frequency in the top panel), with the received sound below, which only a build with the client has. LARGE
 is not called `Waterfall_large_`, because `Waterfall_Large_` (SMALL with one large meter) would be the same file name on
-Windows. The mockup does not have these layouts, so below y 368 such a state must equal the reference picture of the state
-without that name, where there is one, and above it only `approved/` decides. The sound is drawn past LVGL by
+Windows. The mockup does not have these layouts. Below y 368 a `Waterfall_` state must equal the reference picture of
+the state without that name, where there is one, and above it only `approved/` decides. A `Waterfall_top_` state has a
+bottom line of its own, so only `approved/` decides, over the whole screen. The mockup has the word F-KEYS with the names
+off, which is now TOUCH KEY: `Names_off_` states are compared with the `Touch_key_` pictures without that word. The sound is drawn past LVGL by
 `components/sound_scope`, so its area is black in these pictures; `model/made_up_sound_scope.cpp` stands in for the
 component.
 

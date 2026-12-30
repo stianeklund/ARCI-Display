@@ -32,6 +32,7 @@ struct Look {
     int low_hz = 0, high_hz = 3600;
     int filter_low_hz = -1, filter_high_hz = -1;  // Lines at the edges of the filter, -1 for none
     int pitch_hz = -1;                            // A line in the curve, -1 for none
+    int covered_rows = 0;  // At the bottom, in pixels: something of LVGL lies over them
     bool operator==(const Look &) const = default;
 };
 

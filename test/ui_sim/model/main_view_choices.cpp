@@ -280,7 +280,7 @@ void test_second_vfo() {
 
 void test_nothing_grows() {
     const auto round = [] {
-        for (const KeyNamesShown names : {KeyNamesShown::Off, KeyNamesShown::PressAndHold, KeyNamesShown::Press}) {
+        for (const KeyNamesShown names : {KeyNamesShown::Off, KeyNamesShown::PressAndHold, KeyNamesShown::TouchKey, KeyNamesShown::Press}) {
             choose(radio_key_names_shown_subject, names);
             run_with_messages(200);
         }

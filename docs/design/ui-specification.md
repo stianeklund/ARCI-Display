@@ -251,9 +251,10 @@ The names of the macros stand above the keys of the console, six cells centred a
 
 | Setting | Bottom of the screen |
 |---|---|
-| Off | No names. The bottom row begins at y 390. With one large meter, a key `F-KEYS` beside the gear opens the macros |
+| Off | No names. The bottom row begins at y 390. Nothing on the screen opens the macros |
 | Press (default) | One line, y 442-480, size 18 or 16 |
-| Press + hold | Two lines from y 414, the pressed key in size 22 to 16, the held one in 16. The bottom row becomes one line, and SPLIT, RIT and XIT move up beside the second frequency |
+| Press + hold | Two lines from y 414, the pressed key in size 22 to 16, the held one in 16. The bottom row becomes one line, and SPLIT, RIT and XIT move up beside the second frequency. With Waterfall LARGE they stay in its line, see 5.11 |
+| Touch key | No names, and the rest as with Off. With one large meter, a key `F-KEYS` beside the gear opens the macros |
 
 ### 5.10 Antennas
 
@@ -264,7 +265,7 @@ The names of the macros stand above the keys of the console, six cells centred a
 
 ### 5.11 The sound below the frequencies
 
-Only with the client of a radio unit, whose sound the display has, and only when the setting Waterfall is SMALL or LARGE. The function words, the bottom row, the key names and the strips are as above.
+Only with the client of a radio unit, whose sound the display has, and only when the setting Waterfall is SMALL or LARGE. The function words, the key names and the strips are as above. So is the bottom row with SMALL; LARGE has a line of its own.
 
 #### SMALL: the frequencies in one row
 
@@ -305,8 +306,15 @@ The sound begins right below the function words. What the frequency takes the pl
 - A typed frequency takes the place of the main one.
 - Nine digits may begin 16 left of the place above with three meters, and 4 right of the line between the halves with one. The square gets smaller where the digits reach it.
 - The frequency answers to touch and opens the bands. A tap on the sound opens the filter choice, as FILTER does, which the second frequency can hide. Neither answers while a strip is open.
-- With press + hold, SPLIT, RIT and XIT have a row of their own at y 186, directly below the function words.
 - With the radio off, `RADIO OFF` stands where it always does, and with the link lost the frequencies are grey.
+
+**The bottom row of LARGE is one line**, 46 high, with every setting of the key names. It begins at y 434 with Off and Touch key, at 396 with Press (right above the names) and at 368 with Press + hold.
+
+- From left to right: mode, DATA, band, AGC, antenna, then SPLIT, RIT and XIT as words with a lamp bar, like DATA.
+- At the right end is the one offset of RIT and XIT, white, only when one of them is on. There is no split offset: the second frequency is in the top panel.
+- The antenna gives way first: the word `ANT:` goes, then the name is cut.
+- The touch areas are 52 high and begin 8 above the line, over the lowest part of the sound.
+- A strip hides the line.
 
 #### The sound
 
@@ -314,12 +322,13 @@ The sound begins right below the function words. What the frequency takes the pl
 
 | Waterfall | Key names | Area y | Curve of the spectrum at its top, small / wide screen |
 |---|---|---|---|
-| SMALL | Off, press | 235 - 365 | 41 / 62 px |
+| SMALL | Off, press, touch key | 235 - 365 | 41 / 62 px |
 | SMALL | Press + hold | 268 - 365 | 28 / 42 px |
-| LARGE | Off, press | 172 - 365 | 59 / 88 px |
-| LARGE | Press + hold | 212 - 365 | 59 / 88 px |
+| LARGE | Off, touch key | 172 - 431 | 59 / 88 px |
+| LARGE | Press | 172 - 393 | 59 / 88 px |
+| LARGE | Press + hold | 172 - 365 | 59 / 88 px |
 
-It ends above y 368, so a strip never covers it.
+With SMALL it ends above y 368, so a strip never covers it. With LARGE it ends 3 above the line, at a whole pixel. With Off, Touch key and Press that is below y 368, where a strip lies over it: nothing of the sound is drawn there while the strip is open, and the rest goes on. A finger on the covered part belongs to the strip.
 
 | Radio | Shown |
 |---|---|
@@ -516,7 +525,7 @@ The editor of a radio unit uses the whole screen: NAME (16 characters), ADDRESS 
 | Filter style | Outline, **solid** |
 | ANT button | **Off** (the antenna is only shown), on |
 | Meter layout | 1 large, **3 small** |
-| F-key labels | Off, **press**, press + hold |
+| F-key labels | Off, **press**, press + hold, touch key |
 | Waterfall | **Off**, small, large. Only with the client of a radio unit |
 | TX waveform | **Off**, on. Only with the client of a radio unit, and with Waterfall |
 

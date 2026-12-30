@@ -267,7 +267,7 @@ void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_o
         .gains = gains(),
         .turned = turned.text ? &turned.value : nullptr,
         .large_filter_open = filter.large(),
-        .macros_key = key_names_shown() == ui::KeyNamesShown::Off,
+        .macros_key = key_names_shown() == ui::KeyNamesShown::TouchKey,
         .strip_open = strip_open,
     });
 }
@@ -320,7 +320,7 @@ void show_bottom(ui::MainScreen &screen, std::optional<bool> split) {
     const int mode = cat_mode(), agc = value_of(radio_agc_subject);
     const auto antenna_touch = static_cast<ui::AntennaTouch>(value_of(radio_antenna_touch_subject));
     const AntennaText antenna =
-        antenna_text(antenna_touch == ui::AntennaTouch::TouchKey && key_names_shown() != ui::KeyNamesShown::PressAndHold);
+        antenna_text(antenna_touch == ui::AntennaTouch::TouchKey && !ui::has_bottom_line(key_names_shown(), waterfall_shown()));
     const Shifts shifts(split);
     // Where the mode has no DATA the radio refuses the question, and DATA is off
     const bool data_available = radio::data_available(mode);

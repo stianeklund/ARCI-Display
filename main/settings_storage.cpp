@@ -90,7 +90,7 @@ static void load_main_screen_choices(user_settings_t *settings) {
     settings->second_vfo_shown = load_choice(KEY_SECOND_VFO_SHOWN, ui::SecondVfoShown::Always, DEFAULT_SECOND_VFO_SHOWN);
     settings->meters_at_top = load_choice(KEY_METERS_AT_TOP, ui::MetersAtTop::Three, DEFAULT_METERS_AT_TOP);
     settings->antenna_touch = load_choice(KEY_ANTENNA_TOUCH, ui::AntennaTouch::TouchKey, DEFAULT_ANTENNA_TOUCH);
-    settings->key_names_shown = load_choice(KEY_KEY_NAMES_SHOWN, ui::KeyNamesShown::PressAndHold, DEFAULT_KEY_NAMES_SHOWN);
+    settings->key_names_shown = load_choice(KEY_KEY_NAMES_SHOWN, ui::KeyNamesShown::TouchKey, DEFAULT_KEY_NAMES_SHOWN);
     settings->waterfall = load_choice(KEY_WATERFALL, ui::Waterfall::Large, DEFAULT_WATERFALL);
     settings->tx_wave_enabled = load_choice(KEY_TX_WAVE, true, DEFAULT_TX_WAVE);
 }

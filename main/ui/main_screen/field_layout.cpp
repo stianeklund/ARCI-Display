@@ -39,7 +39,7 @@ static_assert(kTouchBelow <= kLineGap);        // The second frequency does not 
 constexpr float kTouchHeightWithoutNames = 133;  // Here its upper edge does
 
 FieldLayout tall_layout(KeyNamesShown names, float bottom) {
-    const bool low_row = names == KeyNamesShown::Off, words = names == KeyNamesShown::PressAndHold;
+    const bool low_row = !names_at_bottom(names), words = names == KeyNamesShown::PressAndHold;
     constexpr float kTogether = kMainHeight + kLineGap + kSecondHeight;
     const float centred = floor_px((kTopPanelHeight + bottom - kTogether) / 2 + 0.5f);
     const float main_y = low_row ? std::min(centred, kBottomRowY - kAboveStrip - kTogether) : centred;
@@ -108,8 +108,14 @@ FieldLayout row_layout(KeyNamesShown names) {
 constexpr float kTopMarkSize = 52 / 1.5f, kTopFrameSize = 32 / 1.5f;
 constexpr float kTopGap = 4;      // From digits to their square or frame
 constexpr float kBoundBefore = 16;  // Nine digits may begin this much left of eight
-constexpr float kTopWordsAbove = 10;
 constexpr float kRightEdge = top_layout::kRightEdge;
+
+// The sound below opens the filter choice too, but for what the touch areas of the bottom line take of it
+constexpr Rect sound_touch(KeyNamesShown names) {
+    Rect area = sound_area(names, Waterfall::Large).area;
+    area.h = line_top(names) - kLineTouchBefore - area.y;
+    return area;
+}
 
 // What every arrangement of the meters has in common. main_y: top of the large digits
 FieldLayout top_layout_of(KeyNamesShown names, DigitFont font, float main_x, float main_y) {
@@ -128,10 +134,7 @@ FieldLayout top_layout_of(KeyNamesShown names, DigitFont font, float main_x, flo
             .frame_line = 2,
             .second_letter_size = TextSize::k18,
             .name_size = TextSize::k28,
-            .words_y = kTopWordsY,
-            .words_right = kWidth / 2,
-            .words_above = kTopWordsAbove,
-            .filter_touch = sound_area(names, Waterfall::Large).area};
+            .filter_touch = sound_touch(names)};
 }
 
 // In the place of the picture of the filter and the gains, the second frequency in the row above

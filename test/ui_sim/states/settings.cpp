@@ -92,6 +92,10 @@ void show_settings(lv_obj_t *screen, const char *state) {
                      .meters_at_top = MetersAtTop::OneLarge,
                      .key_names_shown = KeyNamesShown::Off});
     }
+    if (is("Settings_main_screen_touch_key")) {
+        main_screen({.meters_at_top = MetersAtTop::OneLarge, .key_names_shown = KeyNamesShown::TouchKey},
+                    static_cast<int>(MainScreenRow::KeyNames));
+    }
 
     // Without the two rows of the client
     constexpr int kPeakFallTime = static_cast<int>(MainScreenRow::PeakFallTime) - static_cast<int>(kClientRows);

@@ -9,16 +9,22 @@ namespace ui {
 
 class LineField final : public Part {
 public:
+    struct Place {
+        float x, top, width;  // top: of the line
+        bool name_gives_way = false;  // A value that does not fit beside the name takes its place
+    };
+
     // name must stay valid, and may be empty. A long value is cut
-    void create(lv_obj_t *parent, const char *name, float x, float width, BottomKey key, Callback<BottomKey> on_press);
+    void create(lv_obj_t *parent, const char *name, const Place &place, BottomKey key, Callback<BottomKey> on_press);
     void show(const char *value, const BottomLook &look);
 
 private:
     void draw(Painter &painter) const override;
 
     const char *name_ = "";
-    float x_ = 0, value_x_ = 0;
-    float longest_value_ = 0;
+    Place place_ = {};
+    float name_room_ = 0;  // What the name and the gap after it take
+    float value_x_ = 0;
     char value_[64] = "";
     float value_width_ = 0;
     BottomLook look_ = {};

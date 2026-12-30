@@ -55,7 +55,7 @@ void put_and_tell_macro(int key, const char *name, const char *command) {
 
 void test_where_it_exists() {
     for (const MetersAtTop meters : {MetersAtTop::Three, MetersAtTop::OneLarge}) {
-        for (const KeyNamesShown names : {KeyNamesShown::Press, KeyNamesShown::PressAndHold, KeyNamesShown::Off}) {
+        for (const KeyNamesShown names : {KeyNamesShown::Press, KeyNamesShown::PressAndHold, KeyNamesShown::Off, KeyNamesShown::TouchKey}) {
             choose(radio_meters_at_top_subject, meters);
             choose(radio_key_names_shown_subject, names);
             run_with_messages(200);
@@ -64,13 +64,13 @@ void test_where_it_exists() {
             s_settings_opened = 0;
             take_sent();
             touch(kWord);
-            const bool exists = meters == MetersAtTop::OneLarge && names == KeyNamesShown::Off;
+            const bool exists = meters == MetersAtTop::OneLarge && names == KeyNamesShown::TouchKey;
             check(strip_open() == exists, what + (exists ? " has no strip of the F-keys" : " has a strip of the F-keys"));
             check(take_sent().empty() && s_settings_opened == 0, what + ": opening it does something else too");
             close_strip();
         }
     }
-    // From here on with one large meter and names off
+    // From here on with one large meter and TOUCH KEY
 }
 
 void test_each_key() {
@@ -313,7 +313,7 @@ void test_announced_changes() {
     s_macros = before;
     check(macro_library_store().find(5) == nullptr, "a macro that was deleted at a PC stays");
     tell_all_macros();
-    choose(radio_key_names_shown_subject, KeyNamesShown::Off);
+    choose(radio_key_names_shown_subject, KeyNamesShown::TouchKey);
     ssb_again();
 
     // The strip is open, with a finger on a key that gets another macro

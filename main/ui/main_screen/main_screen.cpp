@@ -48,12 +48,13 @@ void MainScreen::make_lower() {
     lower.field.create(waterfall_ == Waterfall::Large ? field_area_ : lower_area_, names_, waterfall_, meters_,
                        {.open_bands = actions_.open_bands, .open_filter = actions_.open_filter, .shift_key = actions_.bottom_key});
     lower.field.set_value_shown(value_shown_);
-    if (names_ == KeyNamesShown::PressAndHold) {
-        lower.bottom.emplace<BottomLine>().create(lower_area_, actions_.bottom_key);
+    if (has_bottom_line(names_, waterfall_)) {
+        const bool shifts = waterfall_ == Waterfall::Large;  // Else they stand in the field
+        lower.bottom.emplace<BottomLine>().create(lower_area_, main_layout::line_top(names_), shifts, actions_.bottom_key);
     } else {
-        lower.bottom.emplace<BottomRow>().create(lower_area_, names_ != KeyNamesShown::Off, actions_.bottom_key);
+        lower.bottom.emplace<BottomRow>().create(lower_area_, names_at_bottom(names_), actions_.bottom_key);
     }
-    if (names_ != KeyNamesShown::Off) lower.key_names.create(lower_area_, names_);
+    if (names_at_bottom(names_)) lower.key_names.create(lower_area_, names_);
     show_field({});
     show_bottom({});
     show_key_names({});

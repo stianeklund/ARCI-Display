@@ -49,7 +49,7 @@ public:
     void show_field(const FieldData &data);
     void show_functions(const FunctionRowValues &values) { functions_.show(values); }
     void show_bottom(const BottomValues &values);
-    void show_key_names(const KeyNamesValues &values) { if (names_ != KeyNamesShown::Off) lower_->key_names.show(values); }
+    void show_key_names(const KeyNamesValues &values) { if (names_at_bottom(names_)) lower_->key_names.show(values); }
     void show_strip(const StripData &data) { strip_.show(data); }  // The others need the same strip_open
     void ignore_strip_touch() { strip_.ignore_touch(); }
     void show_large_filter(const LargeFilterData &data) { large_filter_.show(data); }  // After the strip it lies in

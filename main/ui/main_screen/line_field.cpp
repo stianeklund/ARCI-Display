@@ -19,14 +19,14 @@ constexpr float kTriangleRoom = kBeforeTriangle + kDownTriangleWidth + kLineTouc
 
 }  // namespace
 
-void LineField::create(lv_obj_t *parent, const char *name, float x, float width, BottomKey key, Callback<BottomKey> on_press) {
+void LineField::create(lv_obj_t *parent, const char *name, const Place &place, BottomKey key, Callback<BottomKey> on_press) {
     name_ = name;
-    x_ = x;
-    value_x_ = name[0] == 0 ? x : x + text_width(name, kNameSize, Weight::Wide) + kAfterName;
-    longest_value_ = x + width - value_x_ - kTriangleRoom;
+    place_ = place;
+    name_room_ = name[0] == 0 ? 0 : text_width(name, kNameSize, Weight::Wide) + kAfterName;
+    value_x_ = place.x + name_room_;
     key_ = key;
     on_press_ = on_press;
-    create_part(parent, {x - kLineTouchBefore, kBottomRowY - kLineTouchBefore, width, kLineTouchHeight});
+    create_part(parent, {place.x - kLineTouchBefore, place.top - kLineTouchBefore, place.width, kLineTouchHeight});
     set_action(Trigger::Press, {[](void *context) {
                                     const auto &field = *static_cast<LineField *>(context);
                                     field.on_press_(field.key_);
@@ -36,25 +36,32 @@ void LineField::create(lv_obj_t *parent, const char *name, float x, float width,
 }
 
 void LineField::show(const char *value, const BottomLook &look) {
+    const float room = place_.width - kTriangleRoom;
+    const bool named = !place_.name_gives_way || text_width(value, kValueSize, Weight::Wide) <= room - name_room_;
+    const float value_x = named ? place_.x + name_room_ : place_.x;
     char shown[sizeof value_] = "";
-    fit_text(value, longest_value_, kValueSize, shown, sizeof shown, Weight::Wide);
+    fit_text(value, place_.x + room - value_x, kValueSize, shown, sizeof shown, Weight::Wide);
     const float width = text_width(shown, kValueSize, Weight::Wide);
-    const bool new_name = !lv_color_eq(look.name_color, look_.name_color);
+    const bool new_name = !lv_color_eq(look.name_color, look_.name_color) || value_x != value_x_;
     const bool changed = new_name || std::strcmp(shown, value_) != 0 || !lv_color_eq(look.value_color, look_.value_color) ||
                          look.triangle != look_.triangle;
     lv_obj_set_clickable(obj(), look.touch);
     look_ = look;
     if (!changed) return;
-    const float from = new_name ? x_ : value_x_, to = value_x_ + std::max(width, value_width_) + kBeforeTriangle + 13;
+    const float from = new_name ? place_.x : value_x;
+    const float to = std::max(value_x + width, value_x_ + value_width_) + kBeforeTriangle + 13;
+    value_x_ = value_x;
     std::memcpy(value_, shown, sizeof value_);
     value_width_ = width;
-    make_down_triangle(triangle_, value_x_ + width + kBeforeTriangle, kBottomLineY);
-    redraw({from - 1, kBottomLineY - 17, to - from + 2, 32});  // With the ring of an Å
+    const float y = place_.top + kLineHeight / 2;
+    make_down_triangle(triangle_, value_x_ + width + kBeforeTriangle, y);
+    redraw({from - 1, y - 17, to - from + 2, 32});  // With the ring of an Å
 }
 
 void LineField::draw(Painter &painter) const {
-    painter.text(name_, x_, kBottomLineY, {.size = kNameSize, .color = look_.name_color, .weight = Weight::Wide});
-    painter.text(value_, value_x_, kBottomLineY, {.size = kValueSize, .color = look_.value_color, .weight = Weight::Wide});
+    const float y = place_.top + kLineHeight / 2;
+    if (value_x_ > place_.x) painter.text(name_, place_.x, y, {.size = kNameSize, .color = look_.name_color, .weight = Weight::Wide});
+    painter.text(value_, value_x_, y, {.size = kValueSize, .color = look_.value_color, .weight = Weight::Wide});
     if (look_.triangle) painter.mask(triangle_, look_.name_color);
 }
 

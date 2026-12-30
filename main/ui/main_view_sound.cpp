@@ -1,5 +1,8 @@
 #include "main_view_sound.h"
 
+#include <algorithm>
+#include <utility>
+
 #include "main_screen/layout.h"
 #include "main_view_parts.h"
 #include "radio/radio_subjects.h"
@@ -39,7 +42,8 @@ void MainViewSound::create(lv_obj_t *screen) {
         [](lv_event_t *event) {
             auto &sound = *static_cast<MainViewSound *>(lv_event_get_user_data(event));
             const lv_area_t *changed = static_cast<const lv_area_t *>(lv_event_get_param(event));
-            const lv_area_t area = pixels_of(place_in_pixels().area);
+            lv_area_t area = pixels_of(place_in_pixels().area);
+            area.y2 -= sound.covered_rows_;
             if (changed->x1 > area.x2 || changed->x2 < area.x1 || changed->y1 > area.y2 || changed->y2 < area.y1) return;
             sound.drawing_ = true;
             sound.follow();
@@ -59,7 +63,7 @@ void MainViewSound::create(lv_obj_t *screen) {
         screen, this);
 }
 
-void MainViewSound::update(const radio::FilterReadings &filter) {
+void MainViewSound::update(const radio::FilterReadings &filter, bool covered_below) {
     const ui::RadioState radio = radio_state();
     const bool on_air = radio == ui::RadioState::Receive || radio == ui::RadioState::Transmit;
     const bool wanted = on_air && waterfall_shown() != ui::Waterfall::Off;
@@ -78,7 +82,20 @@ void MainViewSound::update(const radio::FilterReadings &filter) {
         rested_.forget();
         if constexpr (kRemoteBuilt) open_ = sound_scope::open(place);
     }
+    // Every strip begins where the bottom row does
+    const int below = place.area.top + place.area.height - ui::px(ui::main_layout::kBottomRowY);
+    cover(covered_below ? std::max(below, 0) : 0);
     follow();
+}
+
+void MainViewSound::cover(int rows) {
+    const int before = std::exchange(covered_rows_, rows);
+    if (rows >= before) return;
+    // LVGL draws what was covered anew, and the picture waits for that
+    lv_area_t free = pixels_of(place_in_pixels().area);
+    free.y1 = free.y2 - before + 1;
+    free.y2 -= rows;
+    lv_obj_invalidate_area(screen_, &free);
 }
 
 bool MainViewSound::covered() const {
@@ -112,7 +129,8 @@ void MainViewSound::tick() {
                                     .high_hz = scale.high_hz,
                                     .filter_low_hz = scale.filter_low_hz,
                                     .filter_high_hz = scale.filter_high_hz,
-                                    .pitch_hz = scale.pitch_hz};
+                                    .pitch_hz = scale.pitch_hz,
+                                    .covered_rows = covered_rows_};
     if constexpr (kRemoteBuilt) sound_scope::tick(look);
 }
 

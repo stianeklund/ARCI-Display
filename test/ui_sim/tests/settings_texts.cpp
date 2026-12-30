@@ -63,7 +63,8 @@ void check_options(const RowSpec &spec) {
         const OptionWidths widths = option_widths(spec);
         float right = -settings_layout::kKeyGap;
         for (size_t i = 0; i < spec.options.size(); i++) {
-            check_text(spec, spec.options[i], TextSize::k18, Weight::Wide, widths[i] - kSpaceInOptionKey);
+            const TextSize size = spec.options.size() > 3 ? TextSize::k16 : TextSize::k18;  // As setting_row.cpp has them
+            check_text(spec, spec.options[i], size, Weight::Wide, widths[i] - kSpaceInOptionKey);
             right += settings_layout::kKeyGap + widths[i];
             check(widths[i] >= kNarrowestKey, spec, "a key is too narrow for a finger");
         }
@@ -186,14 +187,14 @@ void check_antennas(const AntennasValues &antennas) {
 }
 
 void check_main_screen() {
-    for (int option = 0; option < 3; option++) {
+    for (int option = 0; option < 4; option++) {
         const bool second = option > 0;
         const MainScreenValues values = {.second_vfo_shown = static_cast<SecondVfoShown>(second),
                                          .solid_filter = second,
                                          .antenna_touch = static_cast<AntennaTouch>(second),
                                          .meters_at_top = static_cast<MetersAtTop>(second),
                                          .key_names_shown = static_cast<KeyNamesShown>(option),
-                                         .waterfall = static_cast<Waterfall>(option),
+                                         .waterfall = static_cast<Waterfall>(std::min(option, 2)),
                                          .tx_wave = second};
         for (const bool client : {false, true}) check_rows(main_screen_page(client), main_screen_rows(values, client));
     }

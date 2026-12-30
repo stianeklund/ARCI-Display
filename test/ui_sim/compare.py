@@ -13,8 +13,12 @@ The top panel and the frequencies are no longer drawn as in the design. There th
 touch areas: all of them must be there, and no others. How it looks is in approved/, pictures and touch areas of our
 own firmware, which must be the same to the last pixel.
 
-The layouts with the received sound (Waterfall_, Waterfall_top_) are not in the design. Below the frequencies they must
-be as the state without that name, where the design has it, above that only approved/ decides.
+The layouts with the received sound are not in the design. With the small one (Waterfall_) the screen below the
+frequencies must be as the state without that name, where the design has it, above that only approved/ decides. With the
+large one (Waterfall_top_) the whole screen is our own, so only approved/ decides.
+
+The word F-KEYS beside one large meter is in the design where the names above the F-keys are off. It now belongs to
+TOUCH KEY (Touch_key_). With OFF (Names_off_) the screen is the same without the word and its touch area.
 Needs: pip install pillow numpy
 """
 import argparse
@@ -42,7 +46,8 @@ TOUCH_LIMIT = 1.0       # logical units an edge of a touch area may differ
 INK_COLOR_LIMIT = 20    # of 255: the strongest ink of a word. The greys of an idle and an unlit word are 55 apart
 SHARE_LIMIT = 0.45      # part of the ink that may differ, which catches a wrong weight or place
 OWN_LAYOUT_HEIGHT = 368  # Above this the main screen has its own layout
-NOT_IN_DESIGN = ("Waterfall_top_", "Waterfall_")  # Before a name: below that height the design of the state without it
+OWN_SCREEN = "Waterfall_top_"  # Before a name: the whole screen has its own layout
+NOT_IN_DESIGN = "Waterfall_"  # Before a name: below that height the design of the state without it
 TYPED_IN = ("NAME", "CAT COMMANDS")     # Touch areas of the fields with a cursor. It stands after a word
 CURSOR_Y, CURSOR_H = 29, 26
 TRIANGLE_W, TRIANGLE_H = 11, 7  # It stands 4 to 8 units behind the word
@@ -64,6 +69,25 @@ def screen_colors(image):
 
 def is_main_screen(state):
     return not state.startswith(("Settings", "Edit", "New", "Confirm"))
+
+
+def approved_height(size, state):
+    return round((480 if state.startswith(OWN_SCREEN) else OWN_LAYOUT_HEIGHT) * SIZES[size])
+
+
+def design_of(reference, state):
+    """The name of the state of the design, and its texts and touch areas. None where the design has no such state"""
+    designed = state.removeprefix(NOT_IN_DESIGN)
+    without_word = "Names_off_" in designed and not (reference / f"{designed}.png").exists()
+    if without_word:
+        designed = designed.replace("Names_off_", "Touch_key_")
+    if state.startswith(OWN_SCREEN) or not (reference / f"{designed}.png").exists():
+        return designed, None
+    log = json.loads((reference / f"{designed}.json").read_text(encoding="utf8"))
+    if without_word:
+        log["texts"] = [t for t in log["texts"] if t["str"] != "F-KEYS"]
+        log["hits"] = [h for h in log["hits"] if h.get("name") != "F-KEYS"]
+    return designed, log
 
 
 def word_box(text, scale, shape):
@@ -211,7 +235,7 @@ def check_approved(size, state, ours, printed, out):
     path = HERE / "approved" / size / f"{state}.png"
     if not path.exists():
         return ["no approved picture"]
-    height = round(OWN_LAYOUT_HEIGHT * SIZES[size])
+    height = approved_height(size, state)
     approved, mine = load(path), ours[:height]
     problems = []
     different = (approved != mine).any(axis=2)
@@ -229,7 +253,7 @@ def check_approved(size, state, ours, printed, out):
 def approve(size, state, ours, printed):
     path = HERE / "approved" / size / f"{state}.png"
     path.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(ours[:round(OWN_LAYOUT_HEIGHT * SIZES[size])].astype(np.uint8)).save(path, optimize=True)
+    Image.fromarray(ours[:approved_height(size, state)].astype(np.uint8)).save(path, optimize=True)
     path.with_suffix(".txt").write_text("\n".join(touch_areas(printed)) + "\n", newline="\n")
 
 
@@ -240,15 +264,14 @@ def check(render, size, state, only, out, approving):
     run = subprocess.run([str(render), state, str(ours_path)], capture_output=True, text=True, timeout=60)
     if run.returncode:
         return [f"render failed with code {run.returncode}: {(run.stdout + run.stderr).strip()[:300]}"]
-    designed = next((state.removeprefix(p) for p in NOT_IN_DESIGN if state.startswith(p)), state)
     ours = load(ours_path)
     if approving:
         approve(size, state, ours, run.stdout)
         return []
-    if designed != state and not (reference / f"{designed}.png").exists():
+    designed, log = design_of(reference, state)
+    if log is None:
         return check_approved(size, state, ours, run.stdout, out)
     design = load(reference / f"{designed}.png")
-    log = json.loads((reference / f"{designed}.json").read_text(encoding="utf8"))
     texts = log["texts"]
     counts = np.ones(ours.shape[:2], bool)
     if only:
@@ -293,7 +316,7 @@ def check(render, size, state, only, out, approving):
     else:
         below = [(0, OWN_LAYOUT_HEIGHT - 10, 1000, 200)]
         problems += check_touch(log["hits"], run.stdout, only or below)
-        if state == designed:
+        if not state.startswith(NOT_IN_DESIGN):
             problems += check_own_touch(log["hits"], run.stdout)
             problems += check_texts(texts, letters)
         problems += check_approved(size, state, ours, run.stdout, out)
@@ -330,8 +353,8 @@ def main():
     out = args.out or args.build / "pictures"
     out.mkdir(parents=True, exist_ok=True)
     def every_state(size):
-        own = (HERE / "approved" / size).glob("Waterfall_*.png")
-        return sorted(p.stem for p in [*(HERE / "reference" / size).glob("*.png"), *own])
+        folders = (HERE / "reference" / size, HERE / "approved" / size)
+        return sorted({p.stem for folder in folders for p in folder.glob("*.png")})
     jobs = [(size, state) for size in args.size or SIZES for state in args.states or every_state(size)
             if not args.approve or is_main_screen(state)]
     render = {size: args.build / f"render_{size}{'.exe' if sys.platform == 'win32' else ''}" for size in SIZES}

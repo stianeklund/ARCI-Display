@@ -101,7 +101,7 @@ void test_choices_are_kept() {
     settings.antenna_touch = ui::AntennaTouch::TouchKey;
     settings.waterfall = ui::Waterfall::Large;
     settings.tx_wave_enabled = true;
-    for (const auto names : {ui::KeyNamesShown::Off, ui::KeyNamesShown::PressAndHold}) {
+    for (const auto names : {ui::KeyNamesShown::Off, ui::KeyNamesShown::PressAndHold, ui::KeyNamesShown::TouchKey}) {
         settings.key_names_shown = names;
         check(settings_save(&settings) == ESP_OK, "saving");
         const user_settings_t again = load();
@@ -139,10 +139,21 @@ void test_saved_waterfall() {
     }
 }
 
+// The names of the F-keys got a fourth choice. The numbers of the others keep their meaning
+void test_saved_key_names() {
+    constexpr ui::KeyNamesShown kSaved[] = {ui::KeyNamesShown::Off, ui::KeyNamesShown::Press, ui::KeyNamesShown::PressAndHold,
+                                            ui::KeyNamesShown::TouchKey};
+    for (const uint8_t number : {0, 1, 2, 3}) {
+        store_older_settings();
+        store<uint8_t>(KEY_KEY_NAMES_SHOWN, number);
+        check(load().key_names_shown == kSaved[number], "a saved choice of the F-key labels");
+    }
+}
+
 void test_damaged_choices() {
     const char *const keys[] = {KEY_SECOND_VFO_SHOWN, KEY_METERS_AT_TOP, KEY_ANTENNA_TOUCH, KEY_KEY_NAMES_SHOWN,
                                 KEY_WATERFALL,        KEY_TX_WAVE};
-    for (const uint8_t number : {3, 9, 255}) {
+    for (const uint8_t number : {4, 9, 255}) {
         store_older_settings();
         for (const char *key : keys) store<uint8_t>(key, number);
         check_default_choices(load(), "a number that is no choice gives the default");
@@ -192,6 +203,7 @@ int main() {
     test_choices_are_kept();
     test_keys_without_a_use();
     test_saved_waterfall();
+    test_saved_key_names();
     test_damaged_choices();
     test_pending();
     if (s_failures == 0) std::printf("settings storage: good\n");

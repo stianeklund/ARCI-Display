@@ -11,7 +11,7 @@ struct MainScreenChoices {
     ui::MetersAtTop meters_at_top = ui::MetersAtTop::Three;      // Large_
     ui::AntennaTouch antenna_touch = ui::AntennaTouch::ShowOnly;  // Antenna_key_
     ui::SecondVfoShown second_vfo_shown = ui::SecondVfoShown::InSplit;  // Second_always_
-    ui::KeyNamesShown key_names_shown = ui::KeyNamesShown::Press;  // Names_off_, Names_held_
+    ui::KeyNamesShown key_names_shown = ui::KeyNamesShown::Press;  // Names_off_, Names_held_, Touch_key_
     ui::Waterfall waterfall = ui::Waterfall::Off;  // Waterfall_ is SMALL, Waterfall_top_ is LARGE
 };
 MainScreenChoices choices_of(const char *state);

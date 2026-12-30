@@ -26,7 +26,13 @@ enum class KeyNamesShown : uint8_t {
     Off = 0,
     Press = 1,
     PressAndHold = 2,  // Two lines, so the settings stand on one line and SPLIT, RIT and XIT beside the second frequency
+    TouchKey = 3,      // No names. The word F-KEYS beside one large meter opens the macros
 };
+
+// Whether names of the macros stand at the bottom of the screen
+constexpr bool names_at_bottom(KeyNamesShown names) {
+    return names == KeyNamesShown::Press || names == KeyNamesShown::PressAndHold;
+}
 
 // The received sound below the frequencies
 enum class Waterfall : uint8_t {
@@ -34,5 +40,10 @@ enum class Waterfall : uint8_t {
     Small = 1,  // Both frequencies small in one row above it
     Large = 2,  // The frequencies in the top panel, so that it is higher
 };
+
+// The settings below the frequency stand on one line, not in columns. With Waterfall::Large SPLIT, RIT and XIT too
+constexpr bool has_bottom_line(KeyNamesShown names, Waterfall waterfall) {
+    return names == KeyNamesShown::PressAndHold || waterfall == Waterfall::Large;
+}
 
 }  // namespace ui

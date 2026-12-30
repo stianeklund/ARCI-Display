@@ -183,35 +183,44 @@ void check_row_touch(MainScreen &shown) {
                   lines);
 }
 
-// The design has no frequency at the top: its touch areas, with the frequency and the sound in their places. The sound
-// opens the filter choice, as FILTER does, which the second frequency can hide
+// The design has no frequency at the top and no line below the sound: its touch areas above the bottom of the screen,
+// with the frequency, the sound and the line in their places. The sound opens the filter choice, as FILTER does, which
+// the second frequency can hide
 void check_top(MainScreen &shown, const std::string &name, bool filter_shown) {
     const std::string state = "Waterfall_top_" + name;
     const MainScreenChoices choices = choices_of(state.c_str());
     const bool large = choices.meters_at_top == MetersAtTop::OneLarge;
-    const bool held = choices.key_names_shown == KeyNamesShown::PressAndHold;
     const std::string design = std::string(large ? "Large_" : "") + without_choices(state.c_str());
     std::vector<Hit> hits = hits_of_design(design.c_str());
     std::erase_if(hits, [&](const Hit &hit) {
-        return hit.action == "bands" || (!filter_shown && hit.action == "filter");
+        return hit.action == "bands" || (!filter_shown && hit.action == "filter") || hit.y >= main_layout::kBottomRowY - 8;
     });
     for (Hit &hit : hits) {
         if (large && hit.action == "filter") hit.w = top_layout::half::kRowFilterWidth + 16;
     }
     const Rect bands = field_layout(choices.key_names_shown, Waterfall::Large, choices.meters_at_top, 0).touch;
     const Rect sound = main_layout::sound_area(choices.key_names_shown, Waterfall::Large).area;
+    const float line = main_layout::line_top(choices.key_names_shown), touch = line - main_layout::kLineTouchBefore;
     hits.push_back({"bands", bands.x, bands.y, bands.w, bands.h});
-    hits.push_back({"filter", sound.x, sound.y, sound.w, sound.h});
-    const auto lines = {1.0f,   30.0f,  47.0f,  57.0f,  62.0f,  70.0f,  100.0f, 120.0f, 128.0f, 150.0f, 170.0f,
-                        174.0f, 180.0f, 205.0f, 214.0f, 228.0f, 240.0f, 280.0f, 340.0f};
-    if (held) {
-        const auto word = [](BottomKey key, float x, float width) {
-            return Hit{"field " + std::to_string(int(key)), x, 176, width, main_layout::kWordsTouchHeight};
-        };
-        hits.push_back(word(BottomKey::Split, 6, 124));
-        hits.push_back(word(BottomKey::Rit, 132, 52));
-        hits.push_back(word(BottomKey::Xit, 184, 52));
+    hits.push_back({"filter", sound.x, sound.y, sound.w, touch - sound.y});
+    // Where each begins and how wide it answers. The antenna only as a touch key
+    constexpr float kEnd = kWidth - main_layout::kMargin, kSplit = kEnd - 229, kRit = kSplit + 72, kXit = kRit + 52;
+    constexpr float kAntenna = kWide ? 450 : 430;
+    struct Word {
+        BottomKey key;
+        float x, width;
+    };
+    const Word words[] = {
+        {BottomKey::Mode, 8, 104},           {BottomKey::Data, 112, 66},        {BottomKey::Band, 178, 102},
+        {BottomKey::Agc, 280, kAntenna - 288}, {BottomKey::Split, kSplit - 9, 72}, {BottomKey::Rit, kRit - 9, 52},
+        {BottomKey::Xit, kXit - 9, 52},      {BottomKey::Antenna, kAntenna - 8, kSplit - 1 - kAntenna}};
+    for (const Word &word : words) {
+        if (word.key == BottomKey::Antenna && choices.antenna_touch != AntennaTouch::TouchKey) continue;
+        hits.push_back({"field " + std::to_string(int(word.key)), word.x, touch, word.width, main_layout::kLineTouchHeight});
     }
+    const auto lines = {1.0f,   30.0f,  47.0f,  57.0f,  62.0f,  70.0f,  100.0f, 120.0f, 128.0f, 150.0f, 170.0f, 174.0f,
+                        180.0f, 205.0f, 214.0f, 228.0f, 240.0f, 280.0f, 340.0f, 358.0f, 362.0f, 386.0f, 390.0f, 409.0f,
+                        416.0f, 424.0f, 428.0f, 434.0f, 440.0f, 447.0f, 470.0f, 476.0f};
     check_answers(shown, state.c_str(), hits, lines);
 }
 
@@ -220,6 +229,9 @@ void check_top_touch(MainScreen &shown) {
         const std::string before = meters;
         check_top(shown, before + "SSB_receive", true);
         check_top(shown, before + "Names_held_SSB_receive", true);
+        check_top(shown, before + "Names_off_SSB_receive", true);
+        check_top(shown, before + "Antenna_key_SSB_receive", true);
+        check_top(shown, before + "Antenna_key_Names_off_SSB_receive", true);
         // One large meter has room for both
         check_top(shown, before + "Split_pile_up", !before.empty());
     }

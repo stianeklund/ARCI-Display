@@ -42,7 +42,7 @@ Settings > Main screen changes what the main screen shows.
 | One large meter | Macros by touch |
 |---|---|
 | ![One large S meter](assets/ui/Large_SSB_receive.png) | ![The macros of F1 to F6 as keys](assets/ui/Large_Names_off_Choose_F_key.png) |
-| Instead of three small ones | With one large meter and the F-key labels off, F-KEYS opens them. Macros that transmit have a red frame |
+| Instead of three small ones | With one large meter and F-key labels set to TOUCH KEY, F-KEYS opens them. Macros that transmit have a red frame |
 
 | Settings | Antennas |
 |---|---|

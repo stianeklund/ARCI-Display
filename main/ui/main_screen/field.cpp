@@ -35,8 +35,8 @@ constexpr Rect line_around(float x, float y, float width, TextSize size) {
 }  // namespace
 
 void Field::create(lv_obj_t *parent, KeyNamesShown names, Waterfall waterfall, MetersAtTop meters, const Actions &actions) {
-    has_words_ = names == KeyNamesShown::PressAndHold;
-    bottom_ = names == KeyNamesShown::Off ? kLowBottomRowY : kBottomRowY;
+    has_words_ = names == KeyNamesShown::PressAndHold && waterfall != Waterfall::Large;
+    bottom_ = waterfall == Waterfall::Large ? line_top(names) : names_at_bottom(names) ? kBottomRowY : kLowBottomRowY;
     layout_ = field_layout(names, waterfall, meters, bottom_);
     mark_x_ = layout_.mark_x;
     mark_width_ = layout_.mark_size;

@@ -10,7 +10,7 @@ constexpr const char *kSecondVfo[] = {"SPLIT ONLY", "ALWAYS"};
 constexpr const char *kFilter[] = {"OUTLINE", "SOLID"};
 constexpr const char *kAntennaKey[] = {"OFF", "ON"};
 constexpr const char *kMeters[] = {"1 LARGE", "3 SMALL"};
-constexpr const char *kKeyNames[] = {"OFF", "PRESS", "PRESS + HOLD"};
+constexpr const char *kKeyNames[] = {"OFF", "PRESS", "PRESS + HOLD", "TOUCH KEY"};
 constexpr const char *kOffOn[] = {"OFF", "ON"};
 constexpr const char *kWaterfall[] = {"OFF", "SMALL", "LARGE"};
 
@@ -23,7 +23,7 @@ constexpr const char *kSecondVfoNotes[] = {"Only while SPLIT is on", "Also with 
 constexpr const char *kAntennaKeyNotes[] = {"ANT only shows the antenna", "Tap ANT to choose"};
 constexpr const char *kMetersNotes[] = {"ALC and SWR only on transmit", "ALC and SWR always in view"};
 constexpr const char *kKeyNamesNotes[] = {"No names above F1-F6", "Macros above F1-F6",
-                                          "SPLIT, RIT, XIT move up"};
+                                          "SPLIT, RIT, XIT move up", "Key F-KEYS at the meter"};
 constexpr const char *kWaterfallNotes[] = {"Large frequency", "Small frequency, sound below",
                                            "Frequency at the top"};
 constexpr const char *kTxWaveNotes[] = {"Curve on transmit", "Your audio in the curve's place"};

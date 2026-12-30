@@ -277,7 +277,7 @@ void MainView::update() {
         if (strip_.key() == radio::Touch::Notch) filter.marked = strip_.marked().value_or(-1);
         screen_.show_large_filter(filter);
     }
-    if constexpr (kRemoteBuilt) sound_.update(filter_.readings());
+    if constexpr (kRemoteBuilt) sound_.update(filter_.readings(), covered);
 }
 
 // While the link was lost ARCI could get other macros, and the names above the keys would be the old ones

@@ -211,6 +211,7 @@ std::string with_choices(const char *state) {
     if (chosen(radio_second_vfo_shown_subject, ui::SecondVfoShown::Always)) name += "Second_always_";
     if (chosen(radio_key_names_shown_subject, ui::KeyNamesShown::Off)) name += "Names_off_";
     if (chosen(radio_key_names_shown_subject, ui::KeyNamesShown::PressAndHold)) name += "Names_held_";
+    if (chosen(radio_key_names_shown_subject, ui::KeyNamesShown::TouchKey)) name += "Touch_key_";
     return name + state;
 }
 
@@ -270,7 +271,14 @@ float middle_of(int column) { return ui::main_layout::column_x(column) + ui::mai
 inline ui::Point place_of(FunctionKey key) { return {middle_of(static_cast<int>(key)), 125}; }
 inline ui::Point place_of(BottomKey key) {
     const int number = static_cast<int>(key);
-    if (chosen(radio_key_names_shown_subject, ui::KeyNamesShown::PressAndHold)) {
+    const auto names = static_cast<ui::KeyNamesShown>(lv_subject_get_int(&radio_key_names_shown_subject));
+    const float line = ui::main_layout::line_top(names) + ui::main_layout::kLineHeight / 2;
+    if (waterfall_shown() == ui::Waterfall::Large) {  // All on the line, SPLIT, RIT and XIT at its right end
+        constexpr float kEnd = ui::kWidth - 16;
+        constexpr float kPlaces[] = {30, 135, 200, 300, kEnd - 215, kEnd - 147, kEnd - 100, ui::kWide ? 460 : 440};
+        return {kPlaces[number], line};
+    }
+    if (names == ui::KeyNamesShown::PressAndHold) {
         constexpr float kStretch = (ui::kWidth - 32) / 768;
         constexpr ui::Point kPlaces[] = {{30, 395}, {16 + 135 * kStretch, 395}, {16 + 225 * kStretch, 395}, {16 + 345 * kStretch, 395},
                                          {40, 312}, {155, 312}, {207, 312}, {16 + 510 * kStretch, 395}};

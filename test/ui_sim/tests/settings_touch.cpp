@@ -356,14 +356,17 @@ static void check_option_keys() {
         return Target{name, {x, kKeyY, widths[option], 56}, row, option};
     };
     const int key_names = place(MainScreenRow::KeyNames);
+    for (int option = 0; option < 4; option++) {
+        const Target names = third("names", main_screen_page(false).rows, key_names, option);
+        check(Section::MainScreen, names, [&] { owner.main_screen.key_names_shown = static_cast<KeyNamesShown>((option + 1) % 4); });
+    }
     for (int option = 0; option < 3; option++) {
         const Target auto_information = third("AI", cat_page().rows, 1, option);
         check(Section::Cat, auto_information, [&] { owner.cat.auto_information = static_cast<AutoInformation>((option + 1) % 3); });
         const Target transverter = third("transverter", cat_page().rows, 4, option);
-        const Target names = third("names", main_screen_page(false).rows, key_names, option);
-        check(Section::MainScreen, names, [&] { owner.main_screen.key_names_shown = static_cast<KeyNamesShown>((option + 1) % 3); });
         check(Section::Cat, transverter, [&] { owner.cat.transverter = static_cast<TransverterOffset>((option + 1) % 3); });
     }
+    sim_run(kReadMs);  // The touch panel forgets the last key
     owner.main_screen = {};
     owner.cat = kCat;
     owner.cw = kCw;
@@ -578,6 +581,7 @@ static void check_slider() {
     const float width = 3 * kUnit + 8 - value_width;
     const auto finger_at = [&](int percent) { return x + 20 + (width - 40) * (percent - 5) / 95; };
     owner.open(Section::Display);
+    sim_run(kReadMs);  // The touch panel forgets the page before
     for (const int percent : {5, 6, 20, 50, 99, 100}) {
         owner.display.brightness = percent == 50 ? 10 : 50;
         owner.show();
@@ -716,6 +720,7 @@ static void check_refused_and_dead() {
     owner.open(Section::Display, 3);
     owner.display = {.on_air = true};
     owner.show();
+    sim_run(kReadMs);  // The touch panel forgets the page before
     owner.reports.clear();
     tap(restart, kKeyMiddle);
     CHECK(owner.reports.size() == 1 && owner.reports[0].row == 3, "the dim RESTART key must answer");

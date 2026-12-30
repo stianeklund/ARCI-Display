@@ -1,6 +1,7 @@
 // The black field in the middle of the main screen: the two frequencies, their VFO letters and the message line. SPLIT,
-// RIT and XIT stand in it when the F-keys below have two lines of names. With the received sound shown below them, the
-// frequencies are small and stand in one row, or in the top panel. The sound itself is not drawn here.
+// RIT and XIT stand in it when the F-keys below have two lines of names, unless the bottom line has them. With the
+// received sound shown below them, the frequencies are small and stand in one row, or in the top panel. The sound itself
+// is not drawn here.
 #pragma once
 
 #include <cstdint>

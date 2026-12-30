@@ -15,7 +15,7 @@ namespace {
 
 using namespace settings_layout;
 
-constexpr TextSize kOptionSize = TextSize::k18, kValueSize = TextSize::k24, kInfoSize = TextSize::k22;
+constexpr TextSize kValueSize = TextSize::k24, kInfoSize = TextSize::k22;
 constexpr float kOptionMargin = 16;  // Both sides together
 constexpr float kMaxKeyHeight = 56;
 constexpr float kSliderValueGap = 18;
@@ -23,25 +23,43 @@ constexpr float kControlWidth = 2 * kUnit + kKeyGap;
 constexpr float kLongControlWidth = 3 * kUnit + 2 * kKeyGap;
 constexpr float kStepKeyWidth = std::clamp(kControlWidth * 0.26f, 56.0f, 72.0f);
 
-float needed_width(const char *option) { return text_width(option, kOptionSize, Weight::Wide) + kOptionMargin; }
+// Four keys only fit beside the note with smaller letters
+constexpr TextSize option_size(size_t count) { return count > 3 ? TextSize::k16 : TextSize::k18; }
+
+float needed_width(const char *option, size_t count) {
+    return text_width(option, option_size(count), Weight::Wide) + kOptionMargin;
+}
 
 // The keys share the control evenly, but a long text takes the room it needs from the others
 OptionWidths share_control(std::span<const char *const> options, float control_width) {
-    const auto count = static_cast<float>(options.size());
-    const float room = control_width - kKeyGap * (count - 1);
-    OptionWidths widths;
-    widths.fill(room / count);
-    const auto longest = std::ranges::max_element(options, {}, needed_width);
-    if (const float needed = needed_width(*longest); needed > room / count) {
-        widths.fill((room - needed) / (count - 1));
-        widths[longest - options.begin()] = needed;
+    const size_t count = options.size();
+    float room = control_width - kKeyGap * static_cast<float>(count - 1);
+    size_t shared = count;  // Keys that have no width of their own
+    OptionWidths widths = {};
+    for (bool found = true; found && shared > 1;) {
+        found = false;
+        for (size_t i = 0; i < count; i++) {
+            const float needed = needed_width(options[i], count);
+            if (widths[i] != 0 || needed <= room / static_cast<float>(shared)) continue;
+            widths[i] = needed;
+            room -= needed;
+            shared--;
+            found = true;
+            break;
+        }
+    }
+    for (size_t i = 0; i < count; i++) {
+        if (widths[i] == 0) widths[i] = room / static_cast<float>(shared);
     }
     return widths;
 }
 
 bool options_fit(std::span<const char *const> options, float control_width) {
     const OptionWidths widths = share_control(options, control_width);
-    return std::ranges::equal(options, std::span(widths).first(options.size()), std::ranges::less_equal(), needed_width);
+    for (size_t i = 0; i < options.size(); i++) {
+        if (widths[i] < needed_width(options[i], options.size())) return false;
+    }
+    return true;
 }
 
 }  // namespace
@@ -85,7 +103,7 @@ void SettingRow::create(lv_obj_t *parent, float y, float height, const RowSpec &
 }
 
 void SettingRow::create_controls() {
-    static constexpr void (*kOnKey[])(void *) = {on_key<0>, on_key<1>, on_key<2>};
+    static constexpr void (*kOnKey[])(void *) = {on_key<0>, on_key<1>, on_key<2>, on_key<3>};
     static_assert(std::size(kOnKey) == kMostOptionKeys);
     const Rect &c = control_;
     switch (spec_->type) {
@@ -96,7 +114,7 @@ void SettingRow::create_controls() {
             float x = c.x;
             for (size_t i = 0; i < count; i++) {
                 keys_[i].create(obj(), {x, c.y, widths[i], c.h});
-                keys_[i].set_text(spec_->options[i], kOptionSize);
+                keys_[i].set_text(spec_->options[i], option_size(count));
                 keys_[i].set_action(Trigger::Press, {kOnKey[i], this});
                 x += widths[i] + kKeyGap;
             }
