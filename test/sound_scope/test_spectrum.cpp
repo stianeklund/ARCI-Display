@@ -635,6 +635,34 @@ void flatten_does_not_raise_nothing() {
     TEST_ASSERT_TRUE(mean_of(mean, 2800, 3400) <= mean_of(mean, 500, 2500));
 }
 
+// The line stays what it is for the curve. The waterfall's has its black 7 dB lower and its white at the same level
+void the_classic_colors_have_their_black_lower() {
+    const Sound sound = [](double t, std::mt19937 &random) {
+        return noise(random, 300) + 3000 * std::sin(2 * kPi * 1500 * t);
+    };
+    Look look;
+    Scope blue(look, sound);
+    look.tuning.colors = Colors::Classic;
+    Scope classic(look, sound);
+    blue.play(3);
+    classic.play(3);
+    TEST_ASSERT_TRUE(blue.spectrum->line() == blue.spectrum->shade());
+    TEST_ASSERT_TRUE(blue.spectrum->line() == classic.spectrum->line());
+    const Spectrum::Line &line = classic.spectrum->line();
+    const Spectrum::Line &shade = classic.spectrum->shade();
+    constexpr double kRangeDb = 48, kDropDb = 7;
+    int dark = 0;
+    for (size_t k = 0; k < kBins; ++k) {
+        if (line[k] > 0 && line[k] < 255) {
+            const double db = line[k] * kRangeDb / 255 + kDropDb;
+            TEST_ASSERT_FLOAT_WITHIN(1.5, db * 255 / (kRangeDb + kDropDb), shade[k]);
+        }
+        TEST_ASSERT_EQUAL(line[k] == 255, shade[k] == 255);
+        dark += line[k] == 0 && shade[k] > 0;
+    }
+    TEST_ASSERT_GREATER_THAN(100, dark);  // Noise that the curve leaves at its baseline
+}
+
 // 0 Hz holds no sound, only what is off from zero: the rounding of the window's product, and what the radio itself is
 // off. With nothing below 100 Hz, as from a radio, flatten lifts that stretch, and 0 Hz must stay as dark as beside it
 void nothing_stands_at_the_left_edge() {
@@ -1118,6 +1146,7 @@ int main() {
     RUN_TEST(flatten_evens_the_radios_noise_to_the_edges);
     RUN_TEST(flatten_does_not_raise_nothing);
     RUN_TEST(nothing_stands_at_the_left_edge);
+    RUN_TEST(the_classic_colors_have_their_black_lower);
     RUN_TEST(flatten_holds_over_a_change_of_gain);
     RUN_TEST(speech_hardly_moves_flatten);
     RUN_TEST(flatten_keeps_signals_for_a_minute);

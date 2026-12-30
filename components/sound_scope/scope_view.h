@@ -162,7 +162,8 @@ private:
     void reset_wave();
     void set_filter_columns(const Marks &marks, uint16_t color);
     void mark_line(size_t row, uint16_t *pixels);
-    void add_line(const Spectrum::Line &line);
+    void add_line(const Spectrum::Line &line, const Spectrum::Line &shade);
+    void clear_rows();  // The waterfall begins empty
     void add_row(const Spectrum::Line &line, int rise);
     void write_rows();
     void add_column(uint32_t peak);

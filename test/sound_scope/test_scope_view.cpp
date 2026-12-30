@@ -535,6 +535,69 @@ std::vector<uint16_t> row_pixels(const Rig &rig, int y) {
     return out;
 }
 
+int red(uint16_t pixel) { return pixel >> 11; }
+int green(uint16_t pixel) { return (pixel >> 5) & 63; }
+int blue(uint16_t pixel) { return pixel & 31; }
+
+// Same sound, both sets of colors: the curve is the same to the pixel. In the waterfall the noise, black or nearly in
+// BLUE, is a dark blue, and a strong signal ends in orange-red
+void the_classic_colors_show_the_noise_dark_blue_and_leave_the_curve() {
+    Look look = {.low_hz = 0, .high_hz = 3600};
+    Sound sound{.tones = {{1800, 12000}}, .noise = 300};
+    Sound same = sound;
+    auto plain = std::make_unique<Rig>();
+    auto classic = std::make_unique<Rig>();
+    plain->open(kSpectrum);
+    classic->open(kSpectrum);
+    Look other = look;
+    other.tuning.colors = Colors::Classic;
+    for (int i = 0; i < 90; ++i) {
+        plain->tick(look, sound.take(kTickSamples));
+        classic->tick(other, same.take(kTickSamples));
+    }
+    const Area curve = {.left = kBelow.left, .top = kBelow.top, .width = kBelow.width, .height = kCurve};
+    TEST_ASSERT_TRUE(plain->pixels(curve) == classic->pixels(curve));
+    const int strong = static_cast<int>(std::lround(column_of(kBelow, look, 1800)));
+    int black = 0, dark_blue = 0, all = 0;
+    for (int y = kCurve + 4; y < kCurve + 60; ++y) {
+        for (int x = kBelow.width * 2 / 3; x < kBelow.width; ++x) {  // Noise only
+            const uint16_t pixel = classic->at(x, y);
+            black += brightness(plain->at(x, y)) < 16;
+            dark_blue += blue(pixel) >= 4 && blue(pixel) <= 16 && blue(pixel) > 2 * red(pixel) && green(pixel) < 16;
+            ++all;
+        }
+        TEST_ASSERT_TRUE(red(classic->at(strong, y)) == 31 && green(classic->at(strong, y)) < 24);
+        TEST_ASSERT_EQUAL(0, blue(classic->at(strong, y)) / 4);
+    }
+    TEST_ASSERT_GREATER_THAN(all * 3 / 4, black);
+    TEST_ASSERT_GREATER_THAN(all * 3 / 4, dark_blue);
+}
+
+void a_change_of_colors_starts_an_empty_waterfall() {
+    Look look = {.low_hz = 0, .high_hz = 3600};
+    Sound sound{.tones = {{800, 8000}}, .noise = 200};
+    auto rig = std::make_unique<Rig>();
+    rig->open(kSpectrum);
+    rig->settle(look);
+    play(*rig, look, sound, 150);
+    const int tone = static_cast<int>(std::lround(column_of(kBelow, look, 800)));
+    const auto lit = [&rig, tone] {
+        int count = 0;
+        for (int y = kCurve + 3; y < kBelow.height; ++y) {
+            count += rig->at(tone, y) != kBlack;
+        }
+        return count;
+    };
+    for (const Colors colors : {Colors::Classic, Colors::Blue}) {
+        TEST_ASSERT_GREATER_THAN(40, lit());
+        look.tuning.colors = colors;
+        rig->tick(look, sound.take(View::kMaxSamplesPerTick));
+        TEST_ASSERT_LESS_OR_EQUAL(1, lit());  // A row may have come with this tick
+        play(*rig, look, sound, 60);
+    }
+    TEST_ASSERT_LESS_OR_EQUAL(View::kWriteBytesPerTick, rig->most_written);
+}
+
 // Receive, transmit, receive: one waterfall in one set of colours, only the filter's lines turn grey
 void transmit_goes_on_in_the_same_waterfall_and_colours() {
     Look receive = {.line_low_hz = 300, .line_high_hz = 2700};
@@ -1175,6 +1238,7 @@ double noise_db(const Look &look) {
     size_t pixels = 0;
     for (const std::vector<uint16_t> &row : waterfall_rows(*rig)) {
         for (const uint16_t pixel : row) {
+            TEST_ASSERT_TRUE(count[pixel] > 0);
             levels += sum[pixel] / count[pixel];
             ++pixels;
         }
@@ -2095,6 +2159,8 @@ int main(int argc, char **argv) {
     RUN_TEST(the_lines_of_a_changing_filter_leave_nothing_behind);
     RUN_TEST(nothing_but_the_baseline_and_lines_without_sound);
     RUN_TEST(another_scale_starts_an_empty_waterfall);
+    RUN_TEST(the_classic_colors_show_the_noise_dark_blue_and_leave_the_curve);
+    RUN_TEST(a_change_of_colors_starts_an_empty_waterfall);
     RUN_TEST(transmit_goes_on_in_the_same_waterfall_and_colours);
     RUN_TEST(a_change_of_source_starts_the_window_afresh);
     RUN_TEST(the_room_after_digital_silence_is_not_painted_white);

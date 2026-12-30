@@ -371,7 +371,7 @@ With SMALL TALL it ends above y 368, so a strip never covers it. Where the one l
 #### The noise and the colours
 
 - 0 Hz holds no sound, only what is off from zero, the radio's own offset and the rounding of the calculation. Where a scale begins there, it shows what the next step, 12 Hz, does, with the offset taken out of that too.
-- Black is what lies up to 3 dB above the noise. The noise is the median of the bins in view, followed over about a second, for the radio's sound and the sent sound each on its own.
+- Black is what lies up to 3 dB above the noise, 4 dB below it in the waterfall with the classic colors. The noise is the median of the bins in view, followed over about a second, for the radio's sound and the sent sound each on its own.
 - It is followed about ten times as fast, for half a second, when the radio's AF gain changes. The same happens when the sound itself shows a change of gain (RF gain, preamp, band): the level that a fifth of the bins lie below stays more than 6 dB from the known one, on the same side, for 1 s upwards or 0.5 s downwards. Speech and keying come back sooner. This second way rests while transmitting.
 
 | Setting | Choices, the default in bold | What it does |
@@ -381,11 +381,12 @@ With SMALL TALL it ends above y 368, so a strip never covers it. Where the one l
 | Averaging | **Off**, low, medium, high | Calms the noise: each bin follows its level over the lines, a new line weighing 1/2, 1/4 or 1/8 near the noise. From 4 dB above the noise, in this line or the one before, it weighs more, on the square of the way, and from 14 dB it is taken as it is: a signal keeps its brightness and leaves no long tail, and there is no step between noise and signal. It begins with the line as it is, after a new source or scale too |
 | Flatten | **Off**, on | Evens out the noise across the filter's passband |
 | Speed | **Fast**, slow | Slow gives the waterfall half as many lines, see above |
+| Colors | **Blue**, classic | Those of the waterfall. Blue goes from black over dark blue and light blue to white. Classic goes from black over dark blue, blue, pale yellow, yellow and orange to orange-red, and its black lies 7 dB lower: the noise shows as dark blue, and orange-red is as strong as white in Blue |
 
-- Gain and contrast are relative to the noise. The first four count for the curve and the waterfall. Speed counts only for the waterfall; what is on the screen stays where it is, new lines come at the new speed, and the noise is not learnt anew. All five are kept over a restart, and change the picture without emptying it.
+- Gain and contrast are relative to the noise, in both sets of colors alike. The first four count for the curve and the waterfall. Speed and Colors count only for the waterfall, and the curve is the same with either set of colors. After a change of speed what is on the screen stays where it is, new lines come at the new speed, and the noise is not learnt anew. All six are kept over a restart. The first five change the picture without emptying it; a change of colors empties the waterfall, which would else show two sorts of colors for a minute.
 - **Flatten** works on the radio's sound while receiving only, between the edges of the scale, and only where these are at least 64 bins (750 Hz) apart. The noise of each pair of bins (23 Hz) is the mean of what it shows near the noise, told against the quiet of its line, so that a change of gain is not one of its shape. It is learnt in about a second, settled in about three, and then followed very slowly, so speech hardly moves it, and what lies far above the noise does not count. What the noise lies above the middle one is taken off, at most 30 dB, and what lies below is lifted, at most 33 dB; where there is practically nothing, nothing is lifted. A rise narrower than 200 Hz, as of a carrier or a CW tone, is left in and stays as strong. What is outside the filter is not raised. It is learnt anew after a new scale and when Flatten is switched on. A signal that is there then and never pauses is taken for noise until it stops.
 
-**Holding the sound** for 500 ms, in SMALL and LARGE, opens the strip WATERFALL (6.1) with these five settings. A shorter touch does what a tap did. A finger that slides off does neither.
+**Holding the sound** for 500 ms, in SMALL and LARGE, opens the strip WATERFALL (6.1) with the first five of these settings. A shorter touch does what a tap did. A finger that slides off does neither.
 
 ## 6. Three depths
 

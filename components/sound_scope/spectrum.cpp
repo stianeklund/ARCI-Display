@@ -14,6 +14,8 @@ constexpr float kCornerHz = 5700;  // Of the decimator's low-pass
 
 constexpr int32_t kDbPerOctaveQ8 = 771;  // 10 log10(2)
 constexpr int32_t kMarginQ8 = 3 << 8;    // dB above the median of the noise it is still black
+// The classic colors are black this far lower, 4 dB below the median, and white where the blue ones are
+constexpr int32_t kClassicDropQ8 = 7 << 8;
 constexpr int32_t kLowestQ8 = 20 << 8;   // Digital silence stays black
 constexpr int32_t kFollow = 64;          // Lines: about a second
 constexpr int32_t kFastFollow = 6;       // The same while the gain has just changed
@@ -140,7 +142,10 @@ void Spectrum::set_tuning(const Look &look) {
     const Tuning &tuning = look.tuning;
     gain_q8_ = tuning.gain_db * 256;
     range_q8_ = range_db(tuning.contrast) << 8;
-    per_range_ = static_cast<uint32_t>(((uint64_t{255} << 32) + range_q8_ - 1) / range_q8_);
+    drop_q8_ = tuning.colors == Colors::Classic ? kClassicDropQ8 : 0;
+    const auto per = [](int32_t range) { return static_cast<uint32_t>(((uint64_t{255} << 32) + range - 1) / range); };
+    per_range_ = per(range_q8_);
+    per_shade_ = per(range_q8_ + drop_q8_);
     averaging_ = tuning.averaging;
     watch_ = !look.transmit;
 
@@ -186,6 +191,7 @@ void Spectrum::restart() {
     decimator_.restart();
     samples_.fill(0);
     line_.fill(0);
+    shade_.fill(0);
     chunk_count_ = 0;
     chunk_next_ = 0;
     next_ = 0;
@@ -339,13 +345,18 @@ void Spectrum::make_line() {
     }
     const int32_t known = floor_q8_[static_cast<size_t>(source_)];
     const int32_t black = (known < 0 ? median : known) + kMarginQ8 - gain_q8_;
-    // Held here, or each byte written would have them read again
-    const size_t last = last_bin_;
-    const int32_t range = range_q8_;
-    const uint32_t per_range = per_range_;
+    draw_levels(black, range_q8_, per_range_, line_);
+    if (drop_q8_ > 0) {
+        draw_levels(black - drop_q8_, range_q8_ + drop_q8_, per_shade_, shade_);
+    }
+}
+
+// The levels of the bins as brightness, from black to range above it
+void Spectrum::draw_levels(int32_t black, int32_t range, uint32_t per_range, Line &line) const {
+    const size_t last = last_bin_;  // Held here, or each byte written would have it read again
     for (size_t k = first_bin_; k <= last; ++k) {
         const int32_t above = std::clamp<int32_t>(level_[k] - black, 0, range);
-        line_[k] = static_cast<uint8_t>((uint64_t{static_cast<uint32_t>(above)} * per_range) >> 32);
+        line[k] = static_cast<uint8_t>((uint64_t{static_cast<uint32_t>(above)} * per_range) >> 32);
     }
 }
 

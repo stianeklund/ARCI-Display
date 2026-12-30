@@ -22,6 +22,10 @@ enum class Source : uint8_t {
     Sent,   // The microphone as it goes to the radio. Silence while it does not
 };
 
+// Of the waterfall. Blue: black, the color, white. Classic: black, dark blue for the noise, blue, yellow, orange-red,
+// with the black level lower, so that the noise shows
+enum class Colors : uint8_t { Blue, Classic };
+
 // The settings of the picture. As they stand here it is drawn as it was before there were any
 struct Tuning {
     int8_t gain_db = 0;     // Moves the black level: at +6 sound shows that is 6 dB weaker
@@ -29,6 +33,7 @@ struct Tuning {
     uint8_t averaging = 0;  // Over the lines of a bin. 0 off, 1 to 3: a new line weighs 1/2, 1/4, 1/8
     bool flatten = false;   // Takes the slope of the noise out of the filter's passband, of received sound only
     bool slow = false;      // The waterfall takes half as many rows, so that it holds twice as much of the past
+    Colors colors = Colors::Blue;
     bool operator==(const Tuning &) const = default;
 };
 

@@ -15,17 +15,29 @@ struct Stop {
     int at, r, g, b;
 };
 // Black, deep, the colour, pale, white
-constexpr std::array<Stop, 5> kStops = {
+constexpr std::array<Stop, 5> kBlue = {
     {{0, 0, 0, 0}, {64, 0x08, 0x1c, 0x60}, {128, 0x1a, 0x86, 0xe8}, {192, 0xb0, 0xd8, 0xff}, {255, 255, 255, 255}}};
+// Black, dark blue, which the noise is, blue, pale yellow, yellow, orange, orange-red
+constexpr std::array<Stop, 9> kClassic = {{{0, 0, 0, 0},
+                                           {24, 0x00, 0x08, 0x40},
+                                           {84, 0x04, 0x18, 0x6c},
+                                           {118, 0x10, 0x40, 0xb8},
+                                           {150, 0x30, 0x80, 0xf0},
+                                           {178, 0xd0, 0xd8, 0x90},
+                                           {202, 0xff, 0xe8, 0x20},
+                                           {230, 0xff, 0x90, 0x10},
+                                           {255, 0xff, 0x30, 0x10}}};
 
-void make_palette(std::array<uint16_t, 256> &palette) {
+void make_palette(Colors colors, std::array<uint16_t, 256> &palette) {
+    const std::span<const Stop> stops =
+        colors == Colors::Classic ? std::span<const Stop>(kClassic) : std::span<const Stop>(kBlue);
     size_t s = 0;
     for (int i = 0; i < 256; ++i) {
-        if (i > kStops[s + 1].at) {
+        if (i > stops[s + 1].at) {
             ++s;
         }
-        const Stop &a = kStops[s];
-        const Stop &b = kStops[s + 1];
+        const Stop &a = stops[s];
+        const Stop &b = stops[s + 1];
         const auto mix = [&](int from, int to) { return from + (to - from) * (i - a.at) / (b.at - a.at); };
         palette[i] = rgb565(static_cast<uint32_t>(mix(a.r, b.r) << 16 | mix(a.g, b.g) << 8 | mix(a.b, b.b)));
     }
@@ -56,7 +68,7 @@ int high_of(const Look &look) {
 void View::init(const Memory &memory, Transform transform, void *context) {
     memory_ = memory;
     spectrum_.init(memory.fft, transform, context);
-    make_palette(palette_);
+    make_palette(Colors::Blue, palette_);  // For color_of() before the first look
     background_painted_ = 0;
     overlay_ = {};
     place_ = {};
@@ -104,6 +116,11 @@ void View::apply(const Look &look) {
     // Only a change while both are known. The first report is not one, and a new scale has no noise yet
     if (!fresh_ && look.af_gain != look_.af_gain && look.af_gain >= 0 && look_.af_gain >= 0) {
         spectrum_.follow_fast();
+    }
+    // Two sorts of colors would stand in one waterfall for a minute
+    if (fresh_ || look.tuning.colors != look_.tuning.colors) {
+        make_palette(look.tuning.colors, palette_);
+        clear_rows();
     }
     // Not for a line that moves, which is all that changes at most ticks while the filter is turned
     if (restarted || look.transmit != look_.transmit || look.tuning != look_.tuning ||
@@ -170,9 +187,16 @@ void View::reset_spectrum(const Look &look) {
         part_[x] = static_cast<uint8_t>(bin_q8 & 0xff);
     }
     restart_sound(look.source);
+    clear_rows();
+}
+
+void View::clear_rows() {
     newest_ = 0;
     lines_ = 0;
-    waiting_count_ = 0;  // Rows of the old scale
+    waiting_count_ = 0;  // Rows of the old scale or colors
+    row_.fill(0);
+    row_lines_ = 0;
+    changed(Pane::kWaterfall);
 }
 
 // The curve begins anew; the lines of the waterfall stay
@@ -276,13 +300,13 @@ void View::feed(std::span<const int16_t> sound) {
         }
     }
     while (spectrum_.feed(sound)) {
-        add_line(spectrum_.line());
+        add_line(spectrum_.line(), spectrum_.shade());
     }
 }
 
 // Into the curve's history, and with every other line a row is due on top of the waterfall, when it is slow with every
 // fourth
-void View::add_line(const Spectrum::Line &line) {
+void View::add_line(const Spectrum::Line &line, const Spectrum::Line &shade) {
     history_[history_next_] = line;
     history_next_ = (history_next_ + 1) % kHistory;
     heard_ = true;
@@ -293,7 +317,7 @@ void View::add_line(const Spectrum::Line &line) {
     }
     // The peak, so that nothing short is lost
     for (size_t k = 0; k < kBins; ++k) {
-        row_[k] = std::max(row_[k], line[k]);
+        row_[k] = std::max(row_[k], shade[k]);
     }
     // After a change of the speed the row that was begun may have more lines than one of the new speed takes
     if (++row_lines_ < (look_.tuning.slow ? 2 * kLinesPerRow : kLinesPerRow)) {

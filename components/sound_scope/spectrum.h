@@ -67,7 +67,9 @@ public:
     int32_t taken_q8(size_t bin) const { return lift_q8_[bin] - add_q8_[bin]; }
     // Takes sound until a line is due or the input ends. True with a new line(), and `in` holds what is left
     bool feed(std::span<const int16_t> &in);
+    // For the curve, and for the waterfall unless its colors have another black level
     const Line &line() const { return line_; }
+    const Line &shade() const { return drop_q8_ > 0 ? shade_ : line_; }
 
 private:
     static constexpr int32_t kSteps = 192;    // dB, of the histogram: a full-scale sine is 138, and the lift on top
@@ -82,6 +84,7 @@ private:
     int fill_fft(int32_t &offset) const;
     void take_out_offset(int32_t offset, int exponent);
     void make_line();
+    void draw_levels(int32_t black, int32_t range, uint32_t per_range, Line &line) const;
     template <bool kAveraged>
     void take_levels(int exponent, int weight, std::array<uint16_t, kSteps> &count);
     void follow_noise(int32_t median, int32_t low);
@@ -115,6 +118,7 @@ private:
     std::array<uint16_t, kBins> level_{};
     std::array<int16_t, kBins> add_q8_{};
     Line line_{};
+    Line shade_{};  // Of the waterfall, where drop_q8_ is not 0
     std::array<uint16_t, kBins> lift_q8_{};
     size_t first_bin_ = 0;
     size_t last_bin_ = kBins - 1;
@@ -123,8 +127,10 @@ private:
 
     // The settings, as of set_tuning()
     int32_t gain_q8_ = 0;
+    int32_t drop_q8_ = 0;  // How far below the curve's black that of the waterfall lies
     int32_t range_q8_ = range_db(Tuning{}.contrast) << 8;
     uint32_t per_range_ = 0;  // 255 / range_q8_ in 2^-32, rounded up: the same result as the division
+    uint32_t per_shade_ = 0;  // The same for range_q8_ with drop_q8_ below it
     int averaging_ = 0;
     bool was_whole_ = false;  // The last line's window
 
