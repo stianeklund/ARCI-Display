@@ -10,7 +10,7 @@ namespace {
 constexpr const char *TAG = "RRC_ENGINE";
 
 constexpr BaseType_t kCore = 0;
-// Below lwIP (18) and the link to the C6, above the audio task
+// Below the audio task, lwIP (18) and the link to the C6
 constexpr UBaseType_t kPriority = 17;
 
 // The notification bits that came, after waiting at most `ticks` for one

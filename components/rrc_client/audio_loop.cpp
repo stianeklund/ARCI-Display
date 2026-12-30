@@ -6,7 +6,9 @@ namespace rrc {
 namespace {
 
 constexpr BaseType_t kCore = 0;
-constexpr UBaseType_t kPriority = 16;  // Below the engine
+// Above the engine and the network stack (17 and 18), whose bursts made it miss blocks. Below the SDIO link and the
+// ESP timers (both 22)
+constexpr UBaseType_t kPriority = 19;
 
 constexpr uint32_t kWaitMs = 100;
 // 100 ms of silence flows before the amplifier is turned on, so that it does not click
