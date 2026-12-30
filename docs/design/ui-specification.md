@@ -352,7 +352,7 @@ With SMALL it ends above y 368, so a strip never covers it. With LARGE it ends 3
 - **The scale** is just what the receive filter passes, from its low to its high edge, within 0 - 5000 Hz: the passband fills the width. A signal narrower than the filter takes only its part, as the scale never follows the sound. In CW there is a line at the pitch.
 - **Lines at the edges of the filter** are there only while the filter is changed: from the first change until the new scale is taken, each edge that moved stands where it now is in the old scale. An edge outside that scale, or one that has not moved, has no line. There is none when the edges become known, nor for another mode or the other filter (A or B).
 - When the edges are not known or cannot be true, or the CW pitch or the middle of the CW filter is not within 300 - 1200 Hz, the scale is 0 - 3600 Hz without lines.
-- The curve and the waveform change up to 55 times a second. The waterfall gets 30 lines a second, each the stronger of two looks at the sound, so a short sound is not lost.
+- The waveform changes up to 55 times a second. The curve changes at most at every second of those times, about 27 a second, by choice when the waterfall does not; a new scale, a line that moves or anything else about it shows at once. The waterfall gets 30 lines a second, each the stronger of two looks at the sound, so a short sound is not lost.
 - A new scale empties the waterfall. So while the filter is turned, the scale changes only when the edges have rested for 300 ms.
 - The scale, the filter's edges and the CW pitch are those of the receive filter on transmit too. So the waterfall goes on through PTT without being emptied.
 - The waveform does not depend on the meter layout or the large filter, and begins empty each time. PTT neither opens the picture again nor makes the library draw.
@@ -586,7 +586,7 @@ These rules keep the smallest board fast. A full screen takes 135 to 240 ms ther
 4. Bars that have a long way to go share the steps: 40 segments in one step at most, or 8 while something else moves.
 5. Settings pages never scroll. They fit, or they have page keys.
 
-The sound of 5.11 moves all over its area: the curve or waveform about 55 times a second, at the wide screen's own rate, and the waterfall by 30 lines a second. The graphics library cannot draw that fast enough. So it goes past the library, straight to the screen (`components/sound_scope`). The two never draw in the same place at once:
+The sound of 5.11 moves all over its area: the waveform about 55 times a second, at the wide screen's own rate, the curve about half as often, and the waterfall by 30 lines a second. The graphics library cannot draw that fast enough. So it goes past the library, straight to the screen (`components/sound_scope`). The two never draw in the same place at once:
 
 - Its area is black in the graphics library, and no part of the screen draws into it.
 - It pauses before the library draws anything that touches its area: a change of the layout, another screen, the screensaver.

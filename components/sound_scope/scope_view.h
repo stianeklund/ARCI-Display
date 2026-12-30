@@ -77,7 +77,8 @@ public:
 
     // A tick: begin(), feed() for the new sound, finish(). After that take() is what there is to copy. While a copy
     // of the curve's pane is under way, there is no tick. While one of the waterfall is, finish() is told so: then
-    // nothing is drawn into what it reads, and the new rows wait
+    // nothing is drawn into what it reads, and the new rows wait. The curve is drawn at most at every second tick, the
+    // waveform in its place at every one
     void begin(const Look &look);
     void feed(std::span<const int16_t> sound);
     void finish(bool waterfall_copying = false);
@@ -155,7 +156,8 @@ private:
     uint16_t mark_at(int x) const;
     Column target(int x) const;
     void draw_column(int x, const Column &next, bool all);
-    void draw_curve();
+    bool curve_due(bool new_rows) const;
+    bool draw_curve();  // False when the tick could not take all of it
     size_t wave_blits(std::span<Blit> out) const;
     size_t whole_blits(Pane pane, std::span<Blit, kMaxPaneBlits> out) const;  // As if nothing were covered
     Blit background_blit(int top, int height) const;
@@ -200,6 +202,8 @@ private:
     int known_ = 0;  // Columns from the left whose picture is drawn_
     int cursor_ = 0;
     int stale_ = 0;  // Columns to draw anew before the curve may be seen, after a new start while it was covered
+    int curve_rest_ = 0;     // Ticks since it was drawn
+    bool curve_now_ = true;  // Something of it must be seen at once
 
     // The waveform
     size_t column_next_ = 0;

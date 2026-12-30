@@ -112,6 +112,7 @@ void View::apply(const Look &look) {
     marks_ = marks_of(look);
     look_ = look;
     fresh_ = false;
+    curve_now_ = true;  // Another scale, or a line that follows the knob
 }
 
 View::Marks View::marks_of(const Look &look) const {
@@ -431,14 +432,21 @@ void View::draw_column(int x, const Column &next, bool all) {
     drawn_[x] = next;
 }
 
+// At most at every second tick, by choice one without new rows, whose copy is the large one: so the ticks are alike.
+// What must be seen at once does not wait
+bool View::curve_due(bool new_rows) const {
+    return curve_now_ || known_ < place_.area.width || stale_ > 0 || curve_rest_ >= (new_rows ? 2 : 1);
+}
+
 // As many columns as the tick may still write, going round
-void View::draw_curve() {
+bool View::draw_curve() {
     const int width = place_.area.width;
     const size_t most = place_.curve_height * sizeof(uint16_t);  // Of one column
     for (; known_ < width && written_ + most <= kWriteBytesPerTick; ++known_) {
         draw_column(known_, target(known_), true);
     }
-    for (int i = 0; known_ == width && i < width && written_ + most <= kWriteBytesPerTick; ++i) {
+    int i = 0;
+    for (; known_ == width && i < width && written_ + most <= kWriteBytesPerTick; ++i) {
         const Column next = target(cursor_);
         if (next != drawn_[cursor_]) {
             draw_column(cursor_, next, false);
@@ -446,6 +454,7 @@ void View::draw_curve() {
         cursor_ = (cursor_ + 1) % width;
         stale_ = std::max(0, stale_ - 1);
     }
+    return i == width;
 }
 
 void View::update_overlay() {
@@ -473,23 +482,34 @@ void View::finish(bool waterfall_copying) {
         return;
     }
     const bool background_ready = background_painted_ == kBackgroundPixels;
+    bool new_rows = false;  // Whose copy starts after this tick
     if (!waterfall_copying) {  // Its copy may read the ring, and the background below the rows there are
         if (background_ready) {
             update_overlay();  // Before the rows, so that what it writes counts for them
         }
         // The lines first, so that the new rows have them
         set_filter_columns(marks_, filter_color());
+        const size_t waiting = waiting_count_;
         write_rows();
+        new_rows = waiting_count_ != waiting;
     }
     if (background_ready) {
         // Before the curve, which could take all of every tick
         paint(black(), black_pixels(), black_painted_, kBlack);
         if (place_.curve_height > 0) {
-            if (heights_old_) {
+            const bool due = curve_due(new_rows);
+            // Half of the curve's work in a tick: the heights in one, the pixels in the next. Unless it cannot wait
+            if (heights_old_ && (!due || curve_now_)) {
                 update_heights();
                 heights_old_ = false;
             }
-            draw_curve();
+            if (due) {
+                const bool whole = draw_curve();
+                curve_now_ = curve_now_ && !whole;
+                curve_rest_ = 0;
+            } else {
+                ++curve_rest_;
+            }
         }
     }
     paint(memory_.background, kBackgroundPixels, background_painted_, kBlack);
@@ -560,6 +580,7 @@ size_t View::take(Pane pane, std::span<Blit, kMaxPaneBlits> out) {
 }
 
 void View::show_anew() {
+    curve_now_ = true;  // It may be a tick behind
     for (Shown &shown : shown_) {
         shown.changed = true;
     }
