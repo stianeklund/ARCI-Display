@@ -23,6 +23,10 @@ constexpr uint16_t rgb565(uint32_t rgb) {
 constexpr uint16_t kBlack = 0;
 constexpr uint16_t kFillColor = rgb565(0x0c325c);
 constexpr uint16_t kCurveColor = rgb565(0xa0d0ff);
+// With a listening filter: the curve beside it, and the field that stands behind the curve inside
+constexpr uint16_t kUnheardFillColor = rgb565(0x1b1d1f);
+constexpr uint16_t kUnheardCurveColor = rgb565(0x474c52);
+constexpr uint16_t kHeardFieldColor = rgb565(0x161c26);
 constexpr uint16_t kRuleColor = rgb565(0x2e333a);  // The baseline of the curve
 constexpr uint16_t kFilterColor = rgb565(0xd46ad0);
 constexpr uint16_t kPitchColor = rgb565(0xf2a93b);
@@ -101,9 +105,13 @@ private:
     static constexpr size_t kRowsPerTick = 2;  // Which keeps a tick within what it may write
     static constexpr uint32_t kWaveColumnSamples = kInputHz / 60;
 
-    // One column of the curve: black above top, the line down to bottom, the fill below. A mark covers all of it
+    // Where a column lies to the listening filter. kAll: there is none
+    enum class Side : uint8_t { kAll, kHeard, kUnheard };
+    // One column of the curve: the ground above top, the line down to bottom, the fill below, in the colours of its
+    // side. A mark covers all of it
     struct Column {
         uint8_t top, bottom;
+        Side side;
         uint16_t mark;  // Its colour, 0 for none
         bool operator==(const Column &) const = default;
     };
@@ -111,6 +119,10 @@ private:
     struct Marks {
         int filter_low = -1, filter_high = -1, pitch = -1;
         bool operator==(const Marks &) const = default;
+    };
+    // The columns that the listening filter lets through, from first to before end. first -1: there is no filter
+    struct Heard {
+        int first = -1, end = -1;
     };
     // The lines in the background
     struct Overlay {
@@ -140,6 +152,7 @@ private:
     void apply(const Look &look);
     void update_overlay();  // The lines in the background follow marks_
     Marks marks_of(const Look &look) const;
+    Heard columns_heard(const Look &look) const;
     void reset_spectrum(const Look &look);
     void restart_sound(Source source);
     void reset_wave();
@@ -154,6 +167,7 @@ private:
     void fill(int left, int top, int width, int height, uint16_t color);
     void update_heights();
     uint16_t mark_at(int x) const;
+    Side side_at(int x) const;
     Column target(int x) const;
     void draw_column(int x, const Column &next, bool all);
     bool curve_due(bool new_rows) const;
@@ -169,6 +183,7 @@ private:
     int pair_rise_ = kPairRise;  // At the contrast of look_
     bool fresh_ = true;  // Nothing of look_ is applied
     Marks marks_{};
+    Heard columns_heard_{};  // Not in marks_: the background and the waterfall know nothing of it
     size_t written_ = 0;
     size_t background_painted_ = 0;  // Pixels of the background that have been painted black once
     size_t black_painted_ = 0;       // The same of black(), anew after each open()

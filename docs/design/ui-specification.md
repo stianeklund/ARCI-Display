@@ -350,6 +350,7 @@ With SMALL it ends above y 368, so a strip never covers it. With LARGE it ends 3
 | Transmit with TX waveform on | The waveform of the sent sound in the place of the curve, on black. The waterfall below it goes on |
 | Off, or no link | Nothing |
 
+- **With a listening filter** (6.3) the curve shows what is heard. The columns inside it are as ever, on a field of #161c26 from the top of the curve. The columns beside it have a grey line, #474c52, and a grey fill, #1b1d1f, on black. The edges are those of the sound in the speaker, at the column nearest to each, and follow the knob and the finger at once. An edge outside the scale counts as at its end, so a filter wholly outside leaves all of the curve grey. The lines of the radio's filter and the CW pitch lie over both as they are. The waterfall does not change. Nothing is grey while the sound of the microphone is shown; in CW it stays as on receive, so that keying does not change it.
 - **The scale** is just what the receive filter passes, from its low to its high edge, within 0 - 5000 Hz: the passband fills the width. A signal narrower than the filter takes only its part, as the scale never follows the sound. In CW there is a line at the pitch.
 - **Lines at the edges of the filter** are there only while the filter is changed: from the first change until the new scale is taken, each edge that moved stands where it now is in the old scale. An edge outside that scale, or one that has not moved, has no line. There is none when the edges become known, nor for another mode or the other filter (A or B).
 - When the edges are not known or cannot be true, or the CW pitch or the middle of the CW filter is not within 300 - 1200 Hz, the scale is 0 - 3600 Hz without lines.
@@ -469,7 +470,7 @@ Only with the client of a radio unit. The radio's own filter stands wide, so tha
 
 The edges stay within 50-5000 Hz, the cuts at least 200 Hz apart and any filter at least 50 Hz wide. A finger pulls them as it pulls the radio's filter, on the same grid.
 
-**The picture** while it is heard: the small and the large filter, the figures and the names are of the listening filter. The title is `LISTEN` in the place of `FILTER`, and the radio's filter is a thin grey bracket behind, with a leg where an end of it is on the ruler. With Waterfall LARGE, without the small picture, the title and the width say it. In the large filter opened by the knob, a line `LISTEN A` stands below `WIDTH` or `SHIFT`.
+**The picture** while it is heard: the small and the large filter, the figures and the names are of the listening filter. The title is `LISTEN` in the place of `FILTER`, and the radio's filter is a thin grey bracket behind, with a leg where an end of it is on the ruler. With Waterfall LARGE, without the small picture, the title and the width say it. In the large filter opened by the knob, a line `LISTEN A` stands below `WIDTH` or `SHIFT`. The curve of the sound is blue where it is heard and grey beside that (5.11).
 
 ## 7. Touch rules
 

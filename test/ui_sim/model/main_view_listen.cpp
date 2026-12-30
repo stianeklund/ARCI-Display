@@ -316,6 +316,31 @@ void test_fm_has_none() {
     check_speaker(300, 2700, "SSB again");
 }
 
+// The curve of the sound is told what is heard. Turning the listening filter draws no line of the radio's filter
+void check_curve_told(int low_hz, int high_hz, const std::string &what) {
+    const sound_scope::Look &look = scope.look;
+    check(look.heard_low_hz == low_hz && look.heard_high_hz == high_hz,
+          what + ": the curve is told " + std::to_string(look.heard_low_hz) + "-" + std::to_string(look.heard_high_hz));
+    check(look.line_low_hz == -1 && look.line_high_hz == -1, what + ": no line of the radio's filter");
+}
+
+void test_curve() {
+    choose(radio_waterfall_subject, ui::Waterfall::Small);
+    run_with_messages(1000);
+    check(scope.ticks > 0, "the picture of the sound runs");
+    check_curve_told(300, 2700, "while listening");
+    knob(Kn::Width, 4);
+    check_curve_told(500, 2700, "at once after the knob");
+    leave_knob_form();
+    open_filter();
+    tap_listen();
+    close_strip();
+    run_with_messages(2500);
+    check_curve_told(-1, -1, "switched off");
+    choose(radio_waterfall_subject, ui::Waterfall::Off);
+    run_with_messages(1000);
+}
+
 }  // namespace
 
 int main() {
@@ -333,6 +358,7 @@ int main() {
     test_cw();
     test_call_lost();
     test_fm_has_none();
+    test_curve();
     return result();
 }
 

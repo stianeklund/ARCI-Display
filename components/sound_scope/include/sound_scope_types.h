@@ -47,6 +47,9 @@ struct Look {
     // Lines to draw, -1 for none: where the edges go while the filter is changed and the scale is still the old one
     int line_low_hz = -1, line_high_hz = -1;
     int pitch_hz = -1;                            // A line in the curve, -1 for none
+    // What the listening filter lets the speaker have of the received sound, -1 without one: then all of it is heard.
+    // Only the curve shows it, grey beside these edges, and not with the sent sound
+    int heard_low_hz = -1, heard_high_hz = -1;
     int covered_rows = 0;  // At the bottom, in pixels: something of LVGL lies over them
     Tuning tuning{};
     int af_gain = -1;  // Of the radio, -1 while not known. After a change the noise is followed fast for a moment

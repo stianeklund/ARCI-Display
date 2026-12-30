@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "main_screen/layout.h"
+#include "main_view_filter.h"
 #include "main_view_parts.h"
 #include "radio/radio_subjects.h"
 #include "radio/touch_policy.h"
@@ -137,6 +138,8 @@ void MainViewSound::tick() {
     const radio::FilterLines lines = radio::filter_lines(scale, scale_);
     // The settings are read here, because they change while the main screen is not shown
     const bool wave = transmit_ && lv_subject_get_int(&radio_tx_wave_subject) > 0;
+    // Not from update(): the edges follow the knob between two changes of the screen too
+    const std::optional<radio::ListeningEdges> heard = listening_edges();
     const sound_scope::Look look = {.source = source_,
                                     .transmit = transmit_,
                                     .wave = wave,
@@ -147,6 +150,8 @@ void MainViewSound::tick() {
                                     .line_low_hz = lines.low_hz,
                                     .line_high_hz = lines.high_hz,
                                     .pitch_hz = scale.pitch_hz,
+                                    .heard_low_hz = heard ? heard->low_hz : -1,
+                                    .heard_high_hz = heard ? heard->high_hz : -1,
                                     .covered_rows = covered_rows_,
                                     .tuning = tuning(),
                                     .af_gain = lv_subject_get_int(&radio_af_gain_subject)};

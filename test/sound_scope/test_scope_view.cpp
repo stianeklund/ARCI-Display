@@ -731,7 +731,7 @@ void equal_to_a_complete_redraw() {
         Ticks spectrum, wave;  // What the spectrum and the waveform still hold
         for (int step = 0; step < 40; ++step) {
             const Look old = look;
-            const int what = any(0, 11);
+            const int what = any(0, 13);
             if (what == 0) {
                 const auto &scale = scales[any(0, 2)];
                 look.low_hz = scale[0];
@@ -745,6 +745,9 @@ void equal_to_a_complete_redraw() {
                 look.line_low_hz = any(0, 1) ? any(0, 2000) : -1;
                 look.line_high_hz = any(0, 1) ? look.line_low_hz + any(0, 1) * any(0, 2000) : -1;
                 look.pitch_hz = any(0, 1) ? any(300, 1200) : -1;
+            } else if (what >= 12) {
+                look.heard_low_hz = any(0, 3) ? any(50, 2500) : -1;
+                look.heard_high_hz = look.heard_low_hz + any(50, 2500);
             }
             if (look.low_hz != old.low_hz || look.high_hz != old.high_hz) {
                 spectrum.clear();
@@ -1426,6 +1429,279 @@ void the_decimator_lets_no_aliases_through() {
     }
 }
 
+// The column nearest to hz, as an edge of the listening filter lies
+int heard_column(const Area &area, const Look &look, int hz) {
+    return std::clamp(static_cast<int>(std::lround(column_of(area, look, hz))), 0, area.width - 1);
+}
+
+// The curve of a picture without a listening filter, in the colours of one with it: the columns from first to before
+// end are heard, the others not. The lines keep their colours, and the waterfall is the same
+void check_heard(const Rig &rig, const Rig &plain, int first, int end) {
+    const Area &area = rig.place.area;
+    for (int y = 0; y < rig.place.curve_height; ++y) {
+        for (int x = 0; x < area.width; ++x) {
+            uint16_t want = plain.at(x, y);
+            if (x >= first && x < end) {
+                want = want == kBlack ? kHeardFieldColor : want;
+            } else {
+                want = want == kCurveColor ? kUnheardCurveColor : want == kFillColor ? kUnheardFillColor : want;
+            }
+            if (rig.at(x, y) != want) {
+                char message[80];
+                std::snprintf(message, sizeof(message), "at %d, %d, heard from %d to before %d", x, y, first, end);
+                TEST_ASSERT_EQUAL_HEX16_MESSAGE(want, rig.at(x, y), message);
+            }
+        }
+    }
+    TEST_ASSERT_TRUE(rows_of(rig, rig.place.curve_height, area.height) ==
+                     rows_of(plain, rig.place.curve_height, area.height));
+}
+
+// Two pictures of the same sound, one of them with a listening filter
+struct Pair {
+    std::unique_ptr<Rig> rig = std::make_unique<Rig>(), plain = std::make_unique<Rig>();
+    Sound sound{.tones = {{450, 3000}, {700, 6000}, {900, 1500}}, .noise = 400};
+
+    Pair(const Place &place, const Look &look) {
+        rig->check_writes = plain->check_writes = false;
+        rig->open(place);
+        plain->open(place);
+        rig->settle(without(look));
+        plain->settle(without(look));
+    }
+    static Look without(Look look) {
+        look.heard_low_hz = look.heard_high_hz = -1;
+        return look;
+    }
+    void play(const Look &look, int ticks) {
+        for (int i = 0; i < ticks; ++i) {
+            const std::vector<int16_t> piece = sound.take(kTickSamples);
+            rig->tick(look, piece);
+            plain->tick(without(look), piece);
+        }
+    }
+    // Until the curve of both is whole and as new as the sound
+    void rest(const Look &look) {
+        for (int i = 0; i < 10; ++i) {
+            rig->tick(look);
+            plain->tick(without(look));
+        }
+    }
+};
+
+const Look kListening = {.low_hz = 100, .high_hz = 2600, .line_low_hz = 300, .line_high_hz = 2400, .pitch_hz = 700,
+                         .heard_low_hz = 575, .heard_high_hz = 825};
+
+void the_curve_is_blue_inside_the_listening_filter_and_grey_beside_it() {
+    for (const Place &place : {kSpectrum, kLarge, place_of(801, 150, 42)}) {
+        Look look = kListening;
+        Pair pair(place, look);
+        const auto check = [&](int low, int high) {
+            look.heard_low_hz = low;
+            look.heard_high_hz = high;
+            pair.play(look, 20);
+            pair.rest(look);
+            check_heard(*pair.rig, *pair.plain, heard_column(place.area, look, low),
+                        heard_column(place.area, look, high) + 1);
+        };
+        // The pitch inside, both lines of the radio's filter beside
+        check(575, 825);
+        // The pitch and a line on grey columns
+        check(1000, 2000);
+        TEST_ASSERT_EQUAL_HEX16(kPitchColor, pair.rig->at(heard_column(place.area, look, 700), 0));
+        // A line inside
+        check(200, 500);
+        // The lines go from grey and blue columns, and leave the side's colours
+        look.line_low_hz = look.line_high_hz = look.pitch_hz = -1;
+        check(575, 825);
+    }
+}
+
+void a_listening_edge_outside_the_scale_is_at_its_end() {
+    struct Case {
+        int low, high;
+        bool none;  // Nothing of the range is on the scale
+    };
+    const Case cases[] = {{50, 5000, false},   {100, 2600, false}, {50, 825, false},   {575, 5000, false},
+                          {2600, 3000, false}, {50, 100, false},   {2700, 3000, true}, {50, 90, true}};
+    Look look = kListening;
+    Pair pair(kSpectrum, look);
+    pair.play(look, 20);
+    for (const Case &c : cases) {
+        look.heard_low_hz = c.low;
+        look.heard_high_hz = c.high;
+        pair.rest(look);
+        const int first = c.none ? 0 : heard_column(kBelow, look, c.low);
+        const int end = c.none ? 0 : heard_column(kBelow, look, c.high) + 1;
+        check_heard(*pair.rig, *pair.plain, first, end);
+    }
+}
+
+// The pictures without a listening filter are what they were before there was one
+constexpr uint32_t kCurveWithoutListening = 0x464bf5c0;
+
+void without_a_listening_filter_the_curve_is_as_before() {
+    Look look = {.low_hz = 100, .high_hz = 2600, .line_low_hz = 300, .line_high_hz = 2400, .pitch_hz = 700};
+    Sound sound{.tones = {{450, 3000}, {700, 6000}, {900, 1500}}, .noise = 400};
+    auto rig = std::make_unique<Rig>();
+    rig->check_writes = false;
+    rig->open(kSpectrum);
+    rig->settle(look);
+    uint32_t hash = 2166136261u;
+    for (int i = 0; i < 120; ++i) {
+        look.line_high_hz = i >= 40 && i < 80 ? 2400 - 5 * (i - 40) : -1;
+        look.transmit = i >= 90 && i < 100;
+        rig->tick(look, sound.take(kFrameSamples));
+        for (int y = 0; y < kBelow.height; ++y) {
+            for (int x = 0; x < kBelow.width; ++x) {
+                hash = (hash ^ rig->at(x, y)) * 16777619u;
+            }
+        }
+    }
+    TEST_ASSERT_EQUAL_HEX32(kCurveWithoutListening, hash);
+}
+
+void a_moved_listening_edge_redraws_only_the_columns_between() {
+    Look look = kListening;
+    look.tuning = {.averaging = 2, .flatten = true};
+    look.passband_low_hz = 100;
+    look.passband_high_hz = 2600;
+    Pair pair(kLarge, look);
+    pair.play(look, 60);
+    pair.rest(look);
+    Rig &rig = *pair.rig;
+    const int width = kLarge.area.width;
+    const std::array<std::array<int, 2>, 6> edges = {
+        {{575, 845}, {575, 825}, {300, 825}, {1200, 1500}, {50, 5000}, {575, 825}}};
+    for (const auto &[low, high] : edges) {
+        const int old_first = heard_column(kLarge.area, look, look.heard_low_hz);
+        const int old_end = heard_column(kLarge.area, look, look.heard_high_hz) + 1;
+        look.heard_low_hz = low;
+        look.heard_high_hz = high;
+        const int first = heard_column(kLarge.area, look, low);
+        const int end = heard_column(kLarge.area, look, high) + 1;
+        const std::vector<uint16_t> curve = rig.curve.all, ring = rig.ring.all, background = rig.background.all;
+        // A column that changes its side, and no other one
+        const auto changes = [&](int x) { return (x >= old_first && x < old_end) != (x >= first && x < end); };
+        int columns = 0;
+        for (int x = 0; x < width; ++x) {
+            columns += changes(x);
+        }
+        TEST_ASSERT_GREATER_THAN(0, columns);
+        size_t written = 0;
+        int ticks = 0;
+        do {  // All of it may be more than a tick can write
+            rig.check_writes = true;
+            rig.tick(look);
+            rig.check_writes = false;
+            written += rig.view->written();
+            ++ticks;
+            TEST_ASSERT_TRUE(rig.taken[static_cast<size_t>(Pane::kWaterfall)].empty());
+        } while (rig.view->written() != 0);
+        TEST_ASSERT_LESS_OR_EQUAL(size_t(columns) * kLarge.curve_height * sizeof(uint16_t), written);
+        if (columns < 100) {
+            TEST_ASSERT_EQUAL(2, ticks);  // At once
+        }
+        TEST_ASSERT_TRUE(rig.ring.all == ring);
+        TEST_ASSERT_TRUE(rig.background.all == background);
+        for (size_t i = 0; i < curve.size(); ++i) {
+            if (rig.curve.all[i] != curve[i]) {
+                TEST_ASSERT_TRUE(changes(static_cast<int>((i - kGuard) % width)));
+            }
+        }
+        pair.plain->settle(Pair::without(look));
+        check_heard(rig, *pair.plain, first, end);
+    }
+}
+
+// The edges follow the knob while the sound goes on: the waterfall is neither emptied nor learnt again, and after the
+// filter is off nothing of it stays
+void the_waterfall_knows_nothing_of_the_listening_filter() {
+    Look look = kListening;
+    look.tuning = {.averaging = 2, .flatten = true};
+    look.passband_low_hz = 100;
+    look.passband_high_hz = 2600;
+    Pair pair(kLarge, look);
+    for (int i = 0; i < 200; ++i) {
+        look.heard_low_hz = i % 30 < 20 ? 575 + 10 * (i % 11) : -1;
+        look.heard_high_hz = i % 30 < 20 ? 825 + 25 * (i % 7) : -1;
+        pair.play(look, 1);
+        TEST_ASSERT_TRUE(rows_of(*pair.rig, kLarge.curve_height, kLarge.area.height) ==
+                         rows_of(*pair.plain, kLarge.curve_height, kLarge.area.height));
+    }
+    look = Pair::without(look);
+    pair.play(look, 10);
+    pair.rest(look);
+    TEST_ASSERT_TRUE(pair.rig->pixels(kLarge.area) == pair.plain->pixels(kLarge.area));
+}
+
+// The microphone is not filtered
+void with_the_sent_sound_no_column_is_grey() {
+    for (const bool wave : {false, true}) {
+        Look receive = kListening;
+        Pair pair(kSpectrum, receive);
+        pair.play(receive, 20);
+        Look transmit = receive;
+        transmit.source = Source::Sent;
+        transmit.transmit = true;
+        transmit.wave = wave;
+        const auto of_the_filter = [&] {
+            const std::vector<uint16_t> curve = rows_of(*pair.rig, 0, kCurve);
+            return std::count(curve.begin(), curve.end(), kUnheardCurveColor) +
+                   std::count(curve.begin(), curve.end(), kUnheardFillColor) +
+                   std::count(curve.begin(), curve.end(), kHeardFieldColor);
+        };
+        TEST_ASSERT_GREATER_THAN(0, of_the_filter());
+        pair.play(transmit, 2);  // All of the curve may be more than a tick can write
+        for (int i = 0; i < 20; ++i) {
+            pair.play(transmit, 1);
+            TEST_ASSERT_EQUAL(0, of_the_filter());
+        }
+        pair.rest(transmit);
+        TEST_ASSERT_TRUE(pair.rig->pixels(kBelow) == pair.plain->pixels(kBelow));
+        pair.play(receive, 20);
+        pair.rest(receive);
+        check_heard(*pair.rig, *pair.plain, heard_column(kBelow, receive, 575),
+                    heard_column(kBelow, receive, 825) + 1);
+    }
+}
+
+// In CW the radio's sound is shown on transmit too. With fast break-in the key would else colour the curve anew each time
+void keying_does_not_change_what_is_grey() {
+    Look look = kListening;
+    Pair pair(kSpectrum, look);
+    pair.play(look, 20);
+    for (int i = 0; i < 40; ++i) {
+        look.transmit = i / 4 % 2 == 0;
+        pair.play(look, 1);
+        const std::vector<uint16_t> curve = rows_of(*pair.rig, 0, kCurve);
+        TEST_ASSERT_GREATER_THAN(0, std::count(curve.begin(), curve.end(), kUnheardCurveColor));
+    }
+    pair.rest(look);
+    check_heard(*pair.rig, *pair.plain, heard_column(kBelow, look, 575), heard_column(kBelow, look, 825) + 1);
+}
+
+// Switching the filter on or off changes most of the curve, which takes several ticks, none above what it may write
+void a_listening_filter_switched_on_is_soon_all_there() {
+    for (const Place &place : {kSpectrum, kLarge}) {
+        Look look = kListening;
+        Pair pair(place, look);
+        pair.play(look, 30);
+        for (const Look &next : {Pair::without(look), look}) {
+            pair.rest(next);
+            const std::vector<uint16_t> whole = pair.rig->pixels(place.area);
+            Look other = next.heard_low_hz < 0 ? look : Pair::without(look);
+            pair.rest(other);
+            pair.rig->check_writes = true;
+            for (int i = 0; i < 8; ++i) {
+                pair.rig->tick(next);
+            }
+            pair.rig->check_writes = false;
+            TEST_ASSERT_TRUE(pair.rig->pixels(place.area) == whole);
+        }
+    }
+}
+
 // Rows of pixels, what is not of the picture in grey
 void write_pixels(const std::string &path, const std::vector<uint16_t> &pixels, int width) {
     FILE *file = std::fopen(path.c_str(), "wb");
@@ -1563,6 +1839,14 @@ int main(int argc, char **argv) {
     RUN_TEST(the_curve_after_the_wave_shows_nothing_old);
     RUN_TEST(switching_the_wave_at_every_tick);
     RUN_TEST(places_that_do_not_fit_are_refused);
+    RUN_TEST(the_curve_is_blue_inside_the_listening_filter_and_grey_beside_it);
+    RUN_TEST(a_listening_edge_outside_the_scale_is_at_its_end);
+    RUN_TEST(without_a_listening_filter_the_curve_is_as_before);
+    RUN_TEST(a_moved_listening_edge_redraws_only_the_columns_between);
+    RUN_TEST(the_waterfall_knows_nothing_of_the_listening_filter);
+    RUN_TEST(with_the_sent_sound_no_column_is_grey);
+    RUN_TEST(keying_does_not_change_what_is_grey);
+    RUN_TEST(a_listening_filter_switched_on_is_soon_all_there);
     RUN_TEST(the_decimator_lets_no_aliases_through);
     if (argc > 1) {
         write_pictures(argv[1]);

@@ -31,6 +31,14 @@ void make_palette(std::array<uint16_t, 256> &palette) {
     }
 }
 
+// Of a column of the curve, by View::Side
+struct Shades {
+    uint16_t above, line, fill;
+};
+constexpr std::array<Shades, 3> kShades = {{{kBlack, kCurveColor, kFillColor},
+                                            {kHeardFieldColor, kCurveColor, kFillColor},
+                                            {kBlack, kUnheardCurveColor, kUnheardFillColor}}};
+
 // Between two bins, part in 1/256
 uint8_t between(const Spectrum::Line &line, uint16_t bin, uint8_t part) {
     return static_cast<uint8_t>(line[bin] + (((line[bin + 1] - line[bin]) * part) >> 8));
@@ -110,9 +118,10 @@ void View::apply(const Look &look) {
         stale_ = place_.area.width;
     }
     marks_ = marks_of(look);
+    columns_heard_ = columns_heard(look);
     look_ = look;
     fresh_ = false;
-    curve_now_ = true;  // Another scale, or a line that follows the knob
+    curve_now_ = true;  // Another scale, or a line or a listening edge that follows the knob
 }
 
 View::Marks View::marks_of(const Look &look) const {
@@ -128,6 +137,23 @@ View::Marks View::marks_of(const Look &look) const {
     return {.filter_low = column(look.line_low_hz),
             .filter_high = column(look.line_high_hz),
             .pitch = column(look.pitch_hz)};
+}
+
+// The microphone is not filtered. In CW the sound stays that of the radio, and so does what is heard of it
+View::Heard View::columns_heard(const Look &look) const {
+    if (look.source != Source::Radio || look.heard_low_hz < 0 || look.heard_high_hz < 0) {
+        return {};
+    }
+    const int low = low_of(look);
+    const int span = high_of(look) - low;
+    if (look.heard_high_hz < low || look.heard_low_hz > low + span) {
+        return {0, 0};
+    }
+    // The column nearest to each edge, as for the lines. An edge outside the scale is at its end
+    const auto column = [&](int hz) {
+        return (std::clamp(hz - low, 0, span) * (place_.area.width - 1) + span / 2) / span;
+    };
+    return {column(look.heard_low_hz), column(look.heard_high_hz) + 1};
 }
 
 void View::reset_spectrum(const Look &look) {
@@ -384,9 +410,16 @@ uint16_t View::mark_at(int x) const {
     return on(marks_.filter_low) || on(marks_.filter_high) ? filter_color() : 0;
 }
 
+View::Side View::side_at(int x) const {
+    if (columns_heard_.first < 0) {
+        return Side::kAll;
+    }
+    return x >= columns_heard_.first && x < columns_heard_.end ? Side::kHeard : Side::kUnheard;
+}
+
 View::Column View::target(int x) const {
     const int baseline = place_.curve_height - 1;
-    Column column = {static_cast<uint8_t>(baseline), static_cast<uint8_t>(baseline), mark_at(x)};
+    Column column = {static_cast<uint8_t>(baseline), static_cast<uint8_t>(baseline), side_at(x), mark_at(x)};
     if (heard_ && place_.curve_height >= 4) {
         // The line reaches to its left neighbour, so that it has no gaps where it is steep
         const int here = place_.curve_height - 3 - height_[x];
@@ -405,17 +438,18 @@ void View::draw_column(int x, const Column &next, bool all) {
         if (column.mark != 0) {
             return column.mark;
         }
+        const Shades &shades = kShades[static_cast<size_t>(column.side)];
         if (y < column.top) {
-            return kBlack;
+            return shades.above;
         }
         if (y < column.bottom) {
-            return kCurveColor;
+            return shades.line;
         }
-        return y == height - 1 ? kRuleColor : kFillColor;
+        return y == height - 1 ? kRuleColor : shades.fill;
     };
     int from = 0;
     int to = height;
-    if (!all && old.mark == next.mark) {
+    if (!all && old.mark == next.mark && old.side == next.side) {
         from = std::min(old.top, next.top);
         to = std::max(old.bottom, next.bottom);
     }
