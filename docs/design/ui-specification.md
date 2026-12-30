@@ -370,6 +370,7 @@ With SMALL TALL it ends above y 368, so a strip never covers it. Where the one l
 
 #### The noise and the colours
 
+- 0 Hz holds no sound, only what is off from zero, the radio's own offset and the rounding of the calculation. Where a scale begins there, it shows what the next step, 12 Hz, does, with the offset taken out of that too.
 - Black is what lies up to 3 dB above the noise. The noise is the median of the bins in view, followed over about a second, for the radio's sound and the sent sound each on its own.
 - It is followed about ten times as fast, for half a second, when the radio's AF gain changes. The same happens when the sound itself shows a change of gain (RF gain, preamp, band): the level that a fifth of the bins lie below stays more than 6 dB from the known one, on the same side, for 1 s upwards or 0.5 s downwards. Speech and keying come back sooner. This second way rests while transmitting.
 

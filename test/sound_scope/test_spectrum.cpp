@@ -176,10 +176,11 @@ Look ssb(Tuning tuning = {}) {
     return look;
 }
 
-// The number was taken with the code from before there were any settings
+// The number was taken with the code from before 0 Hz was drawn as 1 bin up, which gave the same lines as the code
+// from before there were any settings
 void the_defaults_give_the_lines_of_before() {
     auto spectrum = std::make_unique<Spectrum>();
-    TEST_ASSERT_EQUAL_HEX64(0x2a1f9408e7cf9626ull, old_lines::hash(*spectrum));
+    TEST_ASSERT_EQUAL_HEX64(0x1fbbbf6502188212ull, old_lines::hash(*spectrum));
 }
 
 // Each dB of gain is a dB of brightness, to either side
@@ -632,6 +633,27 @@ void flatten_does_not_raise_nothing() {
     std::printf("nothing above 2700 Hz: %.1f there, %.1f in the noise below\n", mean_of(mean, 2800, 3400) / kWidePerDb,
                 mean_of(mean, 500, 2500) / kWidePerDb);
     TEST_ASSERT_TRUE(mean_of(mean, 2800, 3400) <= mean_of(mean, 500, 2500));
+}
+
+// 0 Hz holds no sound, only what is off from zero: the rounding of the window's product, and what the radio itself is
+// off. With nothing below 100 Hz, as from a radio, flatten lifts that stretch, and 0 Hz must stay as dark as beside it
+void nothing_stands_at_the_left_edge() {
+    const auto low_cut = [](double hz) { return hz < 100 ? -60.0 : hz <= 3300 ? 0.0 : -200.0; };
+    for (const double offset : {0.0, 1.0}) {
+        Look look = wide(true, 3, 10);
+        look.tuning.contrast = 8;
+        Scope scope(look, [under = shaped(low_cut, 20), offset](double t, std::mt19937 &random) mutable {
+            return under(t, random) + offset;
+        });
+        scope.play(6);
+        const std::vector<double> mean = scope.mean(3);
+        std::printf("offset %.0f: the lowest bins show %.1f %.1f %.1f %.1f %.1f, the noise %.1f\n", offset, mean[0],
+                    mean[1], mean[2], mean[3], mean[4], mean_of(mean, 500, 2500));
+        TEST_ASSERT_TRUE(mean_of(mean, 500, 2500) > 20);  // All of the noise shows at this gain
+        for (size_t k = 0; k < 5; ++k) {
+            TEST_ASSERT_TRUE(mean[k] < 10);
+        }
+    }
 }
 
 // A change of the gain is not one of the noise's shape, told or not
@@ -1095,6 +1117,7 @@ int main() {
     RUN_TEST(flatten_leaves_the_rest_alone);
     RUN_TEST(flatten_evens_the_radios_noise_to_the_edges);
     RUN_TEST(flatten_does_not_raise_nothing);
+    RUN_TEST(nothing_stands_at_the_left_edge);
     RUN_TEST(flatten_holds_over_a_change_of_gain);
     RUN_TEST(speech_hardly_moves_flatten);
     RUN_TEST(flatten_keeps_signals_for_a_minute);

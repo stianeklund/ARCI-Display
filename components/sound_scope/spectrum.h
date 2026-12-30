@@ -79,7 +79,8 @@ private:
 
     void restart();
     bool push(int16_t sample);
-    int fill_fft() const;
+    int fill_fft(int32_t &offset) const;
+    void take_out_offset(int32_t offset, int exponent);
     void make_line();
     template <bool kAveraged>
     void take_levels(int exponent, int weight, std::array<uint16_t, kSteps> &count);

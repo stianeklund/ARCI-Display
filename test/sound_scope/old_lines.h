@@ -32,6 +32,7 @@ struct Input {
     }
 };
 
+// None of the scales begins at 0 Hz: what is drawn at bins 0 and 1 is not the sound there any more
 template <class Spectrum>
 uint64_t hash(Spectrum &spectrum) {
     static std::array<int16_t, sound_scope::kFftPoints> fft;
@@ -52,7 +53,7 @@ uint64_t hash(Spectrum &spectrum) {
             }
         }
     };
-    for (const auto &[low, high] : {std::array{0, 3600}, std::array{430, 970}, std::array{96, 2904}}) {
+    for (const auto &[low, high] : {std::array{24, 3600}, std::array{430, 970}, std::array{96, 2904}}) {
         spectrum.set_scale(low, high);
         spectrum.set_source(sound_scope::Source::Radio);
         run(900, 200);

@@ -228,14 +228,18 @@ bool Spectrum::push(int16_t sample) {
 }
 
 // The windowed samples, shifted up as far as they go below 16384: the FFT only ever scales down, so weak sound
-// would lose its low bits. Returns the data's exponent
-int Spectrum::fill_fft() const {
+// would lose its low bits. Returns the data's exponent, and in offset the sum of the windowed samples, not rounded
+int Spectrum::fill_fft(int32_t &offset) const {
     uint32_t peak = 0;
+    int64_t sum = 0;
     for (size_t i = 0; i < kFftPoints; ++i) {
-        const int32_t value = (samples_[(next_ + i) % kFftPoints] * hann_[i]) >> 15;
+        const int32_t product = samples_[(next_ + i) % kFftPoints] * hann_[i];
+        const int32_t value = product >> 15;
+        sum += product;
         fft_[i] = static_cast<int16_t>(value);
         peak = std::max(peak, static_cast<uint32_t>(value < 0 ? -value : value));
     }
+    offset = static_cast<int32_t>(sum >> 15);
     const int shift = peak == 0 ? 0 : std::max(0, std::countl_zero(peak) - 18);
     if (shift > 0) {
         for (size_t i = 0; i < kFftPoints; ++i) {
@@ -243,6 +247,16 @@ int Spectrum::fill_fft() const {
         }
     }
     return -shift;
+}
+
+// 0 Hz holds no sound, only what is off from zero: the rounding down of the window's product, and what the radio
+// itself may be off. Flatten lifts where little is and would make a bright line of it. A Hann window puts what the
+// radio is off half into 1 bin up too, negative: that is taken out there, and 0 Hz shows what 1 bin up does
+void Spectrum::take_out_offset(int32_t offset, int exponent) {
+    const int32_t half = (exponent >= 0 ? offset >> exponent : offset << -exponent) / 2;
+    fft_[2] = saturate16(fft_[2] + half);
+    fft_[0] = fft_[2];
+    fft_[1] = fft_[3];
 }
 
 // log2 of a value above 0, in 1/256
@@ -269,7 +283,7 @@ void Spectrum::take_levels(int exponent, int weight, std::array<uint16_t, kSteps
     const int32_t least = 256 >> weight;  // Of the new line, in 1/256
     const int32_t from = floor_q8_[static_cast<size_t>(source_)] + kSoftFromQ8;
     for (size_t k = first_bin_; k <= last_bin_; ++k) {
-        int32_t level = k == 0 ? level_q8(fft_[0], 0, exponent) : level_q8(fft_[2 * k], fft_[2 * k + 1], exponent);
+        int32_t level = level_q8(fft_[2 * k], fft_[2 * k + 1], exponent);
         level = level > 0 ? std::max<int32_t>(level + add_q8_[k], 0) : 0;
         if constexpr (kAveraged) {
             const int32_t last = level_[k];
@@ -284,8 +298,9 @@ void Spectrum::take_levels(int exponent, int weight, std::array<uint16_t, kSteps
 }
 
 void Spectrum::make_line() {
-    const int exponent = transform_(context_, fft_, fill_fft());
-
+    int32_t offset;
+    const int exponent = transform_(context_, fft_, fill_fft(offset));
+    take_out_offset(offset, exponent);
     // Only a window that holds sound all through tells the noise: else digital silence, before PTT opens the
     // microphone, would be taken for it, and the room after it painted white
     const bool whole = unbroken_ == kFftPoints;
