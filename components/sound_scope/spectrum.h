@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <span>
 
+#include "sound_scope_types.h"
+
 namespace sound_scope {
 
 constexpr uint32_t kInputHz = 48000;
@@ -45,13 +47,16 @@ public:
 
     // fft: kFftPoints samples for the transform, kept by the caller
     void init(int16_t *fft, Transform transform, void *context);
-    // The frequencies in view. Starts afresh
+    // The frequencies in view. Starts afresh, with the noise of no sound known
     void set_scale(int low_hz, int high_hz);
+    // Whose sound follows. Its window starts afresh, so that no line mixes two, and each keeps its own noise floor
+    void set_source(Source source);
     // Takes sound until a line is due or the input ends. True with a new line(), and `in` holds what is left
     bool feed(std::span<const int16_t> &in);
     const Line &line() const { return line_; }
 
 private:
+    void restart();
     bool push(int16_t sample);
     int fill_fft() const;
     void make_line();
@@ -66,13 +71,16 @@ private:
     std::array<int16_t, kFftPoints> hann_{};
     size_t next_ = 0;
     size_t fresh_ = 0;
+    size_t silent_ = 0;    // Samples of digital silence up to the newest
+    size_t unbroken_ = 0;  // Samples since the last stretch of it, up to kFftPoints
     std::array<uint16_t, 64> fraction_{};
     std::array<int32_t, kBins> level_{};
     std::array<uint16_t, kBins> lift_q8_{};
     Line line_{};
     size_t first_bin_ = 0;
     size_t last_bin_ = kBins - 1;
-    int32_t floor_q8_ = -1;
+    std::array<int32_t, 2> floor_q8_{-1, -1};  // By Source, -1 while not known
+    Source source_ = Source::Radio;
     int16_t *fft_ = nullptr;
     Transform transform_ = nullptr;
     void *context_ = nullptr;

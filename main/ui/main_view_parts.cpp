@@ -246,7 +246,7 @@ ui::KeyNamesShown key_names_shown() { return static_cast<ui::KeyNamesShown>(valu
 
 bool sound_below() { return kRemoteBuilt && is_on(radio_waterfall_subject); }
 
-void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_open) {
+void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_open, bool tx_wave) {
     const auto clock = radio::clock_text(std::time(nullptr));
     const radio::FilterView view = filter_view(filter.readings());
     const auto width = radio::filter_width_text(width_of(view));
@@ -260,6 +260,7 @@ void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_o
         .meters = meters(),
         .clock = clock.data(),
         .filter = {.name = filter_name(), .width_text = width.data(), .graph = small_filter(filter, view)},
+        .tx_wave = tx_wave,
         .gains = gains(),
         .turned = turned.text ? &turned.value : nullptr,
         .large_filter_open = filter.large(),

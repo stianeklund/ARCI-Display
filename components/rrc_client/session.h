@@ -74,6 +74,7 @@ public:
 
     // Audio task, see Voice::block()
     bool audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker, std::span<int16_t> radio);
+    bool sends_microphone() const;  // From any task, see Voice::sends_microphone()
 
     ClientState state() const;
     ClientReason reason() const;

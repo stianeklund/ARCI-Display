@@ -1,6 +1,5 @@
 #include "settings/section_main_screen.h"
 
-#include <algorithm>
 #include <cstdio>
 
 namespace ui {
@@ -25,6 +24,7 @@ constexpr const char *kMetersNotes[] = {"ALC and SWR only on transmit", "ALC and
 constexpr const char *kKeyNamesNotes[] = {"No names above F1-F6", "Macros above F1-F6",
                                           "SPLIT, RIT, XIT move up"};
 constexpr const char *kWaterfallNotes[] = {"Large frequency", "Small frequency, sound below"};
+constexpr const char *kTxWaveNotes[] = {"Filter on transmit", "Your audio in the filter's place"};
 
 // In the order of MainScreenRow
 constexpr RowSpec kRows[kMainScreenRows] = {
@@ -33,6 +33,7 @@ constexpr RowSpec kRows[kMainScreenRows] = {
     {.label = "ANT button", .options = kAntennaKey, .first_is_off = true},
     {.label = "F-key labels", .options = kKeyNames, .first_is_off = true},
     {.label = "Waterfall", .options = kOffOn, .first_is_off = true},
+    {.label = "TX waveform", .options = kOffOn, .first_is_off = true},
     {.label = "Meter layout", .options = kMeters},
     {.label = "S-meter smoothing", .note = "Rises fast, falls slowly", .options = kOffOn, .first_is_off = true},
     {.label = "Peak hold", .note = "A mark at the highest S or power", .options = kOffOn, .first_is_off = true},
@@ -48,29 +49,36 @@ RowValue with_note(Choice choice, const char *const (&notes)[kCount]) {
 }
 
 constexpr size_t kLeftRows = static_cast<size_t>(MainScreenRow::MetersAtTop);
-constexpr size_t kWaterfallPlace = static_cast<size_t>(MainScreenRow::Waterfall);
+static_assert(static_cast<size_t>(MainScreenRow::MetersAtTop) - static_cast<size_t>(MainScreenRow::Waterfall) == kClientRows);
 
 }  // namespace
 
 PageSpec main_screen_page(bool client) {
-    static const std::array<RowSpec, kMainScreenRows - 1> without_client = [] {
-        std::array<RowSpec, kMainScreenRows - 1> rows;
-        std::copy_if(std::begin(kRows), std::end(kRows), rows.begin(),
-                     [](const RowSpec &row) { return &row != &kRows[kWaterfallPlace]; });
+    static const std::array<RowSpec, kMainScreenRows - kClientRows> without_client = [] {
+        std::array<RowSpec, kMainScreenRows - kClientRows> rows;
+        for (size_t place = 0; place < rows.size(); place++) {
+            rows[place] = kRows[static_cast<size_t>(main_screen_row(static_cast<int>(place), false))];
+        }
         return rows;
     }();
     const std::span<const RowSpec> rows = client ? std::span<const RowSpec>(kRows) : without_client;
-    return {rows, {"LAYOUT", "METERS"}, client ? kLeftRows : kLeftRows - 1};
+    return {rows, {"LAYOUT", "METERS"}, client ? kLeftRows : kLeftRows - kClientRows};
 }
 
 MainScreenRows main_screen_rows(const MainScreenValues &values, bool client) {
     const char *missing = values.peak_hold ? nullptr : "Needs Peak hold";
+    // The waveform stands beside the three small meters. Its value is kept without them
+    RowValue tx_wave = with_note(values.tx_wave, kTxWaveNotes);
+    if (values.meters_at_top != MetersAtTop::Three) {
+        tx_wave = {.value = values.tx_wave, .note = "Needs 3 small meters", .dead = true};
+    }
     const std::array<RowValue, kMainScreenRows> all = {{
         with_note(values.second_vfo_shown, kSecondVfoNotes),
         {.value = values.solid_filter},
         with_note(values.antenna_touch, kAntennaKeyNotes),
         with_note(values.key_names_shown, kKeyNamesNotes),
         with_note(values.waterfall, kWaterfallNotes),
+        tx_wave,
         with_note(values.meters_at_top, kMetersNotes),
         {.value = values.smoothing},
         {.value = values.peak_hold},
@@ -78,7 +86,7 @@ MainScreenRows main_screen_rows(const MainScreenValues &values, bool client) {
         {.value = values.peak_fall_ms, .note = missing, .dead = !values.peak_hold},
     }};
     MainScreenRows rows;
-    rows.count = client ? kMainScreenRows : kMainScreenRows - 1;
+    rows.count = client ? kMainScreenRows : kMainScreenRows - kClientRows;
     for (size_t place = 0; place < rows.count; place++) {
         rows.values[place] = all[static_cast<size_t>(main_screen_row(static_cast<int>(place), client))];
     }

@@ -54,6 +54,8 @@ std::optional<uint16_t> rrc_client_audio_loss();
 // source. All of these from one task. ESP_ERR_NO_MEM if the first open finds no internal RAM for the buffer of 8 KB
 esp_err_t rrc_client_sound_open(rrc::SoundSource source);
 void rrc_client_sound_close();
+// The reader stops for a while: what no longer fits until its next read is not counted as dropped
+void rrc_client_sound_rest();
 // What came since the last call, at most max samples. Returns how many. A buffer of 85 ms: after a longer pause the
 // old sound is dropped
 size_t rrc_client_sound_read(int16_t *samples, size_t max);

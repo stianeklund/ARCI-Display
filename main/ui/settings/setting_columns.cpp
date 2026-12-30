@@ -32,6 +32,8 @@ void SettingColumns::open(lv_obj_t *parent, const PageSpec &page, int row, RowAc
     on_chosen_ = chosen;
     count_ = static_cast<int>(std::min(page.rows.size(), kMostRows));
     chosen_ = row >= 0 && row < count_ ? row : 0;
+    const int left = static_cast<int>(page_.left);
+    pitch_ = row_pitch(std::max(left, count_ - left));
     create_part(parent, kArea);
     for (int i = 0; i < count_; i++) {
         Line &line = lines_[i];
@@ -41,7 +43,7 @@ void SettingColumns::open(lv_obj_t *parent, const PageSpec &page, int row, RowAc
         line.off = line.alarm = false;
         const Rect area = area_of(i);
         // With the gap to the next one, so that a touch between two rows is not lost
-        line.touch.create(obj(), {area.x, area.y - (kRowPitch - area.h) / 2, area.w, kRowPitch});
+        line.touch.create(obj(), {area.x, area.y - (pitch_ - area.h) / 2, area.w, pitch_});
         line.touch.set_action(Trigger::Press, {Line::on_press, &line});
     }
     create_editor();
@@ -111,13 +113,13 @@ Rect SettingColumns::area_of(int row) const {
     const int left = static_cast<int>(page_.left);
     const int column = row < left ? 0 : 1, place = row < left ? row : row - left;
     return {kContentX + static_cast<float>(column) * (kColumnWidth + kColumnGap),
-            kFirstRowY + static_cast<float>(place) * kRowPitch, kColumnWidth, kColumnRowHeight};
+            kFirstRowY + static_cast<float>(place) * pitch_, kColumnWidth, row_height(pitch_)};
 }
 
 // The chosen row has no line above it and none below it
 void SettingColumns::redraw_with_lines(int row) {
     const Rect area = area_of(row);
-    const float beyond = kRowPitch - area.h;
+    const float beyond = pitch_ - area.h;
     redraw({area.x, area.y - beyond, area.w, area.h + 2 * beyond});
 }
 

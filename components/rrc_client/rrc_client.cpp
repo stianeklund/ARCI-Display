@@ -293,6 +293,10 @@ void rrc_client_sound_close() {
     rrc::instance().sound.close();
 }
 
+void rrc_client_sound_rest() {
+    rrc::instance().sound.rest();
+}
+
 size_t rrc_client_sound_read(int16_t *samples, size_t max) {
     return rrc::instance().sound.read(samples, max);
 }

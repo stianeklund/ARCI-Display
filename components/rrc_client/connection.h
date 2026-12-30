@@ -85,6 +85,8 @@ public:
 
     // Audio task, a block of each
     void audio_block(std::span<const int16_t> microphone, std::span<int16_t> speaker, std::span<int16_t> radio);
+    // Whether the microphone given there goes to the radio unit
+    bool sends_microphone() const { return transmit_ && session_.sends_microphone(); }
 
     // Any task, without waiting
     bool request(Request request);

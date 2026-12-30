@@ -108,9 +108,11 @@ Point option(int row, int number, int count = 2) {
     choose(row);
     return {kRight - (count - number - 0.5f) * kUnit - (count - number - 1) * 4, kEditorMiddle};
 }
-// Where a row of the main screen stands on the page. A build without the client has no Waterfall, so the rows behind it
-// stand one place higher than their number
-constexpr int place(ui::MainScreenRow row) { return static_cast<int>(row) - (row > ui::MainScreenRow::Waterfall); }
+// Where a row of the main screen stands on the page. A build without the client has neither Waterfall nor TX waveform,
+// so the rows behind them stand two places higher than their number
+constexpr int place(ui::MainScreenRow row) {
+    return static_cast<int>(row) - (row > ui::MainScreenRow::TxWave ? static_cast<int>(ui::kClientRows) : 0);
+}
 template <typename Choice>
 Point main_screen_option(ui::MainScreenRow row, Choice choice, int count = 2) {
     return option(place(row), static_cast<int>(choice), count);

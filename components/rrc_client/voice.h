@@ -39,6 +39,8 @@ public:
 
     // Takes over what the frames carry and sends the frame that is ready, if there is one
     void send(bool call_active, uint8_t ptt_flag, bool tx_inhibit);
+    // Whether the frames carry the microphone, as of the latest send(). From any task
+    bool sends_microphone() const;
 
     void hold_tick();  // Each 100 ms
     // Each second. True when the watchdog of the call has just run out.

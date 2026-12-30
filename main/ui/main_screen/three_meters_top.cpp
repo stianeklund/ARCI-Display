@@ -38,6 +38,7 @@ void ThreeMetersTop::set(const TopPanelData &data) {
     lv_obj_set_clickable(filter_.obj(), !data.strip_open);
     FilterBox::Values filter = data.filter;
     filter.graph.dimmed = data.radio == RadioState::Transmit && !data.large_filter_open;
+    filter.graph_hidden = data.tx_wave;
     filter_.set(filter);
     levels_.set(data.gains, data.turned);
 }

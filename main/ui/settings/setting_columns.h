@@ -12,7 +12,7 @@ namespace ui {
 
 class SettingColumns final : public Part {
 public:
-    static constexpr size_t kMostRows = 10;
+    static constexpr size_t kMostRows = 11;  // Six and five
 
     // Deletes what was open. The page and its texts must stay in memory. A row that the page does not have counts as
     // the first one. chosen is told each row that gets the editor
@@ -57,6 +57,7 @@ private:
     PageSpec page_;
     RowAction change_;
     Callback<int> on_chosen_;
+    float pitch_ = 0;  // Of the rows of the open page
     int count_ = 0;
     int chosen_ = 0;
     bool marked_ = false;

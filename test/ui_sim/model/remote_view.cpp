@@ -118,8 +118,9 @@ Point row_at(int row) {
     using namespace ui::settings_layout;
     const int left = static_cast<int>(page().left);
     const float column = row < left ? 0 : 1, place = static_cast<float>(row < left ? row : row - left);
+    const float pitch = row_pitch(std::max(left, static_cast<int>(page().rows.size()) - left));
     return {kContentX + column * (kColumnWidth + kColumnGap) + kColumnWidth / 2,
-            kFirstRowY + place * kRowPitch + kColumnRowHeight / 2};
+            kFirstRowY + place * pitch + row_height(pitch) / 2};
 }
 // Gives a row the editor, by a finger. The points below do that first, and are then in the editor
 void choose(int row) { tap(row_at(row)); }
@@ -609,13 +610,53 @@ void test_waterfall_row() {
     open_page(Section::MainScreen);
     const int ticks = scope.ticks;
     run(1000);
-    CHECK(scope.ticks == ticks && !scope.drawing, "it goes on behind the settings");
+    CHECK(scope.ticks == ticks && !scope.drawing_spectrum, "it goes on behind the settings");
     tap(option(row, 0));
     run(420);
     CHECK(lv_subject_get_int(&radio_waterfall_subject) == 0 && !device.saved.waterfall_enabled, "off is saved");
     tap(kSettingsClose);
     run(1000);
     CHECK(!scope.open && scope.ticks == ticks, "switched off");
+}
+
+// The waveform of the sent sound, the other row for the client: saved, counting at once, and dead with one large meter
+void test_tx_wave_row() {
+    show_main_screen();
+    open_page(Section::MainScreen);
+    const int row = static_cast<int>(ui::MainScreenRow::TxWave);
+    const int meters = static_cast<int>(ui::MainScreenRow::MetersAtTop);
+    choose(row);
+    run(420);
+    CHECK(shows("TX waveform") && shows("Filter on transmit"), "%s", letters().c_str());
+    tap(option(row, 1));
+    run(420);
+    CHECK(lv_subject_get_int(&radio_tx_wave_subject) == 1 && device.saved.tx_wave_enabled, "on is saved");
+    CHECK(shows("Your audio in the filter's place"), "%s", letters().c_str());
+
+    tap(option(meters, static_cast<int>(ui::MetersAtTop::OneLarge)));
+    run(420);
+    choose(row);
+    run(420);
+    CHECK(shows("Needs 3 small meters"), "%s", letters().c_str());
+    tap(option(row, 0));
+    run(420);
+    CHECK(lv_subject_get_int(&radio_tx_wave_subject) == 1 && device.saved.tx_wave_enabled, "a dead row was changed");
+    tap(option(meters, static_cast<int>(ui::MetersAtTop::Three)));
+    run(420);
+    tap(kSettingsClose);
+    run(1000);
+    CHECK(lv_screen_active() == s_main && scope.open && scope.places.wave.width > 0 && scope.places.spectrum.width == 0,
+          "not open for the waveform alone");
+
+    open_page(Section::MainScreen);
+    choose(row);
+    run(420);
+    tap(option(row, 0));
+    run(420);
+    CHECK(lv_subject_get_int(&radio_tx_wave_subject) == 0 && !device.saved.tx_wave_enabled, "off is saved");
+    tap(kSettingsClose);
+    run(1000);
+    CHECK(!scope.open, "switched off");
 }
 
 // A firmware with the USB sound card has one row more. It is asked when the settings open
@@ -936,6 +977,7 @@ int main() {
     test_arci_is_followed();
     test_sidetone_to_pc();
     test_waterfall_row();
+    test_tx_wave_row();
 
     if (s_failures == 0) std::printf("ok\n");
     return s_failures == 0 ? 0 : 1;

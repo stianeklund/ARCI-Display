@@ -165,6 +165,15 @@ The bar is as high as each of the three meters. Higher bars were tried (38 and 2
 - A manual notch is cut out of the shape. It takes at most a third of the filter, so that a narrow filter stays visible.
 - On transmit it is dimmed, because it has no effect.
 
+With the client of a radio unit and the setting TX waveform, the shape of the sent sound takes its place while transmitting (three meters only):
+
+- The shape, its base line and the edge figures go. The title and its touch stay, and nothing else moves.
+- The waveform has the x and width of the filter and y 36 - 120. It is red bars around the middle on the panel colour, new ones at the right.
+- It shows what 5.11 takes as the sound on transmit, and begins empty each time.
+- The filter comes back while the large filter is open, which it also is while it is turned on transmit.
+- With one large meter there is no waveform: ALC and SWR stand there.
+- The setting does not need the setting Waterfall, and on receive nothing of it runs.
+
 ### 5.5 Gains and the value being turned
 
 AF and RF are tracks: 6 thick, green up to a white marker of 6 x 22. When AF is 0 the word **MUTE** takes the place of its track.
@@ -288,12 +297,13 @@ It ends above y 368, so a strip never covers it.
 | Radio | Shown |
 |---|---|
 | Receive | The spectrum as a curve, and below it a waterfall |
-| Transmit | A waveform of the microphone; in CW of the radio's sound, which holds the sidetone |
+| Transmit | The same, of the sent sound: the microphone, and in CW the radio's sound, which holds the sidetone. The new lines of the waterfall and the curve are red, the lines of the filter grey |
 | Off, or no link | Nothing |
 
 - **The scale** is what the receive filter passes, with 4 % of its width more on each side, within 0 - 5000 Hz, and lines at the edges of the filter. In CW there is also a line at the pitch.
 - When the edges are not known or cannot be true, or the CW pitch or the middle of the CW filter is not within 300 - 1200 Hz, the scale is 0 - 3600 Hz without lines.
 - A new scale empties the waterfall. So while the filter is turned, the scale changes only when the edges have rested for 300 ms.
+- The scale, the filter's edges and the CW pitch are those of the receive filter on transmit too. So the waterfall goes on through PTT without being emptied, and the earlier lines keep their colour.
 
 ## 6. Three depths
 
@@ -390,7 +400,7 @@ The whole screen. A menu at the left chooses a page. A page shows all its settin
 | Menu | width 212, seven items of 53 each, symbol of 24 with its middle at x 28, name in size 18 from x 48. A line stands above Main screen and above CAT & transverter. The longest name leaves 18 free at the right |
 | Open item | Key background with an amber bar of 5 at the left |
 | Header | 56 high, title in size 26, messages at the right |
-| Columns | two, 16 apart, with a heading in capitals at y 60. Rows from y 72, 58 apart and 54 high |
+| Columns | two, 16 apart, with a heading in capitals at y 60. Rows from y 72, 58 apart and 54 high. A page with a column of six has them 50 apart and 46 high, in both columns |
 | Column row | name at the left and value at the right, both in size 18. The chosen row has the key background, and an amber bar while the knob is on it. An amber value is ON, a red one is a fault, a dim row cannot be changed now |
 | Editor | a line at y 372, then from y 374, 104 high: name in size 20, a grey note in size 16 below it, the control at the right |
 | Keys | up to 56 high, in a control of 258, or 389 for long texts and sliders; gap 4; text in size 18 |
@@ -432,7 +442,7 @@ Only a build with the client (`CONFIG_RRC_CLIENT`) has what follows. All other b
 |---|---|
 | Menu | An eighth item, `Remote`, with a globe, above CAT & transverter. The line stands above it instead. The items are 47 high |
 | Remote | CONNECTION: Connection, Profile, Radio unit, Connect at start. TIMING: RX jitter delay, Key delay, TX time limit |
-| Main screen | LAYOUT ends with Waterfall: off is `Large frequency`, on is `Small frequency, sound below`, see 5.11. It counts when the main screen is shown again |
+| Main screen | LAYOUT ends with Waterfall (off is `Large frequency`, on is `Small frequency, sound below`, see 5.11) and TX waveform (off is `Filter on transmit`, on is `Your audio in the filter's place`, see 5.4). With one large meter TX waveform is dim, with the note `Needs 3 small meters`, and keeps its value. Both count when the main screen is shown again |
 | Audio | TRANSMIT begins with Mic gain. RECEIVE begins with Speaker volume (0 to 20) and ends with Full duplex and PTT-off mute delay (0 to 500 ms in steps of 50) |
 | CW | KEYING & SPLIT: Keyer speed (10 to 40 WPM, of the radio and the display), KEY jack (paddle, reverse, straight: a straight key on the dot contact), Auto filter A/B. SIDETONE: Radio volume, CW pitch, Display volume (0 to 20), Display pitch (Radio: the radio's CW pitch; or 300 to 1000 Hz in steps of 50), and with the USB sound card PC volume (0 to 20) |
 
@@ -478,6 +488,7 @@ The editor of a radio unit uses the whole screen: NAME (16 characters), ADDRESS 
 | Meter layout | 1 large, **3 small** |
 | F-key labels | Off, **press**, press + hold |
 | Waterfall | **Off**, on. Only with the client of a radio unit |
+| TX waveform | **Off**, on. Only with the client of a radio unit, and with 3 small meters |
 
 ## 9. Macros
 
@@ -502,12 +513,14 @@ These rules keep the smallest board fast. A full screen takes 135 to 240 ms ther
 4. Bars that have a long way to go share the steps: 40 segments in one step at most, or 8 while something else moves.
 5. Settings pages never scroll. They fit, or they have page keys.
 
-The sound of 5.11 moves all over its area, about 30 times a second, which the graphics library cannot draw fast enough. So it goes past the library, straight to the screen (`components/sound_scope`). The two never draw in the same place at once:
+The sound of 5.11 and the waveform of 5.4 move all over their areas, about 30 times a second, which the graphics library cannot draw fast enough. So they go past the library, straight to the screen (`components/sound_scope`). The two never draw in the same place at once:
 
-- Its area is black in the graphics library, and no part of the screen draws into it.
-- It pauses before the library draws anything that touches its area: a change of the layout, another screen, the screensaver.
-- It also pauses while the settings are shown and while the backlight is off.
-- It is closed when the setting is switched off, the radio is off or the link is lost, and the library paints the area again.
+- The area of 5.11 is black in the graphics library, and no part of the screen draws into it. In the place of the waveform the library draws the filter on receive.
+- The pictures pause before the library draws anything that touches one that is in sight: a change of the layout, another screen, the screensaver. The place of the waveform does not count while there is none, so the waterfall goes on while the filter is drawn.
+- They also pause while the settings are shown and while the backlight is off.
+- When the waveform goes, the library paints its whole place again, and nothing of the waveform arrives after that.
+- With only the setting TX waveform, nothing runs on receive.
+- They are closed when their settings are switched off, the radio is off or the link is lost, and the library paints the areas again. PTT does not close them.
 
 ## 11. Tried and rejected
 
@@ -538,6 +551,7 @@ Do not bring these back without a new reason.
 | 4 Type | `main/ui/theme/typography.h`, `tools/make_ui_fonts.py` |
 | 5.1 Meters | `main/ui/main_screen/meter_marks.h`, `main/radio/meter_ballistics.*` |
 | 5.2, 5.3 Top panel | `main/ui/main_screen/top_layout.h` and the `*_top.cpp` files beside it |
+| 5.4 Small filter and waveform | `main/ui/main_screen/filter_box.*`, `main/ui/main_screen/top_layout.h`, `main/ui/main_view_sound.*`, `components/sound_scope` |
 | 5.5 Turned values | `main/radio/adjust_state.*`, `main/radio/turned_text.*` |
 | 5.7 Frequencies | `main/ui/main_screen/field.cpp`, `main/ui/widgets/frequency.*` |
 | 5.11 One row and the sound | `main/ui/main_screen/field.cpp`, `main/ui/main_screen/layout.h`, `main/ui/main_view_sound.*`, `main/radio/sound_scale.*`, `components/sound_scope` |

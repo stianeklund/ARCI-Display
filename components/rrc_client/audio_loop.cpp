@@ -65,7 +65,7 @@ void AudioLoop::fill_speaker(uint32_t blocks) {
         }
         probe_.speaker_block(esp_timer_get_time(), speaker);
         usb_.block(radio);  // After the speaker has its block, so that USB cannot delay the sidetone
-        tap_.write(radio, microphone);
+        tap_.write(radio, microphone, connection_ != nullptr && connection_->sends_microphone());
         if (!amplifier_on_ && ++written_ >= kBlocksBeforeAmplifier) {
             amplifier_on_ = codec_.set_amplifier(true) == ESP_OK;
             codec_.clear_counters();  // The start-up is over

@@ -637,6 +637,10 @@ bool Session::audio_block(std::span<const int16_t> microphone, std::span<int16_t
     return state_->voice.block(microphone, speaker, radio);
 }
 
+bool Session::sends_microphone() const {
+    return state_->voice.sends_microphone();
+}
+
 bool Session::needs_timer() const {
     return state_->timing;
 }

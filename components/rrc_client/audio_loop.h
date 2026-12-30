@@ -16,7 +16,7 @@
 namespace rrc {
 
 // The audio task: fills each block the speaker has room for, with the connection's sound and the sidetone, takes
-// the microphone blocks and hands the radio's sound to the PC, and it or the microphone's to the sound tap
+// the microphone blocks and hands the radio's sound to the PC, and it or the sent microphone to the sound tap
 class AudioLoop {
 public:
     AudioLoop(board_audio::Codec &codec, Sidetone &sidetone, KeyingProbe &probe, UsbSound &usb, SoundTap &tap)

@@ -443,6 +443,33 @@ void the_microphone_goes_out_with_ptt_only_and_whole() {
     }
 }
 
+// What the sound tap shows as the sent microphone: silence whenever this says so
+void the_microphone_counts_as_sent_only_while_it_goes_out() {
+    Rig rig;
+    TEST_ASSERT_FALSE(rig.session.sends_microphone());
+    TEST_ASSERT_TRUE(rig.connect_and_wait());
+    rig.microphone_hz = 1000;
+    rig.run(1000);
+    TEST_ASSERT_FALSE(rig.session.sends_microphone());
+
+    rig.ptt(true);
+    ASSERT_WITHIN_MS(rig, 500, rig.session.sends_microphone());
+    rig.run(1000);
+    TEST_ASSERT_GREATER_THAN(1000.0, rig.unit_heard().rms);
+    rig.ptt(false);
+    ASSERT_WITHIN_MS(rig, 500, !rig.session.sends_microphone());
+
+    rig.cat("TX;");
+    ASSERT_WITHIN_MS(rig, 500, rig.session.sends_microphone());
+    rig.cat("RX;");
+    ASSERT_WITHIN_MS(rig, 500, !rig.session.sends_microphone());
+
+    rig.ptt(true);
+    ASSERT_WITHIN_MS(rig, 500, rig.session.sends_microphone());
+    rig.disconnect();
+    ASSERT_WITHIN_MS(rig, 2000, !rig.session.sends_microphone());
+}
+
 // What our speaker has while PTT is on: mode 20 mutes it, and the radio unit sends sound then only if told to
 void the_speaker_while_transmitting() {
     for (const bool mute : {true, false}) {
@@ -498,6 +525,7 @@ int main() {
     RUN_TEST(the_limit_ends_the_cat_request);
     RUN_TEST(the_limit_counts_unbroken_ptt);
     RUN_TEST(the_microphone_goes_out_with_ptt_only_and_whole);
+    RUN_TEST(the_microphone_counts_as_sent_only_while_it_goes_out);
     RUN_TEST(the_speaker_while_transmitting);
     return UNITY_END();
 }

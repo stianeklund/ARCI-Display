@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstdio>
 #include <new>
 
@@ -57,6 +58,7 @@ struct Voice::State {
     uint32_t now_ms;
     bool heard;    // RTP accepted a frame of the peer
     bool tx_open;  // The microphone goes out. Under the lock.
+    std::atomic<bool> sends_microphone;  // tx_open, and the frames are not held back
     bool keyed;    // The radio control has PTT on
 
     RateFilters filters;
@@ -266,6 +268,7 @@ void Voice::enable(const Ipv4 &peer, uint16_t peer_port, uint16_t local_port) {
 
 void Voice::disable() {
     rtp_disable(&state_->rtp);
+    state_->sends_microphone.store(false, std::memory_order_relaxed);
     // The call takes its mute along, a running delay too
     const AudioGuard guard(*state_->lock);
     state_->keyed = false;
@@ -325,8 +328,13 @@ void Voice::send(bool call_active, uint8_t ptt_flag, bool tx_inhibit) {
             state.from_codec.reset();  // Nothing from the last time
         }
         state.tx_open = open;
+        state.sends_microphone.store(open && !tx_inhibit, std::memory_order_relaxed);
     }
     rtp_send(&state.rtp);
+}
+
+bool Voice::sends_microphone() const {
+    return state_->sends_microphone.load(std::memory_order_relaxed);
 }
 
 void Voice::hold_tick() {

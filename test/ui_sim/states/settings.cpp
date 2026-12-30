@@ -93,7 +93,8 @@ void show_settings(lv_obj_t *screen, const char *state) {
                      .key_names_shown = KeyNamesShown::Off});
     }
 
-    constexpr int kPeakFallTime = static_cast<int>(MainScreenRow::PeakFallTime) - 1;  // Without the row of the client
+    // Without the two rows of the client
+    constexpr int kPeakFallTime = static_cast<int>(MainScreenRow::PeakFallTime) - static_cast<int>(kClientRows);
     if (is("Settings_main_screen_peak_decay_off")) main_screen({}, kPeakFallTime);
     if (is("Settings_main_screen_peak_hold")) {
         main_screen({.smoothing = false, .peak_hold = true, .peak_fall_ms = 500}, kPeakFallTime);

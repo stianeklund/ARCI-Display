@@ -13,7 +13,8 @@ enum class MainScreenRow : uint8_t {
     Filter,
     Antenna,
     KeyNames,
-    Waterfall,    // Only in a build with the client of a radio unit, whose received sound it shows
+    Waterfall,    // These two only in a build with the client of a radio unit, whose sound they show
+    TxWave,
     MetersAtTop,  // From here the right column
     Smoothing,
     PeakHold,
@@ -32,9 +33,11 @@ struct MainScreenValues {
     bool pep = true;
     int peak_fall_ms = 100;  // For one of the 30 steps, 10 to 1000
     bool waterfall = false;
+    bool tx_wave = false;
 };
 
-inline constexpr size_t kMainScreenRows = 10;  // At most
+inline constexpr size_t kMainScreenRows = 11;  // At most
+inline constexpr size_t kClientRows = 2;       // Of them only with the client, next to each other
 
 // The values of the rows that are there
 struct MainScreenRows {
@@ -46,10 +49,10 @@ struct MainScreenRows {
     operator std::span<const RowValue>() const { return {values.data(), count}; }
 };
 
-// Which row stands at this place of the page. Without the client there is no Waterfall
+// Which row stands at this place of the page. Without the client the two for its sound are left out
 constexpr MainScreenRow main_screen_row(int place, bool client) {
     const bool behind = !client && place >= static_cast<int>(MainScreenRow::Waterfall);
-    return static_cast<MainScreenRow>(place + behind);
+    return static_cast<MainScreenRow>(place + (behind ? static_cast<int>(kClientRows) : 0));
 }
 
 PageSpec main_screen_page(bool client);

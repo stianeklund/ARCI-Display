@@ -65,6 +65,10 @@ void change_main_screen(ui::MainScreenRow row, int value) {
             settings.waterfall_enabled = value != 0;
             lv_subject_set_int(&radio_waterfall_subject, value);
             break;
+        case ui::MainScreenRow::TxWave:
+            settings.tx_wave_enabled = value != 0;
+            lv_subject_set_int(&radio_tx_wave_subject, value);
+            break;
         case ui::MainScreenRow::MetersAtTop:
             settings.meters_at_top = static_cast<ui::MetersAtTop>(value);
             lv_subject_set_int(&radio_meters_at_top_subject, value);

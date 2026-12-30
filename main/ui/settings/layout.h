@@ -16,6 +16,10 @@ inline constexpr float kHeadingY = 60, kFirstRowY = 72, kRowPitch = 58, kColumnR
 inline constexpr float kTextInset = 12, kLineInset = 8, kLeastGap = 8;
 // The editor of the chosen row, below a line
 inline constexpr float kEditorLineY = 372, kEditorY = 374, kEditorHeight = 104;
+// The rows of a page with a column of six stand closer, so that they end above the editor
+constexpr float row_pitch(int longest_column) { return longest_column > 5 ? 50 : kRowPitch; }
+constexpr float row_height(float pitch) { return pitch - (kRowPitch - kColumnRowHeight); }
+static_assert(kFirstRowY + 5 * row_pitch(6) + row_height(row_pitch(6)) <= kEditorLineY);
 inline constexpr float kLineHeight = 1.4f;  // One pixel on the Sunton, two on the 1280 board
 
 // All controls end at the right edge and share one grid: two units wide, or three for long texts

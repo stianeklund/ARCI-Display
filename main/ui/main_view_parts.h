@@ -12,7 +12,8 @@ ui::KeyNamesShown key_names_shown();
 bool sound_below();  // The frequencies in one row, the received sound below them
 
 // strip_open: with a choice in the strip
-void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_open);
+// tx_wave: the waveform stands where the small filter is
+void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_open, bool tx_wave);
 // split: as it was set by touch, until the radio reports it. Empty when it is not known
 // typed: a frequency that is being typed. Null: none
 void show_field(ui::MainScreen &screen, std::optional<bool> split, const char *typed, bool strip_open);

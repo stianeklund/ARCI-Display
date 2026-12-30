@@ -43,6 +43,10 @@ inline constexpr SymbolSize kGearSize = SymbolSize::k28;
 inline constexpr float kGearX = kRightEdge - static_cast<float>(kGearSize);
 inline constexpr float kLevelsY = main_layout::kFirstLineY + 19;  // AF and RF gain, or the turned value
 
+// While transmitting the waveform of the sent sound can stand in the place of the filter's picture, below its title
+inline constexpr Rect kWaveArea = {kFilterX, 36, kFilterWidth, 84};
+static_assert(kWaveArea.y + kWaveArea.h < kRuleY);
+
 // With one large meter the panel has two halves. The large meter has the wider one
 namespace half {
 inline constexpr float kLargePitch = kWide ? 40 / 3.0f : 12;

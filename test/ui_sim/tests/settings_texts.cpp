@@ -138,8 +138,8 @@ void test_page_labels() {
         "KEYING & SPLIT: Keyer speed, KEY jack, Auto filter A/B | SIDETONE: Radio volume, CW pitch, Display volume, "
         "Display pitch";
     constexpr const char *kMainScreenClient =
-        "LAYOUT: VFO B, Filter style, ANT button, F-key labels, Waterfall | METERS: Meter layout, S-meter smoothing, "
-        "Peak hold, PEP peak, Peak decay";
+        "LAYOUT: VFO B, Filter style, ANT button, F-key labels, Waterfall, TX waveform | METERS: Meter layout, "
+        "S-meter smoothing, Peak hold, PEP peak, Peak decay";
     constexpr const char *kRemote =
         "CONNECTION: Connection, Profile, Radio unit, Connect at start | TIMING: RX jitter delay, Key delay, "
         "TX time limit";
@@ -193,7 +193,8 @@ void check_main_screen() {
                                          .antenna_touch = static_cast<AntennaTouch>(second),
                                          .meters_at_top = static_cast<MetersAtTop>(second),
                                          .key_names_shown = static_cast<KeyNamesShown>(option),
-                                         .waterfall = second};
+                                         .waterfall = second,
+                                         .tx_wave = second};
         for (const bool client : {false, true}) check_rows(main_screen_page(client), main_screen_rows(values, client));
     }
 }

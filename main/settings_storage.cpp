@@ -92,6 +92,7 @@ static void load_main_screen_choices(user_settings_t *settings) {
     settings->antenna_touch = load_choice(KEY_ANTENNA_TOUCH, ui::AntennaTouch::TouchKey, DEFAULT_ANTENNA_TOUCH);
     settings->key_names_shown = load_choice(KEY_KEY_NAMES_SHOWN, ui::KeyNamesShown::PressAndHold, DEFAULT_KEY_NAMES_SHOWN);
     settings->waterfall_enabled = load_choice(KEY_WATERFALL, true, DEFAULT_WATERFALL);
+    settings->tx_wave_enabled = load_choice(KEY_TX_WAVE, true, DEFAULT_TX_WAVE);
 }
 
 static esp_err_t save_main_screen_choices(const user_settings_t *settings) {
@@ -100,6 +101,7 @@ static esp_err_t save_main_screen_choices(const user_settings_t *settings) {
     if (err == ESP_OK) err = save_choice(KEY_ANTENNA_TOUCH, settings->antenna_touch);
     if (err == ESP_OK) err = save_choice(KEY_KEY_NAMES_SHOWN, settings->key_names_shown);
     if (err == ESP_OK) err = save_choice(KEY_WATERFALL, settings->waterfall_enabled);
+    if (err == ESP_OK) err = save_choice(KEY_TX_WAVE, settings->tx_wave_enabled);
     return err;
 }
 
@@ -271,7 +273,7 @@ esp_err_t settings_load(user_settings_t *settings) {
                                         ? (screensaver_timeout_t)value_u8
                                         : DEFAULT_SCREENSAVER_TIMEOUT;
 
-    ESP_LOGI(TAG, "Settings loaded: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, Waterfall=%s, Brightness=%u, Screensaver=%dmin",
+    ESP_LOGI(TAG, "Settings loaded: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, Waterfall=%s, TxWave=%s, Brightness=%u, Screensaver=%dmin",
              settings->xvtr_offset_mix_enabled ? "ON" : "OFF",
              settings->cat_polling_enabled ? "ON" : "OFF",
              settings->ai_mode,
@@ -288,6 +290,7 @@ esp_err_t settings_load(user_settings_t *settings) {
              (int)settings->antenna_touch,
              (int)settings->key_names_shown,
              settings->waterfall_enabled ? "ON" : "OFF",
+             settings->tx_wave_enabled ? "ON" : "OFF",
              settings->brightness,
              (int)settings->screensaver_timeout);
 
@@ -424,7 +427,7 @@ esp_err_t settings_save(const user_settings_t *settings) {
         return err;
     }
 
-    ESP_LOGI(TAG, "Settings saved: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, Waterfall=%s, Brightness=%u, Screensaver=%dmin",
+    ESP_LOGI(TAG, "Settings saved: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, Waterfall=%s, TxWave=%s, Brightness=%u, Screensaver=%dmin",
              settings->xvtr_offset_mix_enabled ? "ON" : "OFF",
              settings->cat_polling_enabled ? "ON" : "OFF",
              settings->ai_mode,
@@ -441,6 +444,7 @@ esp_err_t settings_save(const user_settings_t *settings) {
              (int)settings->antenna_touch,
              (int)settings->key_names_shown,
              settings->waterfall_enabled ? "ON" : "OFF",
+             settings->tx_wave_enabled ? "ON" : "OFF",
              settings->brightness,
              (int)settings->screensaver_timeout);
 

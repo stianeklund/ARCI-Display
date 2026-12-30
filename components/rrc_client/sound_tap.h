@@ -26,6 +26,8 @@ public:
         state_.store(state_of(source), std::memory_order_release);
     }
     void close() { state_.store(kClosed, std::memory_order_release); }
+    // The reader stops for a while: what no longer fits until its next read is not missed
+    void rest() { resting_.store(true, std::memory_order_relaxed); }
 
     // Returns how many, at most max. After a pause that filled the ring the old sound is dropped instead, so that
     // what is read is current
@@ -33,10 +35,14 @@ public:
         const uint32_t at = tail_.load(std::memory_order_relaxed);
         const uint32_t waiting = head_.load(std::memory_order_acquire) - at;
         if (waiting > kSamples - board_audio::kBlockSamples) {
-            dropped_.fetch_add(waiting, std::memory_order_relaxed);
+            if (!resting_.load(std::memory_order_relaxed)) {
+                dropped_.fetch_add(waiting, std::memory_order_relaxed);
+            }
             tail_.store(at + waiting, std::memory_order_release);
+            resting_.store(false, std::memory_order_relaxed);  // After there is room again
             return 0;
         }
+        resting_.store(false, std::memory_order_relaxed);
         const size_t count = std::min<size_t>(max, waiting);
         if (count == 0) {
             return 0;
@@ -49,26 +55,35 @@ public:
         return count;
     }
 
-    // The audio task, with each block. Never waits: a block that does not fit is dropped
-    void write(const board_audio::Block &radio, const board_audio::Block &microphone) {
+    // The audio task, with each block. goes_out: the microphone is being sent. Never waits: a block that does not fit
+    // is dropped
+    void write(const board_audio::Block &radio, const board_audio::Block &microphone, bool goes_out) {
         const uint8_t state = state_.load(std::memory_order_acquire);
         if (state == kClosed) {
             return;
         }
-        const board_audio::Block &block = state == state_of(SoundSource::kRadio) ? radio : microphone;
+        const bool radio_wanted = state == state_of(SoundSource::kRadio);
+        const board_audio::Block &block = radio_wanted ? radio : microphone;
         const uint32_t at = head_.load(std::memory_order_relaxed);
         if (kSamples - (at - tail_.load(std::memory_order_acquire)) < block.size()) {
-            dropped_.fetch_add(block.size(), std::memory_order_relaxed);
+            if (!resting_.load(std::memory_order_relaxed)) {
+                dropped_.fetch_add(block.size(), std::memory_order_relaxed);
+            }
             return;
         }
         const size_t index = at % kSamples;
         const size_t first = std::min(block.size(), kSamples - index);
-        std::memcpy(ring_ + index, block.data(), first * sizeof(int16_t));
-        std::memcpy(ring_, block.data() + first, (block.size() - first) * sizeof(int16_t));
+        if (radio_wanted || goes_out) {
+            std::memcpy(ring_ + index, block.data(), first * sizeof(int16_t));
+            std::memcpy(ring_, block.data() + first, (block.size() - first) * sizeof(int16_t));
+        } else {
+            std::memset(ring_ + index, 0, first * sizeof(int16_t));
+            std::memset(ring_, 0, (block.size() - first) * sizeof(int16_t));
+        }
         head_.store(at + block.size(), std::memory_order_release);
     }
 
-    // Samples that never reached the reader, since start
+    // Samples that never reached a reader that was not resting, since start
     uint32_t dropped() const { return dropped_.load(std::memory_order_relaxed); }
 
 private:
@@ -77,6 +92,7 @@ private:
 
     int16_t *ring_ = nullptr;
     std::atomic<uint8_t> state_{kClosed};
+    std::atomic<bool> resting_{false};
     std::atomic<uint32_t> head_{0};  // Samples written
     std::atomic<uint32_t> tail_{0};  // Samples read
     std::atomic<uint32_t> dropped_{0};

@@ -47,7 +47,8 @@ ui::MainScreenValues main_screen_values() {
             .peak_hold = settings.peak_hold_enabled,
             .pep = settings.pep_enabled,
             .peak_fall_ms = static_cast<int>(settings.peak_hold_duration_ms),
-            .waterfall = settings.waterfall_enabled};
+            .waterfall = settings.waterfall_enabled,
+            .tx_wave = settings.tx_wave_enabled};
 }
 
 ui::DisplayValues display_values() {

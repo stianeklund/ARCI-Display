@@ -18,6 +18,7 @@ constexpr int32_t kMarginQ8 = 3 << 8;    // dB above the median of the noise it 
 constexpr int32_t kRangeQ8 = 48 << 8;    // dB from black to white
 constexpr int32_t kLowestQ8 = 20 << 8;   // Digital silence stays black
 constexpr int32_t kFollow = 32;          // Lines: about a second
+constexpr size_t kSilentSamples = 64;    // Zeros in a row, 5 ms: digital silence, which sound does not have
 
 // Voices are weak at the top of a wide view
 constexpr int kLiftAboveWidthHz = 1500;
@@ -94,6 +95,16 @@ void Spectrum::set_scale(int low_hz, int high_hz) {
             }
         }
     }
+    floor_q8_.fill(-1);
+    restart();
+}
+
+void Spectrum::set_source(Source source) {
+    source_ = source;
+    restart();
+}
+
+void Spectrum::restart() {
     decimator_.restart();
     samples_.fill(0);
     line_.fill(0);
@@ -101,7 +112,8 @@ void Spectrum::set_scale(int low_hz, int high_hz) {
     chunk_next_ = 0;
     next_ = 0;
     fresh_ = 0;
-    floor_q8_ = -1;
+    silent_ = 0;
+    unbroken_ = 0;
 }
 
 bool Spectrum::feed(std::span<const int16_t> &in) {
@@ -126,6 +138,8 @@ bool Spectrum::feed(std::span<const int16_t> &in) {
 bool Spectrum::push(int16_t sample) {
     samples_[next_] = sample;
     next_ = (next_ + 1) % kFftPoints;
+    silent_ = sample == 0 ? silent_ + 1 : 0;
+    unbroken_ = silent_ >= kSilentSamples ? 0 : std::min(unbroken_ + 1, kFftPoints);
     if (++fresh_ < kHop) {
         return false;
     }
@@ -187,9 +201,14 @@ void Spectrum::make_line() {
         }
     }
     const int32_t median = std::max<int32_t>((step << 8) + 128, kLowestQ8);
-    floor_q8_ = floor_q8_ < 0 ? median : floor_q8_ + (median - floor_q8_) / kFollow;
-
-    const int32_t black = floor_q8_ + kMarginQ8;
+    // Only a window that holds sound all through tells the noise: else digital silence, before PTT opens the
+    // microphone, would be taken for it, and the room after it painted white
+    int32_t &known = floor_q8_[static_cast<size_t>(source_)];
+    const bool whole = unbroken_ == kFftPoints;
+    if (whole) {
+        known = known < 0 ? median : known + (median - known) / kFollow;
+    }
+    const int32_t black = (known < 0 ? median : known) + kMarginQ8;
     for (size_t k = first_bin_; k <= last_bin_; ++k) {
         line_[k] = static_cast<uint8_t>(std::clamp<int32_t>(level_[k] - black, 0, kRangeQ8) * 255 / kRangeQ8);
     }

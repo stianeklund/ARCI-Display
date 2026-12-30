@@ -27,6 +27,7 @@ extern "C" {
 #define KEY_ANTENNA_TOUCH "antenna_touch"
 #define KEY_KEY_NAMES_SHOWN "key_names"
 #define KEY_WATERFALL "waterfall"
+#define KEY_TX_WAVE "tx_wave"
 #define KEY_BRIGHTNESS "brightness"
 #define KEY_SCREENSAVER_TIMEOUT "saver_timeout"
 
@@ -48,6 +49,7 @@ typedef struct {
     ui::AntennaTouch antenna_touch;
     ui::KeyNamesShown key_names_shown;
     bool waterfall_enabled;  // Only a build with the client shows it
+    bool tx_wave_enabled;    // The same
     uint8_t brightness;                       // 1-255
     screensaver_timeout_t screensaver_timeout;
 } user_settings_t;
@@ -69,6 +71,7 @@ typedef struct {
 #define DEFAULT_ANTENNA_TOUCH ui::AntennaTouch::ShowOnly
 #define DEFAULT_KEY_NAMES_SHOWN ui::KeyNamesShown::Press
 #define DEFAULT_WATERFALL false
+#define DEFAULT_TX_WAVE false
 #define DEFAULT_BRIGHTNESS 200
 #define DEFAULT_SCREENSAVER_TIMEOUT SCREENSAVER_15_MIN
 

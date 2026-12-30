@@ -56,8 +56,10 @@ constexpr CatValues kCat = {
 
 // Stands in for the logic that owns the settings
 // Where a row of the main screen stands on the page. This menu is that of a build without the client, so the rows
-// behind Waterfall stand one place higher than their number
-static constexpr int place(MainScreenRow row) { return static_cast<int>(row) - (row > MainScreenRow::Waterfall); }
+// behind the two of the client stand two places higher than their number
+static constexpr int place(MainScreenRow row) {
+    return static_cast<int>(row) - (row > MainScreenRow::TxWave ? static_cast<int>(kClientRows) : 0);
+}
 
 struct Owner {
     lv_obj_t *screen = nullptr;
@@ -144,7 +146,8 @@ struct Owner {
                 case MainScreenRow::Filter: values.solid_filter = value != 0; break;
                 case MainScreenRow::Antenna: values.antenna_touch = static_cast<AntennaTouch>(value); break;
                 case MainScreenRow::KeyNames: values.key_names_shown = static_cast<KeyNamesShown>(value); break;
-                case MainScreenRow::Waterfall: break;  // Not without the client
+                case MainScreenRow::Waterfall:
+                case MainScreenRow::TxWave: break;  // Not without the client
                 case MainScreenRow::MetersAtTop: values.meters_at_top = static_cast<MetersAtTop>(value); break;
                 case MainScreenRow::Smoothing: values.smoothing = value != 0; break;
                 case MainScreenRow::PeakHold: values.peak_hold = value != 0; break;

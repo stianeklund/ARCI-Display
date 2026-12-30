@@ -23,6 +23,7 @@ void the_contacts_and_the_microphone_do_nothing() {
     rig.ptt(true);
     stays_in_receive(rig, 3000, "the PTT contact keyed the radio");
     TEST_ASSERT_LESS_THAN(100.0, rig.unit_heard().rms);
+    TEST_ASSERT_FALSE(rig.session.sends_microphone());
 
     rig.contacts.straight = true;
     stays_in_receive(rig, 1000, "the key keyed the radio");
