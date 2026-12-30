@@ -47,7 +47,7 @@ class View {
 public:
     static constexpr int kMinWidth = 16;
     static constexpr int kMaxWidth = 1232;
-    static constexpr int kMaxHeight = 290;
+    static constexpr int kMaxHeight = 389;  // The large one of the 1280x720 board without names of the F-keys
     static constexpr int kMaxCurveHeight = 88;  // The curve is a picture of its own, much lower than the whole
     static constexpr size_t kBackgroundPixels = size_t{kMaxWidth} * kMaxHeight;
     static constexpr size_t kCurvePixels = size_t{kMaxWidth} * kMaxCurveHeight;
@@ -80,7 +80,8 @@ public:
     void begin(const Look &look);
     void feed(std::span<const int16_t> sound);
     void finish(bool waterfall_copying = false);
-    // The copies that make up a pane, none while there is nothing to show yet. Returns how many
+    // The copies that make up a pane, none while there is nothing to show yet. Nothing of them lies in the rows that
+    // Look says are covered. Returns how many
     size_t blits(Pane pane, std::span<Blit, kMaxPaneBlits> out) const;
     // The same, but none while the screen shows the pane as it is. What is returned counts as shown from now on
     size_t take(Pane pane, std::span<Blit, kMaxPaneBlits> out);
@@ -135,6 +136,7 @@ private:
     uint16_t *wave_ring() const { return memory_.ring + kRingPixels - size_t(ring_width()) * place_.curve_height; }
     uint16_t *black() const { return wave_ring() - black_pixels(); }  // Shows where there is no column yet
     void apply(const Look &look);
+    void update_overlay();  // The lines in the background follow marks_
     Marks marks_of(const Look &look) const;
     void reset_spectrum(const Look &look);
     void restart_sound(Source source);
@@ -154,6 +156,7 @@ private:
     void draw_column(int x, const Column &next, bool all);
     void draw_curve();
     size_t wave_blits(std::span<Blit> out) const;
+    size_t whole_blits(Pane pane, std::span<Blit, kMaxPaneBlits> out) const;  // As if nothing were covered
     Blit background_blit(int top, int height) const;
 
     Memory memory_{};

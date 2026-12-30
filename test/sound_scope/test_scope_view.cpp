@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <cstdio>
 #include <memory>
 #include <numbers>
@@ -35,6 +36,9 @@ constexpr int kCurve = 62;
 const Area kBelow = {.left = 24, .top = 424, .width = 1232, .height = 196};
 const Place kSpectrum = {.area = kBelow, .curve_height = kCurve};
 const Place kTall = {.area = {.left = 24, .top = 258, .width = 1232, .height = 290}, .curve_height = 88};
+// The large area of the 1280x720 board with the F-key labels off, and with them after a press
+const Place kLarge = {.area = {.left = 24, .top = 258, .width = 1232, .height = 389}, .curve_height = 88};
+const Place kMiddle = {.area = {.left = 24, .top = 258, .width = 1232, .height = 332}, .curve_height = 88};
 Place place_of(int width, int height, int curve) {
     return {.area = {.left = 24, .top = 424, .width = width, .height = height}, .curve_height = curve};
 }
@@ -108,6 +112,7 @@ struct Rig {
     size_t most_written = 0;
     size_t most_blits = 0;
     bool check_writes = true;
+    int covered = 0;  // Rows of the area, as the last look had it
 
     Rig() { view->init({background.data(), curve.data(), ring.data(), fft.data()}, transform, nullptr); }
 
@@ -115,6 +120,7 @@ struct Rig {
 
     void open(const Place &with) {
         place = with;
+        covered = 0;
         TEST_ASSERT_TRUE(view->open(place));
         std::fill(screen.begin(), screen.end(), kUnder);
         std::fill(shown.begin(), shown.end(), kUnder);
@@ -127,6 +133,7 @@ struct Rig {
                 before[b] = buffers()[b]->all;
             }
         }
+        covered = std::clamp(look.covered_rows, 0, place.area.height);
         view->begin(look);
         for (size_t at = 0; at < sound.size(); at += 512) {
             view->feed(sound.subspan(at, std::min<size_t>(512, sound.size() - at)));
@@ -138,8 +145,15 @@ struct Rig {
             size_t changed = 0;
             for (size_t b = 0; b < before.size(); ++b) {
                 const std::vector<uint16_t> &after = buffers()[b]->all;
-                for (size_t i = 0; i < before[b].size(); ++i) {
-                    changed += before[b][i] != after[i];
+                // Alike blocks are passed over: the buffers are large, and the tests have no optimiser
+                for (size_t at = 0; at < before[b].size(); at += 256) {
+                    const size_t end = std::min(before[b].size(), at + 256);
+                    if (std::memcmp(&before[b][at], &after[at], (end - at) * sizeof(uint16_t)) == 0) {
+                        continue;
+                    }
+                    for (size_t i = at; i < end; ++i) {
+                        changed += before[b][i] != after[i];
+                    }
                 }
             }
             TEST_ASSERT_LESS_OR_EQUAL(view->written(), changed * sizeof(uint16_t));
@@ -149,6 +163,15 @@ struct Rig {
         }
         compose();
         copy(waterfall_copying);
+    }
+
+    // LVGL draws over the lowest rows of the area
+    void draw_over(int rows) {
+        const Area &area = place.area;
+        for (int y = area.top + area.height - rows; y < area.top + area.height; ++y) {
+            std::fill_n(screen.begin() + static_cast<size_t>(y) * kScreenWidth + area.left, area.width, kUnder);
+            std::fill_n(shown.begin() + static_cast<size_t>(y) * kScreenWidth + area.left, area.width, kUnder);
+        }
     }
 
     // All that makes up the picture
@@ -184,11 +207,11 @@ struct Rig {
         }
     }
 
-    // As the copies would, checking that they stay inside the area, and cover all of it once or nothing
+    // As the copies would, checking that they stay inside the area and cover what is in sight once, or nothing
     void compose() {
         const std::vector<Blit> all = blits();
         most_blits = std::max(most_blits, all.size());
-        std::vector<uint8_t> covered(screen.size(), 0);
+        std::vector<uint8_t> copies(screen.size(), 0);
         for (size_t i = 0; i < all.size(); ++i) {
             const Blit &b = all[i];
             const Buffer *source = nullptr;
@@ -208,29 +231,29 @@ struct Rig {
                        b.to_y + b.height <= area.top + area.height;
             };
             TEST_ASSERT_TRUE(inside(place.area));
-            for (int y = 0; y < b.height; ++y) {
+            for (int y = 0; y < b.height; ++y) {  // By the row, which is fast also without an optimiser
+                const size_t to = static_cast<size_t>(b.to_y + y) * kScreenWidth + b.to_x;
+                const uint16_t *from = b.picture + static_cast<size_t>(b.y + y) * b.stride + b.x;
+                TEST_ASSERT_TRUE(std::count(from, from + b.width, kJunk) == 0);
+                std::copy_n(from, b.width, screen.begin() + to);
                 for (int x = 0; x < b.width; ++x) {
-                    const size_t to = static_cast<size_t>(b.to_y + y) * kScreenWidth + b.to_x + x;
-                    const uint16_t pixel = b.picture[static_cast<size_t>(b.y + y) * b.stride + b.x + x];
-                    TEST_ASSERT_TRUE(pixel != kJunk);
-                    screen[to] = pixel;
-                    ++covered[to];
+                    ++copies[to + x];
                 }
             }
         }
         const Area &area = place.area;
-        const uint8_t first = covered[static_cast<size_t>(area.top) * kScreenWidth + area.left];
+        const uint8_t first = copies[static_cast<size_t>(area.top) * kScreenWidth + area.left];
         TEST_ASSERT_LESS_OR_EQUAL(1, first);
         for (int y = area.top; y < area.top + area.height; ++y) {
-            for (int x = area.left; x < area.left + area.width; ++x) {
-                TEST_ASSERT_EQUAL(first, covered[static_cast<size_t>(y) * kScreenWidth + x]);
-            }
+            const uint8_t wanted = y < area.top + area.height - covered ? first : 0;
+            const auto row = copies.begin() + static_cast<size_t>(y) * kScreenWidth + area.left;
+            TEST_ASSERT_EQUAL(area.width, std::count(row, row + area.width, wanted));
         }
     }
 
     // Long enough without sound for everything that was spread over ticks
     void settle(const Look &look) {
-        for (int i = 0; i < 60; ++i) {
+        for (int i = 0; i < 90; ++i) {
             tick(look);
         }
     }
@@ -679,12 +702,13 @@ void equal_to_a_complete_redraw() {
         kTall,
         {.area = {.left = 0, .top = 0, .width = 1232, .height = 290}, .curve_height = 0},
         {.area = {.left = 10, .top = 200, .width = 801, .height = 150}, .curve_height = View::kMaxCurveHeight},
-        place_of(1001, 116, 42)};
+        place_of(1001, 116, 42),
+        kLarge};
     const std::array<std::array<int, 2>, 3> scales = {{{0, 3600}, {400, 1000}, {0, 5000}}};
     auto changed = std::make_unique<Rig>();
     changed->check_writes = false;
-    for (int round = 0; round < 10; ++round) {
-        const Place &with = places[round < 5 ? round : any(0, 4)];
+    for (int round = 0; round < 12; ++round) {
+        const Place &with = places[round < 6 ? round : any(0, 5)];
         changed->open(with);
         Sound sound{.tones = {{600, 3000}, {1900, 1000}}, .noise = 200};
         Look look = {};
@@ -807,6 +831,137 @@ void a_row_of_the_waterfall_is_the_peak_of_two_lines() {
     }
     TEST_ASSERT_GREATER_THAN(0, first_stronger);
     TEST_ASSERT_GREATER_THAN(0, second_stronger);
+}
+
+void the_largest_places_fit_and_a_row_more_does_not() {
+    auto rig = std::make_unique<Rig>();
+    for (const Place &place : {kLarge, kMiddle, kTall}) {
+        rig->open(place);
+        rig->settle({});
+        TEST_ASSERT_EQUAL(place.area.height, rig->blits().back().to_y + rig->blits().back().height - place.area.top);
+    }
+    Place higher = kLarge;
+    higher.area.height = View::kMaxHeight + 1;
+    TEST_ASSERT_FALSE(rig->view->open(higher));
+}
+
+// All of the waterfall, and in the same tick the lines of the filter move and the waveform goes on: what a tick may
+// write at most, which Rig::tick() checks
+void a_full_waterfall_and_moving_lines_stay_within_what_a_tick_may_write() {
+    for (const Place &place : {kLarge, Place{.area = kLarge.area, .curve_height = 0}}) {
+        Sound sound{.tones = {{900, 3000}}, .noise = 1000};
+        auto rig = std::make_unique<Rig>();
+        rig->open(place);
+        Look look = {.wave = true, .filter_low_hz = 300, .filter_high_hz = 2700, .pitch_hz = 700};
+        rig->settle(look);
+        rig->check_writes = false;
+        for (int i = 0; i < 200; ++i) {
+            rig->tick(look, sound.take(View::kMaxSamplesPerTick));
+        }
+        rig->check_writes = true;
+        for (int i = 0; i < 40; ++i) {
+            look.filter_low_hz = 300 + 40 * (i % 7);
+            look.filter_high_hz = 2700 - 40 * (i % 5);
+            look.pitch_hz = 700 + 20 * (i % 3);
+            rig->tick(look, sound.take(View::kMaxSamplesPerTick));
+        }
+    }
+}
+
+// A strip over the lowest rows: nothing is copied there, the waterfall goes on behind it, and all is right after
+void covered_rows_are_left_alone_and_their_history_is_kept() {
+    for (const Place &place : {kLarge, kMiddle}) {
+        for (const int rows : {0, 38, 95}) {
+            Sound sound{.tones = {{700, 12000}, {2100, 6000}}, .noise = 1500};
+            auto rig = std::make_unique<Rig>();
+            auto open = std::make_unique<Rig>();  // Never covered
+            rig->check_writes = open->check_writes = false;
+            rig->open(place);
+            open->open(place);
+            Look look = {.filter_low_hz = 300, .filter_high_hz = 2700};
+            rig->settle(look);
+            open->settle(look);
+            const auto both = [&](int ticks) {
+                for (int i = 0; i < ticks; ++i) {
+                    const std::vector<int16_t> piece = sound.take(kTickSamples);
+                    Look covered = look;
+                    covered.covered_rows = rows;
+                    rig->tick(covered, piece);
+                    open->tick(look, piece);
+                }
+            };
+            rig->draw_over(rows);
+            both(40);
+            look.filter_high_hz = 2100;  // The lines move below the strip too
+            both(40);
+            const Area strip = {place.area.left, place.area.top + place.area.height - rows, place.area.width, rows};
+            const std::vector<uint16_t> under = rig->pixels(strip);
+            TEST_ASSERT_TRUE(std::all_of(under.begin(), under.end(), [](uint16_t pixel) { return pixel == kUnder; }));
+            int height = 0;
+            for (const Blit &b : rig->taken[static_cast<size_t>(Pane::kWaterfall)]) {
+                height += b.height;
+            }
+            TEST_ASSERT_EQUAL(place.area.height - place.curve_height - rows, height);  // Less to copy
+
+            const std::vector<int16_t> piece = sound.take(kTickSamples);
+            rig->tick(look, piece);
+            open->tick(look, piece);
+            TEST_ASSERT_TRUE(rig->pixels(place.area) == open->pixels(place.area));
+        }
+    }
+}
+
+// The strip opens, or closes again, while a copy of the waterfall is under way, and no new row comes
+void covered_rows_change_while_a_copy_is_under_way() {
+    Sound sound{.tones = {{700, 12000}}, .noise = 1500};
+    auto rig = std::make_unique<Rig>();
+    rig->check_writes = false;
+    rig->open(kLarge);
+    Look look = {};
+    rig->settle(look);
+    play(*rig, look, sound, 30);
+    const std::vector<uint16_t> whole = rig->pixels(kLarge.area);
+    const auto &waterfall = rig->taken[static_cast<size_t>(Pane::kWaterfall)];
+
+    look.covered_rows = 95;
+    rig->draw_over(95);
+    rig->tick(look, {}, true);
+    rig->tick(look);
+    TEST_ASSERT_TRUE(waterfall.empty() || waterfall.back().to_y + waterfall.back().height <= 647 - 95);
+
+    look.covered_rows = 0;
+    rig->tick(look);
+    TEST_ASSERT_TRUE(whole == rig->pixels(kLarge.area));
+
+    look.covered_rows = 38;  // Opens and closes within one copy
+    rig->draw_over(38);
+    rig->tick(look, {}, true);
+    look.covered_rows = 0;
+    rig->draw_over(38);  // LVGL paints what the strip leaves
+    rig->tick(look, {}, true);
+    rig->tick(look);
+    TEST_ASSERT_TRUE(whole == rig->pixels(kLarge.area));
+}
+
+void covered_rows_outside_the_area_are_clamped() {
+    Sound sound{.tones = {{700, 12000}}, .noise = 1500};
+    auto rig = std::make_unique<Rig>();
+    rig->check_writes = false;
+    rig->open(kMiddle);
+    Look look = {};
+    rig->settle(look);
+    play(*rig, look, sound, 30);
+    const std::vector<uint16_t> whole = rig->pixels(kMiddle.area);
+    look.covered_rows = -5;
+    rig->tick(look);
+    TEST_ASSERT_TRUE(whole == rig->pixels(kMiddle.area));
+    look.covered_rows = 100000;
+    rig->draw_over(kMiddle.area.height);
+    rig->tick(look);
+    TEST_ASSERT_TRUE(rig->blits().empty());
+    look.covered_rows = 0;
+    rig->tick(look);
+    TEST_ASSERT_TRUE(whole == rig->pixels(kMiddle.area));
 }
 
 // While a copy of the waterfall is under way, nothing it reads is drawn into: the new rows and the lines wait, and
@@ -1057,10 +1212,10 @@ void switching_the_wave_at_every_tick() {
                 look.source = i % 8 < 4 ? Source::Sent : Source::Radio;
             }
             rig->tick(look, sound.take(i % 3 ? kTickSamples : View::kMaxSamplesPerTick));
-            if (i > 60 && !look.wave) {
+            if (i > 80 && !look.wave) {
                 check_whole_curve(*rig);
             }
-            if (i > 60 && look.wave) {
+            if (i > 80 && look.wave) {
                 TEST_ASSERT_EQUAL_HEX16(kBlack, rig->at(0, 0));  // Empty again each time
                 TEST_ASSERT_EQUAL_HEX16(kBlack, rig->at(100, curve - 1));
             }
@@ -1071,8 +1226,8 @@ void switching_the_wave_at_every_tick() {
 
 void places_that_do_not_fit_are_refused() {
     auto rig = std::make_unique<Rig>();
-    for (const Place &place : {place_of(1233, 100, 40), place_of(100, 291, 40), place_of(8, 100, 40), Place{},
-                               place_of(100, 60, 61), place_of(100, 100, -1),
+    for (const Place &place : {place_of(1233, 100, 40), place_of(100, View::kMaxHeight + 1, 40), place_of(8, 100, 40),
+                               Place{}, place_of(100, 60, 61), place_of(100, 100, -1),
                                place_of(100, 200, View::kMaxCurveHeight + 1)}) {
         TEST_ASSERT_FALSE(rig->view->open(place));
         rig->view->begin({.wave = true});
@@ -1230,6 +1385,11 @@ int main(int argc, char **argv) {
     RUN_TEST(the_curve_moves_at_every_tick_and_the_waterfall_30_rows_a_second);
     RUN_TEST(a_row_of_the_waterfall_is_the_peak_of_two_lines);
     RUN_TEST(nothing_is_drawn_into_what_a_copy_still_reads);
+    RUN_TEST(the_largest_places_fit_and_a_row_more_does_not);
+    RUN_TEST(a_full_waterfall_and_moving_lines_stay_within_what_a_tick_may_write);
+    RUN_TEST(covered_rows_are_left_alone_and_their_history_is_kept);
+    RUN_TEST(covered_rows_change_while_a_copy_is_under_way);
+    RUN_TEST(covered_rows_outside_the_area_are_clamped);
     RUN_TEST(only_what_changed_is_copied);
     RUN_TEST(the_wave_in_the_curve_scrolls_above_the_waterfall);
     RUN_TEST(the_curve_is_back_as_soon_as_the_wave_ends);

@@ -90,6 +90,10 @@ void MainViewSound::update(const radio::FilterReadings &filter, bool covered_bel
 
 void MainViewSound::cover(int rows) {
     const int before = std::exchange(covered_rows_, rows);
+    if constexpr (kRemoteBuilt) {
+        // No copy under way may land on what LVGL draws there. Those of later ticks leave these rows out
+        if (rows > before) sound_scope::pause();
+    }
     if (rows >= before) return;
     // LVGL draws what was covered anew, and the picture waits for that
     lv_area_t free = pixels_of(place_in_pixels().area);

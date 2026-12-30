@@ -90,6 +90,9 @@ void View::apply(const Look &look) {
     } else if (restarted) {
         restart_sound(look.source);
     }
+    if (look.covered_rows < look_.covered_rows) {
+        show_anew();  // LVGL has drawn there, also when the rows were covered again before a copy
+    }
     // A covered curve still holds what was heard before: all of it is drawn anew before it is seen again
     if (restarted && (look_.wave || look.wave)) {
         stale_ = place_.area.width;
@@ -279,7 +282,8 @@ void View::add_row(const Spectrum::Line &line) {
 }
 
 void View::write_rows() {
-    for (size_t i = 0; i < kRowsPerTick && waiting_count_ > 0; ++i) {
+    const size_t row_bytes = 2 * size_t(place_.area.width) * sizeof(uint16_t);  // Each line is there twice
+    for (size_t i = 0; i < kRowsPerTick && waiting_count_ > 0 && written_ + row_bytes <= kWriteBytesPerTick; ++i) {
         add_row(waiting_[waiting_first_]);
         waiting_first_ = (waiting_first_ + 1) % kWaiting;
         --waiting_count_;
@@ -432,33 +436,40 @@ void View::draw_curve() {
     }
 }
 
+void View::update_overlay() {
+    const Overlay wanted = {.height = place_.area.height,
+                            .curve_height = place_.curve_height,
+                            .width = place_.area.width,
+                            .marks = marks_,
+                            .filter_color = filter_color()};
+    if (wanted == overlay_) {
+        return;
+    }
+    Overlay recoloured = overlay_;
+    recoloured.filter_color = wanted.filter_color;
+    if (recoloured != wanted) {
+        draw_overlay(overlay_, true);
+    }
+    draw_overlay(wanted, false);
+    overlay_ = wanted;
+    changed(Pane::kCurve);
+    changed(Pane::kWaterfall);
+}
+
 void View::finish(bool waterfall_copying) {
     if (!opened()) {
         return;
     }
-    if (!waterfall_copying) {
+    const bool background_ready = background_painted_ == kBackgroundPixels;
+    if (!waterfall_copying) {  // Its copy may read the ring, and the background below the rows there are
+        if (background_ready) {
+            update_overlay();  // Before the rows, so that what it writes counts for them
+        }
         // The lines first, so that the new rows have them
         set_filter_columns(marks_, filter_color());
         write_rows();
     }
-    if (background_painted_ == kBackgroundPixels) {
-        const Overlay wanted = {.height = place_.area.height,
-                                .curve_height = place_.curve_height,
-                                .width = place_.area.width,
-                                .marks = marks_,
-                                .filter_color = filter_color()};
-        // The waterfall's copy may read the background, below the rows there are
-        if (wanted != overlay_ && !waterfall_copying) {
-            Overlay recoloured = overlay_;
-            recoloured.filter_color = wanted.filter_color;
-            if (recoloured != wanted) {
-                draw_overlay(overlay_, true);
-            }
-            draw_overlay(wanted, false);
-            overlay_ = wanted;
-            changed(Pane::kCurve);
-            changed(Pane::kWaterfall);
-        }
+    if (background_ready) {
         // Before the curve, which could take all of every tick
         paint(black(), black_pixels(), black_painted_, kBlack);
         if (place_.curve_height > 0) {
@@ -478,6 +489,20 @@ Blit View::background_blit(int top, int height) const {
 }
 
 size_t View::blits(Pane pane, std::span<Blit, kMaxPaneBlits> out) const {
+    const size_t whole = whole_blits(pane, out);
+    const int end = place_.area.top + place_.area.height - std::clamp(look_.covered_rows, 0, place_.area.height);
+    size_t count = 0;
+    for (size_t i = 0; i < whole; ++i) {
+        Blit blit = out[i];
+        blit.height = std::min(blit.height, end - blit.to_y);
+        if (blit.height > 0) {
+            out[count++] = blit;
+        }
+    }
+    return count;
+}
+
+size_t View::whole_blits(Pane pane, std::span<Blit, kMaxPaneBlits> out) const {
     if (fresh_ || background_painted_ < kBackgroundPixels || overlay_.width == 0) {
         return 0;
     }
