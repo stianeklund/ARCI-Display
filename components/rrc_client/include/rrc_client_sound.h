@@ -6,7 +6,7 @@
 namespace rrc {
 
 enum class SoundSource : uint8_t {
-    kRadio,       // As the speaker plays it, before the volume, the sidetone included
+    kRadio,       // As received, before the speaker's volume and listening filter, the sidetone included
     kSent,        // The microphone as it goes to the radio unit, after the codec's gain. Silence while it does not
 };
 

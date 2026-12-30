@@ -18,6 +18,7 @@
 #include "key_inputs.h"
 #include "keying_probe.h"
 #include "keying_self_test.h"
+#include "listen_filter.h"
 #include "load_test.h"
 #include "sdkconfig.h"
 #include "settings_model.h"
@@ -82,8 +83,9 @@ struct Client {
     Engine engine{sidetone, probe, settings};
     UsbSound usb;
     SoundTap sound;
+    ListenFilter listen;  // Here, so that it holds over calls and profiles
     AudioLoop audio{codec, sidetone, probe, usb, sound};
-    Connection connection{sidetone, settings};
+    Connection connection{sidetone, settings, listen};
     StaticTask_t report_task_memory{};
     StackType_t report_stack[kReportStackBytes]{};
     std::atomic<bool> ready{false};   // The settings are read
@@ -273,6 +275,14 @@ rrc::ConnectionStatus rrc_client_status() {
 
 std::optional<uint16_t> rrc_client_audio_loss() {
     return rrc::instance().connection.audio_loss();
+}
+
+esp_err_t rrc_client_set_listen_filter(uint16_t low_hz, uint16_t high_hz) {
+    return rrc::instance().listen.set(low_hz, high_hz) ? ESP_OK : ESP_ERR_INVALID_ARG;
+}
+
+void rrc_client_listen_filter_off() {
+    rrc::instance().listen.off();
 }
 
 esp_err_t rrc_client_sound_open(rrc::SoundSource source) {

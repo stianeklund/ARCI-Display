@@ -6,6 +6,7 @@
 
 #include "client_ports.h"
 #include "client_settings.h"
+#include "listen_filter.h"
 
 namespace rrc {
 
@@ -24,7 +25,7 @@ public:
 
     // False without memory. The references must live as long as this object.
     bool init(const ClientSettings &settings, Network &network, AudioLock &lock, ToneSource &tones,
-              ClientListener &listener);
+              ClientListener &listener, ListenFilter &listen);
 
     void enable(const Ipv4 &peer, uint16_t peer_port, uint16_t local_port);
     void disable();
@@ -68,7 +69,7 @@ public:
     // Audio task. Takes the microphone samples, gives the speaker samples (same number), both at the codec's rate in
     // blocks of its size, and returns true if a frame is ready to send: the engine task then has to run. The sidetone
     // is put in at the codec's rate, past the converter and its delay.
-    // `radio` gets the radio's sound alone, before the speaker volume: what a PC records.
+    // `radio` gets the radio's sound alone, before the speaker volume and the listening filter: what a PC records.
     bool block(std::span<const int16_t> microphone, std::span<int16_t> speaker, std::span<int16_t> radio);
 
 private:

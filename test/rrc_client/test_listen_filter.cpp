@@ -1,0 +1,452 @@
+// The listening filter: its response, its ringing, and that nothing clicks, wraps or slows while it is changed
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cfenv>
+#include <cmath>
+#include <cstdio>
+#include <memory>
+#include <numbers>
+#include <random>
+#include <span>
+#include <thread>
+#include <vector>
+
+#include "listen_filter.h"
+#include "unity.h"
+
+using rrc::ListenFilter;
+
+void setUp() {}
+void tearDown() {}
+
+namespace {
+
+constexpr double kRate = 48000;
+constexpr double kPi = std::numbers::pi;
+constexpr size_t kBlock = 96;  // As the audio task has them
+
+using Sound = std::vector<int16_t>;
+
+struct Edges {
+    uint16_t low, high;
+};
+
+size_t samples_of(double seconds) {
+    return static_cast<size_t>(seconds * kRate + 0.5);
+}
+
+Sound tone(double hz, double amplitude, double seconds) {
+    Sound sound(samples_of(seconds));
+    for (size_t i = 0; i < sound.size(); ++i) {
+        sound[i] = static_cast<int16_t>(std::lround(amplitude * std::sin(2 * kPi * hz * static_cast<double>(i) / kRate)));
+    }
+    return sound;
+}
+
+Sound noise(int amplitude, double seconds, uint32_t seed = 1) {
+    std::mt19937 random(seed);
+    std::uniform_int_distribution<int> value(-amplitude - 1, amplitude);
+    Sound sound(samples_of(seconds));
+    for (int16_t &sample : sound) {
+        sample = static_cast<int16_t>(value(random));
+    }
+    return sound;
+}
+
+void run(ListenFilter &filter, Sound &sound) {
+    for (size_t at = 0; at < sound.size(); at += kBlock) {
+        filter.process(std::span(sound).subspan(at, std::min(kBlock, sound.size() - at)));
+    }
+}
+
+double rms(const Sound &sound, size_t from, size_t to) {
+    double sum = 0;
+    for (size_t i = from; i < to; ++i) {
+        sum += static_cast<double>(sound[i]) * sound[i];
+    }
+    return std::sqrt(sum / static_cast<double>(to - from));
+}
+
+int peak(const Sound &sound, size_t from = 0) {
+    int most = 0;
+    for (size_t i = from; i < sound.size(); ++i) {
+        most = std::max(most, std::abs(static_cast<int>(sound[i])));
+    }
+    return most;
+}
+
+// Gain at one frequency in dB, once the filter has settled
+double gain_db(const Edges &edges, double hz) {
+    constexpr double kAmplitude = 24000;
+    ListenFilter filter;
+    TEST_ASSERT_TRUE(filter.set(edges.low, edges.high));
+    Sound sound = tone(hz, kAmplitude, 1.5);
+    run(filter, sound);
+    const double out = rms(sound, samples_of(0.5), sound.size());
+    return 20 * std::log10(std::max(out, 0.01) / (kAmplitude / std::numbers::sqrt2));
+}
+
+void only_edges_in_range_and_far_enough_apart_are_taken() {
+    ListenFilter filter;
+    TEST_ASSERT_TRUE(filter.set(50, 100));
+    TEST_ASSERT_TRUE(filter.set(4950, 5000));
+    TEST_ASSERT_TRUE(filter.set(50, 5000));
+    TEST_ASSERT_FALSE(filter.set(49, 500));
+    TEST_ASSERT_FALSE(filter.set(500, 5001));
+    TEST_ASSERT_FALSE(filter.set(500, 549));
+    TEST_ASSERT_FALSE(filter.set(800, 500));
+    TEST_ASSERT_FALSE(filter.set(0, 0));
+    TEST_ASSERT_FALSE(filter.set(65500, 30));
+}
+
+void a_refused_pair_changes_nothing() {
+    ListenFilter filter, same;
+    TEST_ASSERT_TRUE(filter.set(500, 800));
+    TEST_ASSERT_TRUE(same.set(500, 800));
+    Sound a = noise(8000, 0.3), b = a;
+    run(filter, a);
+    TEST_ASSERT_FALSE(filter.set(900, 100));
+    run(same, b);
+    TEST_ASSERT_EQUAL_INT16_ARRAY(b.data(), a.data(), a.size());
+}
+
+void off_leaves_every_sample_as_it_is() {
+    ListenFilter filter;
+    Sound sound = noise(32767, 1.0);
+    sound[0] = INT16_MIN;
+    sound[1] = INT16_MAX;
+    const Sound before = sound;
+    run(filter, sound);  // As at start
+    TEST_ASSERT_EQUAL_INT16_ARRAY(before.data(), sound.data(), sound.size());
+
+    TEST_ASSERT_TRUE(filter.set(500, 800));
+    run(filter, sound);
+    TEST_ASSERT_LESS_THAN(rms(before, 24000, 48000) / 4, rms(sound, 24000, 48000));
+    filter.off();
+    sound = before;
+    run(filter, sound);
+    const size_t faded = 480 + kBlock;  // The fade of 10 ms
+    TEST_ASSERT_EQUAL_INT16_ARRAY(before.data() + faded, sound.data() + faded, sound.size() - faded);
+}
+
+// -3 dB at the edges, flat within 1 dB over the inner 80 %, 40 dB down an octave outside
+void the_response_has_its_edges_passband_and_stopband() {
+    constexpr Edges kEdges[] = {{500, 800},  {575, 825},   {650, 750},   {675, 725},   {450, 950},   {300, 2400},
+                                {100, 3000}, {200, 600},   {200, 601},   {300, 3000},  {50, 5000},   {50, 100},
+                                {50, 200},   {1400, 1600}, {4950, 5000}, {1000, 5000}, {2000, 2700}};
+    printf("     edges   at low  at high  worst inner  octave below  octave above\n");
+    for (const Edges &edges : kEdges) {
+        const double width = edges.high - edges.low;
+        const double low = gain_db(edges, edges.low);
+        const double high = gain_db(edges, edges.high);
+        double worst = 0, most = -100;
+        for (int i = 0; i <= 16; ++i) {
+            const double db = gain_db(edges, edges.low + width * (0.1 + 0.8 * i / 16));
+            worst = std::min(worst, db);
+            most = std::max(most, db);
+        }
+        const double below = gain_db(edges, edges.low / 2.0);
+        const double above = gain_db(edges, edges.high * 2.0);
+        printf("%4u-%-4u %8.2f %8.2f %12.2f %13.1f %13.1f\n", edges.low, edges.high, low, high, worst, below, above);
+        TEST_ASSERT_DOUBLE_WITHIN(0.2, -3.01, low);
+        TEST_ASSERT_DOUBLE_WITHIN(0.2, -3.01, high);
+        TEST_ASSERT_TRUE(worst >= -1.0);
+        TEST_ASSERT_TRUE(most <= 0.05);
+        TEST_ASSERT_TRUE(below <= -40.0);
+        TEST_ASSERT_TRUE(above <= -40.0);
+    }
+}
+
+void a_cw_filter_of_250_hz_is_40_db_down_300_hz_from_its_edges() {
+    const Edges edges{575, 825};
+    const double below = gain_db(edges, 275);
+    const double above = gain_db(edges, 1125);
+    printf("575-825: %.1f dB at 275 Hz, %.1f dB at 1125 Hz\n", below, above);
+    TEST_ASSERT_TRUE(below <= -40.0);
+    TEST_ASSERT_TRUE(above <= -40.0);
+}
+
+// From the end of a dot of 700 Hz until the sound stays 40 dB below what it was
+void a_dot_dies_away_quickly_enough() {
+    struct Case {
+        Edges edges;
+        double limit_ms;
+    };
+    constexpr Case kCases[] = {{{650, 750}, 48}, {{575, 825}, 21}, {{450, 950}, 13}};
+    for (const Case &which : kCases) {
+        constexpr double kAmplitude = 24000, kDot = 0.2;
+        ListenFilter filter;
+        TEST_ASSERT_TRUE(filter.set(which.edges.low, which.edges.high));
+        Sound quiet(samples_of(0.1));
+        run(filter, quiet);  // The filter has faded in
+        Sound sound = tone(700, kAmplitude, kDot);
+        sound.resize(samples_of(kDot + 0.2));
+        run(filter, sound);
+        const size_t end = samples_of(kDot);
+        size_t last = end;
+        for (size_t i = end; i < sound.size(); ++i) {
+            if (std::abs(static_cast<int>(sound[i])) > kAmplitude / 100) {
+                last = i;
+            }
+        }
+        size_t rise = 0;
+        while (std::abs(static_cast<int>(sound[rise])) < kAmplitude / 2) {
+            ++rise;
+        }
+        const double ms = static_cast<double>(last - end) * 1000 / kRate;
+        printf("%u Hz wide: up to half after %.1f ms, 40 dB down %.1f ms after the dot\n",
+               which.edges.high - which.edges.low, static_cast<double>(rise) * 1000 / kRate, ms);
+        TEST_ASSERT_TRUE(ms <= which.limit_ms);
+    }
+}
+
+// The largest second difference of a sound. A sine of amplitude a has a * w^2, w its step of phase; a jump by d adds d
+int roughness(const Sound &sound, size_t from) {
+    int most = 0;
+    for (size_t i = from + 2; i < sound.size(); ++i) {
+        most = std::max(most, std::abs(sound[i] - 2 * sound[i - 1] + sound[i - 2]));
+    }
+    return most;
+}
+
+constexpr double kSweepHz = 700;
+constexpr double kSweepAmplitude = 16000;
+
+// Changes the filter every 20 ms under a steady tone and holds the result against the tone itself. An edge that moves
+// past the tone also turns its phase, which is why this is not 1: the limit is reached by a jump of 1.3 % of the tone
+void sweep(const char *what, const std::vector<Edges> &steps) {
+    ListenFilter filter;
+    Sound sound = tone(kSweepHz, kSweepAmplitude, 0.02 * static_cast<double>(steps.size() + 10));
+    const double w = 2 * kPi * kSweepHz / kRate;
+    const int clean = static_cast<int>(kSweepAmplitude * w * w);
+    for (size_t at = 0; at + kBlock <= sound.size(); at += kBlock) {
+        const size_t piece = at / 960;
+        if (at % 960 == 0 && piece >= 1 && piece <= steps.size()) {
+            const Edges &edges = steps[piece - 1];
+            if (edges.low == 0) {
+                filter.off();
+            } else {
+                TEST_ASSERT_TRUE(filter.set(edges.low, edges.high));
+            }
+        }
+        filter.process(std::span(sound).subspan(at, kBlock));
+    }
+    const int rough = roughness(sound, 0);
+    printf("sweep %-28s second difference %4d (tone %d), peak %d (tone %d)\n", what, rough, clean, peak(sound),
+           static_cast<int>(kSweepAmplitude));
+    TEST_ASSERT_LESS_OR_EQUAL(clean * 5 / 2, rough);
+    TEST_ASSERT_LESS_OR_EQUAL(static_cast<int>(kSweepAmplitude * 1.3), peak(sound));
+}
+
+std::vector<Edges> ramp(Edges from, Edges to, int count) {
+    std::vector<Edges> steps;
+    for (int i = 0; i <= count; ++i) {
+        steps.push_back({static_cast<uint16_t>(from.low + (to.low - from.low) * i / count),
+                         static_cast<uint16_t>(from.high + (to.high - from.high) * i / count)});
+    }
+    return steps;
+}
+
+std::vector<Edges> there_and_back(Edges a, Edges b, int count) {
+    std::vector<Edges> steps = ramp(a, b, count);
+    const std::vector<Edges> back = ramp(b, a, count);
+    steps.insert(steps.end(), back.begin(), back.end());
+    return steps;
+}
+
+void changing_the_edges_under_a_tone_makes_no_click() {
+    sweep("50 Hz wide over the tone", there_and_back({400, 450}, {1000, 1050}, 60));
+    sweep("250 Hz wide over the tone", there_and_back({300, 550}, {1200, 1450}, 90));
+    sweep("250 Hz wide in coarse steps", there_and_back({300, 550}, {900, 1150}, 12));
+    sweep("high edge of SSB", there_and_back({300, 3000}, {300, 750}, 45));
+    sweep("low edge past the tone", there_and_back({100, 2400}, {900, 2400}, 40));
+    sweep("across narrow and wide", there_and_back({300, 850}, {300, 950}, 10));
+    // Jumps, as a preset makes them, and on and off, also faster than one fade after the other
+    std::vector<Edges> jumps;
+    for (int i = 0; i < 8; ++i) {
+        for (const Edges &edges : {Edges{650, 750}, Edges{300, 2400}, Edges{0, 0}, Edges{500, 800}, Edges{50, 5000},
+                                   Edges{600, 850}, Edges{0, 0}, Edges{0, 0}, Edges{50, 750}}) {
+            jumps.push_back(edges);
+        }
+    }
+    sweep("jumps, on and off", jumps);
+}
+
+// From one filter to a far one and back, as with presets. Taken over at once, such a change clicks with up to a
+// quarter of the tone; on its way there in steps it stays below 1 % of it
+void a_jump_to_a_far_filter_makes_no_click() {
+    constexpr double kHz = 400, kAmplitude = 16000;
+    constexpr Edges kJumps[][2] = {{{150, 450}, {1000, 1300}}, {{300, 600}, {2000, 2300}},  {{200, 500}, {250, 550}},
+                                   {{50, 500}, {1500, 5000}},  {{50, 1000}, {50, 5000}},    {{300, 2400}, {1200, 2400}},
+                                   {{100, 3000}, {700, 900}},  {{1200, 2400}, {2000, 2500}}};
+    for (const auto &jump : kJumps) {
+        ListenFilter filter;
+        TEST_ASSERT_TRUE(filter.set(jump[0].low, jump[0].high));
+        Sound sound = tone(kHz, kAmplitude, 1.0);
+        for (size_t at = 0; at + kBlock <= sound.size(); at += kBlock) {
+            if (at >= 14400 && at % 2400 == 0) {
+                const Edges &edges = jump[at / 2400 % 2];
+                TEST_ASSERT_TRUE(filter.set(edges.low, edges.high));
+            }
+            filter.process(std::span(sound).subspan(at, kBlock));
+        }
+        const int rough = roughness(sound, 12000);
+        printf("jumps %4u-%-4u / %4u-%-4u: second difference %3d\n", jump[0].low, jump[0].high, jump[1].low,
+               jump[1].high, rough);
+        TEST_ASSERT_LESS_OR_EQUAL(static_cast<int>(kAmplitude / 100), rough);
+    }
+}
+
+// Far faster than any knob, over all of the range: nothing grows, and the filter is as it should be afterwards
+void wild_changes_leave_it_stable() {
+    ListenFilter filter;
+    std::mt19937 random(7);
+    const auto pick = [&random](int from, int to) { return std::uniform_int_distribution<int>(from, to)(random); };
+    constexpr Edges kCorners[] = {{50, 100}, {4950, 5000}, {50, 5000}, {50, 150}, {1400, 1450}, {50, 151}};
+    Sound sound = noise(4000, 20.0, 3);
+    for (size_t at = 0; at + kBlock <= sound.size(); at += kBlock) {
+        const int choice = pick(0, 9);
+        if (choice == 0) {
+            filter.off();
+        } else if (choice <= 4) {
+            const Edges &edges = kCorners[pick(0, 5)];
+            TEST_ASSERT_TRUE(filter.set(edges.low, edges.high));
+        } else {
+            const auto low = static_cast<uint16_t>(pick(50, 4950));
+            TEST_ASSERT_TRUE(filter.set(low, static_cast<uint16_t>(pick(low + 50, 5000))));
+        }
+        // Held for a while, so that some glides and fades are cut short and some end
+        const size_t blocks = static_cast<size_t>(pick(1, 12));
+        for (size_t i = 0; i < blocks && at + kBlock <= sound.size(); ++i, at += kBlock) {
+            filter.process(std::span(sound).subspan(at, kBlock));
+        }
+        at -= kBlock;
+    }
+    printf("wild changes: peak %d from noise of 4000\n", peak(sound));
+    TEST_ASSERT_LESS_THAN(12000, peak(sound));
+
+    TEST_ASSERT_TRUE(filter.set(500, 800));
+    Sound after = tone(650, 10000, 1.0);
+    run(filter, after);
+    TEST_ASSERT_DOUBLE_WITHIN(200, 10000 / std::numbers::sqrt2, rms(after, 24000, 48000));
+}
+
+void extreme_edges_work_from_silence_and_back() {
+    constexpr Edges kEdges[] = {{50, 100}, {4950, 5000}, {50, 5000}};
+    ListenFilter filter;
+    for (const Edges &edges : {kEdges[0], kEdges[1], kEdges[2], kEdges[0], kEdges[1]}) {
+        TEST_ASSERT_TRUE(filter.set(edges.low, edges.high));
+        Sound sound = noise(32767, 1.0);
+        run(filter, sound);
+        TEST_ASSERT_GREATER_THAN(100, peak(sound, 24000));
+        Sound quiet(samples_of(2.0));
+        run(filter, quiet);
+        TEST_ASSERT_EQUAL(0, peak(quiet, 48000));
+    }
+}
+
+// What goes past full scale stays at it. Twice the sound at half the level, limited, is the same
+void loud_sound_is_limited_and_never_wraps() {
+    for (const Edges &edges : {Edges{500, 900}, Edges{300, 2400}, Edges{600, 800}}) {
+        ListenFilter half, full;
+        TEST_ASSERT_TRUE(half.set(edges.low, edges.high));
+        TEST_ASSERT_TRUE(full.set(edges.low, edges.high));
+        Sound square = tone(700, 1000, 1.0);
+        for (int16_t &sample : square) {
+            sample = sample >= 0 ? 16383 : -16383;
+        }
+        Sound loud = square;
+        for (int16_t &sample : loud) {
+            sample = static_cast<int16_t>(sample * 2);
+        }
+        run(half, square);
+        run(full, loud);
+        int limited = 0;
+        for (size_t i = 0; i < loud.size(); ++i) {
+            const int expected = std::clamp(2 * square[i], -32768, 32767);
+            TEST_ASSERT_INT_WITHIN(3, expected, loud[i]);
+            limited += loud[i] == 32767 || loud[i] == -32768;
+        }
+        TEST_ASSERT_GREATER_THAN(1000, limited);  // The fundamental of a square wave is 4 / pi of it
+    }
+    ListenFilter filter;
+    TEST_ASSERT_TRUE(filter.set(50, 5000));
+    Sound sound = noise(32767, 2.0);
+    run(filter, sound);
+    TEST_ASSERT_GREATER_THAN(1000, rms(sound, 24000, sound.size()));
+}
+
+// The states die away without ever becoming subnormal numbers, which the processor would flag as an underflow
+void a_long_silence_stays_silent_and_costs_nothing_extra() {
+    for (const Edges &edges : {Edges{50, 100}, Edges{600, 800}, Edges{300, 2400}, Edges{50, 5000}}) {
+        ListenFilter filter;
+        TEST_ASSERT_TRUE(filter.set(edges.low, edges.high));
+        Sound sound = noise(20000, 0.5);
+        run(filter, sound);
+        std::feclearexcept(FE_ALL_EXCEPT);
+        Sound quiet(samples_of(30.0));
+        run(filter, quiet);
+        TEST_ASSERT_EQUAL(0, std::fetestexcept(FE_UNDERFLOW));
+        TEST_ASSERT_EQUAL(0, peak(quiet, 48000));
+        Sound again = tone((edges.low + edges.high) / 2.0, 10000, 1.0);
+        run(filter, again);
+        TEST_ASSERT_GREATER_THAN(5000, rms(again, 24000, again.size()));
+    }
+}
+
+// Another task sets while the audio task runs: every change arrives whole, and the last one holds
+void changes_from_another_task_arrive_whole() {
+    const auto filter = std::make_unique<ListenFilter>();
+    std::atomic<bool> stop{false};
+    std::thread writer([&] {
+        std::mt19937 random(11);
+        while (!stop.load()) {
+            const auto low = static_cast<uint16_t>(std::uniform_int_distribution<int>(500, 700)(random));
+            (void)filter->set(low, static_cast<uint16_t>(low + 300));
+        }
+    });
+    Sound sound = tone(750, 10000, 20.0);
+    run(*filter, sound);
+    stop = true;
+    writer.join();
+    TEST_ASSERT_LESS_THAN(13000, peak(sound));
+    TEST_ASSERT_TRUE(filter->set(2000, 2500));
+    Sound after = tone(750, 10000, 1.0);
+    run(*filter, after);
+    TEST_ASSERT_LESS_THAN(100.0, rms(after, 24000, 48000));
+}
+
+// The pieces the sound comes in make no difference to a filter that stays
+void the_size_of_the_blocks_does_not_matter() {
+    ListenFilter whole, pieces;
+    TEST_ASSERT_TRUE(whole.set(500, 800));
+    TEST_ASSERT_TRUE(pieces.set(500, 800));
+    Sound a = noise(10000, 0.5), b = a;
+    run(whole, a);
+    for (size_t at = 0; at < b.size(); at += 12) {
+        pieces.process(std::span(b).subspan(at, std::min<size_t>(12, b.size() - at)));
+    }
+    TEST_ASSERT_EQUAL_INT16_ARRAY(a.data(), b.data(), a.size());
+}
+
+}  // namespace
+
+int main() {
+    UNITY_BEGIN();
+    RUN_TEST(only_edges_in_range_and_far_enough_apart_are_taken);
+    RUN_TEST(a_refused_pair_changes_nothing);
+    RUN_TEST(off_leaves_every_sample_as_it_is);
+    RUN_TEST(the_response_has_its_edges_passband_and_stopband);
+    RUN_TEST(a_cw_filter_of_250_hz_is_40_db_down_300_hz_from_its_edges);
+    RUN_TEST(a_dot_dies_away_quickly_enough);
+    RUN_TEST(changing_the_edges_under_a_tone_makes_no_click);
+    RUN_TEST(a_jump_to_a_far_filter_makes_no_click);
+    RUN_TEST(wild_changes_leave_it_stable);
+    RUN_TEST(extreme_edges_work_from_silence_and_back);
+    RUN_TEST(loud_sound_is_limited_and_never_wraps);
+    RUN_TEST(a_long_silence_stays_silent_and_costs_nothing_extra);
+    RUN_TEST(changes_from_another_task_arrive_whole);
+    RUN_TEST(the_size_of_the_blocks_does_not_matter);
+    return UNITY_END();
+}

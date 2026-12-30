@@ -18,6 +18,7 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 #include "keyer.h"
+#include "listen_filter.h"
 #include "loss_window.h"
 #include "network_port.h"
 #include "session.h"
@@ -68,7 +69,8 @@ public:
         TaskHandle_t log = nullptr;
     };
 
-    Connection(Sidetone &sidetone, SettingsStore &settings) : sidetone_(sidetone), settings_(settings) {}
+    Connection(Sidetone &sidetone, SettingsStore &settings, ListenFilter &listen)
+        : sidetone_(sidetone), settings_(settings), listen_(listen) {}
     Connection(const Connection &) = delete;
     Connection &operator=(const Connection &) = delete;
 
@@ -126,6 +128,7 @@ private:
 
     Sidetone &sidetone_;
     SettingsStore &settings_;
+    ListenFilter &listen_;
     ClientSettings base_;
     bool transmit_ = false;
     TaskHandle_t engine_ = nullptr;

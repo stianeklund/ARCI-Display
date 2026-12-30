@@ -72,7 +72,7 @@ Rig::Rig(const Options &options)
     settings.full_duplex = options.full_duplex;
     settings.ptt_off_mute_ms = options.ptt_off_mute_ms;
     if (!keyer.init({.speed_wpm = options.keyer_wpm, .key_delay_ms = options.key_delay_ms}, *this) ||
-        !session.init(settings, {*this, *this, *this, *this, *this, keyer})) {
+        !session.init(settings, {*this, *this, *this, *this, listen, *this, keyer})) {
         fail("init");
     }
     replace_unit(kPassword);
@@ -95,7 +95,7 @@ Rig::~Rig() {
 }
 
 void Rig::restart_client() {
-    if (!session.init(settings_, {*this, *this, *this, *this, *this, keyer})) {
+    if (!session.init(settings_, {*this, *this, *this, *this, listen, *this, keyer})) {
         fail("init");
     }
     session.allow_transmit();

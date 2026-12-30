@@ -9,6 +9,7 @@
 #include "client_ports.h"
 #include "client_settings.h"
 #include "keyer.h"
+#include "listen_filter.h"
 #include "radio_unit.h"
 #include "session.h"
 #include "sim_network.h"
@@ -127,6 +128,7 @@ public:
     sim::Channel to_unit;
     sim::Channel to_client;
     rrc::Keyer keyer;
+    rrc::ListenFilter listen;  // Off, as at the start of the board
     rrc::Session session;
     rrc::Contacts contacts;
     radio_unit *unit = nullptr;

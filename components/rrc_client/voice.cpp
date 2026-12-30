@@ -48,6 +48,7 @@ struct Voice::State {
     AudioLock *lock;
     ToneSource *tones;
     ClientListener *listener;
+    ListenFilter *listen;  // The audio task's alone
     ClientSettings settings;
 
     rtp_env env;
@@ -201,7 +202,7 @@ Voice::Voice() = default;
 Voice::~Voice() = default;
 
 bool Voice::init(const ClientSettings &settings, Network &network, AudioLock &lock, ToneSource &tones,
-                 ClientListener &listener) {
+                 ClientListener &listener, ListenFilter &listen) {
     state_.reset(new (std::nothrow) State{});
     if (!state_) {
         return false;
@@ -211,6 +212,7 @@ bool Voice::init(const ClientSettings &settings, Network &network, AudioLock &lo
     state.lock = &lock;
     state.tones = &tones;
     state.listener = &listener;
+    state.listen = &listen;
     state.settings = settings;
 
     state.env.control_panel = true;
@@ -469,7 +471,9 @@ bool Voice::block(std::span<const int16_t> microphone, std::span<int16_t> speake
             }
             ready = state.rtp.tx_ready != 0xff;
         }
-        // It takes the place of the call's sound
+        // Outside the lock, for which the engine task waits: the filter shares nothing that it guards
+        state.listen->process(speaker.subspan(done, count));
+        // It takes the place of the call's sound, unfiltered and without the filter's delay
         for (size_t i = 0; i < count; ++i) {
             state.tone[i].speaker.replace(speaker[done + i]);
             state.tone[i].pc.replace(radio[done + i]);

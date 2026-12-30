@@ -8,6 +8,7 @@
 #include "client_ports.h"
 #include "client_settings.h"
 #include "keyer.h"
+#include "listen_filter.h"
 #include "settings_model.h"
 
 namespace rrc {
@@ -17,6 +18,7 @@ struct ClientPorts {
     CatOutput &display;
     AudioLock &audio_lock;
     ToneSource &tones;
+    ListenFilter &listen;  // Of the speaker's sound. Set by whoever likes, run by audio_block()
     ClientListener &listener;
     Keyer &keyer;
 };

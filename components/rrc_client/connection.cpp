@@ -41,6 +41,7 @@ esp_err_t Connection::start(const Config &config, Keyer &keyer, TaskHandle_t eng
                                                     .display = *this,
                                                     .audio_lock = audio_lock_,
                                                     .tones = sidetone_,
+                                                    .listen = listen_,
                                                     .listener = relay_,
                                                     .keyer = keyer});
     ESP_RETURN_ON_FALSE(ok, ESP_ERR_INVALID_STATE, TAG, "The client does not take these settings");

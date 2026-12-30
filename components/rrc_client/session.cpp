@@ -396,7 +396,7 @@ bool Session::init(const ClientSettings &settings, const ClientPorts &ports) {
     state.listener = &ports.listener;
     state.keyer = &ports.keyer;
     state.settings = settings;
-    if (!state.voice.init(settings, ports.network, ports.audio_lock, ports.tones, ports.listener) ||
+    if (!state.voice.init(settings, ports.network, ports.audio_lock, ports.tones, ports.listener, ports.listen) ||
         !state.call.init(settings, ports.network, state.voice, state.radio, ports.listener) ||
         !state.radio.init(settings, ports.network, ports.display, state.call, state.voice, ports.listener)) {
         state_.reset();

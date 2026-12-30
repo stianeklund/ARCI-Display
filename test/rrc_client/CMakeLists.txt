@@ -41,6 +41,7 @@ set(TEST_WARNINGS -fno-exceptions -fno-rtti -Wall -Wextra -Werror)
 # The client core as the firmware has it, with the radio unit and the network around it
 add_library(client_rig STATIC
   ${UNIT_DIR}/session.cpp ${UNIT_DIR}/call.cpp ${UNIT_DIR}/radio_link.cpp ${UNIT_DIR}/voice.cpp ${UNIT_DIR}/keyer.cpp
+  ${UNIT_DIR}/listen_filter.cpp
   ${UNIT_DIR}/mute_memory.cpp ${UNIT_DIR}/stream_meter.cpp ${UNIT_DIR}/cat_guard.cpp ${UNIT_DIR}/rate_converter.cpp
   ${UNIT_DIR}/cw_sequence.cpp ${UNIT_DIR}/settings_model.cpp
   ${UNIT_DIR}/settings_codec.cpp ${UNIT_DIR}/settings_book.cpp client_rig.cpp sim_network.cpp radio_unit.c)
