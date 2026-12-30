@@ -24,7 +24,7 @@ constexpr const char *kMetersNotes[] = {"ALC and SWR only on transmit", "ALC and
 constexpr const char *kKeyNamesNotes[] = {"No names above F1-F6", "Macros above F1-F6",
                                           "SPLIT, RIT, XIT move up"};
 constexpr const char *kWaterfallNotes[] = {"Large frequency", "Small frequency, sound below"};
-constexpr const char *kTxWaveNotes[] = {"Filter on transmit", "Your audio in the filter's place"};
+constexpr const char *kTxWaveNotes[] = {"Curve on transmit", "Your audio in the curve's place"};
 
 // In the order of MainScreenRow
 constexpr RowSpec kRows[kMainScreenRows] = {
@@ -67,11 +67,9 @@ PageSpec main_screen_page(bool client) {
 
 MainScreenRows main_screen_rows(const MainScreenValues &values, bool client) {
     const char *missing = values.peak_hold ? nullptr : "Needs Peak hold";
-    // The waveform stands beside the three small meters. Its value is kept without them
+    // The waveform stands in the place of the curve above the waterfall. Its value is kept without that
     RowValue tx_wave = with_note(values.tx_wave, kTxWaveNotes);
-    if (values.meters_at_top != MetersAtTop::Three) {
-        tx_wave = {.value = values.tx_wave, .note = "Needs 3 small meters", .dead = true};
-    }
+    if (!values.waterfall) tx_wave = {.value = values.tx_wave, .note = "Needs Waterfall", .dead = true};
     const std::array<RowValue, kMainScreenRows> all = {{
         with_note(values.second_vfo_shown, kSecondVfoNotes),
         {.value = values.solid_filter},

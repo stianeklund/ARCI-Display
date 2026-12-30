@@ -610,7 +610,7 @@ void test_waterfall_row() {
     open_page(Section::MainScreen);
     const int ticks = scope.ticks;
     run(1000);
-    CHECK(scope.ticks == ticks && !scope.drawing_spectrum, "it goes on behind the settings");
+    CHECK(scope.ticks == ticks && !scope.drawing, "it goes on behind the settings");
     tap(option(row, 0));
     run(420);
     CHECK(lv_subject_get_int(&radio_waterfall_subject) == 0 && !device.saved.waterfall_enabled, "off is saved");
@@ -619,41 +619,57 @@ void test_waterfall_row() {
     CHECK(!scope.open && scope.ticks == ticks, "switched off");
 }
 
-// The waveform of the sent sound, the other row for the client: saved, counting at once, and dead with one large meter
+// The waveform of the sent sound, the other row for the client: dead without Waterfall, saved, and counting on transmit
 void test_tx_wave_row() {
     show_main_screen();
     open_page(Section::MainScreen);
     const int row = static_cast<int>(ui::MainScreenRow::TxWave);
-    const int meters = static_cast<int>(ui::MainScreenRow::MetersAtTop);
+    const int waterfall = static_cast<int>(ui::MainScreenRow::Waterfall);
     choose(row);
     run(420);
-    CHECK(shows("TX waveform") && shows("Filter on transmit"), "%s", letters().c_str());
+    CHECK(shows("TX waveform") && shows("Needs Waterfall"), "%s", letters().c_str());
+    tap(option(row, 1));
+    run(420);
+    CHECK(lv_subject_get_int(&radio_tx_wave_subject) == 0 && !device.saved.tx_wave_enabled, "a dead row was changed");
+
+    // The row follows Waterfall, changed on the same page
+    tap(option(waterfall, 1));
+    run(420);
+    choose(row);
+    run(420);
+    CHECK(shows("Curve on transmit"), "%s", letters().c_str());
     tap(option(row, 1));
     run(420);
     CHECK(lv_subject_get_int(&radio_tx_wave_subject) == 1 && device.saved.tx_wave_enabled, "on is saved");
-    CHECK(shows("Your audio in the filter's place"), "%s", letters().c_str());
+    CHECK(shows("Your audio in the curve's place"), "%s", letters().c_str());
 
-    tap(option(meters, static_cast<int>(ui::MetersAtTop::OneLarge)));
+    tap(option(waterfall, 0));
     run(420);
     choose(row);
     run(420);
-    CHECK(shows("Needs 3 small meters"), "%s", letters().c_str());
+    CHECK(shows("Needs Waterfall"), "%s", letters().c_str());
     tap(option(row, 0));
     run(420);
-    CHECK(lv_subject_get_int(&radio_tx_wave_subject) == 1 && device.saved.tx_wave_enabled, "a dead row was changed");
-    tap(option(meters, static_cast<int>(ui::MetersAtTop::Three)));
+    CHECK(lv_subject_get_int(&radio_tx_wave_subject) == 1 && device.saved.tx_wave_enabled, "the value is not kept");
+
+    tap(option(waterfall, 1));
     run(420);
     tap(kSettingsClose);
     run(1000);
-    CHECK(lv_screen_active() == s_main && scope.open && scope.places.wave.width > 0 && scope.places.spectrum.width == 0,
-          "not open for the waveform alone");
+    device.event(radio::RadioEvent::Kind::Tx);
+    run(1000);
+    CHECK(lv_screen_active() == s_main && scope.open && scope.look.wave, "no waveform on transmit");
+    device.event(radio::RadioEvent::Kind::Rx);
+    run(1000);
+    CHECK(!scope.look.wave, "the waveform stays on receive");
 
     open_page(Section::MainScreen);
-    choose(row);
-    run(420);
     tap(option(row, 0));
     run(420);
     CHECK(lv_subject_get_int(&radio_tx_wave_subject) == 0 && !device.saved.tx_wave_enabled, "off is saved");
+    CHECK(shows("Curve on transmit"), "%s", letters().c_str());
+    tap(option(waterfall, 0));
+    run(420);
     tap(kSettingsClose);
     run(1000);
     CHECK(!scope.open, "switched off");

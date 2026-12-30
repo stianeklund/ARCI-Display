@@ -224,7 +224,7 @@ extern lv_subject_t radio_key_names_shown_subject;
 /** The received sound as curve and waterfall below smaller frequencies (0=OFF, 1=ON) */
 extern lv_subject_t radio_waterfall_subject;
 
-/** On transmit the waveform of the sent sound in the place of the small filter (0=OFF, 1=ON) */
+/** On transmit the waveform of the sent sound in the place of the spectrum's curve (0=OFF, 1=ON) */
 extern lv_subject_t radio_tx_wave_subject;
 
 /** Transverter enabled (UIXD) toggle (0=OFF, 1=ON, -1 until ARCI has told it) */

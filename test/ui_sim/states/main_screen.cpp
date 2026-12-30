@@ -57,11 +57,6 @@ constexpr const char *kStates[] = {
     "Waterfall_Link_lost", "Waterfall_Radio_off", "Waterfall_Names_off_SSB_receive", "Waterfall_Names_held_SSB_receive",
     "Waterfall_Names_held_Everything_on", "Waterfall_Large_SSB_receive", "Waterfall_Choose_mode",
     "Waterfall_Type_a_frequency", "Waterfall_Type_a_frequency_complete",
-
-    // The waveform of the sent sound in the place of the small filter
-    "TX_wave_SSB_transmit", "TX_wave_CW_transmit", "TX_wave_Transmit_with_PROC", "TX_wave_Turn_high_cut_on_transmit",
-    "Waterfall_TX_wave_SSB_transmit", "Waterfall_TX_wave_CW_transmit", "Waterfall_TX_wave_Transmit_with_PROC",
-    "Waterfall_TX_wave_Turn_high_cut_on_transmit",
 };
 
 constexpr const char *kMessages[][2] = {
@@ -82,7 +77,6 @@ struct ChoiceName {
 };
 constexpr ChoiceName kChoices[] = {
     {"Waterfall_", [](MainScreenChoices &c) { c.sound_below = true; }},
-    {"TX_wave_", [](MainScreenChoices &c) { c.tx_wave = true; }},
     {"Large_", [](MainScreenChoices &c) { c.meters_at_top = ui::MetersAtTop::OneLarge; }},
     {"Antenna_key_", [](MainScreenChoices &c) { c.antenna_touch = ui::AntennaTouch::TouchKey; }},
     {"Second_always_", [](MainScreenChoices &c) { c.second_vfo_shown = ui::SecondVfoShown::Always; }},
@@ -129,8 +123,6 @@ MainScreenState main_screen_state(const char *state) {
                               .large_filter = large_filter_state(state)};
     result.top.meters_at_top = choices.meters_at_top;
     result.top.macros_key = choices.key_names_shown == ui::KeyNamesShown::Off;
-    result.top.tx_wave = choices.tx_wave && choices.meters_at_top == ui::MetersAtTop::Three &&
-                         result.top.radio == ui::RadioState::Transmit && !result.top.large_filter_open;
     result.bottom.antenna_touch = choices.antenna_touch;
     result.field.shifts = result.bottom.shifts;
     result.field.second_shown &= choices.second_vfo_shown == ui::SecondVfoShown::Always || result.field.shifts.split.value_or(false);

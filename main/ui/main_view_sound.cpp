@@ -1,7 +1,6 @@
 #include "main_view_sound.h"
 
 #include "main_screen/layout.h"
-#include "main_screen/top_layout.h"
 #include "main_view_parts.h"
 #include "radio/radio_subjects.h"
 #include "radio/touch_policy.h"
@@ -12,37 +11,18 @@ namespace {
 
 constexpr uint32_t kTickMs = 33;
 
-sound_scope::Area in_pixels(const ui::Rect &rect) {
-    const lv_area_t area = ui::to_px(rect);
-    return {.left = static_cast<int>(area.x1),
-            .top = static_cast<int>(area.y1),
-            .width = static_cast<int>(lv_area_get_width(&area)),
-            .height = static_cast<int>(lv_area_get_height(&area))};
-}
-
-sound_scope::Places spectrum_place() {
+sound_scope::Place place_in_pixels() {
     const ui::main_layout::SoundArea sound = ui::main_layout::sound_area(key_names_shown());
-    return {.spectrum = in_pixels(sound.area), .curve_height = ui::px(sound.curve_height), .wave = {}};
-}
-
-// The places the settings ask for. The waveform needs the three small meters, which leave the filter in view
-sound_scope::Places wanted_places() {
-    const ui::RadioState radio = radio_state();
-    sound_scope::Places places;
-    if (radio != ui::RadioState::Receive && radio != ui::RadioState::Transmit) return places;
-    if (sound_below()) places = spectrum_place();
-    const bool three = lv_subject_get_int(&radio_meters_at_top_subject) == static_cast<int>(ui::MetersAtTop::Three);
-    if (three && lv_subject_get_int(&radio_tx_wave_subject) > 0) places.wave = in_pixels(ui::top_layout::kWaveArea);
-    return places;
+    const lv_area_t area = ui::to_px(sound.area);
+    return {.area = {.left = static_cast<int>(area.x1),
+                     .top = static_cast<int>(area.y1),
+                     .width = static_cast<int>(lv_area_get_width(&area)),
+                     .height = static_cast<int>(lv_area_get_height(&area))},
+            .curve_height = ui::px(sound.curve_height)};
 }
 
 lv_area_t pixels_of(const sound_scope::Area &area) {
     return {area.left, area.top, area.left + area.width - 1, area.top + area.height - 1};
-}
-
-bool meets(const lv_area_t &changed, const sound_scope::Area &area) {
-    const lv_area_t other = pixels_of(area);
-    return changed.x1 <= other.x2 && changed.x2 >= other.x1 && changed.y1 <= other.y2 && changed.y2 >= other.y1;
 }
 
 }  // namespace
@@ -53,16 +33,16 @@ void MainViewSound::create(lv_obj_t *screen) {
         [](lv_timer_t *timer) { static_cast<MainViewSound *>(lv_timer_get_user_data(timer))->tick(); }, kTickMs, this);
     lv_timer_pause(timer_);
 
-    // Whatever LVGL is about to draw there, another screen or the screensaver as much as the main screen itself. It is
-    // noted also for a picture that is not in sight yet
+    // Whatever LVGL is about to draw there, another screen or the screensaver as much as the field itself
     lv_display_t *display = lv_obj_get_display(screen);
     lv_display_add_event_cb(
         display,
         [](lv_event_t *event) {
             auto &sound = *static_cast<MainViewSound *>(lv_event_get_user_data(event));
-            const lv_area_t &changed = *static_cast<const lv_area_t *>(lv_event_get_param(event));
-            if (meets(changed, spectrum_place().spectrum)) sound.drawing_spectrum_ = true;
-            if (meets(changed, in_pixels(ui::top_layout::kWaveArea))) sound.drawing_wave_ = true;
+            const lv_area_t *changed = static_cast<const lv_area_t *>(lv_event_get_param(event));
+            const lv_area_t area = pixels_of(place_in_pixels().area);
+            if (changed->x1 > area.x2 || changed->x2 < area.x1 || changed->y1 > area.y2 || changed->y2 < area.y1) return;
+            sound.drawing_ = true;
             sound.follow();
         },
         LV_EVENT_INVALIDATE_AREA, this);
@@ -70,7 +50,7 @@ void MainViewSound::create(lv_obj_t *screen) {
         display,
         [](lv_event_t *event) {
             auto &sound = *static_cast<MainViewSound *>(lv_event_get_user_data(event));
-            sound.drawing_spectrum_ = sound.drawing_wave_ = false;
+            sound.drawing_ = false;
             sound.follow();
         },
         LV_EVENT_REFR_READY, this);
@@ -80,75 +60,60 @@ void MainViewSound::create(lv_obj_t *screen) {
         screen, this);
 }
 
-void MainViewSound::update(const radio::FilterReadings &filter, bool large_filter) {
-    const sound_scope::Places places = wanted_places();
-    transmit_ = radio_state() == ui::RadioState::Transmit;
-    // The small filter comes back while the large one is open, which it also is while the filter is turned
-    const bool wave = places.wave.width > 0 && transmit_ && !large_filter;
-    if (wave_ && (!wave || places != places_)) end_wave();
-    if (asked_ && places != places_) close();
+void MainViewSound::update(const radio::FilterReadings &filter) {
+    const ui::RadioState radio = radio_state();
+    const bool wanted = sound_below() && (radio == ui::RadioState::Receive || radio == ui::RadioState::Transmit);
+    const sound_scope::Place place = place_in_pixels();
+    if (asked_ && (!wanted || place != place_)) close();
 
     // What is sent is the microphone, but in CW it is the sidetone, which the sound of the radio holds
     const bool cw = radio::is_cw(lv_subject_get_int(&radio_mode_subject));
+    transmit_ = radio == ui::RadioState::Transmit;
     source_ = transmit_ && !cw ? sound_scope::Source::Sent : sound_scope::Source::Radio;
     scale_ = radio::sound_scale(radio::filter_view(filter));
 
-    if (!asked_ && places != sound_scope::Places{}) {
+    if (wanted && !asked_) {
         asked_ = true;
-        places_ = places;
+        place_ = place;
         rested_.forget();
-        if constexpr (kRemoteBuilt) open_ = sound_scope::open(places);
+        if constexpr (kRemoteBuilt) open_ = sound_scope::open(place);
     }
-    wave_ = wave && open_;
     follow();
 }
 
-bool MainViewSound::may_tick() const {
-    const bool spectrum = places_.spectrum.width > 0;
-    if (!open_ || (!spectrum && !wave_)) return false;  // Nothing in sight
-    if ((spectrum && drawing_spectrum_) || (wave_ && drawing_wave_)) return false;
-    return lv_screen_active() == screen_ && lv_subject_get_int(&radio_backlight_subject) > 0;
+bool MainViewSound::covered() const {
+    return drawing_ || lv_screen_active() != screen_ || lv_subject_get_int(&radio_backlight_subject) <= 0;
 }
 
 void MainViewSound::follow() {
-    if (may_tick() == ticking_) return;
-    if (ticking_) {
-        stop();
+    const bool wanted = open_ && !covered();
+    if (wanted == ticking_) return;
+    ticking_ = wanted;
+    if (wanted) {
+        lv_timer_resume(timer_);
         return;
     }
-    ticking_ = true;
-    lv_timer_resume(timer_);
-}
-
-// Returns when nothing is on its way to the screen any more
-void MainViewSound::stop() {
-    ticking_ = false;
     lv_timer_pause(timer_);
     if constexpr (kRemoteBuilt) sound_scope::pause();
 }
 
 void MainViewSound::tick() {
-    if (!may_tick()) {  // Another screen that LVGL has not drawn yet
+    if (covered()) {  // Another screen that LVGL has not drawn yet
         follow();
         return;
     }
     const radio::SoundScale &scale = rested_.at(scale_, lv_tick_get());
+    // The setting is read here, because it changes while the main screen is not shown
+    const bool wave = transmit_ && lv_subject_get_int(&radio_tx_wave_subject) > 0;
     const sound_scope::Look look = {.source = source_,
                                     .transmit = transmit_,
-                                    .wave = wave_,
+                                    .wave = wave,
                                     .low_hz = scale.low_hz,
                                     .high_hz = scale.high_hz,
                                     .filter_low_hz = scale.filter_low_hz,
                                     .filter_high_hz = scale.filter_high_hz,
                                     .pitch_hz = scale.pitch_hz};
     if constexpr (kRemoteBuilt) sound_scope::tick(look);
-}
-
-// LVGL draws there again, the whole place, and nothing of the waveform may arrive after that
-void MainViewSound::end_wave() {
-    wave_ = false;
-    stop();
-    repaint(places_.wave);
 }
 
 void MainViewSound::close() {
@@ -158,11 +123,6 @@ void MainViewSound::close() {
     if (!was_open) return;
     if constexpr (kRemoteBuilt) sound_scope::close();
     // Else the last picture would stay, for one where the link is lost
-    repaint(places_.spectrum);
-}
-
-void MainViewSound::repaint(const sound_scope::Area &area) {
-    if (area.width <= 0) return;
-    const lv_area_t pixels = pixels_of(area);
-    lv_obj_invalidate_area(screen_, &pixels);
+    const lv_area_t area = pixels_of(place_.area);
+    lv_obj_invalidate_area(screen_, &area);
 }

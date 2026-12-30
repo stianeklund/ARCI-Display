@@ -18,7 +18,6 @@ struct TopPanelData {
     MeterBlock::Values meters;
     const char *clock = "";
     FilterBox::Values filter;  // graph.dimmed is decided here
-    bool tx_wave = false;  // The waveform of the sent sound stands where the filter's picture is. Only beside three meters
     GainPair::Values gains;
     const TurnedValue *turned = nullptr;  // The value for the hand, unless the large filter shows it
     bool large_filter_open = false;

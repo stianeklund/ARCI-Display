@@ -13,7 +13,6 @@ struct MainScreenChoices {
     ui::SecondVfoShown second_vfo_shown = ui::SecondVfoShown::InSplit;  // Second_always_
     ui::KeyNamesShown key_names_shown = ui::KeyNamesShown::Press;  // Names_off_, Names_held_
     bool sound_below = false;  // Waterfall_
-    bool tx_wave = false;      // TX_wave_
 };
 MainScreenChoices choices_of(const char *state);
 const char *without_choices(const char *state);

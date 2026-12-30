@@ -197,6 +197,13 @@ void check_main_screen() {
                                          .tx_wave = second};
         for (const bool client : {false, true}) check_rows(main_screen_page(client), main_screen_rows(values, client));
     }
+    // TX waveform has notes of its own without Waterfall, and with it on and off
+    for (const bool waterfall : {false, true}) {
+        for (const bool tx_wave : {false, true}) {
+            const MainScreenValues values = {.waterfall = waterfall, .tx_wave = tx_wave};
+            check_rows(main_screen_page(true), main_screen_rows(values, true));
+        }
+    }
 }
 
 void check_cat() {

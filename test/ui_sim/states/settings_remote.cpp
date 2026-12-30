@@ -107,14 +107,14 @@ bool show_remote(lv_obj_t *screen, const char *state) {
                   static_cast<int>(chosen));
     } else if (std::strncmp(state, "Settings_remote_main_screen", 27) == 0) {
         const bool waterfall = is("Settings_remote_main_screen_waterfall");
-        const bool tx_wave = is("Settings_remote_main_screen_tx_wave");
-        const bool large = is("Settings_remote_main_screen_tx_wave_with_large_meter");
-        const MetersAtTop meters = large ? MetersAtTop::OneLarge : MetersAtTop::Three;
+        const bool on = is("Settings_remote_main_screen_tx_wave");
+        const bool off = is("Settings_remote_main_screen_tx_wave_off");
+        const bool dead = is("Settings_remote_main_screen_tx_wave_without_waterfall");  // It is on, and kept
         static MainScreenRows values;  // The rows point into it
-        values = main_screen_rows({.meters_at_top = meters, .waterfall = waterfall, .tx_wave = tx_wave || large}, true);
-        const MainScreenRow chosen = waterfall          ? MainScreenRow::Waterfall
-                                     : tx_wave || large ? MainScreenRow::TxWave
-                                                        : MainScreenRow::SecondVfo;
+        values = main_screen_rows({.waterfall = waterfall || on || off, .tx_wave = on || dead}, true);
+        const MainScreenRow chosen = waterfall           ? MainScreenRow::Waterfall
+                                     : on || off || dead ? MainScreenRow::TxWave
+                                                         : MainScreenRow::SecondVfo;
         show_page(screen, Section::MainScreen, main_screen_page(true), values, static_cast<int>(chosen));
     } else if (is("Settings_radio_unit_address")) {
         edit(RemoteField::Address, KeyboardLayer::Lower, "");

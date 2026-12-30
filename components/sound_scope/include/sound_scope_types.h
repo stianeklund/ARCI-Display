@@ -11,11 +11,10 @@ struct Area {
     bool operator==(const Area &) const = default;
 };
 
-struct Places {
-    Area spectrum;         // The curve with the waterfall below it
+struct Place {
+    Area area;             // The curve with the waterfall below it
     int curve_height = 0;  // At the top of that area
-    Area wave;
-    bool operator==(const Places &) const = default;
+    bool operator==(const Place &) const = default;
 };
 
 enum class Source : uint8_t {
@@ -25,11 +24,11 @@ enum class Source : uint8_t {
 
 struct Look {
     Source source = Source::Radio;
-    // While transmitting: new lines of the waterfall and the curve are red, and the filter's lines grey. The lines
-    // from before stay as they are
+    // While transmitting: the filter's lines are grey, because they do not apply to what is sent. All other colours of the
+    // spectrum stay
     bool transmit = false;
-    bool wave = false;  // The waveform is in sight. It begins empty each time. Else nothing is drawn in its place
-    // Of the spectrum. Another scale starts an empty waterfall
+    bool wave = false;  // The waveform stands in the place of the curve. It begins empty each time
+    // Another scale starts an empty waterfall
     int low_hz = 0, high_hz = 3600;
     int filter_low_hz = -1, filter_high_hz = -1;  // Lines at the edges of the filter, -1 for none
     int pitch_hz = -1;                            // A line in the curve, -1 for none

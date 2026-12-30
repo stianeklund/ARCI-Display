@@ -83,7 +83,6 @@ constexpr Source kSources[] = {
     {&radio_antenna_touch_subject, kBottom},
     {&radio_key_names_shown_subject, kTop | kField | kBottom | kKeyNames},
     {&radio_waterfall_subject, kField | kBottom | kKeyNames},
-    {&radio_tx_wave_subject, kTop},
     {&radio_antenna_select_subject, kBottom | kStrip},
     {&radio_antenna_state_subject, kBottom | kStrip},
 };
@@ -266,9 +265,7 @@ void MainView::update() {
     changed_ &= ~parts;
     strip_changed_ = false;
     if (!rest_waits_) lv_timer_pause(frame_timer_);
-    // Before the top panel, which makes room for the waveform
-    if constexpr (kRemoteBuilt) sound_.update(filter_.readings(), filter_.large());
-    if (parts & kTop) show_top(screen_, filter_, strip_open, sound_.wave_shown());
+    if (parts & kTop) show_top(screen_, filter_, strip_open);
     if (parts & kField) show_field(screen_, split(), strip_.typed(), strip_open);
     if (parts & kFunctions) show_functions(screen_, strip_open);
     if (parts & kBottom) show_bottom(screen_, split());
@@ -279,6 +276,7 @@ void MainView::update() {
         if (strip_.key() == radio::Touch::Notch) filter.marked = strip_.marked().value_or(-1);
         screen_.show_large_filter(filter);
     }
+    if constexpr (kRemoteBuilt) sound_.update(filter_.readings());
 }
 
 // While the link was lost ARCI could get other macros, and the names above the keys would be the old ones

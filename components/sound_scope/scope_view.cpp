@@ -14,21 +14,18 @@ constexpr int kSmooth = 2;            // Pixels to each side, for the curve
 struct Stop {
     int at, r, g, b;
 };
-using Stops = std::array<Stop, 5>;
-// Black, deep, the colour, pale, white. Both as bright at each step
-constexpr Stops kReceiveStops = {
+// Black, deep, the colour, pale, white
+constexpr std::array<Stop, 5> kStops = {
     {{0, 0, 0, 0}, {64, 0x08, 0x1c, 0x60}, {128, 0x1a, 0x86, 0xe8}, {192, 0xb0, 0xd8, 0xff}, {255, 255, 255, 255}}};
-constexpr Stops kTransmitStops = {
-    {{0, 0, 0, 0}, {64, 0x60, 0x0e, 0x0a}, {128, 0xff, 0x42, 0x32}, {192, 0xff, 0xc4, 0xbc}, {255, 255, 255, 255}}};
 
-void make_palette(std::array<uint16_t, 256> &palette, const Stops &stops) {
+void make_palette(std::array<uint16_t, 256> &palette) {
     size_t s = 0;
     for (int i = 0; i < 256; ++i) {
-        if (i > stops[s + 1].at) {
+        if (i > kStops[s + 1].at) {
             ++s;
         }
-        const Stop &a = stops[s];
-        const Stop &b = stops[s + 1];
+        const Stop &a = kStops[s];
+        const Stop &b = kStops[s + 1];
         const auto mix = [&](int from, int to) { return from + (to - from) * (i - a.at) / (b.at - a.at); };
         palette[i] = rgb565(static_cast<uint32_t>(mix(a.r, b.r) << 16 | mix(a.g, b.g) << 8 | mix(a.b, b.b)));
     }
@@ -46,40 +43,35 @@ int high_of(const Look &look) {
     return std::clamp(look.high_hz, low_of(look) + 1, kMaxHz);
 }
 
-bool fits(const Area &area, int max_width, int max_height) {
-    return area.width == 0 || (area.width >= View::kMinWidth && area.width <= max_width && area.height >= 4 &&
-                               area.height <= max_height);
-}
-
 }  // namespace
 
 void View::init(const Memory &memory, Transform transform, void *context) {
     memory_ = memory;
     spectrum_.init(memory.fft, transform, context);
-    make_palette(palettes_[0], kReceiveStops);
-    make_palette(palettes_[1], kTransmitStops);
+    make_palette(palette_);
     background_painted_ = 0;
-    empty_wave_painted_ = 0;
     overlay_ = {};
-    places_ = {};
+    place_ = {};
 }
 
-bool View::open(const Places &places) {
-    const bool good = fits(places.spectrum, kMaxWidth, kMaxHeight) && places.curve_height >= 0 &&
-                      places.curve_height <= places.spectrum.height &&
-                      fits(places.wave, kMaxWaveWidth, kMaxWaveHeight);
-    places_ = good ? places : Places{};
+bool View::open(const Place &place) {
+    const Area &area = place.area;
+    const bool good = area.width >= kMinWidth && area.width <= kMaxWidth && area.height >= 4 &&
+                      area.height <= kMaxHeight && place.curve_height >= 0 && place.curve_height <= area.height;
+    place_ = good ? place : Place{};
     fresh_ = true;
     known_ = 0;
     cursor_ = 0;
+    stale_ = 0;
     lines_ = 0;
     columns_ = 0;
+    black_painted_ = 0;
     return good;
 }
 
 void View::begin(const Look &look) {
     written_ = 0;
-    if (fresh_ || look != look_) {
+    if (opened() && (fresh_ || look != look_)) {
         apply(look);
     }
 }
@@ -88,17 +80,20 @@ void View::apply(const Look &look) {
     if (look.wave && (fresh_ || !look_.wave)) {
         reset_wave();
     }
-    if (has_spectrum()) {
-        const Marks marks = marks_of(look);
-        const bool rescaled = fresh_ || low_of(look) != low_of(look_) || high_of(look) != high_of(look_);
-        if (rescaled) {
-            reset_spectrum(look);
-        } else if (look.source != look_.source) {
-            restart_sound(look.source);
-        }
-        set_filter_columns(marks, look.transmit ? kTransmitFilterColor : kFilterColor);
-        marks_ = marks;
+    const bool rescaled = fresh_ || low_of(look) != low_of(look_) || high_of(look) != high_of(look_);
+    const bool restarted = rescaled || look.source != look_.source;
+    if (rescaled) {
+        reset_spectrum(look);
+    } else if (restarted) {
+        restart_sound(look.source);
     }
+    // A covered curve still holds what was heard before: all of it is drawn anew before it is seen again
+    if (restarted && (look_.wave || look.wave)) {
+        stale_ = place_.area.width;
+    }
+    const Marks marks = marks_of(look);
+    set_filter_columns(marks, look.transmit ? kTransmitFilterColor : kFilterColor);
+    marks_ = marks;
     look_ = look;
     fresh_ = false;
 }
@@ -110,8 +105,8 @@ View::Marks View::marks_of(const Look &look) const {
         if (hz < low || hz > low + span) {
             return -1;
         }
-        const int x = ((hz - low) * (places_.spectrum.width - 1) + span / 2) / span;
-        return std::clamp(x - 1, 0, places_.spectrum.width - 2);
+        const int x = ((hz - low) * (place_.area.width - 1) + span / 2) / span;
+        return std::clamp(x - 1, 0, place_.area.width - 2);
     };
     return {.filter_low = column(look.filter_low_hz),
             .filter_high = column(look.filter_high_hz),
@@ -122,8 +117,8 @@ void View::reset_spectrum(const Look &look) {
     const int low = low_of(look);
     const int span = high_of(look) - low;
     spectrum_.set_scale(low, low + span);
-    const uint64_t last = places_.spectrum.width - 1;
-    for (int x = 0; x < places_.spectrum.width; ++x) {
+    const uint64_t last = place_.area.width - 1;
+    for (int x = 0; x < place_.area.width; ++x) {
         const uint64_t hz_times_last = low * last + static_cast<uint64_t>(x) * span;
         const auto bin_q8 = static_cast<uint32_t>(hz_times_last * kFftPoints * 256 / (last * kRateHz));
         bin_[x] = static_cast<uint16_t>(bin_q8 >> 8);
@@ -170,7 +165,7 @@ void View::set_filter_columns(const Marks &marks, uint16_t color) {
     }
     filter_color_ = color;
     const size_t height = waterfall_height();
-    const size_t width = places_.spectrum.width;
+    const size_t width = place_.area.width;
     if (moved) {
         for (size_t i = 0; i < lines_; ++i) {
             const size_t row = (newest_ + i) % height;
@@ -203,7 +198,18 @@ void View::mark_line(size_t row, uint16_t *pixels) {
     }
 }
 
+bool View::wave_shown() const {
+    return look_.wave && place_.curve_height >= kWaveMinBar;
+}
+
+int View::ring_width() const {
+    return (place_.area.width + kWaveColumnWidth - 1) / kWaveColumnWidth * kWaveColumnWidth;
+}
+
 void View::feed(std::span<const int16_t> sound) {
+    if (!opened()) {
+        return;
+    }
     if (wave_shown()) {
         for (const int16_t sample : sound) {
             column_peak_ = std::max<uint32_t>(column_peak_, std::abs(int{sample}));
@@ -214,10 +220,8 @@ void View::feed(std::span<const int16_t> sound) {
             }
         }
     }
-    if (has_spectrum()) {
-        while (spectrum_.feed(sound)) {
-            add_line(spectrum_.line());
-        }
+    while (spectrum_.feed(sound)) {
+        add_line(spectrum_.line());
     }
 }
 
@@ -232,12 +236,11 @@ void View::add_line(const Spectrum::Line &line) {
     if (height == 0) {
         return;
     }
-    const size_t width = places_.spectrum.width;
+    const size_t width = place_.area.width;
     newest_ = (newest_ + height - 1) % height;
     uint16_t *row = memory_.ring + newest_ * width;
-    const std::array<uint16_t, 256> &palette = palettes_[look_.transmit];
     for (size_t x = 0; x < width; ++x) {
-        row[x] = palette[between(line, bin_[x], part_[x])];
+        row[x] = palette_[between(line, bin_[x], part_[x])];
     }
     mark_line(newest_, row);
     std::memcpy(row + height * width, row, width * sizeof(uint16_t));
@@ -245,23 +248,21 @@ void View::add_line(const Spectrum::Line &line) {
     written_ += 2 * width * sizeof(uint16_t);
 }
 
-// On the right of the wave
+// On the right of the waveform
 void View::add_column(uint32_t peak) {
-    const int height = places_.wave.height;
-    const size_t columns = (places_.wave.width + kWaveColumnWidth - 1) / kWaveColumnWidth;
-    const size_t ring = columns * kWaveColumnWidth;
+    const int height = place_.curve_height;
+    const int ring = ring_width();
+    const size_t columns = ring / kWaveColumnWidth;
     const int bar = std::clamp<int>((peak * height + kWaveFullPeak / 2) / kWaveFullPeak, kWaveMinBar, height);
     const int top = (height - bar) / 2;
-    uint16_t *row = memory_.wave + column_next_ * kWaveColumnWidth;
-    for (int y = 0; y < height; ++y, row += 2 * ring) {
-        const uint16_t color = y >= top && y < top + bar ? kWaveColor : kPanelColor;
-        for (int i = 0; i < kWaveColumnWidth; ++i) {
-            row[i] = row[ring + i] = i < kWaveColumnWidth - 1 ? color : kPanelColor;
-        }
+    uint16_t *row = wave_ring() + column_next_ * kWaveColumnWidth;
+    for (int y = 0; y < height; ++y, row += ring) {
+        std::fill_n(row, kWaveColumnWidth - 1, y >= top && y < top + bar ? kWaveColor : kBlack);
+        row[kWaveColumnWidth - 1] = kBlack;
     }
     column_next_ = (column_next_ + 1) % columns;
     columns_ = std::min(columns_ + 1, columns);
-    written_ += 2 * size_t{kWaveColumnWidth} * height * sizeof(uint16_t);
+    written_ += size_t{kWaveColumnWidth} * height * sizeof(uint16_t);
 }
 
 // As much of a picture as the tick may still write
@@ -302,11 +303,11 @@ void View::update_heights() {
             peak[k] = std::max(peak[k], line[k]);
         }
     }
-    const int width = places_.spectrum.width;
+    const int width = place_.area.width;
     for (int x = 0; x < width; ++x) {
         peak_[x] = between(peak, bin_[x], part_[x]);
     }
-    const int full = std::max(0, places_.curve_height - 3);  // Above the 2 px line and the baseline
+    const int full = std::max(0, place_.curve_height - 3);  // Above the 2 px line and the baseline
     for (int x = 0; x < width; ++x) {
         const int from = std::max(0, x - kSmooth);
         const int to = std::min(width - 1, x + kSmooth);
@@ -327,12 +328,12 @@ uint16_t View::mark_at(int x) const {
 }
 
 View::Column View::target(int x) const {
-    const int baseline = places_.curve_height - 1;
-    Column column = {static_cast<uint8_t>(baseline), static_cast<uint8_t>(baseline), mark_at(x), look_.transmit};
-    if (heard_ && places_.curve_height >= 4) {
+    const int baseline = place_.curve_height - 1;
+    Column column = {static_cast<uint8_t>(baseline), static_cast<uint8_t>(baseline), mark_at(x)};
+    if (heard_ && place_.curve_height >= 4) {
         // The line reaches to its left neighbour, so that it has no gaps where it is steep
-        const int here = places_.curve_height - 3 - height_[x];
-        const int left = x > 0 ? places_.curve_height - 3 - height_[x - 1] : here;
+        const int here = place_.curve_height - 3 - height_[x];
+        const int left = x > 0 ? place_.curve_height - 3 - height_[x - 1] : here;
         column.top = static_cast<uint8_t>(std::min(here, left));
         column.bottom = static_cast<uint8_t>(std::max(here, left) + 2);
     }
@@ -342,7 +343,7 @@ View::Column View::target(int x) const {
 // Writes the pixels that differ from the column as it is, or all of it when that is not known
 void View::draw_column(int x, const Column &next, bool all) {
     const Column old = drawn_[x];
-    const int height = places_.curve_height;
+    const int height = place_.curve_height;
     const auto color = [height](const Column &column, int y) -> uint16_t {
         if (column.mark != 0) {
             return column.mark;
@@ -351,23 +352,20 @@ void View::draw_column(int x, const Column &next, bool all) {
             return kBlack;
         }
         if (y < column.bottom) {
-            return column.transmit ? kTransmitCurveColor : kCurveColor;
+            return kCurveColor;
         }
-        if (y == height - 1) {
-            return kRuleColor;
-        }
-        return column.transmit ? kTransmitFillColor : kFillColor;
+        return y == height - 1 ? kRuleColor : kFillColor;
     };
     int from = 0;
     int to = height;
-    if (!all && old.mark == next.mark && old.transmit == next.transmit) {
+    if (!all && old.mark == next.mark) {
         from = std::min(old.top, next.top);
         to = std::max(old.bottom, next.bottom);
     }
     for (int y = from; y < to; ++y) {
         const uint16_t pixel = color(next, y);
         if (all || pixel != color(old, y)) {
-            memory_.curve[static_cast<size_t>(y) * places_.spectrum.width + x] = pixel;
+            memory_.curve[static_cast<size_t>(y) * place_.area.width + x] = pixel;
             written_ += sizeof(uint16_t);
         }
     }
@@ -376,8 +374,8 @@ void View::draw_column(int x, const Column &next, bool all) {
 
 // As many columns as the tick may still write, going round
 void View::draw_curve() {
-    const int width = places_.spectrum.width;
-    const size_t most = places_.curve_height * sizeof(uint16_t);  // Of one column
+    const int width = place_.area.width;
+    const size_t most = place_.curve_height * sizeof(uint16_t);  // Of one column
     for (; known_ < width && written_ + most <= kWriteBytesPerTick; ++known_) {
         draw_column(known_, target(known_), true);
     }
@@ -387,14 +385,18 @@ void View::draw_curve() {
             draw_column(cursor_, next, false);
         }
         cursor_ = (cursor_ + 1) % width;
+        stale_ = std::max(0, stale_ - 1);
     }
 }
 
 void View::finish() {
-    if (has_spectrum() && background_painted_ == kBackgroundPixels) {
-        const Overlay wanted = {.height = places_.spectrum.height,
-                                .curve_height = places_.curve_height,
-                                .width = places_.spectrum.width,
+    if (!opened()) {
+        return;
+    }
+    if (background_painted_ == kBackgroundPixels) {
+        const Overlay wanted = {.height = place_.area.height,
+                                .curve_height = place_.curve_height,
+                                .width = place_.area.width,
                                 .marks = marks_,
                                 .filter_color = filter_color_};
         if (wanted != overlay_) {
@@ -406,7 +408,9 @@ void View::finish() {
             draw_overlay(wanted, false);
             overlay_ = wanted;
         }
-        if (places_.curve_height > 0) {
+        // Before the curve, which could take all of every tick
+        paint(black(), black_pixels(), black_painted_, kBlack);
+        if (place_.curve_height > 0) {
             if (heights_old_) {
                 update_heights();
                 heights_old_ = false;
@@ -414,44 +418,33 @@ void View::finish() {
             draw_curve();
         }
     }
-    // The empty wave before the background: it is small
-    if (wave_shown()) {
-        paint(memory_.wave + kWaveRingPixels, kWavePixels - kWaveRingPixels, empty_wave_painted_, kPanelColor);
-    }
-    if (has_spectrum()) {
-        paint(memory_.background, kBackgroundPixels, background_painted_, kBlack);
-    }
+    paint(memory_.background, kBackgroundPixels, background_painted_, kBlack);
 }
 
 size_t View::blits(std::array<Blit, kMaxBlits> &out) const {
-    if (fresh_) {
-        return 0;
-    }
-    const size_t count = spectrum_blits(out);
-    return count + wave_blits(std::span(out).subspan(count));
-}
-
-size_t View::spectrum_blits(std::span<Blit> out) const {
-    if (!has_spectrum() || background_painted_ < kBackgroundPixels || overlay_.width == 0) {
+    if (fresh_ || background_painted_ < kBackgroundPixels || overlay_.width == 0) {
         return 0;
     }
     size_t count = 0;
-    const Area &area = places_.spectrum;
+    const Area &area = place_.area;
     const int width = area.width;
     const auto background = [&](int top, int high) {
         out[count++] = {memory_.background, kMaxWidth, kMaxHeight, 0, top, width, high, area.left, area.top + top};
     };
 
-    const int curve = places_.curve_height;
+    const int curve = place_.curve_height;
     const int waterfall = waterfall_height();
     const int lines = static_cast<int>(lines_);
-    const bool curve_ready = curve == 0 || known_ == width;
-    if (!curve_ready && lines == 0) {
+    const bool covered = wave_shown() && black_painted_ == black_pixels();
+    const bool curve_ready = curve == 0 || (known_ == width && stale_ == 0);
+    if (!covered && !curve_ready && lines == 0) {
         background(0, area.height);
         return count;
     }
     if (curve > 0) {
-        if (curve_ready) {
+        if (covered) {
+            count += wave_blits(std::span(out).subspan(count));
+        } else if (curve_ready) {
             out[count++] = {memory_.curve, width, curve, 0, 0, width, curve, area.left, area.top};
         } else {
             background(0, curve);
@@ -467,32 +460,23 @@ size_t View::spectrum_blits(std::span<Blit> out) const {
     return count;
 }
 
+// Black where there is no column yet, then the ring, in two parts where it wraps
 size_t View::wave_blits(std::span<Blit> out) const {
-    constexpr size_t kEmptyPixels = kWavePixels - kWaveRingPixels;
-    if (!wave_shown() || empty_wave_painted_ < kEmptyPixels) {
-        return 0;
-    }
-    size_t count = 0;
-    const Area &area = places_.wave;
-    const int ring = (area.width + kWaveColumnWidth - 1) / kWaveColumnWidth * kWaveColumnWidth;
+    const Area &area = place_.area;
+    const int height = place_.curve_height;
+    const int ring = ring_width();
     const int valid = std::min(static_cast<int>(columns_) * kWaveColumnWidth, area.width);
-    if (valid < area.width) {
-        out[count++] = {memory_.wave + kWaveRingPixels, kMaxWaveWidth, kMaxWaveHeight, 0,        0,
-                        area.width - valid,             area.height,   area.left,      area.top};
-    }
-    if (valid > 0) {
-        // The window ends behind the newest column
-        const int offset = (static_cast<int>(column_next_) * kWaveColumnWidth + ring - area.width) % ring;
-        out[count++] = {memory_.wave,
-                        2 * ring,
-                        area.height,
-                        offset + area.width - valid,
-                        0,
-                        valid,
-                        area.height,
-                        area.left + area.width - valid,
-                        area.top};
-    }
+    const int from = (static_cast<int>(column_next_) * kWaveColumnWidth + ring - valid) % ring;
+    const int first = std::min(valid, ring - from);
+    size_t count = 0;
+    const auto part = [&](const uint16_t *picture, int stride, int x, int to_x, int width) {
+        if (width > 0) {
+            out[count++] = {picture, stride, height, x, 0, width, height, area.left + to_x, area.top};
+        }
+    };
+    part(black(), area.width, 0, 0, area.width - valid);
+    part(wave_ring(), ring, from, area.width - valid, first);
+    part(wave_ring(), ring, 0, area.width - valid + first, valid - first);
     return count;
 }
 

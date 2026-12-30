@@ -4,34 +4,29 @@ MadeUpSoundScope scope;
 
 namespace sound_scope {
 
-bool open(const Places &places) {
+bool open(const Place &place) {
     scope.opens++;
-    scope.places = places;
+    scope.place = place;
     scope.open = scope.has_memory;
-    scope.drawing_spectrum = scope.drawing_wave = false;
+    scope.drawing = false;
     return scope.open;
 }
 
 void tick(const Look &look) {
     scope.ticks++;
     if (!scope.open) scope.ticks_not_open++;
+    scope.drawing = true;
     scope.look = look;
-    scope.drawing_spectrum = scope.places.spectrum.width > 0;
-    scope.drawing_wave = look.wave && scope.places.wave.width > 0;
-    if (look.wave != scope.drawing_wave || (!scope.drawing_spectrum && !scope.drawing_wave)) scope.ticks_for_nothing++;
-    if (scope.drew == nullptr) return;
-    if (scope.drawing_spectrum) scope.drew(scope.places.spectrum);
-    if (scope.drawing_wave) scope.drew(scope.places.wave);
 }
 
 void pause() {
     scope.pauses++;
-    scope.drawing_spectrum = scope.drawing_wave = false;
+    scope.drawing = false;
 }
 
 void close() {
     scope.closes++;
-    scope.open = scope.drawing_spectrum = scope.drawing_wave = false;
+    scope.open = scope.drawing = false;
 }
 
 }  // namespace sound_scope

@@ -34,7 +34,6 @@ void FilterBox::set(const Values &values) {
     if (values.name != title_[7]) set_name(values.name);
     width_text_.set(values.width_text);
     graph_.set(values.graph);
-    lv_obj_set_hidden(graph_.obj(), values.graph_hidden);
 }
 
 void FilterBox::draw(Painter &painter) const {

@@ -34,8 +34,6 @@ constexpr size_t kFrameBytes = size_t{kPanelWidth} * kPanelHeight * sizeof(uint1
 constexpr size_t kCacheLine = 128;       // Enough for either size of the L2 line
 constexpr int64_t kPauseUs = 50'000;     // The copies of a tick take up to 17 ms
 constexpr size_t kReadSamples = 512;
-// A longer time without a tick means the wave was out of sight. LVGL drawing over it takes less
-constexpr int64_t kWaveGapUs = 500'000;
 
 struct State {
     View view;
@@ -66,9 +64,9 @@ public:
         log::start();
     }
 
-    bool open(const Places &places) {
+    bool open(const Place &place) {
         wait_for_copies();
-        open_ = on_screen(places.spectrum) && on_screen(places.wave) && allocate() && state_->view.open(places);
+        open_ = on_screen(place.area) && allocate() && state_->view.open(place);
         return open_;
     }
 
@@ -89,10 +87,6 @@ public:
         const int64_t start = esp_timer_get_time();
         dl_fft_cfg_round(6);  // The rounding of this task's vector unit, as dl_fft sets it at init
         View &view = state_->view;
-        if (start - last_tick_us_ > kWaveGapUs) {
-            view.forget_wave();
-        }
-        last_tick_us_ = start;
         view.begin(look);
         for (size_t taken = 0; taken + kReadSamples <= View::kMaxSamplesPerTick;) {
             const size_t count = rrc_client_sound_read(state_->sound.data(), kReadSamples);
@@ -128,8 +122,8 @@ public:
 
 private:
     static bool on_screen(const Area &area) {
-        return area.width == 0 || (area.left >= 0 && area.top >= 0 && area.left + area.width <= kPanelHeight &&
-                                   area.top + area.height <= kPanelWidth);
+        return area.left >= 0 && area.top >= 0 && area.left + area.width <= kPanelHeight &&
+               area.top + area.height <= kPanelWidth;
     }
 
     static void wait_for_copies() {
@@ -173,8 +167,8 @@ private:
             fft_ = dl_rfft_s16_init(kFftPoints, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         }
         if (!picture(memory_.background, View::kBackgroundPixels) || !picture(memory_.curve, View::kCurvePixels) ||
-            !picture(memory_.ring, View::kRingPixels) || !picture(memory_.wave, View::kWavePixels) ||
-            state_ == nullptr || memory_.fft == nullptr || fft_ == nullptr || !register_ppa()) {
+            !picture(memory_.ring, View::kRingPixels) || state_ == nullptr || memory_.fft == nullptr ||
+            fft_ == nullptr || !register_ppa()) {
             ESP_LOGE(TAG, "No memory for the pictures");
             return false;
         }
@@ -246,7 +240,6 @@ private:
     dl_fft_s16_t *fft_ = nullptr;
     ppa_client_handle_t ppa_ = nullptr;
     std::optional<rrc::SoundSource> source_;  // Of the tap, while it is open
-    int64_t last_tick_us_ = 0;
     bool ready_ = false;
     bool open_ = false;
 };
@@ -259,8 +252,8 @@ void start(esp_lcd_panel_handle_t panel) {
     scope.start(panel);
 }
 
-bool open(const Places &places) {
-    return scope.open(places);
+bool open(const Place &place) {
+    return scope.open(place);
 }
 
 void tick(const Look &look) {

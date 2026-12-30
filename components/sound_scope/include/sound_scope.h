@@ -1,6 +1,6 @@
-// The sound as a picture: a spectrum curve above a waterfall, a waveform in another place, or both. The pictures go past
-// LVGL straight to the screen, because LVGL would take a third of a core for them. Only for the ESP32-P4 display with
-// the OpenRRC client. Everything but start() belongs to the LVGL task.
+// The sound as a picture: a spectrum curve or a waveform above a waterfall. The picture goes past LVGL straight to the
+// screen, because LVGL would take a third of a core for it. Only for the ESP32-P4 display with the OpenRRC client.
+// Everything but start() belongs to the LVGL task.
 #pragma once
 
 #include "esp_err.h"
@@ -12,9 +12,9 @@ namespace sound_scope {
 // Once, after the panel is up. Allocates nothing
 void start(esp_lcd_panel_handle_t panel);
 
-// The pictures begin empty. The first call allocates, once for all places; later calls reuse that memory. False when
-// there is no memory: nothing is shown then
-bool open(const Places &places);
+// The picture begins empty. The first call allocates, later calls reuse that memory. False when there is no memory:
+// nothing is shown then
+bool open(const Place &place);
 
 // Takes the sound since the last call and shows it. Every 33 ms while something of it is in sight
 void tick(const Look &look);

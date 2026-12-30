@@ -13,8 +13,7 @@
 
 namespace sound_scope {
 
-// The nearest colour the screen can show, as screen_color() of the theme takes it: else the panel behind the wave would
-// be another grey than the panel around it
+// The nearest colour the screen can show, as screen_color() of the theme takes it, so that both draw alike
 constexpr uint16_t rgb565(uint32_t rgb) {
     const uint32_t r = ((rgb >> 16 & 255) * 31 + 127) / 255;
     const uint32_t g = ((rgb >> 8 & 255) * 63 + 127) / 255;
@@ -27,12 +26,8 @@ constexpr uint16_t kCurveColor = rgb565(0xa0d0ff);
 constexpr uint16_t kRuleColor = rgb565(0x2e333a);  // The baseline of the curve
 constexpr uint16_t kFilterColor = rgb565(0xd46ad0);
 constexpr uint16_t kPitchColor = rgb565(0xf2a93b);
-// While transmitting
-constexpr uint16_t kTransmitFillColor = rgb565(0x5c1812);
-constexpr uint16_t kTransmitCurveColor = rgb565(0xffb0a0);
 constexpr uint16_t kTransmitFilterColor = rgb565(0x6a6d73);
 constexpr uint16_t kWaveColor = rgb565(0xff4232);
-constexpr uint16_t kPanelColor = rgb565(0x111317);  // Behind the wave
 
 // A part of one of the pictures, to be copied to the screen
 struct Blit {
@@ -49,39 +44,31 @@ public:
     static constexpr int kMaxHeight = 196;
     static constexpr size_t kBackgroundPixels = size_t{kMaxWidth} * kMaxHeight;
     static constexpr size_t kCurvePixels = size_t{kMaxWidth} * kMaxHeight;
-    static constexpr size_t kRingPixels = 2 * size_t{kMaxWidth} * kMaxHeight;
-    static constexpr int kMaxWaveWidth = 320;
-    static constexpr int kMaxWaveHeight = 140;
     static constexpr int kWaveColumnWidth = 3;  // 2 pixels of bar and a gap
-    // Of the wave's ring: its width in whole columns, and each column twice
-    static constexpr int kMaxWaveRing = (kMaxWaveWidth + kWaveColumnWidth - 1) / kWaveColumnWidth * kWaveColumnWidth;
-    static constexpr size_t kWaveRingPixels = 2 * size_t{kMaxWaveRing} * kMaxWaveHeight;
-    static constexpr size_t kWavePixels = kWaveRingPixels + size_t{kMaxWaveWidth} * kMaxWaveHeight;  // And an empty one
+    // Of the waterfall, with each line twice. The waveform's black picture and its ring lie at the end: together they
+    // are a pixel wider than two lines of the waterfall, so there is one more pixel for each row
+    static constexpr size_t kRingPixels = (2 * size_t{kMaxWidth} + 1) * kMaxHeight;
     static constexpr size_t kWriteBytesPerTick = 32 * 1024;
     static constexpr size_t kMaxSamplesPerTick = 3072;  // More would be more lines than a tick may write
-    static constexpr size_t kMaxBlits = 5;              // 3 of the spectrum, 2 of the wave
+    static constexpr size_t kMaxBlits = 4;              // Two for the waveform or one for the curve, two below
 
     // Kept by the caller, of the sizes above. They may hold anything
     struct Memory {
         uint16_t *background;  // Black and the lines: what shows where there is no sound yet
         uint16_t *curve;
-        uint16_t *ring;  // Of the waterfall, with each line twice
-        uint16_t *wave;  // kWavePixels
+        uint16_t *ring;  // kRingPixels
         int16_t *fft;    // kFftPoints, 16-byte aligned
     };
 
     void init(const Memory &memory, Transform transform, void *context);
-    // The pictures begin empty. False for a place that does not fit
-    bool open(const Places &places);
-
-    // The next look that asks for the wave finds it empty: for one that was out of sight with no look to say so
-    void forget_wave() { look_.wave = false; }
+    // The picture begins empty. False for a place that does not fit
+    bool open(const Place &place);
 
     // A tick: begin(), feed() for the new sound, finish(). After that blits() is what there is to show
     void begin(const Look &look);
     void feed(std::span<const int16_t> sound);
     void finish();
-    // Returns how many of them make up the pictures in sight, 0 while there is nothing to show yet
+    // Returns how many of them make up the picture, 0 while there is nothing to show yet
     size_t blits(std::array<Blit, kMaxBlits> &out) const;
 
     // Bytes written into the pictures since begin()
@@ -89,13 +76,12 @@ public:
 
 private:
     static constexpr size_t kHistory = 6;  // Lines, whose peak the curve shows
-    static constexpr uint32_t kWaveColumnSamples = kInputHz / 30;
+    static constexpr uint32_t kWaveColumnSamples = kInputHz / 60;
 
     // One column of the curve: black above top, the line down to bottom, the fill below. A mark covers all of it
     struct Column {
         uint8_t top, bottom;
         uint16_t mark;  // Its colour, 0 for none
-        bool transmit;  // The colours of line and fill
         bool operator==(const Column &) const = default;
     };
     // First of the two columns of each line, -1 for none
@@ -111,9 +97,14 @@ private:
         bool operator==(const Overlay &) const = default;
     };
 
-    bool has_spectrum() const { return places_.spectrum.width != 0; }
-    bool wave_shown() const { return look_.wave && places_.wave.width != 0; }
-    int waterfall_height() const { return places_.spectrum.height - places_.curve_height; }
+    bool opened() const { return place_.area.width != 0; }
+    int waterfall_height() const { return place_.area.height - place_.curve_height; }
+    // The waveform, which stands in the curve's place
+    bool wave_shown() const;
+    int ring_width() const;  // In whole columns
+    size_t black_pixels() const { return size_t(place_.area.width) * place_.curve_height; }
+    uint16_t *wave_ring() const { return memory_.ring + kRingPixels - size_t(ring_width()) * place_.curve_height; }
+    uint16_t *black() const { return wave_ring() - black_pixels(); }  // Shows where there is no column yet
     void apply(const Look &look);
     Marks marks_of(const Look &look) const;
     void reset_spectrum(const Look &look);
@@ -131,20 +122,19 @@ private:
     Column target(int x) const;
     void draw_column(int x, const Column &next, bool all);
     void draw_curve();
-    size_t spectrum_blits(std::span<Blit> out) const;
     size_t wave_blits(std::span<Blit> out) const;
 
     Memory memory_{};
     Spectrum spectrum_;
-    Places places_{};
+    Place place_{};
     Look look_{};
     bool fresh_ = true;  // Nothing of look_ is applied
     Marks marks_{};
     size_t written_ = 0;
     size_t background_painted_ = 0;  // Pixels of the background that have been painted black once
-    size_t empty_wave_painted_ = 0;  // The same of the empty wave, in the panel's colour
+    size_t black_painted_ = 0;       // The same of black(), anew after each open()
     Overlay overlay_{};              // As drawn
-    std::array<std::array<uint16_t, 256>, 2> palettes_{};  // Receiving and transmitting
+    std::array<uint16_t, 256> palette_{};
 
     // The waterfall
     size_t newest_ = 0;  // Row of the ring
@@ -166,8 +156,9 @@ private:
     std::array<Column, kMaxWidth> drawn_{};
     int known_ = 0;  // Columns from the left whose picture is drawn_
     int cursor_ = 0;
+    int stale_ = 0;  // Columns to draw anew before the curve may be seen, after a new start while it was covered
 
-    // The wave
+    // The waveform
     size_t column_next_ = 0;
     size_t columns_ = 0;  // Valid ones, to the newest
     uint32_t column_peak_ = 0;

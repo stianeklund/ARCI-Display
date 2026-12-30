@@ -14,7 +14,6 @@ public:
         char name = 'A';              // FILTER A or B. '\0': not known
         const char *width_text = "";  // As "2.6k" or "500"
         FilterGraph::Values graph;
-        bool graph_hidden = false;  // Something else stands in its place
     };
 
     struct Place {
