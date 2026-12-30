@@ -103,6 +103,7 @@ ui::StripData strip_state(const char *state) {
     }
     if (std::strncmp(state, "Choose_band_", 12) == 0) return band(state + 12);  // Each band by its name
     if (std::strncmp(state, "Type_a_frequency", 16) == 0) return ui::frequency_strip();
+    if (sound_strip_state(state).open) return {.name = "WATERFALL"};
     // The large filter lies in the frame of the strip
     if (large_filter_state(state).form == ui::LargeFilterData::Form::Filter) return {.name = "FILTER"};
     if (large_filter_state(state).form == ui::LargeFilterData::Form::Notch) return {.name = "NOTCH"};
@@ -111,3 +112,15 @@ ui::StripData strip_state(const char *state) {
 }
 
 bool strip_open(const char *state) { return strip_state(state).name[0] != 0; }
+
+// Of the received sound. The picture itself is not drawn on the PC
+ui::SoundStripData sound_strip_state(const char *state) {
+    constexpr int kUp = static_cast<int>(ui::SoundKey::GainUp);
+    if (std::strcmp(state, "Choose_waterfall") == 0) return {.open = true};
+    // Each value at an end or on, so that a key at each end is dim
+    if (std::strcmp(state, "Choose_waterfall_changed") == 0) {
+        return {.open = true, .gain_db = -12, .contrast = 10, .averaging = ui::SoundAveraging::Medium, .flatten = true};
+    }
+    if (std::strcmp(state, "Choose_waterfall_marked") == 0) return {.open = true, .gain_db = 6, .marked = kUp};
+    return {};
+}

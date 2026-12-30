@@ -2,6 +2,8 @@
 
 #include <cstdio>
 
+#include "main_screen/sound_strip.h"
+
 namespace ui {
 namespace {
 
@@ -9,6 +11,9 @@ namespace {
 constexpr const char *kMeters[] = {"1 LARGE", "3 SMALL"};
 constexpr const char *kOffOn[] = {"OFF", "ON"};
 constexpr const char *kWaterfall[] = {"OFF", "SMALL", "LARGE"};
+constexpr const char *kAveraging[] = {"OFF", "LOW", "MEDIUM", "HIGH"};  // In the order of SoundAveraging
+
+void format_contrast(int value, char *out, size_t size) { std::snprintf(out, size, "%d", value); }
 
 // The setting is the time of one step, the text the time of all 30 from full scale to zero
 void format_fall_time(int ms, char *out, size_t size) {
@@ -30,6 +35,12 @@ constexpr RowSpec kRows[kMeterRows] = {
      .format = format_fall_time},
     {.label = "Waterfall", .options = kWaterfall, .first_is_off = true},
     {.label = "TX waveform", .options = kOffOn, .first_is_off = true},
+    {.label = "Gain", .note = "Higher shows weaker sounds", .type = RowType::Step,
+     .range = {-kSoundGainMost, kSoundGainMost, 1}, .format = format_sound_gain},
+    {.label = "Contrast", .note = "Higher sets signals apart", .type = RowType::Step,
+     .range = {0, kSoundContrastMost, 1}, .format = format_contrast},
+    {.label = "Averaging", .note = "Calms the noise", .options = kAveraging, .first_is_off = true},
+    {.label = "Flatten", .note = "Levels received noise", .options = kOffOn, .first_is_off = true},
 };
 
 template <typename Choice, size_t kCount>
@@ -51,9 +62,13 @@ PageSpec meters_page(bool client) {
 
 std::array<RowValue, kMeterRows> meter_rows(const MeterValues &values) {
     const char *missing = values.peak_hold ? nullptr : "Needs Peak hold";
-    // The waveform stands in the place of the curve above the waterfall. Its value is kept without that
-    RowValue tx_wave = with_note(values.tx_wave, kTxWaveNotes);
-    if (values.waterfall == Waterfall::Off) tx_wave = {.value = values.tx_wave, .note = "Needs Waterfall", .dead = true};
+    // Without the waterfall the rows about it have no meaning. Their values are kept
+    const bool shown = values.waterfall != Waterfall::Off;
+    const auto with_waterfall = [shown](int value, const char *note = nullptr) {
+        return shown ? RowValue{.value = value, .note = note} : RowValue{.value = value, .note = "Needs Waterfall", .dead = true};
+    };
+    // The waveform stands in the place of the curve above the waterfall
+    const int wave = values.tx_wave;
     return {{
         with_note(values.meters_at_top, kMetersNotes),
         {.value = values.smoothing},
@@ -61,7 +76,11 @@ std::array<RowValue, kMeterRows> meter_rows(const MeterValues &values) {
         {.value = values.pep, .note = missing, .dead = !values.peak_hold},
         {.value = values.peak_fall_ms, .note = missing, .dead = !values.peak_hold},
         with_note(values.waterfall, kWaterfallNotes),
-        tx_wave,
+        with_waterfall(wave, kTxWaveNotes[wave]),
+        with_waterfall(values.sound_gain_db),
+        with_waterfall(values.sound_contrast),
+        with_waterfall(static_cast<int>(values.sound_averaging)),
+        with_waterfall(values.sound_flatten),
     }};
 }
 

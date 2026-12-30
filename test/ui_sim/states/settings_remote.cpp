@@ -120,6 +120,17 @@ bool show_remote(lv_obj_t *screen, const char *state) {
                                 : on || off || dead ? MeterRow::TxWave
                                                     : MeterRow::MetersAtTop;
         show_page(screen, Section::Meters, meters_page(true), values, static_cast<int>(chosen));
+    } else if (std::strncmp(state, "Settings_remote_sound", 21) == 0) {
+        // How the picture of the sound is drawn: other values than the ones it comes with, and dead without Waterfall
+        static std::array<RowValue, kMeterRows> values;
+        const bool dead = is("Settings_remote_sound_without_waterfall");
+        values = meter_rows({.waterfall = dead ? Waterfall::Off : Waterfall::Large,
+                             .sound_gain_db = 6,
+                             .sound_contrast = 8,
+                             .sound_averaging = SoundAveraging::Medium,
+                             .sound_flatten = true});
+        const MeterRow chosen = is("Settings_remote_sound_averaging") ? MeterRow::SoundAveraging : MeterRow::SoundGain;
+        show_page(screen, Section::Meters, meters_page(true), values, static_cast<int>(chosen));
     } else if (is("Settings_radio_unit_address")) {
         edit(RemoteField::Address, KeyboardLayer::Lower, "");
     } else if (is("Settings_radio_unit_password")) {

@@ -12,7 +12,8 @@ using sound_scope::Look;
 using sound_scope::Source;
 using ui::KeyNamesShown;
 
-constexpr Look kSsb = {.low_hz = 96, .high_hz = 2904, .filter_low_hz = 200, .filter_high_hz = 2800};
+constexpr int kAfGain = 115;  // As ssb_receive() sets it
+constexpr Look kSsb = {.low_hz = 96, .high_hz = 2904, .filter_low_hz = 200, .filter_high_hz = 2800, .af_gain = kAfGain};
 
 // ---- The made-up client
 
@@ -63,7 +64,10 @@ std::string text_of(const Look &look) {
     return std::string(look.source == Source::Sent ? "sent" : "radio") + (look.transmit ? " on air" : "") +
            (look.wave ? " with wave " : " ") + std::to_string(look.low_hz) + "-" + std::to_string(look.high_hz) +
            " lines " + std::to_string(look.filter_low_hz) + " " + std::to_string(look.filter_high_hz) + " pitch " +
-           std::to_string(look.pitch_hz) + " covered " + std::to_string(look.covered_rows);
+           std::to_string(look.pitch_hz) + " covered " + std::to_string(look.covered_rows) + " gain " +
+           std::to_string(look.tuning.gain_db) + " contrast " + std::to_string(look.tuning.contrast) + " averaging " +
+           std::to_string(look.tuning.averaging) + (look.tuning.flatten ? " flattened" : "") + " AF " +
+           std::to_string(look.af_gain);
 }
 
 void check_look(const Look &wanted, const std::string &what) {
@@ -241,14 +245,15 @@ void cw_receive() {
 
 void test_cw() {
     cw_receive();
-    constexpr Look kCw = {.low_hz = 430, .high_hz = 970, .filter_low_hz = 450, .filter_high_hz = 950, .pitch_hz = 700};
+    constexpr Look kCw = {.low_hz = 430, .high_hz = 970, .filter_low_hz = 450, .filter_high_hz = 950, .pitch_hz = 700,
+                          .af_gain = kAfGain};
     check_look(kCw, "CW");
     go_on_air();
     check_look(on_air(Source::Radio, false, kCw), "the sidetone on transmit in CW");
     go_off_air();
     set(radio_cw_pitch_hz_subject, 2000);  // As another radio answers it
     run_with_messages(600);
-    check_look({}, "a CW pitch that cannot be true");
+    check_look({.af_gain = kAfGain}, "a CW pitch that cannot be true");
     set(radio_cw_pitch_hz_subject, 700);
     ssb_again();
     check_look(kSsb, "SSB again");
@@ -427,15 +432,247 @@ void test_tx_wave() {
     check(scope.opens == opens && scope.closes == closes, "the waveform opens the picture again");
 }
 
+// Every strip begins at the bottom row
+int rows_under_a_strip() {
+    return std::max(scope.place.area.top + scope.place.area.height - px(ui::main_layout::kBottomRowY), 0);
+}
+
+// ---- The strip of the picture, opened by holding it
+
+constexpr ui::Point kSound = {400, 300};  // In the picture, SMALL and LARGE
+constexpr ui::Point kNowhere = {ui::kWidth / 2, 5};
+constexpr float kRow0 = ui::main_layout::kBottomRowY + 33, kRow1 = kRow0 + 52;
+constexpr ui::Point kGainDown = {56, kRow0}, kGainUp = {288, kRow0};
+constexpr ui::Point kContrastDown = {56, kRow1}, kContrastUp = {288, kRow1};
+constexpr ui::Point kAveragingKey = {437, kRow0}, kFlattenKey = {437, kRow1};
+constexpr ui::Point kDefaults = {(546 + ui::kWidth - 126) / 2, kRow0};
+
+void hold_finger(ui::Point at, uint32_t ms) {
+    for (uint32_t done = 0; done < ms; done += 100) {
+        s_message = true;
+        finger(true, at, 100);
+    }
+}
+
+void let_go(ui::Point at) {
+    finger(false, at, 100);
+    run_with_messages(300);
+}
+
+void press(ui::Point at) {
+    touch(at);
+    run_with_messages(100);
+}
+
+void open_sound_strip(const std::string &what) {
+    hold_finger(kSound, 700);
+    check(strip_open(), what + ": holding the picture does not open the strip");
+    let_go(kSound);
+    check(strip_open() && !large_filter_open(), what + ": the release after a hold is taken for a tap");
+}
+
+void check_tuning(const sound_scope::Tuning &wanted, const std::string &what) {
+    Look look = kSsb;
+    look.tuning = wanted;
+    look.covered_rows = rows_under_a_strip();
+    check_look(look, what);
+    check(lv_subject_get_int(&radio_sound_gain_subject) == wanted.gain_db &&
+              lv_subject_get_int(&radio_sound_contrast_subject) == wanted.contrast &&
+              lv_subject_get_int(&radio_sound_averaging_subject) == wanted.averaging &&
+              (lv_subject_get_int(&radio_sound_flatten_subject) != 0) == wanted.flatten,
+          what + ": the values of the screen");
+    check(s_settings.sound_gain_db == wanted.gain_db && s_settings.sound_contrast == wanted.contrast &&
+              static_cast<int>(s_settings.sound_averaging) == wanted.averaging &&
+              s_settings.sound_flatten == wanted.flatten,
+          what + ": the values that are saved");
+}
+
+Change strip_shows(const sound_scope::Tuning &tuning) {
+    return [tuning](MainScreenState &state) {
+        state.sound.gain_db = tuning.gain_db;
+        state.sound.contrast = tuning.contrast;
+        state.sound.averaging = static_cast<ui::SoundAveraging>(tuning.averaging);
+        state.sound.flatten = tuning.flatten;
+    };
+}
+
+void test_tap_and_hold(int size) {
+    const std::string what = size == 2 ? "LARGE" : "SMALL";
+    set(radio_waterfall_subject, size);
+    ssb_again();
+
+    press(kSound);
+    run_with_messages(500);
+    check(large_filter_open() == (size == 2) && strip_open() == (size == 2), what + ": a tap does what it did");
+    close_strip();
+
+    hold_finger(kSound, 300);
+    check(!strip_open(), what + ": open before the hold is long enough");
+    let_go(kSound);
+    check(large_filter_open() == (size == 2), what + ": a short touch is a tap");
+    close_strip();
+
+    finger(true, kSound, 100);
+    hold_finger(kNowhere, 700);
+    let_go(kNowhere);
+    check(!strip_open() && !large_filter_open(), what + ": a finger that slid off the picture");
+
+    ssb_again();
+    open_sound_strip(what);
+    check_tuning({}, what + ": opened");
+    check_ticking(what + ": below the strip the picture goes on");
+    check_picture("Choose_waterfall", what + ": the strip");
+    press(kClose);
+    run_with_messages(500);
+    check(!strip_open(), what + ": CLOSE");
+    check_picture("SSB_receive", what + ": after CLOSE");
+}
+
+void test_the_keys_of_the_picture() {
+    set(radio_waterfall_subject, 1);
+    ssb_again();
+    open_sound_strip("for the keys");
+    const int saves = s_saves, pauses = scope.pauses;
+    take_sent();
+
+    press(kGainUp);
+    check_tuning({.gain_db = 1}, "gain up once");
+    press(kGainDown);
+    press(kGainDown);
+    check_tuning({.gain_db = -1}, "gain down twice");
+    hold_finger(kGainUp, 3000);
+    let_go(kGainUp);
+    check_tuning({.gain_db = 12}, "gain up held to its end");
+    hold_finger(kGainDown, 4000);
+    let_go(kGainDown);
+    check_tuning({.gain_db = -12}, "gain down held to its end");
+
+    press(kContrastUp);
+    check_tuning({.gain_db = -12, .contrast = 6}, "contrast up once");
+    hold_finger(kContrastUp, 3000);
+    let_go(kContrastUp);
+    check_tuning({.gain_db = -12, .contrast = 10}, "contrast up to its end");
+    hold_finger(kContrastDown, 3000);
+    let_go(kContrastDown);
+    check_tuning({.gain_db = -12, .contrast = 0}, "contrast down to its end");
+
+    for (const int next : {1, 2, 3, 0, 1, 2}) {
+        press(kAveragingKey);
+        check_tuning({.gain_db = -12, .contrast = 0, .averaging = static_cast<uint8_t>(next)},
+                     "averaging " + std::to_string(next));
+    }
+    press(kFlattenKey);
+    const sound_scope::Tuning changed = {.gain_db = -12, .contrast = 0, .averaging = 2, .flatten = true};
+    check_tuning(changed, "flatten on");
+    check(scope.pauses == pauses, "the keys stop the picture " + std::to_string(scope.pauses - pauses) + " times");
+    check_picture("Choose_waterfall", "the strip with other values", "", strip_shows(changed));
+    press(kFlattenKey);
+    check_tuning({.gain_db = -12, .contrast = 0, .averaging = 2}, "flatten off");
+    press(kFlattenKey);
+
+    press(kDefaults);
+    check_tuning({}, "DEFAULTS");
+    check(s_saves > saves, "nothing asked to be saved");
+    check(strip_open(), "a key closes the strip");
+    const std::string sent = take_sent();
+    check(sent.empty(), "the keys of the picture send " + sent);
+    press(kClose);
+    run_with_messages(500);
+}
+
+void test_the_knob_on_the_strip_of_the_picture() {
+    set(radio_waterfall_subject, 1);
+    ssb_again();
+    const auto knob = [](radio::KnobEvent::Kind kind, int clicks = 0) {
+        s_knob.push_back({kind, static_cast<int8_t>(clicks), lv_tick_get()});
+        run_with_messages(200);
+    };
+    using Knob = radio::KnobEvent::Kind;
+    s_knob_told.clear();
+    open_sound_strip("for the knob");
+    check(s_knob_told.starts_with("UISN2;"), "the strip takes the knob: " + s_knob_told);
+    knob(Knob::Width, 2);  // To the second key
+    check_tuning({}, "a turn only marks");
+    check_picture("Choose_waterfall", "the knob is on a key", "", [](MainScreenState &state) { state.sound.marked = 1; });
+    knob(Knob::Push);
+    check_tuning({.gain_db = 1}, "a push presses");
+    check(strip_open(), "a push on a key closes");
+    run_with_messages(3000);
+    check_tuning({.gain_db = 1}, "resting on a key presses it");
+    knob(Knob::Width, -1);
+    knob(Knob::Width, -1);  // Past the first to DEFAULTS
+    knob(Knob::Push);
+    check_tuning({}, "DEFAULTS by the knob");
+    knob(Knob::Hold);
+    check(!strip_open(), "a hold of the knob does not close");
+
+    open_sound_strip("for a push");
+    knob(Knob::Push);
+    check(!strip_open(), "a push without a mark does not close");
+}
+
+void test_the_strip_of_the_picture_closes() {
+    set(radio_waterfall_subject, 1);
+    ssb_again();
+    const auto closes = [](const std::string &what, const std::function<void()> &happens,
+                           const std::function<void()> &back) {
+        ssb_again();
+        open_sound_strip(what);
+        happens();
+        run_with_messages(300);
+        check(!strip_open(), what + " does not close the strip");
+        back();
+        run_with_messages(500);
+        close_strip();
+    };
+    closes("LOCK", [] { set(radio_lock_subject, 1); }, [] { set(radio_lock_subject, 0); });
+    closes("a dark display", [] { screensaver_request_backlight(0); }, [] { screensaver_request_wake(); });
+    closes("no picture", [] { set(radio_waterfall_subject, 0); }, [] { set(radio_waterfall_subject, 1); });
+    closes("radio off", [] { radio_off(); }, [] { radio_on(); });
+
+    ssb_again();
+    open_sound_strip("on air");
+    go_on_air();
+    check(strip_open(), "a transmission closes the strip");
+    go_off_air();
+    press(kClose);
+
+    set(radio_lock_subject, 1);
+    run_with_messages(300);
+    hold_finger(kSound, 700);
+    let_go(kSound);
+    check(!strip_open(), "the strip opens while locked");
+    set(radio_lock_subject, 0);
+    ssb_again();
+
+    set(radio_waterfall_subject, 0);
+    run_with_messages(300);
+    hold_finger(kSound, 700);
+    let_go(kSound);  // A tap on the large frequency, in one of the sizes
+    press(kGainUp);
+    check(lv_subject_get_int(&radio_sound_gain_subject) == 0, "without a picture a hold opens its strip");
+    close_strip();
+}
+
+void test_strip_of_the_picture() {
+    s_settings.sound_contrast = ui::kSoundContrastDefault;  // As the firmware loads it
+    for (const int size : {1, 2}) test_tap_and_hold(size);
+    for (const ui::MetersAtTop meters : {ui::MetersAtTop::OneLarge, ui::MetersAtTop::Three}) {
+        choose(radio_meters_at_top_subject, meters);
+        run_with_messages(300);
+        for (const int size : {1, 2}) test_tap_and_hold(size);
+    }
+    test_the_keys_of_the_picture();
+    test_the_knob_on_the_strip_of_the_picture();
+    test_the_strip_of_the_picture_closes();
+    set(radio_waterfall_subject, 1);
+    ssb_again();
+}
+
 void test_switched_off() {
     set(radio_waterfall_subject, 0);
     check_closed("switched off");
     check_picture("SSB_receive", "the large frequency again");
-}
-
-// Every strip begins at the bottom row
-int rows_under_a_strip() {
-    return std::max(scope.place.area.top + scope.place.area.height - px(ui::main_layout::kBottomRowY), 0);
 }
 
 // What lies over the lowest rows of the large picture, which goes on above it
@@ -578,6 +815,7 @@ int main() {
     test_call_lost();
     test_key_names();
     test_tx_wave();
+    test_strip_of_the_picture();
     test_switched_off();
     test_large();
     test_nothing_grows();

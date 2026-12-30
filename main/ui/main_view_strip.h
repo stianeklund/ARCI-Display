@@ -3,6 +3,7 @@
 
 #include <optional>
 
+#include "main_screen/sound_strip.h"
 #include "main_screen/strip.h"
 #include "radio/adjust_state.h"
 #include "radio/frequency_entry.h"
@@ -39,6 +40,7 @@ public:
     void forget_mark() { marked_.reset(); }
 
     ui::StripData data(const radio::ChoiceState &state) const;
+    ui::SoundStripData sound_data() const;  // Closed unless it is the strip WATERFALL
     const char *typed() const { return key_ == radio::Touch::Frequency ? entry_.text() : nullptr; }
 
 private:
@@ -53,6 +55,7 @@ private:
     Meaning meaning_in(const radio::ChoiceState &state) const;
     radio::Pick pick_tuner(int option, const radio::ChoiceState &state) const;
     radio::Pick press_key(int option, const radio::ChoiceState &state);
+    radio::Pick press_sound_key(int option, const radio::ChoiceState &state);
 
     std::optional<radio::Touch> key_;
     std::optional<int> marked_;  // An option, or the extra one

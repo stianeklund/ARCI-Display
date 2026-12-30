@@ -12,6 +12,7 @@
 #include "main_screen/radio_state.h"
 #include "main_screen/shift_words.h"
 #include "widgets/frequency.h"
+#include "widgets/hold_area.h"
 #include "widgets/part.h"
 
 namespace ui {
@@ -39,6 +40,7 @@ public:
     struct Actions {
         Action open_bands;
         Action open_filter = {};       // Only with the frequency at the top, where the second one can hide FILTER
+        Action open_sound = {};        // A hold on the received sound
         Callback<BottomKey> shift_key;  // SPLIT, RIT or XIT
     };
 
@@ -83,7 +85,8 @@ private:
     ShiftWords words_;
     Frequency main_;
     Frequency second_;
-    TouchArea touch_, filter_touch_;
+    TouchArea touch_;
+    HoldArea sound_touch_;  // Only with the received sound below
 
     // What is on the screen now
     bool radio_on_ = true;

@@ -18,6 +18,7 @@ using namespace settings_layout;
 constexpr TextSize kValueSize = TextSize::k24, kInfoSize = TextSize::k22;
 constexpr float kOptionMargin = 16;  // Both sides together
 constexpr float kMaxKeyHeight = 56;
+constexpr float kNarrowestKey = 74;  // For a finger
 constexpr float kSliderValueGap = 18;
 constexpr float kControlWidth = 2 * kUnit + kKeyGap;
 constexpr float kLongControlWidth = 3 * kUnit + 2 * kKeyGap;
@@ -57,7 +58,7 @@ OptionWidths share_control(std::span<const char *const> options, float control_w
 bool options_fit(std::span<const char *const> options, float control_width) {
     const OptionWidths widths = share_control(options, control_width);
     for (size_t i = 0; i < options.size(); i++) {
-        if (widths[i] < needed_width(options[i], options.size())) return false;
+        if (widths[i] < std::max(kNarrowestKey, needed_width(options[i], options.size()))) return false;
     }
     return true;
 }

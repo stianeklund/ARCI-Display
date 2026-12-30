@@ -40,7 +40,8 @@ private:
     size_t phase_ = 0;
 };
 
-// From sound to one line at a time: how bright each FFT bin is, 0 for noise and below, 255 for 48 dB above
+// From sound to one line at a time: how bright each FFT bin is, 0 for noise and below, 255 for range_db() above. The
+// noise is the floor under the black level, so gain and contrast are relative to it
 class Spectrum {
 public:
     using Line = std::array<uint8_t, kBins>;
@@ -51,15 +52,36 @@ public:
     void set_scale(int low_hz, int high_hz);
     // Whose sound follows. Its window starts afresh, so that no line mixes two, and each keeps its own noise floor
     void set_source(Source source);
+    // How it shall look, and where flatten works: between the edges of the filter, on receive. After set_scale() and
+    // set_source()
+    void set_tuning(const Look &look);
+    // The radio's gain has changed, which the noise of the received sound goes with: it is followed fast for a moment
+    void follow_fast() { fast_[static_cast<size_t>(Source::Radio)] = kFastLines; }
+    // Of the noise of this source, in dB / 256, -1 while not known. For the tests
+    int32_t floor_q8() const { return floor_q8_[static_cast<size_t>(source_)]; }
+    bool following_fast() const { return fast_[static_cast<size_t>(source_)] > 0; }
     // Takes sound until a line is due or the input ends. True with a new line(), and `in` holds what is left
     bool feed(std::span<const int16_t> &in);
     const Line &line() const { return line_; }
 
 private:
+    static constexpr int32_t kSteps = 192;    // dB, of the histogram: a full-scale sine is 138, and the lift on top
+    static constexpr int kFastLines = 30;     // Half a second
+    static constexpr size_t kBlockBins = 16;  // Of the blocks that flatten takes the noise of
+    static constexpr size_t kMaxBlocks = kBins / kBlockBins;
+
     void restart();
     bool push(int16_t sample);
     int fill_fft() const;
     void make_line();
+    template <bool kAveraged>
+    void take_levels(int exponent, int weight, std::array<uint16_t, kSteps> &count);
+    void follow_noise(int32_t median, int32_t low);
+    void track_slope();
+    int32_t quarter_of(size_t block) const;
+    void make_flat();
+    void forget_slope();
+    size_t block_start(size_t block) const { return band_first_ + block * (band_end_ - band_first_) / blocks_; }
     uint32_t log2_q8(uint32_t value) const;
     int32_t level_q8(int32_t re, int32_t im, int exponent) const;
 
@@ -75,13 +97,37 @@ private:
     size_t silent_ = 0;    // Samples of digital silence up to the newest
     size_t unbroken_ = 0;  // Samples since the last stretch of it, up to kFftPoints
     std::array<uint16_t, 64> fraction_{};
-    std::array<int32_t, kBins> level_{};
-    std::array<uint16_t, kBins> lift_q8_{};
+    // For each bin, beside each other so that a line walks few cache lines: its level in dB / 256, which is also the
+    // running value of averaging, and what is added to it, the lift less the slope that flatten takes out
+    std::array<uint16_t, kBins> level_{};
+    std::array<int16_t, kBins> add_q8_{};
     Line line_{};
+    std::array<uint16_t, kBins> lift_q8_{};
     size_t first_bin_ = 0;
     size_t last_bin_ = kBins - 1;
     std::array<int32_t, 2> floor_q8_{-1, -1};  // By Source, -1 while not known
     Source source_ = Source::Radio;
+
+    // The settings, as of set_tuning()
+    int32_t gain_q8_ = 0;
+    int32_t range_q8_ = range_db(Tuning{}.contrast) << 8;
+    uint32_t per_range_ = 0;  // 255 / range_q8_ in 2^-32, rounded up: the same result as the division
+    int averaging_ = 0;
+    bool was_whole_ = false;  // The last line's window
+
+    // A change of gain: what a fifth of the bins lies below jumps and stays there
+    std::array<int32_t, 2> low_q8_{-1, -1};  // By Source
+    std::array<uint8_t, 2> fast_{};          // Lines still to follow fast, by Source
+    int away_ = 0;                           // Lines in a row above (+) or below (-) the known one
+    bool watch_ = true;                      // Not while transmitting
+
+    // Flatten: the noise of each block of bins inside the filter
+    std::array<int32_t, kMaxBlocks> slope_q8_{};
+    size_t band_first_ = 0, band_end_ = 0;  // The bins inside the filter
+    size_t blocks_ = 0;                     // 0 where the filter is too narrow or not known
+    size_t turn_ = 0;                       // The block of this line
+    bool flatten_ = false;
+    bool slope_known_ = false;
     int16_t *fft_ = nullptr;
     Transform transform_ = nullptr;
     void *context_ = nullptr;

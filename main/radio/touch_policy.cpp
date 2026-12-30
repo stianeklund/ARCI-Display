@@ -159,7 +159,8 @@ TouchResult touch(Touch touch, const TouchState &state) {
         case Touch::Antenna:
         case Touch::Filter:
         case Touch::Frequency:
-        case Touch::Macros: return {.kind = Kind::Open, .values = values};
+        case Touch::Macros:
+        case Touch::Waterfall: return {.kind = Kind::Open, .values = values};
         case Touch::TunerOff: return set_tuner(values, false, "AC000;AC;");
         case Touch::TunerOn: return set_tuner(values, true, "AC010;AC;");
         case Touch::Tune: return set_tuner(values, true, state.tuning ? "AC010;AC;" : "AC111;AC;");

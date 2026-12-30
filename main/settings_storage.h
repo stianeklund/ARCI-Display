@@ -28,6 +28,10 @@ extern "C" {
 #define KEY_KEY_NAMES_SHOWN "key_names"
 #define KEY_WATERFALL "waterfall"
 #define KEY_TX_WAVE "tx_wave"
+#define KEY_SOUND_GAIN "sound_gain"  // Saved with 12 added, so that it is not below 0
+#define KEY_SOUND_CONTRAST "sound_contrast"
+#define KEY_SOUND_AVERAGING "sound_avg"
+#define KEY_SOUND_FLATTEN "sound_flatten"
 #define KEY_BRIGHTNESS "brightness"
 #define KEY_SCREENSAVER_TIMEOUT "saver_timeout"
 
@@ -50,6 +54,10 @@ typedef struct {
     ui::KeyNamesShown key_names_shown;
     ui::Waterfall waterfall;  // Only a build with the client shows it
     bool tx_wave_enabled;    // The same
+    int8_t sound_gain_db;    // Of the picture of the sound, these four
+    uint8_t sound_contrast;
+    ui::SoundAveraging sound_averaging;
+    bool sound_flatten;
     uint8_t brightness;                       // 1-255
     screensaver_timeout_t screensaver_timeout;
 } user_settings_t;
@@ -72,6 +80,10 @@ typedef struct {
 #define DEFAULT_KEY_NAMES_SHOWN ui::KeyNamesShown::Press
 #define DEFAULT_WATERFALL ui::Waterfall::Off
 #define DEFAULT_TX_WAVE false
+#define DEFAULT_SOUND_GAIN 0
+#define DEFAULT_SOUND_CONTRAST ui::kSoundContrastDefault
+#define DEFAULT_SOUND_AVERAGING ui::SoundAveraging::Off
+#define DEFAULT_SOUND_FLATTEN false
 #define DEFAULT_BRIGHTNESS 200
 #define DEFAULT_SCREENSAVER_TIMEOUT SCREENSAVER_15_MIN
 

@@ -32,6 +32,7 @@ public:
     // In the wide letters. A text that is too wide gets smaller, then two lines on a high key, and is cut last
     void set_text(const char *text, TextSize largest = TextSize::k20);
     void set_sign(KeySign sign);
+    void set_marked(bool marked);  // The SHIFT/WIDTH knob of ARCI is here: a bar at the left, as on an option of a strip
 
     // Only a key that means nothing right now ignores touch. Refused and dim keys normally still answer
     void set_look(KeyLook look, bool touchable = true);
@@ -61,6 +62,7 @@ private:
     Content content_ = Content::Text;
     KeyLook look_ = KeyLook::Plain;
     bool touchable_ = true;
+    bool marked_ = false;
     std::unique_ptr<ShapeMask> arrow_;  // Few keys have one
     Action repeated_;
     lv_timer_t *hold_timer_ = nullptr;  // Exists only around a hold

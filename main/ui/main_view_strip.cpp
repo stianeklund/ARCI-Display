@@ -1,5 +1,7 @@
 #include "main_view_strip.h"
 
+#include <algorithm>
+
 #include "antenna_control.h"
 #include "macro_library.h"
 #include "main_screen/strip_choices.h"
@@ -10,6 +12,7 @@
 #include "radio/choices.h"
 #include "radio/radio_subjects.h"
 #include "settings/macros_data.h"
+#include "settings_boot.h"
 #include "widgets/knob_mark.h"
 
 using radio::ChoiceState;
@@ -60,6 +63,7 @@ ui::StripData strip_of(Touch key, const radio::Choice &choice, const ChoiceState
         // The large filter lies in these two, with keys of its own
         case Touch::Filter: return {.name = "FILTER"};
         case Touch::Notch: return {.name = "NOTCH"};
+        case Touch::Waterfall: return {.name = "WATERFALL"};  // The sound strip lies in it
         default: return {};
     }
 }
@@ -128,7 +132,9 @@ void MainViewStrip::turn(int clicks, const ChoiceState &state) {
     };
     for (int option = 0; option < ui::StripData::kMaxOptions; option++) {
         // The keys of the notch are those of the large filter
-        const bool there = key_ == Touch::Notch ? option < kNotchKeys : strip.options[option].label != nullptr;
+        const bool there = key_ == Touch::Notch       ? option < kNotchKeys
+                           : key_ == Touch::Waterfall ? option < ui::kSoundKeys
+                                                      : strip.options[option].label != nullptr;
         const bool empty = key_ == Touch::Macros && (state.f_keys.with_macro >> option & 1) == 0;
         if (there && !empty && choice.available(option)) add(option, strip.options[option].chosen || option == choice.chosen);
     }
@@ -144,6 +150,7 @@ Pick MainViewStrip::pick(int option, ChoiceState state) {
     state.last_60m_hz = last_60m_hz_;
     if (key_ == Touch::Tuner) return pick_tuner(option, state);
     if (key_ == Touch::Frequency) return press_key(option, state);
+    if (key_ == Touch::Waterfall) return press_sound_key(option, state);
     return radio::pick(*key_, option, state);
 }
 
@@ -167,6 +174,44 @@ Pick MainViewStrip::press_key(int option, const ChoiceState &state) {
         entry_.type(ui::typed_character(option));
     }
     return no_change(state);
+}
+
+// The display's own settings: they are changed here and saved, and nothing is sent
+Pick MainViewStrip::press_sound_key(int option, const ChoiceState &state) {
+    using ui::SoundKey;
+    ui::SoundStripData now = sound_data();
+    switch (static_cast<SoundKey>(option)) {
+        case SoundKey::GainDown: now.gain_db = std::max(now.gain_db - 1, -ui::kSoundGainMost); break;
+        case SoundKey::GainUp: now.gain_db = std::min(now.gain_db + 1, ui::kSoundGainMost); break;
+        case SoundKey::ContrastDown: now.contrast = std::max(now.contrast - 1, 0); break;
+        case SoundKey::ContrastUp: now.contrast = std::min(now.contrast + 1, ui::kSoundContrastMost); break;
+        case SoundKey::Averaging:
+            now.averaging = static_cast<ui::SoundAveraging>((static_cast<int>(now.averaging) + 1) % 4);
+            break;
+        case SoundKey::Flatten: now.flatten = !now.flatten; break;
+        case SoundKey::Defaults: now = {}; break;
+    }
+    user_settings_t &settings = settings_in_use();
+    settings.sound_gain_db = static_cast<int8_t>(now.gain_db);
+    settings.sound_contrast = static_cast<uint8_t>(now.contrast);
+    settings.sound_averaging = now.averaging;
+    settings.sound_flatten = now.flatten;
+    lv_subject_set_int(&radio_sound_gain_subject, now.gain_db);
+    lv_subject_set_int(&radio_sound_contrast_subject, now.contrast);
+    lv_subject_set_int(&radio_sound_averaging_subject, static_cast<int>(now.averaging));
+    lv_subject_set_int(&radio_sound_flatten_subject, now.flatten ? 1 : 0);
+    settings_in_use_save();  // Written after a second of rest, so a held key does not wear the flash
+    return no_change(state);
+}
+
+ui::SoundStripData MainViewStrip::sound_data() const {
+    if (key_ != Touch::Waterfall) return {};
+    return {.open = true,
+            .gain_db = lv_subject_get_int(&radio_sound_gain_subject),
+            .contrast = lv_subject_get_int(&radio_sound_contrast_subject),
+            .averaging = static_cast<ui::SoundAveraging>(lv_subject_get_int(&radio_sound_averaging_subject)),
+            .flatten = lv_subject_get_int(&radio_sound_flatten_subject) > 0,
+            .marked = marked_.value_or(-1)};
 }
 
 ui::StripData MainViewStrip::data(const ChoiceState &state) const {

@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "pc_fft.h"
 #include "scope_view.h"
 #include "unity.h"
 
@@ -41,50 +42,6 @@ const Place kLarge = {.area = {.left = 24, .top = 258, .width = 1232, .height = 
 const Place kMiddle = {.area = {.left = 24, .top = 258, .width = 1232, .height = 332}, .curve_height = 88};
 Place place_of(int width, int height, int curve) {
     return {.area = {.left = 24, .top = 424, .width = width, .height = height}, .curve_height = curve};
-}
-
-// A real FFT as dl_fft hands it out: packed, in int16 with an exponent
-int transform(void *, int16_t *data, int exponent) {
-    constexpr size_t n = kFftPoints;
-    static std::array<double, n> re, im;
-    for (size_t i = 0, j = 0; i < n; ++i) {
-        re[j] = data[i];
-        im[j] = 0;
-        size_t bit = n >> 1;
-        for (; j & bit; bit >>= 1) {
-            j ^= bit;
-        }
-        j |= bit;
-    }
-    for (size_t half = 1; half < n; half *= 2) {
-        for (size_t at = 0; at < n; at += 2 * half) {
-            for (size_t k = 0; k < half; ++k) {
-                const double c = std::cos(kPi * k / half), s = -std::sin(kPi * k / half);
-                const double tr = re[at + half + k] * c - im[at + half + k] * s;
-                const double ti = re[at + half + k] * s + im[at + half + k] * c;
-                re[at + half + k] = re[at + k] - tr;
-                im[at + half + k] = im[at + k] - ti;
-                re[at + k] += tr;
-                im[at + k] += ti;
-            }
-        }
-    }
-    double largest = 1;
-    for (size_t k = 0; k <= n / 2; ++k) {
-        largest = std::max({largest, std::fabs(re[k]), std::fabs(im[k])});
-    }
-    int shift = 0;
-    while (largest / std::ldexp(1.0, shift) > 32767) {
-        ++shift;
-    }
-    const auto scaled = [shift](double v) { return static_cast<int16_t>(std::lround(std::ldexp(v, -shift))); };
-    data[0] = scaled(re[0]);
-    data[1] = scaled(re[n / 2]);
-    for (size_t k = 1; k < n / 2; ++k) {
-        data[2 * k] = scaled(re[k]);
-        data[2 * k + 1] = scaled(im[k]);
-    }
-    return exponent + shift;
 }
 
 struct Buffer {
@@ -790,6 +747,30 @@ void the_curve_moves_at_every_tick_and_the_waterfall_30_rows_a_second() {
 }
 
 // A row is the peak of two lines, so a short tone shows in whichever half of the row's time it comes
+// The newest row of the waterfall, after the sound got 10 dB louder half a second ago
+int row_after_more_gain(bool told) {
+    Look look = {.low_hz = 0, .high_hz = 3000};
+    look.af_gain = 100;
+    auto rig = std::make_unique<Rig>();
+    rig->check_writes = false;
+    rig->open(kSpectrum);
+    Sound sound{.noise = 100};
+    play(*rig, look, sound, 90);
+    sound.noise = 316;
+    look.af_gain = told ? 130 : 100;
+    play(*rig, look, sound, 15);
+    int sum = 0;
+    for (int x = 0; x < rig->place.area.width; ++x) {
+        sum += brightness(rig->at(x, rig->place.curve_height));
+    }
+    return sum / rig->place.area.width;
+}
+
+void the_radios_af_gain_makes_the_noise_followed_fast() {
+    const int as_is = row_after_more_gain(false), told = row_after_more_gain(true);
+    TEST_ASSERT_LESS_THAN(as_is / 2, told);
+}
+
 void a_row_of_the_waterfall_is_the_peak_of_two_lines() {
     const Look look = {.low_hz = 0, .high_hz = 3000};  // 3000 Hz is one bin, at the right end
     constexpr size_t kBin = 3000 * kFftPoints / kRateHz;
@@ -1383,6 +1364,7 @@ int main(int argc, char **argv) {
     RUN_TEST(the_tall_picture_is_complete_after_some_ticks);
     RUN_TEST(equal_to_a_complete_redraw);
     RUN_TEST(the_curve_moves_at_every_tick_and_the_waterfall_30_rows_a_second);
+    RUN_TEST(the_radios_af_gain_makes_the_noise_followed_fast);
     RUN_TEST(a_row_of_the_waterfall_is_the_peak_of_two_lines);
     RUN_TEST(nothing_is_drawn_into_what_a_copy_still_reads);
     RUN_TEST(the_largest_places_fit_and_a_row_more_does_not);

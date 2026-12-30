@@ -93,6 +93,14 @@ void View::apply(const Look &look) {
     if (look.covered_rows < look_.covered_rows) {
         show_anew();  // LVGL has drawn there, also when the rows were covered again before a copy
     }
+    // Only a change while both are known. The first report is not one, and a new scale has no noise yet
+    if (!fresh_ && look.af_gain != look_.af_gain && look.af_gain >= 0 && look_.af_gain >= 0) {
+        spectrum_.follow_fast();
+    }
+    spectrum_.set_tuning(look);
+    // What the peak of two lines puts on the noise stays about 1 dB, however many dB the colours span
+    const int range = range_db(look.tuning.contrast);
+    pair_rise_ = (kPairRise * range_db(Tuning{}.contrast) + range / 2) / range;
     // A covered curve still holds what was heard before: all of it is drawn anew before it is seen again
     if (restarted && (look_.wave || look.wave)) {
         stale_ = place_.area.width;
@@ -272,7 +280,7 @@ void View::add_row(const Spectrum::Line &line) {
     newest_ = (newest_ + height - 1) % height;
     uint16_t *row = memory_.ring + newest_ * width;
     for (size_t x = 0; x < width; ++x) {
-        row[x] = palette_[std::max(0, between(line, bin_[x], part_[x]) - kPairRise)];
+        row[x] = palette_[std::max(0, between(line, bin_[x], part_[x]) - pair_rise_)];
     }
     mark_line(newest_, row);
     std::memcpy(row + height * width, row, width * sizeof(uint16_t));

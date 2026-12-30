@@ -44,7 +44,11 @@ ui::MeterValues meter_values() {
             .pep = settings.pep_enabled,
             .peak_fall_ms = static_cast<int>(settings.peak_hold_duration_ms),
             .waterfall = settings.waterfall,
-            .tx_wave = settings.tx_wave_enabled};
+            .tx_wave = settings.tx_wave_enabled,
+            .sound_gain_db = settings.sound_gain_db,
+            .sound_contrast = settings.sound_contrast,
+            .sound_averaging = settings.sound_averaging,
+            .sound_flatten = settings.sound_flatten};
 }
 
 ui::DisplayValues display_values() {

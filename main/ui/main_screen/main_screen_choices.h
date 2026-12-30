@@ -1,4 +1,5 @@
 // How the main screen looks and what can be touched. The user chooses it in the settings, where the numbers are saved.
+// The picture of the sound can also be changed on the main screen.
 #pragma once
 
 #include <cstdint>
@@ -39,6 +40,17 @@ enum class Waterfall : uint8_t {
     Off = 0,
     Small = 1,  // Both frequencies small in one row above it
     Large = 2,  // The frequencies in the top panel, so that it is higher
+};
+
+// The picture of the sound, curve and waterfall. Gain moves its black level, contrast narrows the range up to white
+inline constexpr int kSoundGainMost = 12;  // dB, to both sides
+inline constexpr int kSoundContrastMost = 10, kSoundContrastDefault = 5;
+
+enum class SoundAveraging : uint8_t {
+    Off = 0,
+    Low = 1,
+    Medium = 2,
+    High = 3,
 };
 
 // The settings below the frequency stand on one line, not in columns. With Waterfall::Large SPLIT, RIT and XIT too

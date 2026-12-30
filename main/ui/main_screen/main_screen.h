@@ -11,6 +11,7 @@
 #include "main_screen/function_row.h"
 #include "main_screen/key_names.h"
 #include "main_screen/large_filter.h"
+#include "main_screen/sound_strip.h"
 #include "main_screen/strip.h"
 #include "main_screen/top_panel.h"
 
@@ -25,6 +26,7 @@ public:
         Action open_settings;
         Action open_bands;
         Action open_macros;
+        Action open_waterfall;  // The strip of the received sound, by a hold on it
         Callback<int> choose;  // An option of the strip
         Action close_strip;
         LargeFilter::Actions large_filter;  // Without ignore_touch
@@ -51,6 +53,7 @@ public:
     void show_bottom(const BottomValues &values);
     void show_key_names(const KeyNamesValues &values) { if (names_at_bottom(names_)) lower_->key_names.show(values); }
     void show_strip(const StripData &data) { strip_.show(data); }  // The others need the same strip_open
+    void show_sound_strip(const SoundStripData &data) { sound_strip_.show(data); }  // After the strip it lies in
     void ignore_strip_touch() { strip_.ignore_touch(); }
     void show_large_filter(const LargeFilterData &data) { large_filter_.show(data); }  // After the strip it lies in
     const LargeFilter &large_filter() const { return large_filter_; }
@@ -82,6 +85,7 @@ private:
     TopPanel top_;
     FunctionRow functions_;
     Strip strip_;
+    SoundStrip sound_strip_;  // Inside the strip
     LargeFilter large_filter_;
 };
 

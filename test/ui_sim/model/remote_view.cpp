@@ -692,6 +692,95 @@ void test_tx_wave_row() {
     CHECK(!scope.open, "switched off");
 }
 
+// Of the four keys of "Averaging", which take the long control
+Point averaging_key(int row, int number) {
+    choose(row);
+    const ui::RowSpec &spec = page().rows[static_cast<size_t>(row)];
+    const ui::OptionWidths widths = ui::option_widths(spec);
+    float x = kRight - ui::control_width(spec);
+    for (int i = 0; i < number; i++) x += widths[static_cast<size_t>(i)] + ui::settings_layout::kKeyGap;
+    return {x + widths[static_cast<size_t>(number)] / 2, kEditorMiddle};
+}
+
+// How the waterfall is drawn: dead without it, saved, told to the picture, and on the knob as the other rows
+void test_waterfall_tuning_rows() {
+    show_main_screen();
+    open_page(Section::Meters);
+    const int waterfall = static_cast<int>(ui::MeterRow::Waterfall);
+    const int gain = static_cast<int>(ui::MeterRow::SoundGain);
+    const int contrast = static_cast<int>(ui::MeterRow::SoundContrast);
+    const int averaging = static_cast<int>(ui::MeterRow::SoundAveraging);
+    const int flatten = static_cast<int>(ui::MeterRow::SoundFlatten);
+    const auto values = [] {
+        return std::array{lv_subject_get_int(&radio_sound_gain_subject), lv_subject_get_int(&radio_sound_contrast_subject),
+                          lv_subject_get_int(&radio_sound_averaging_subject),
+                          lv_subject_get_int(&radio_sound_flatten_subject)};
+    };
+    const std::array defaults = {0, 5, 0, 0};
+    CHECK(values() == defaults, "not the defaults to begin with");
+
+    for (const Point &at : {plus(gain), plus(contrast), averaging_key(averaging, 2), option(flatten, 1)}) {
+        tap(at);
+        run(420);
+        CHECK(shows("Needs Waterfall"), "%s", letters().c_str());
+    }
+    CHECK(values() == defaults, "a dead row was changed");
+
+    tap(third(waterfall, 1));
+    run(420);
+    tap(plus(gain));
+    tap(plus(gain));
+    run(420);
+    CHECK(values()[0] == 2 && device.saved.sound_gain_db == 2 && shows("+2 dB"), "gain: %d, %s", values()[0],
+          letters().c_str());
+    tap(minus(gain));
+    run(420);
+    CHECK(values()[0] == 1 && device.saved.sound_gain_db == 1, "gain down: %d", values()[0]);
+    tap(plus(contrast));
+    run(420);
+    CHECK(values()[1] == 6 && device.saved.sound_contrast == 6, "contrast: %d", values()[1]);
+    tap(averaging_key(averaging, 2));
+    run(420);
+    CHECK(values()[2] == 2 && device.saved.sound_averaging == ui::SoundAveraging::Medium, "averaging: %d", values()[2]);
+    tap(option(flatten, 1));
+    run(420);
+    CHECK(values()[3] == 1 && device.saved.sound_flatten, "flatten: %d", values()[3]);
+
+    tap(kSettingsClose);
+    run(1000);
+    CHECK(scope.look.tuning == (sound_scope::Tuning{.gain_db = 1, .contrast = 6, .averaging = 2, .flatten = true}),
+          "the picture is told gain %d contrast %d averaging %d", scope.look.tuning.gain_db, scope.look.tuning.contrast,
+          scope.look.tuning.averaging);
+
+    // SHIFT changes each of them, reached by WIDTH from the row before
+    using Kind = radio::KnobEvent::Kind;
+    open_page(Section::Meters);
+    enter_page();
+    for (const int row : {gain, contrast, averaging, flatten}) {
+        choose(row - 1);
+        knob(Kind::Width, 1);
+        run(500);
+        const auto before = values();
+        knob(Kind::Shift, 1);
+        if (values() == before) knob(Kind::Shift, -1);  // It was at the end
+        CHECK(values() != before, "row %d: SHIFT changes nothing", row);
+    }
+    leave_page();
+
+    tap(minus(gain));
+    while (values()[0] != 0) tap(values()[0] > 0 ? minus(gain) : plus(gain));
+    while (values()[1] != 5) tap(values()[1] > 5 ? minus(contrast) : plus(contrast));
+    tap(averaging_key(averaging, 0));
+    tap(option(flatten, 0));
+    run(420);
+    CHECK(values() == defaults, "not back to the defaults");
+    tap(third(waterfall, 0));
+    run(420);
+    tap(kSettingsClose);
+    run(1000);
+    CHECK(!scope.open, "switched off");
+}
+
 // A firmware with the USB sound card has one row more. It is asked when the settings open
 void test_sidetone_to_pc() {
     show_main_screen();
@@ -988,6 +1077,7 @@ int main() {
     CHECK(radio_subjects_init() == ESP_OK, "the subjects");
     device.saved = {.ai_mode = AI_MODE_ON, .meters_at_top = ui::MetersAtTop::Three, .brightness = 200,
                     .screensaver_timeout = SCREENSAVER_5_MIN};
+    device.saved.sound_contrast = ui::kSoundContrastDefault;  // As settings_load gives it without a stored one
     client.data.settings = {0, 8, 5, 80, 0, 12, 300, 80, ui::kRemotePitchOfRadio, 0, 0, 0, 100};
     ui_init();
     s_main = lv_screen_active();
@@ -1011,6 +1101,7 @@ int main() {
     test_sidetone_to_pc();
     test_waterfall_row();
     test_tx_wave_row();
+    test_waterfall_tuning_rows();
 
     if (s_failures == 0) std::printf("ok\n");
     return s_failures == 0 ? 0 : 1;

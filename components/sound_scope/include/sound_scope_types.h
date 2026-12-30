@@ -22,6 +22,18 @@ enum class Source : uint8_t {
     Sent,   // The microphone as it goes to the radio. Silence while it does not
 };
 
+// The settings of the picture. As they stand here it is drawn as it was before there were any
+struct Tuning {
+    int8_t gain_db = 0;     // Moves the black level: at +6 sound shows that is 6 dB weaker
+    uint8_t contrast = 5;   // 0 to 10, see range_db()
+    uint8_t averaging = 0;  // Over the lines of a bin. 0 off, 1 to 3: a new line weighs 1/2, 1/4, 1/8
+    bool flatten = false;   // Takes the slope of the noise out of the filter's passband, of received sound only
+    bool operator==(const Tuning &) const = default;
+};
+
+// From black to white, in dB
+constexpr int range_db(int contrast) { return 68 - 4 * contrast; }
+
 struct Look {
     Source source = Source::Radio;
     // While transmitting: the filter's lines are grey, because they do not apply to what is sent. All other colours of the
@@ -33,6 +45,8 @@ struct Look {
     int filter_low_hz = -1, filter_high_hz = -1;  // Lines at the edges of the filter, -1 for none
     int pitch_hz = -1;                            // A line in the curve, -1 for none
     int covered_rows = 0;  // At the bottom, in pixels: something of LVGL lies over them
+    Tuning tuning{};
+    int af_gain = -1;  // Of the radio, -1 while not known. After a change the noise is followed fast for a moment
     bool operator==(const Look &) const = default;
 };
 

@@ -22,6 +22,7 @@ lv_obj_t *MainScreen::create(const Actions &actions) {
     make_lower();
     functions_.create(screen_, actions.function_key);  // On top of the panel and the field: its touch areas reach into both
     strip_.create(screen_, actions.choose, actions.close_strip);
+    sound_strip_.create(strip_.obj(), actions.choose);
     LargeFilter::Actions filter_actions = actions.large_filter;
     filter_actions.ignore_touch = {[](void *strip) { static_cast<Strip *>(strip)->ignore_touch(); }, &strip_};
     large_filter_.create(screen_, filter_actions);
@@ -46,7 +47,8 @@ void MainScreen::make_lower() {
     lv_obj_clean(field_area_);
     Lower &lower = lower_.emplace();
     lower.field.create(waterfall_ == Waterfall::Large ? field_area_ : lower_area_, names_, waterfall_, meters_,
-                       {.open_bands = actions_.open_bands, .open_filter = actions_.open_filter, .shift_key = actions_.bottom_key});
+                       {.open_bands = actions_.open_bands, .open_filter = actions_.open_filter,
+                        .open_sound = actions_.open_waterfall, .shift_key = actions_.bottom_key});
     lower.field.set_value_shown(value_shown_);
     if (has_bottom_line(names_, waterfall_)) {
         const bool shifts = waterfall_ == Waterfall::Large;  // Else they stand in the field

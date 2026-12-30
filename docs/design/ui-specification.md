@@ -294,6 +294,7 @@ The top panel is as above.
 - **LOCK** is only the lock symbol, 24, in the middle of the gap between the square and the second frequency. Between two frequencies of nine digits there is no gap, and it takes the place of the letter in the square.
 - **A message** takes the place of the second frequency for 1.4 seconds, right-aligned at width - 16, size 20, amber. The name of a memory channel stands there as well.
 - The main frequency answers to touch from the function words down to y 249, from x 16 to the end of the square.
+- The sound answers to touch too (below). Where its area begins above y 249, the frequency wins there.
 - With press + hold, SPLIT, RIT and XIT have a row of their own at y 246. Their touch areas are y 228 - 282, and that of the frequency ends at 228.
 
 #### LARGE: the frequency in the top panel
@@ -316,7 +317,7 @@ The sound begins right below the function words. What the frequency takes the pl
 - A typed frequency takes the place of the main one.
 - **MUTE** stands where it does without the received sound, see 5.2 and 5.3, also while a value is turned.
 - Nine digits may begin 16 left of the place above with three meters, and 4 right of the line between the halves with one. The square gets smaller where the digits reach it.
-- The frequency answers to touch and opens the bands. A tap on the sound opens the filter choice, as FILTER does, which the second frequency can hide. Neither answers while a strip is open.
+- The frequency answers to touch and opens the bands. A tap on the sound opens the filter choice, as FILTER does, which the second frequency can hide; it acts when the finger is lifted. Neither answers while a strip is open.
 - With the radio off, `RADIO OFF` stands where it always does, and with the link lost the frequencies are grey.
 
 **The bottom row of LARGE is one line**, 46 high, with every setting of the key names. It begins at y 434 with Off and Touch key, at 396 with Press (right above the names) and at 368 with Press + hold.
@@ -355,6 +356,23 @@ With SMALL it ends above y 368, so a strip never covers it. With LARGE it ends 3
 - The scale, the filter's edges and the CW pitch are those of the receive filter on transmit too. So the waterfall goes on through PTT without being emptied.
 - The waveform does not depend on the meter layout or the large filter, and begins empty each time. PTT neither opens the picture again nor makes the library draw.
 
+#### The noise and the colours
+
+- Black is what lies up to 3 dB above the noise. The noise is the median of the bins in view, followed over about a second, for the radio's sound and the sent sound each on its own.
+- It is followed about ten times as fast, for half a second, when the radio's AF gain changes. The same happens when the sound itself shows a change of gain (RF gain, preamp, band): the level that a fifth of the bins lie below stays more than 6 dB from the known one, on the same side, for 1 s upwards or 0.5 s downwards. Speech and keying come back sooner. This second way rests while transmitting.
+
+| Setting | Choices, the default in bold | What it does |
+|---|---|---|
+| Gain | -12 to +12 dB in steps of 1, **0** | Moves the black level: at +6 dB sound shows that is 6 dB weaker |
+| Contrast | 0 to 10, **5** | From black to white are 48 dB at 5, 4 dB less for each step up (28 at 10), 4 more for each down (68 at 0) |
+| Averaging | **Off**, low, medium, high | Each bin follows its level over the lines: a new line weighs 1/2, 1/4 or 1/8. It begins with the line as it is, after a new source or scale too |
+| Flatten | **Off**, on | Takes the slope of the noise out of the filter's passband |
+
+- Gain and contrast are relative to the noise. All four count for the curve and the waterfall, are kept over a restart, and change the picture without emptying it.
+- Flatten works on the radio's sound while receiving only, between the edges of the filter, and only where these are at least 64 bins (750 Hz) apart. The noise of each block of about 16 bins is the level that a quarter of them lie below, followed over seconds, down sooner than up. What the blocks lie above or below the middle one is taken off, at most 12 dB, straight from block to block. A carrier or a CW tone stays as strong, and what is outside the filter is not raised.
+
+**Holding the sound** for 500 ms, in SMALL and LARGE, opens the strip WATERFALL (6.1) with these four settings. A shorter touch does what a tap did. A finger that slides off does neither.
+
 ## 6. Three depths
 
 | Depth | Where | For |
@@ -372,6 +390,7 @@ With SMALL it ends above y 368, so a strip never covers it. With LARGE it ends 3
 - An option that transmits has a red frame of 3 and stands 18 away from the others.
 - A strip closes when something is chosen. NR, NB and NOTCH stay open when the choice has a level, so that it can be turned, and FILTER stays open for its edges.
 - A strip closes by itself when its choice is no longer allowed: on air, locked, or the link is lost.
+- WATERFALL holds settings of the display, so it stays open after a key, and the picture above it shows the change at once. It stays on air. It also closes with Waterfall off and with the radio off.
 
 **The SHIFT/WIDTH knob of the console** works in every strip but FILTER, where it is the filter.
 
@@ -379,6 +398,7 @@ With SMALL it ends above y 368, so a strip never covers it. With LARGE it ends 3
 - In NR, NB, NOTCH and AGC the option is chosen when the knob rests for 150 ms. The strip stays open, also with OFF. SHIFT turns the level of the option. A push closes the strip.
 - In the others a push chooses, as a touch would. They transmit, run a macro, or change the band, the mode or the antenna, so turning alone must never do it. A push before the first click only closes the strip.
 - A hold closes the strip and chooses nothing.
+- In WATERFALL the knob goes over the keys as in the others. A push presses the key with the bar and the strip stays; before the first click it closes the strip. − and + of the strip are dim at their limits.
 - The place of the knob is a bar of 5 at the left of the key: amber, and dark on a chosen key. It is there from the first click until a touch.
 
 | Strip | Options |
@@ -394,6 +414,7 @@ With SMALL it ends above y 368, so a strip never covers it. With LARGE it ends 3
 | ANTENNA | 8 names, or ANT 1 and ANT 2 |
 | F-KEYS | The macros of F1 to F6, in the order of the keys |
 | FREQ | Digits, point, BKSP and SET |
+| WATERFALL | GAIN and CONTRAST, each between − and +; AVERAGING and FLATTEN, keys that go to the next choice; DEFAULTS, see 5.11 |
 
 AGC is not offered in FM, NOTCH not in FM and AM, and AUTO not in CW.
 
@@ -419,8 +440,8 @@ It opens when FILTER or NOTCH is tapped, and also when a filter knob is turned. 
 ## 7. Touch rules
 
 1. A tap on a word that is on or off **switches** it. A tap on a word with a triangle **opens** its choices.
-2. **No long presses.** They are hidden and hard to explain. Only − and + may be held: they repeat after 450 ms, each 90 ms.
-3. Keys act when the finger comes down. **What can transmit** (TUNE, macros) acts when the finger is **lifted**, and sliding off cancels it.
+2. **No long presses**, with one exception. They are hidden and hard to explain. Holding the sound for 500 ms opens its strip (5.11): the picture has no word of its own, and the same settings stand in Settings. − and + may be held down to repeat: after 450 ms, each 90 ms.
+3. Keys act when the finger comes down. **What can transmit** (TUNE, macros) and the sound act when the finger is **lifted**, and sliding off cancels it.
 4. Something new under a finger **ignores touch for 400 ms**: a strip, another page, a key that got another meaning. A double tap must never reach it.
 5. What is refused looks dim but **still answers**, and says why.
 6. No key works while something covers it. This also holds for the part of its touch area that reaches out from under the cover.
@@ -453,7 +474,7 @@ The whole screen. A menu at the left chooses a page. A page shows all its settin
 | Columns | two, 16 apart, with a heading in capitals at y 60. Rows from y 72, 58 apart and 54 high. A page with a column of six has them 50 apart and 46 high, in both columns |
 | Column row | name at the left and value at the right, both in size 18. The chosen row has the key background, and an amber bar while the knob is on it. An amber value is ON, a red one is a fault, a dim row cannot be changed now |
 | Editor | a line at y 372, then from y 374, 104 high: name in size 20, a grey note in size 16 below it, the control at the right |
-| Keys | up to 56 high, in a control of 258, or 389 for long texts and sliders; gap 4; text in size 18 |
+| Keys | up to 56 high, in a control of 258, or 389 for long texts, sliders and where a key would be narrower than 74; gap 4; text in size 18, four keys in 16 |
 
 A touch anywhere on a column row chooses it. The settings open on Display after a restart, and then on the page used last; every page remembers its chosen setting. Both are kept until the next restart. A value that changes redraws only its row.
 
@@ -465,7 +486,7 @@ While the link is lost, the rows of the radio are dim and the header says why: `
 
 | Kind of setting | Control |
 |---|---|
-| Two or three choices | Keys beside each other |
+| Two to four choices | Keys beside each other |
 | A short range | −, value, +. A key is dim at its limit |
 | A longer list | Arrows with the value between them |
 | Brightness, a time | Slider with a large handle |
@@ -492,7 +513,7 @@ Only a build with the client (`CONFIG_RRC_CLIENT`) has what follows. All other b
 |---|---|
 | Menu | An eighth item, `Remote`, with a globe, above CAT & transverter. The line stands above it instead. The items are 47 high |
 | Remote | CONNECTION: Connection, Profile, Radio unit, Connect at start. TIMING: RX jitter delay, Key delay, TX time limit |
-| Meters & waterfall | In the place of Meters. METERS: Meter layout, S-meter smoothing, Peak hold, PEP peak, Peak decay. WATERFALL: Waterfall (OFF is `Large frequency`, SMALL is `Small frequency, sound below`, LARGE is `Frequency at the top`) and TX waveform (off is `Curve on transmit`, on is `Your audio in the curve's place`), see 5.11. Without Waterfall TX waveform is dim, with the note `Needs Waterfall`, and keeps its value. Both count when the main screen is shown again |
+| Meters & waterfall | In the place of Meters. METERS: Meter layout, S-meter smoothing, Peak hold, PEP peak, Peak decay. WATERFALL: Waterfall (OFF is `Large frequency`, SMALL is `Small frequency, sound below`, LARGE is `Frequency at the top`) TX waveform (off is `Curve on transmit`, on is `Your audio in the curve's place`), Gain (`Higher shows weaker sounds`), Contrast (`Higher sets signals apart`), Averaging (`Calms the noise`) and Flatten (`Levels received noise`), see 5.11. Without Waterfall all rows below it are dim, with the note `Needs Waterfall`, and keep their values. All count when the main screen is shown again |
 | Audio | TRANSMIT begins with Mic gain. RECEIVE begins with Speaker volume (0 to 20) and ends with Full duplex and PTT-off mute delay (0 to 500 ms in steps of 50) |
 | CW | KEYING & SPLIT: Keyer speed (10 to 40 WPM, of the radio and the display), KEY jack (paddle, reverse, straight: a straight key on the dot contact), Auto filter A/B. SIDETONE: Radio volume, CW pitch, Display volume (0 to 20), Display pitch (Radio: the radio's CW pitch; or 300 to 1000 Hz in steps of 50), and with the USB sound card PC volume (0 to 20) |
 
@@ -539,6 +560,7 @@ The editor of a radio unit uses the whole screen: NAME (16 characters), ADDRESS 
 | F-key labels | Off, **press**, press + hold, touch key |
 | Waterfall | **Off**, small, large. Only with the client of a radio unit |
 | TX waveform | **Off**, on. Only with the client of a radio unit, and with Waterfall |
+| Gain, contrast, averaging, flatten of the waterfall | See 5.11. Only with the client of a radio unit, and with Waterfall |
 
 ## 9. Macros
 
@@ -601,7 +623,7 @@ Do not bring these back without a new reason.
 | 5.2, 5.3 Top panel | `main/ui/main_screen/top_layout.h` and the `*_top.cpp` files beside it |
 | 5.5 Turned values | `main/radio/adjust_state.*`, `main/radio/turned_text.*` |
 | 5.7 Frequencies | `main/ui/main_screen/field*.cpp`, `main/ui/widgets/frequency.*` |
-| 5.11 The sound and the frequencies with it | `main/ui/main_screen/field*.cpp`, `main/ui/main_screen/large_meter_row.*`, `main/ui/main_screen/turned_line.*`, `main/ui/main_screen/layout.h`, `main/ui/main_view_sound.*`, `main/radio/sound_scale.*`, `components/sound_scope` |
+| 5.11 The sound and the frequencies with it | `main/ui/main_screen/field*.cpp`, `main/ui/main_screen/large_meter_row.*`, `main/ui/main_screen/turned_line.*`, `main/ui/main_screen/layout.h`, `main/ui/main_view_sound.*`, `main/ui/main_screen/sound_strip.*`, `main/ui/widgets/hold_area.*`, `main/radio/sound_scale.*`, `components/sound_scope` |
 | 6.1 Strips | `main/ui/main_screen/strip*.cpp`, `main/radio/choices.*` |
 | 6.2 Large filter | `main/ui/main_screen/large_filter*.cpp`, `main/radio/filter_scale.*` |
 | 7 Touch rules | `main/radio/touch_policy.*`, `main/ui/widgets/touch_pause.h` |

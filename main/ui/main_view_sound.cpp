@@ -12,6 +12,15 @@
 // The component is only in a build with the client, so every call to it stands behind kRemoteBuilt
 namespace {
 
+static_assert(sound_scope::Tuning{}.contrast == ui::kSoundContrastDefault);
+
+sound_scope::Tuning tuning() {
+    return {.gain_db = static_cast<int8_t>(lv_subject_get_int(&radio_sound_gain_subject)),
+            .contrast = static_cast<uint8_t>(lv_subject_get_int(&radio_sound_contrast_subject)),
+            .averaging = static_cast<uint8_t>(lv_subject_get_int(&radio_sound_averaging_subject)),
+            .flatten = lv_subject_get_int(&radio_sound_flatten_subject) > 0};
+}
+
 sound_scope::Place place_in_pixels() {
     const ui::main_layout::SoundArea sound = ui::main_layout::sound_area(key_names_shown(), waterfall_shown());
     const lv_area_t area = ui::to_px(sound.area);
@@ -124,7 +133,7 @@ void MainViewSound::tick() {
         return;
     }
     const radio::SoundScale &scale = rested_.at(scale_, lv_tick_get());
-    // The setting is read here, because it changes while the main screen is not shown
+    // The settings are read here, because they change while the main screen is not shown
     const bool wave = transmit_ && lv_subject_get_int(&radio_tx_wave_subject) > 0;
     const sound_scope::Look look = {.source = source_,
                                     .transmit = transmit_,
@@ -134,7 +143,9 @@ void MainViewSound::tick() {
                                     .filter_low_hz = scale.filter_low_hz,
                                     .filter_high_hz = scale.filter_high_hz,
                                     .pitch_hz = scale.pitch_hz,
-                                    .covered_rows = covered_rows_};
+                                    .covered_rows = covered_rows_,
+                                    .tuning = tuning(),
+                                    .af_gain = lv_subject_get_int(&radio_af_gain_subject)};
     if constexpr (kRemoteBuilt) sound_scope::tick(look);
 }
 

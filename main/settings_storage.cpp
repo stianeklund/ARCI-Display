@@ -95,6 +95,24 @@ static void load_main_screen_choices(user_settings_t *settings) {
     settings->tx_wave_enabled = load_choice(KEY_TX_WAVE, true, DEFAULT_TX_WAVE);
 }
 
+static void load_sound_choices(user_settings_t *settings) {
+    constexpr int kMost = ui::kSoundGainMost;
+    const uint8_t gain = load_choice<uint8_t>(KEY_SOUND_GAIN, 2 * kMost, DEFAULT_SOUND_GAIN + kMost);
+    settings->sound_gain_db = static_cast<int8_t>(gain - kMost);
+    settings->sound_contrast = load_choice<uint8_t>(KEY_SOUND_CONTRAST, ui::kSoundContrastMost, DEFAULT_SOUND_CONTRAST);
+    settings->sound_averaging = load_choice(KEY_SOUND_AVERAGING, ui::SoundAveraging::High, DEFAULT_SOUND_AVERAGING);
+    settings->sound_flatten = load_choice(KEY_SOUND_FLATTEN, true, DEFAULT_SOUND_FLATTEN);
+}
+
+static esp_err_t save_sound_choices(const user_settings_t *settings) {
+    const auto gain = static_cast<uint8_t>(settings->sound_gain_db + ui::kSoundGainMost);
+    esp_err_t err = save_choice(KEY_SOUND_GAIN, gain);
+    if (err == ESP_OK) err = save_choice(KEY_SOUND_CONTRAST, settings->sound_contrast);
+    if (err == ESP_OK) err = save_choice(KEY_SOUND_AVERAGING, settings->sound_averaging);
+    if (err == ESP_OK) err = save_choice(KEY_SOUND_FLATTEN, settings->sound_flatten);
+    return err;
+}
+
 static esp_err_t save_main_screen_choices(const user_settings_t *settings) {
     esp_err_t err = save_choice(KEY_SECOND_VFO_SHOWN, settings->second_vfo_shown);
     if (err == ESP_OK) err = save_choice(KEY_METERS_AT_TOP, settings->meters_at_top);
@@ -260,6 +278,7 @@ esp_err_t settings_load(user_settings_t *settings) {
     }
 
     load_main_screen_choices(settings);
+    load_sound_choices(settings);
 
     // Load brightness. 0 is refused: the display would start up black
     required_size = sizeof(value_u8);
@@ -273,7 +292,7 @@ esp_err_t settings_load(user_settings_t *settings) {
                                         ? (screensaver_timeout_t)value_u8
                                         : DEFAULT_SCREENSAVER_TIMEOUT;
 
-    ESP_LOGI(TAG, "Settings loaded: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, Waterfall=%d, TxWave=%s, Brightness=%u, Screensaver=%dmin",
+    ESP_LOGI(TAG, "Settings loaded: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, Waterfall=%d, TxWave=%s, SoundGain=%d, SoundContrast=%u, SoundAvg=%d, SoundFlatten=%s, Brightness=%u, Screensaver=%dmin",
              settings->xvtr_offset_mix_enabled ? "ON" : "OFF",
              settings->cat_polling_enabled ? "ON" : "OFF",
              settings->ai_mode,
@@ -291,6 +310,10 @@ esp_err_t settings_load(user_settings_t *settings) {
              (int)settings->key_names_shown,
              (int)settings->waterfall,
              settings->tx_wave_enabled ? "ON" : "OFF",
+             settings->sound_gain_db,
+             settings->sound_contrast,
+             (int)settings->sound_averaging,
+             settings->sound_flatten ? "ON" : "OFF",
              settings->brightness,
              (int)settings->screensaver_timeout);
 
@@ -400,6 +423,7 @@ esp_err_t settings_save(const user_settings_t *settings) {
     }
 
     err = save_main_screen_choices(settings);
+    if (err == ESP_OK) err = save_sound_choices(settings);
     if (err != ESP_OK) {
         return err;
     }
@@ -427,7 +451,7 @@ esp_err_t settings_save(const user_settings_t *settings) {
         return err;
     }
 
-    ESP_LOGI(TAG, "Settings saved: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, Waterfall=%d, TxWave=%s, Brightness=%u, Screensaver=%dmin",
+    ESP_LOGI(TAG, "Settings saved: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, Waterfall=%d, TxWave=%s, SoundGain=%d, SoundContrast=%u, SoundAvg=%d, SoundFlatten=%s, Brightness=%u, Screensaver=%dmin",
              settings->xvtr_offset_mix_enabled ? "ON" : "OFF",
              settings->cat_polling_enabled ? "ON" : "OFF",
              settings->ai_mode,
@@ -445,6 +469,10 @@ esp_err_t settings_save(const user_settings_t *settings) {
              (int)settings->key_names_shown,
              (int)settings->waterfall,
              settings->tx_wave_enabled ? "ON" : "OFF",
+             settings->sound_gain_db,
+             settings->sound_contrast,
+             (int)settings->sound_averaging,
+             settings->sound_flatten ? "ON" : "OFF",
              settings->brightness,
              (int)settings->screensaver_timeout);
 

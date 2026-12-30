@@ -16,6 +16,10 @@ enum class MeterRow : uint8_t {
     PeakFallTime,
     Waterfall,  // From here the right column, only in a build with the client of a radio unit, whose sound it shows
     TxWave,
+    SoundGain,  // From here how the picture is drawn. The strip on the main screen changes these too
+    SoundContrast,
+    SoundAveraging,
+    SoundFlatten,
 };
 
 struct MeterValues {
@@ -26,9 +30,13 @@ struct MeterValues {
     int peak_fall_ms = 100;  // For one of the 30 steps, 10 to 1000
     Waterfall waterfall = Waterfall::Off;
     bool tx_wave = false;
+    int sound_gain_db = 0;
+    int sound_contrast = kSoundContrastDefault;
+    ui::SoundAveraging sound_averaging = ui::SoundAveraging::Off;
+    bool sound_flatten = false;
 };
 
-inline constexpr size_t kMeterRows = 7;
+inline constexpr size_t kMeterRows = 11;
 
 // Without the client the page has no rows for the waterfall, and takes only those before them
 PageSpec meters_page(bool client);

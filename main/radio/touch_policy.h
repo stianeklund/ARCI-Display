@@ -31,6 +31,7 @@ enum class Touch : uint8_t {
     Filter,
     Frequency,
     Macros,
+    Waterfall,  // The strip of the picture of the sound. It sends nothing to the radio
     // What the choice behind Tuner offers
     TunerOff,
     TunerOn,

@@ -59,6 +59,8 @@ void check_default_choices(const user_settings_t &s, const char *what) {
     check(s.second_vfo_shown == ui::SecondVfoShown::InSplit && s.meters_at_top == ui::MetersAtTop::Three &&
               s.antenna_touch == ui::AntennaTouch::ShowOnly &&
               s.key_names_shown == ui::KeyNamesShown::Press && s.waterfall == ui::Waterfall::Off && !s.tx_wave_enabled, what);
+    check(s.sound_gain_db == 0 && s.sound_contrast == 5 && s.sound_averaging == ui::SoundAveraging::Off && !s.sound_flatten,
+          what);
 }
 
 void test_empty_flash() {
@@ -111,6 +113,32 @@ void test_choices_are_kept() {
         check_older_settings(again);
     }
     for (const auto &[key, value] : s_flash) check(key.size() <= 15, "a key of NVS has at most 15 characters");
+}
+
+// How the picture of the sound is drawn. A number that is not one of the choices counts as none
+void test_sound_choices() {
+    store_older_settings();
+    user_settings_t settings = load();
+    for (const int gain : {-12, -1, 0, 12}) {
+        settings.sound_gain_db = static_cast<int8_t>(gain);
+        settings.sound_contrast = static_cast<uint8_t>(gain < 0 ? 0 : 10);
+        settings.sound_averaging = ui::SoundAveraging::High;
+        settings.sound_flatten = true;
+        check(settings_save(&settings) == ESP_OK, "saving the sound");
+        const user_settings_t again = load();
+        check(again.sound_gain_db == gain && again.sound_contrast == (gain < 0 ? 0 : 10) &&
+                  again.sound_averaging == ui::SoundAveraging::High && again.sound_flatten,
+              "how the sound is drawn is kept");
+        check_older_settings(again);
+    }
+    store<uint8_t>("sound_gain", 25);
+    store<uint8_t>("sound_contrast", 11);
+    store<uint8_t>("sound_avg", 4);
+    store<uint8_t>("sound_flatten", 2);
+    const user_settings_t bad = load();
+    check(bad.sound_gain_db == 0 && bad.sound_contrast == 5 && bad.sound_averaging == ui::SoundAveraging::Off &&
+              !bad.sound_flatten,
+          "numbers that are no choice");
 }
 
 // Displays that had a choice for the large filter and for the touch of the functions still have the numbers
@@ -203,6 +231,7 @@ int main() {
     test_choices_are_kept();
     test_keys_without_a_use();
     test_saved_waterfall();
+    test_sound_choices();
     test_saved_key_names();
     test_damaged_choices();
     test_pending();

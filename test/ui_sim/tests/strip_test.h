@@ -27,6 +27,7 @@ inline const ui::MainScreen::Actions kActions = {
     .open_settings = {[](void *) { s_pressed += "settings "; }, nullptr},
     .open_bands = {[](void *) { s_pressed += "bands "; }, nullptr},
     .open_macros = {[](void *) { s_pressed += "macros "; }, nullptr},
+    .open_waterfall = {[](void *) { s_pressed += "waterfall "; }, nullptr},
     .choose = {[](void *, int option) { s_pressed += std::to_string(option) + " "; }, nullptr},
     .close_strip = {[](void *) { s_pressed += "CLOSE "; }, nullptr},
     .large_filter = {},

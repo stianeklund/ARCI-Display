@@ -227,6 +227,18 @@ extern lv_subject_t radio_waterfall_subject;
 /** On transmit the waveform of the sent sound in the place of the spectrum's curve (0=OFF, 1=ON) */
 extern lv_subject_t radio_tx_wave_subject;
 
+/** Of the picture of the sound: the black level in dB, -12 to +12 */
+extern lv_subject_t radio_sound_gain_subject;
+
+/** 0 to 10: how narrow the range from black to white is, 5 as it comes */
+extern lv_subject_t radio_sound_contrast_subject;
+
+/** How long the lines are averaged (ui::SoundAveraging: 0=OFF, 3=HIGH) */
+extern lv_subject_t radio_sound_averaging_subject;
+
+/** The slope of the received noise taken out (0=OFF, 1=ON) */
+extern lv_subject_t radio_sound_flatten_subject;
+
 /** Transverter enabled (UIXD) toggle (0=OFF, 1=ON, -1 until ARCI has told it) */
 extern lv_subject_t radio_transverter_enabled_subject;
 

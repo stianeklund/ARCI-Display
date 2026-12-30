@@ -1,0 +1,100 @@
+#include "main_screen/sound_strip.h"
+
+#include <cstdio>
+
+#include "main_screen/layout.h"
+
+namespace ui {
+namespace {
+
+using namespace main_layout;
+
+// Two rows, as high as those of the other strips. From the left: the two values between their keys, then the two
+// choices, then DEFAULTS. It ends where the options of a strip do
+constexpr float kRowY = kBottomRowY + 10, kRowPitch = 52, kKeyHeight = 46;
+constexpr float kTouchY = kBottomRowY + 3, kTouchHeight = (kHeight - kTouchY) / 2;
+constexpr float kRight = kWidth - 112 - 14;  // Before CLOSE
+constexpr float kSignWidth = 80, kValueWidth = 140, kGap = 6;
+constexpr float kValueX = kMargin + kSignWidth + kGap, kPlusX = kValueX + kValueWidth + kGap;
+constexpr float kChoiceX = kPlusX + kSignWidth + 18, kChoiceWidth = 182;
+constexpr float kDefaultsX = kChoiceX + kChoiceWidth + 18;
+constexpr float kBetween = 9;  // Half of the wider gap
+
+constexpr float row_y(int row) { return kRowY + static_cast<float>(row) * kRowPitch; }
+constexpr float touch_y(int row) { return kTouchY + static_cast<float>(row) * kTouchHeight; }
+
+constexpr int place(SoundKey key) { return static_cast<int>(key); }
+
+constexpr const char *kAveragingNames[] = {"OFF", "LOW", "MEDIUM", "HIGH"};  // In the order of SoundAveraging
+
+StripCell::Place choice_place(int row) {
+    return {{kChoiceX, row_y(row), kChoiceWidth, kKeyHeight},
+            {kChoiceX - kBetween, touch_y(row), kChoiceWidth + 2 * kBetween, kTouchHeight},
+            TextSize::k24};
+}
+
+constexpr StripCell::Place kDefaultsPlace = {{kDefaultsX, kRowY, kRight - kDefaultsX, kRowPitch + kKeyHeight},
+                                             {kDefaultsX - kBetween, kTouchY, kRight - kDefaultsX + 2 * kBetween, 2 * kTouchHeight},
+                                             TextSize::k22};
+
+}  // namespace
+
+void format_sound_gain(int db, char *out, size_t size) { std::snprintf(out, size, db == 0 ? "%d dB" : "%+d dB", db); }
+
+void SoundStrip::create(lv_obj_t *strip, Callback<int> choose) {
+    choose_ = choose;
+    create_part(strip, {0, kBottomRowY, kRight + kBetween, kHeight - kBottomRowY});
+    static constexpr void (*kSteps[])(void *) = {on_key<SoundKey::GainDown>, on_key<SoundKey::GainUp>,
+                                                on_key<SoundKey::ContrastDown>, on_key<SoundKey::ContrastUp>};
+    for (int i = 0; i < static_cast<int>(steps_.size()); i++) {
+        const int row = i / 2;
+        const bool plus = i % 2 != 0;
+        const float x = plus ? kPlusX : kMargin, touch_x = plus ? kPlusX - kGap / 2 : 0;
+        const float touch_end = plus ? kChoiceX - kBetween : kMargin + kSignWidth + kGap / 2;
+        steps_[i].create(obj(), {x, row_y(row), kSignWidth, kKeyHeight},
+                         {touch_x, touch_y(row), touch_end - touch_x, kTouchHeight});
+        steps_[i].set_sign(plus ? KeySign::Plus : KeySign::Minus);
+        steps_[i].set_repeating_action({kSteps[i], this});
+    }
+    for (int i = 0; i < static_cast<int>(cells_.size()); i++) cells_[i].create(obj(), place(SoundKey::Averaging) + i, choose);
+    lv_obj_set_hidden(obj(), true);
+}
+
+void SoundStrip::show(const SoundStripData &data) {
+    lv_obj_set_hidden(obj(), !data.open);
+    if (!data.open) return;
+    if (data.gain_db != data_.gain_db || data.contrast != data_.contrast) {
+        for (int row = 0; row < 2; row++) redraw({kValueX, row_y(row), kValueWidth, kKeyHeight});
+    }
+    data_ = data;
+
+    const bool can[] = {data.gain_db > -kSoundGainMost, data.gain_db < kSoundGainMost, data.contrast > 0,
+                        data.contrast < kSoundContrastMost};
+    for (int i = 0; i < static_cast<int>(steps_.size()); i++) {
+        steps_[i].set_look(can[i] ? KeyLook::Plain : KeyLook::Dim, can[i]);
+        steps_[i].set_marked(data.marked == i);
+    }
+    const bool averaged = data.averaging != SoundAveraging::Off;
+    cells_[0].show({.label = kAveragingNames[static_cast<int>(data.averaging)], .note = "AVERAGING", .chosen = averaged,
+                    .marked = data.marked == place(SoundKey::Averaging)},
+                   choice_place(0));
+    cells_[1].show({.label = data.flatten ? "ON" : "OFF", .note = "FLATTEN", .chosen = data.flatten,
+                    .marked = data.marked == place(SoundKey::Flatten)},
+                   choice_place(1));
+    cells_[2].show({.label = "DEFAULTS", .marked = data.marked == place(SoundKey::Defaults)}, kDefaultsPlace);
+}
+
+void SoundStrip::draw(Painter &painter) const {
+    char gain[12], contrast[4];
+    format_sound_gain(data_.gain_db, gain, sizeof gain);
+    std::snprintf(contrast, sizeof contrast, "%d", data_.contrast);
+    const char *const names[] = {"GAIN", "CONTRAST"}, *const values[] = {gain, contrast};
+    for (int row = 0; row < 2; row++) {
+        const float y = row_y(row) + kKeyHeight / 2;
+        painter.text(names[row], kValueX + 4, y, {.size = TextSize::k16, .color = color::kIdle, .weight = Weight::Wide});
+        painter.text(values[row], kValueX + kValueWidth - 4, y,
+                     {.size = TextSize::k22, .color = color::kValue, .align = Align::Right, .weight = Weight::Wide});
+    }
+}
+
+}  // namespace ui

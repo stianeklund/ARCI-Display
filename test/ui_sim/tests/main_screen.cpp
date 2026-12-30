@@ -37,6 +37,7 @@ const MainScreen::Actions kActions = {
     .open_settings = {[](void *) { pressed += "settings"; }, nullptr},
     .open_bands = {[](void *) { pressed += "bands"; }, nullptr},
     .open_macros = {[](void *) { pressed += "macros"; }, nullptr},
+    .open_waterfall = {[](void *) { pressed += "waterfall"; }, nullptr},
     .choose = {[](void *, int option) { pressed += "option " + std::to_string(option); }, nullptr},
     .close_strip = {[](void *) { pressed += "CLOSE"; }, nullptr},
     .large_filter = {},

@@ -77,6 +77,22 @@ void change_meters(ui::MeterRow row, int value) {
             settings.tx_wave_enabled = value != 0;
             lv_subject_set_int(&radio_tx_wave_subject, value);
             break;
+        case ui::MeterRow::SoundGain:
+            settings.sound_gain_db = static_cast<int8_t>(value);
+            lv_subject_set_int(&radio_sound_gain_subject, value);
+            break;
+        case ui::MeterRow::SoundContrast:
+            settings.sound_contrast = static_cast<uint8_t>(value);
+            lv_subject_set_int(&radio_sound_contrast_subject, value);
+            break;
+        case ui::MeterRow::SoundAveraging:
+            settings.sound_averaging = static_cast<ui::SoundAveraging>(value);
+            lv_subject_set_int(&radio_sound_averaging_subject, value);
+            break;
+        case ui::MeterRow::SoundFlatten:
+            settings.sound_flatten = value != 0;
+            lv_subject_set_int(&radio_sound_flatten_subject, value);
+            break;
     }
     settings_in_use_save();
 }

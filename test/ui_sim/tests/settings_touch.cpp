@@ -151,7 +151,11 @@ struct Owner {
                 case MeterRow::Pep: values.pep = value != 0; break;
                 case MeterRow::PeakFallTime: values.peak_fall_ms = value; break;
                 case MeterRow::Waterfall:
-                case MeterRow::TxWave: break;  // Not without the client
+                case MeterRow::TxWave:
+                case MeterRow::SoundGain:
+                case MeterRow::SoundContrast:
+                case MeterRow::SoundAveraging:
+                case MeterRow::SoundFlatten: break;  // Not without the client
             }
         }
         if (owner.section == Section::Antennas) {

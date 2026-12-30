@@ -31,6 +31,10 @@ static user_settings_t s_settings = {
     .key_names_shown = DEFAULT_KEY_NAMES_SHOWN,
     .waterfall = DEFAULT_WATERFALL,
     .tx_wave_enabled = DEFAULT_TX_WAVE,
+    .sound_gain_db = DEFAULT_SOUND_GAIN,
+    .sound_contrast = DEFAULT_SOUND_CONTRAST,
+    .sound_averaging = DEFAULT_SOUND_AVERAGING,
+    .sound_flatten = DEFAULT_SOUND_FLATTEN,
     .brightness = DEFAULT_BRIGHTNESS,
     .screensaver_timeout = DEFAULT_SCREENSAVER_TIMEOUT,
 };
@@ -68,6 +72,10 @@ void settings_boot(void)
     lv_subject_set_int(&radio_key_names_shown_subject, static_cast<int32_t>(s_settings.key_names_shown));
     lv_subject_set_int(&radio_waterfall_subject, static_cast<int>(s_settings.waterfall));
     lv_subject_set_int(&radio_tx_wave_subject, s_settings.tx_wave_enabled ? 1 : 0);
+    lv_subject_set_int(&radio_sound_gain_subject, s_settings.sound_gain_db);
+    lv_subject_set_int(&radio_sound_contrast_subject, s_settings.sound_contrast);
+    lv_subject_set_int(&radio_sound_averaging_subject, static_cast<int>(s_settings.sound_averaging));
+    lv_subject_set_int(&radio_sound_flatten_subject, s_settings.sound_flatten ? 1 : 0);
     radio_set_xvtr_offset_mix_enabled(s_settings.xvtr_offset_mix_enabled);
     lv_subject_set_int(&radio_auto_filter_b_split_cw_subject, s_settings.auto_filter_b_split_cw_enabled ? 1 : 0);
 

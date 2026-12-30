@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "theme/icons.h"
+#include "widgets/knob_mark.h"
 
 namespace ui {
 namespace {
@@ -96,6 +97,12 @@ void Key::set_sign(KeySign sign) {
     redraw(key_);
 }
 
+void Key::set_marked(bool marked) {
+    if (marked == marked_) return;
+    marked_ = marked;
+    redraw(key_);
+}
+
 void Key::set_look(KeyLook look, bool touchable) {
     if (touchable != touchable_) {
         touchable_ = touchable;
@@ -146,6 +153,7 @@ void Key::draw(Painter &painter) const {
     const Colors now = colors(look_);
     const float x = key_.x + key_.w / 2, y = key_.y + key_.h / 2;
     painter.rect(key_, now.face);
+    if (marked_) painter.rect({key_.x, key_.y, kKnobMarkWidth, key_.h}, color::kOn);
     if (content_ == Content::Arrow) {
         painter.mask(*arrow_, now.ink);
     } else if (content_ != Content::Text) {

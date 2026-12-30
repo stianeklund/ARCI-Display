@@ -89,6 +89,10 @@ constexpr const char *kStates[] = {
     "Waterfall_top_Large_Choose_tuner", "Waterfall_top_Large_Turn_low_cut", "Waterfall_top_Large_Names_off_Longest_line",
     "Waterfall_top_Large_Antenna_key_Names_off_Longest_line", "Waterfall_top_Large_Names_off_Split_with_RIT",
     "Waterfall_top_Large_Touch_key_SSB_receive", "Waterfall_top_Large_Touch_key_Choose_F_key",
+    // The strip of the picture, which a hold on it opens
+    "Waterfall_Choose_waterfall", "Waterfall_Large_Choose_waterfall", "Waterfall_top_Choose_waterfall",
+    "Waterfall_top_Large_Choose_waterfall", "Waterfall_Choose_waterfall_changed", "Waterfall_top_Choose_waterfall_changed",
+    "Waterfall_Choose_waterfall_marked",
 };
 
 constexpr const char *kMessages[][2] = {
@@ -155,7 +159,8 @@ MainScreenState main_screen_state(const char *state) {
                               .bottom = bottom_row_state(state),
                               .key_names = key_names_state(state),
                               .strip = strip_state(state),
-                              .large_filter = large_filter_state(state)};
+                              .large_filter = large_filter_state(state),
+                              .sound = sound_strip_state(state)};
     result.top.meters_at_top = choices.meters_at_top;
     result.top.macros_key = choices.key_names_shown == ui::KeyNamesShown::TouchKey;
     result.bottom.antenna_touch = choices.antenna_touch;
@@ -177,6 +182,7 @@ void show_main_screen(ui::MainScreen &screen, const MainScreenState &state) {
     screen.show_key_names(state.key_names);
     screen.show_strip(state.strip);
     screen.show_large_filter(state.large_filter);
+    screen.show_sound_strip(state.sound);
 }
 
 void show_main_screen(ui::MainScreen &screen, const char *state) {

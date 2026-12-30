@@ -82,6 +82,10 @@ constexpr Source kSources[] = {
     {&radio_antenna_touch_subject, kBottom},
     {&radio_key_names_shown_subject, kTop | kField | kBottom | kKeyNames},
     {&radio_waterfall_subject, kTop | kField | kBottom | kKeyNames},
+    {&radio_sound_gain_subject, kStrip},
+    {&radio_sound_contrast_subject, kStrip},
+    {&radio_sound_averaging_subject, kStrip},
+    {&radio_sound_flatten_subject, kStrip},
     {&radio_antenna_select_subject, kBottom | kStrip},
     {&radio_antenna_state_subject, kBottom | kStrip},
 };
@@ -231,6 +235,7 @@ ui::MainScreen::Actions MainView::actions() {
         .open_settings = {[](void *view) { of(view).open_settings(); }, this},
         .open_bands = {[](void *view) { of(view).on_touch(Touch::Band); }, this},
         .open_macros = {[](void *view) { of(view).on_touch(Touch::Macros); }, this},
+        .open_waterfall = {[](void *view) { of(view).on_touch(Touch::Waterfall); }, this},
         .choose = {[](void *view, int option) { of(view).on_option(option); }, this},
         .close_strip = {[](void *view) { of(view).close_strip(); }, this},
         .large_filter = {
@@ -275,6 +280,7 @@ void MainView::update() {
         ui::LargeFilterData filter = filter_.large_filter();
         if (strip_.key() == radio::Touch::Notch) filter.marked = strip_.marked().value_or(-1);
         screen_.show_large_filter(filter);
+        screen_.show_sound_strip(strip_.sound_data());
     }
     if constexpr (kRemoteBuilt) sound_.update(filter_.readings(), covered);
 }
@@ -415,7 +421,10 @@ void MainView::strip_changed() {
 void MainView::check_strip() {
     const radio::ChoiceState state = choice_state(split());
     strip_.note_frequency(state.vfo);
-    if (!strip_.still_offered(state)) {
+    // The strip of the sound has nothing to show without the picture
+    const bool no_picture = strip_.key() == radio::Touch::Waterfall &&
+                            (waterfall_shown() == ui::Waterfall::Off || radio_state() == ui::RadioState::Off);
+    if (!strip_.still_offered(state) || no_picture) {
         end_strip();
     } else if (strip_.take_new_meaning(state)) {
         screen_.ignore_strip_touch();

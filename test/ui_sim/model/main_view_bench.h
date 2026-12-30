@@ -55,6 +55,7 @@ std::vector<radio::KnobEvent> s_knob;  // The SHIFT/WIDTH knob, the oldest first
 std::string s_knob_told;               // UISN, all that ARCI heard. Not in s_sent
 int s_asks = 0;  // For all values of the radio
 user_settings_t s_settings = {};
+int s_saves = 0;  // Asked for. The firmware writes the flash after a second of rest
 bool s_switch_connected = true;
 int s_switch_asked = 0;  // For this antenna
 bool s_switching_allowed = false;
@@ -424,6 +425,7 @@ bool radio_subject_set_pointer_async(lv_subject_t *subject, const void *data, si
     return true;
 }
 user_settings_t &settings_in_use(void) { return s_settings; }
+void settings_in_use_save(void) { s_saves++; }
 bool websocket_client_is_connected(void) { return s_switch_connected; }
 void antenna_link_select(uint8_t antenna) { s_switch_asked = antenna; }
 void antenna_link_allow_switching(bool allowed) { s_switching_allowed = allowed; }

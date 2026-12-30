@@ -60,7 +60,8 @@ public:
     static constexpr size_t kPaintBytesPerTick = kWriteBytesPerTick / 2;
     static constexpr size_t kMaxSamplesPerTick = 3072;  // 64 ms: what waited longer comes over several ticks
     static constexpr size_t kMaxPaneBlits = 2;
-    static constexpr int kPairRise = 5;  // Of the noise by the peak of two lines, about 1 dB, taken off the rows
+    // Of the noise by the peak of two lines, about 1 dB, taken off the rows. At the default contrast
+    static constexpr int kPairRise = 5;
 
     // Kept by the caller, of the sizes above. They may hold anything
     struct Memory {
@@ -163,6 +164,7 @@ private:
     Spectrum spectrum_;
     Place place_{};
     Look look_{};
+    int pair_rise_ = kPairRise;  // At the contrast of look_
     bool fresh_ = true;  // Nothing of look_ is applied
     Marks marks_{};
     size_t written_ = 0;

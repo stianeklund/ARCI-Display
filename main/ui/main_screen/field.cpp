@@ -46,9 +46,11 @@ void Field::create(lv_obj_t *parent, KeyNamesShown names, Waterfall waterfall, M
     second_.create(parent, layout_.second_font, layout_.second.x, layout_.second.y, layout_.second_leftmost);
     const float from = top ? 0 : kTopPanelHeight;
     create_part(parent, {0, from, kWidth, bottom_ - from});
-    if (top) {
-        filter_touch_.create(parent, layout_.filter_touch);
-        filter_touch_.set_action(Trigger::Press, actions.open_filter);
+    if (waterfall != Waterfall::Off) {
+        // At the top a tap on the sound opens the filter choice. Before touch_, so that the frequency keeps what it has
+        // of the small sound
+        sound_touch_.create(parent, top ? layout_.filter_touch : sound_area(names, waterfall).area);
+        sound_touch_.set_actions(top ? actions.open_filter : Action{}, actions.open_sound);
     }
     touch_.create(parent, layout_.touch);
     touch_.set_action(Trigger::Press, actions.open_bands);
@@ -71,7 +73,7 @@ void Field::show(const FieldData &data) {
     // Not hidden: LVGL would draw all of its area again
     const bool touch = on && !link_lost && !data.strip_open;
     lv_obj_set_clickable(touch_.obj(), touch && data.typed == nullptr);
-    if (filter_touch_.obj() != nullptr) lv_obj_set_clickable(filter_touch_.obj(), touch);
+    if (sound_touch_.obj() != nullptr) lv_obj_set_clickable(sound_touch_.obj(), touch);
     if (has_words_) lv_obj_set_hidden(words_.obj(), !on);
     if (on != radio_on_) {
         radio_on_ = on;

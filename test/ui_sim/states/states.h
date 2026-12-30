@@ -27,6 +27,7 @@ struct MainScreenState {
     ui::KeyNamesValues key_names;
     ui::StripData strip;
     ui::LargeFilterData large_filter;
+    ui::SoundStripData sound;
 };
 MainScreenState main_screen_state(const char *state);
 void show_main_screen(ui::MainScreen &screen, const MainScreenState &state);
@@ -38,6 +39,7 @@ ui::FunctionRowValues function_row_state(const char *state);
 ui::BottomValues bottom_row_state(const char *state);
 ui::KeyNamesValues key_names_state(const char *state);
 ui::StripData strip_state(const char *state);
+ui::SoundStripData sound_strip_state(const char *state);
 bool strip_open(const char *state);
 ui::LargeFilterData large_filter_state(const char *state);
 
