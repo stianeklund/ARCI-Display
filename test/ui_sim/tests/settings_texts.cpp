@@ -137,6 +137,9 @@ void test_page_labels() {
     constexpr const char *kCwClient =
         "KEYING & SPLIT: Keyer speed, KEY jack, Auto filter A/B | SIDETONE: Radio volume, CW pitch, Display volume, "
         "Display pitch";
+    constexpr const char *kMainScreenClient =
+        "LAYOUT: VFO B, Filter style, ANT button, F-key labels, Waterfall | METERS: Meter layout, S-meter smoothing, "
+        "Peak hold, PEP peak, Peak decay";
     constexpr const char *kRemote =
         "CONNECTION: Connection, Profile, Radio unit, Connect at start | TIMING: RX jitter delay, Key delay, "
         "TX time limit";
@@ -144,6 +147,7 @@ void test_page_labels() {
         for (const bool usb_sound : {false, true}) {
             for (const Page &expected : kWithout) {
                 std::string want = expected.labels;
+                if (client && expected.section == Section::MainScreen) want = kMainScreenClient;
                 if (client && expected.section == Section::Audio) want = kAudioClient;
                 if (client && expected.section == Section::Cw) {
                     want = std::string(kCwClient) + (usb_sound ? ", PC volume" : "");
@@ -184,11 +188,13 @@ void check_antennas(const AntennasValues &antennas) {
 void check_main_screen() {
     for (int option = 0; option < 3; option++) {
         const bool second = option > 0;
-        check_rows(main_screen_page(), main_screen_rows({.second_vfo_shown = static_cast<SecondVfoShown>(second),
-                                                          .solid_filter = second,
-                                                          .antenna_touch = static_cast<AntennaTouch>(second),
-                                                          .meters_at_top = static_cast<MetersAtTop>(second),
-                                                          .key_names_shown = static_cast<KeyNamesShown>(option)}));
+        const MainScreenValues values = {.second_vfo_shown = static_cast<SecondVfoShown>(second),
+                                         .solid_filter = second,
+                                         .antenna_touch = static_cast<AntennaTouch>(second),
+                                         .meters_at_top = static_cast<MetersAtTop>(second),
+                                         .key_names_shown = static_cast<KeyNamesShown>(option),
+                                         .waterfall = second};
+        for (const bool client : {false, true}) check_rows(main_screen_page(client), main_screen_rows(values, client));
     }
 }
 
@@ -213,7 +219,7 @@ int main(int count, char **) {
     start_display();
     check_main_screen();
     check_cat();
-    for (const bool on : {false, true}) check_rows(main_screen_page(), main_screen_rows({.peak_hold = on}));
+    for (const bool on : {false, true}) check_rows(main_screen_page(false), main_screen_rows({.peak_hold = on}, false));
     check_rows(cw_page(), cw_rows({}));
     check_rows(audio_page(), audio_rows({}));
     for (const bool usb_sound : {false, true}) {

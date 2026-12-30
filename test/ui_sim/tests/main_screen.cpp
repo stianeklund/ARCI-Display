@@ -135,12 +135,12 @@ std::vector<Hit> hits_of_design(const char *state) {
     return hits;
 }
 
-void check_touch(MainScreen &shown, const char *state) {
+// Taps the points of these lines: each touch area answers with its action, and nothing answers beside them
+void check_answers(MainScreen &shown, const char *state, const std::vector<Hit> &hits, std::initializer_list<float> lines) {
     constexpr float kEdge = 1;  // An edge may be this far away from the design
     show_main_screen(shown, state);
-    const std::vector<Hit> hits = hits_of_design(state);
     size_t answered = 0, points = 0;
-    for (const float y : {1, 30, 52, 57, 94, 99, 120, 138, 143, 149, 154, 200, 270, 275, 300, 340, 363, 369, 400, 440, 445, 470}) {
+    for (const float y : lines) {
         for (float x = 1; x < kWidth; x += 3) {
             pressed.clear();
             sim_touch(true, px(x), px(y));
@@ -156,6 +156,29 @@ void check_touch(MainScreen &shown, const char *state) {
     }
     std::printf("%-14s %zu touch areas, %zu of %zu points answer\n", state, hits.size(), answered, points);
     check(!hits.empty() && answered > 0, state, "nothing answers");
+}
+
+void check_touch(MainScreen &shown, const char *state) {
+    check_answers(shown, state, hits_of_design(state),
+                  {1, 30, 52, 57, 94, 99, 120, 138, 143, 149, 154, 200, 270, 275, 300, 340, 363, 369, 400, 440, 445, 470});
+}
+
+// The field with one row of frequencies, which the design does not have. The main frequency answers in its row, from the
+// function words to its square. Nothing answers on the second frequency or where the sound is
+void check_row_touch(MainScreen &shown) {
+    constexpr float kMarkEnd = main_layout::kMargin + frequency_width(DigitFont::Second) + 9 + 36;
+    constexpr float kTop = main_layout::kWordsTouchY + main_layout::kWordsTouchHeight;
+    const auto bands = [](float bottom) {
+        return Hit{"bands", main_layout::kMargin, kTop, kMarkEnd - main_layout::kMargin, bottom - kTop};
+    };
+    const auto word = [](BottomKey key, float x, float width) {
+        return Hit{"field " + std::to_string(int(key)), x, 228, width, main_layout::kWordsTouchHeight};
+    };
+    const auto lines = {182.0f, 225.0f, 232.0f, 246.0f, 252.0f, 265.0f, 279.0f, 285.0f, 300.0f, 340.0f};
+    check_answers(shown, "Waterfall_SSB_receive", {bands(249)}, lines);
+    check_answers(shown, "Waterfall_Names_held_SSB_receive",
+                  {bands(228), word(BottomKey::Split, 6, 124), word(BottomKey::Rit, 132, 52), word(BottomKey::Xit, 184, 52)},
+                  lines);
 }
 
 }  // namespace
@@ -180,6 +203,7 @@ int main() {
                                   "Antenna_key_Choose_ANT_1_or_2", "Antenna_key_Link_lost"}) {
             check_touch(shown, state);
         }
+        check_row_touch(shown);
         lv_screen_load(create_screen());
     }
     std::printf(failures == 0 ? "all good\n" : "%d failures\n", failures);

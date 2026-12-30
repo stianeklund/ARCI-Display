@@ -55,6 +55,83 @@ void tap(float x, float y) {
     sim_run(60);
 }
 
+// Nothing of the field is left of the margin, where a ninth digit would push the row
+bool left_of_margin_is_black() {
+    const auto all = picture();
+    for (int y = 0; y < ui::kScreenHeightPx; y++) {
+        for (int x = 0; x < ui::px(ui::main_layout::kMargin) - 1; x++) {
+            if (all[static_cast<size_t>(y) * ui::kScreenWidthPx + x] != 0) return false;
+        }
+    }
+    return true;
+}
+
+// The layout with the received sound below, where both frequencies are small and stand in one row
+void test_row() {
+    lv_obj_t *screen = ui::create_screen();
+    lv_screen_load(screen);
+    ui::Field field;
+    field.create(screen, ui::KeyNamesShown::Press, {.open_bands = {}, .shift_key = {}}, true);
+    sim_refresh_us();
+    sim_reset_stats();
+
+    ui::FieldData data = {.radio = RadioState::Receive, .main_hz = 14195000, .second_hz = 14200000};
+    step(field, "row: first picture", data, kNoLimit, 2);
+    data.main_hz = 14195001;
+    step(field, "row: 1 Hz digit", data, kSecondCell, 1);
+    data.main_hz = 14199990;
+    step(field, "row: four digits", data, 4 * kSecondCell, 2);
+    data.second_hz = 14200010;
+    step(field, "row: second frequency, one digit", data, kSecondCell, 1);
+    data.radio = RadioState::Transmit;
+    step(field, "row: transmit", data, 2 * kSecondCell, 2);
+    data.radio = RadioState::Receive;
+    data.shifts.split = true;
+    step(field, "row: split", data, 2 * kSecondCell, 2);
+    data.locked = true;
+    step(field, "row: lock", data, kSecondCell, 1);
+    field.show_message("LOCKED");
+    step(field, "row: message", data, 14 * kSecondCell, 2);
+    field.show_message("");
+    step(field, "row: no message", data, 14 * kSecondCell, 2);
+
+    data.main_hz = 999999999;  // Nine digits push the square to the right
+    step(field, "row: nine digits", data, kNoLimit, 3);
+    check(left_of_margin_is_black(), "row: nine digits", "starts left of the margin");
+    data.second_hz = 888888888;
+    step(field, "row: two of nine digits, locked", data, kNoLimit, 4);
+    check(left_of_margin_is_black(), "row: two of nine digits", "starts left of the margin");
+    data.locked = false;
+    step(field, "row: unlocked between them", data, kSecondCell, 1);
+    data.main_hz = 14195000;
+    data.second_hz = 14200000;
+    step(field, "row: back to eight digits", data, kNoLimit, 5);
+
+    data.memory_channel = 119;
+    data.memory_name = "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW";
+    step(field, "row: memory channel with a long name", data, kNoLimit, 5);
+    field.show_message("OUT OF RANGE");
+    step(field, "row: message over the name", data, kNoLimit, 3);
+    field.show_message("A MESSAGE THAT IS MUCH TOO LONG FOR THIS PLACE IN THE ROW");
+    step(field, "row: long message", data, kNoLimit, 3);
+    field.show_message("");
+    data.memory_channel = -1;
+    step(field, "row: back to the VFO", data, kNoLimit, 5);
+
+    data.strip_open = true;
+    for (const char *typed : {"", "1", "14.195.678", "123.456.789", "12"}) {
+        data.typed = typed;
+        step(field, "row: typing", data, kNoLimit, 5);
+        check(left_of_margin_is_black(), "row: typing", "starts left of the margin");
+    }
+    data.typed = nullptr;
+    data.strip_open = false;
+    step(field, "row: typing ends", data, kNoLimit, 5);
+    data.radio = RadioState::Off;
+    step(field, "row: radio off", data, kNoLimit, 5);
+    lv_screen_load(ui::create_screen());
+}
+
 }  // namespace
 
 int main() {
@@ -164,6 +241,8 @@ int main() {
     step(field, "radio on", data, kNoLimit, 5);
     tap(x, y);
     check(opened == 3, "touch", "no answer after the radio is on again");
+
+    test_row();
 
     std::printf("%s\n", failures == 0 ? "All good" : "There are failures");
     return failures == 0 ? 0 : 1;

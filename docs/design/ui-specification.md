@@ -7,8 +7,8 @@ The code is the final word. If this text and the code disagree, correct this tex
 ## 1. Principles
 
 1. **The screen shows, the console controls.** Knobs, dial and keys are on the console. Touch is for what the console lacks, and as a second way.
-2. **The frequency in use comes first.** Nothing covers it, and it never moves.
-3. **Only show what the radio reports.** No invented signals, no spectrum, no guesses. An unknown value is shown as unknown.
+2. **The frequency in use comes first.** Nothing covers it, and within the layout in use it never moves.
+3. **Only show what the radio reports.** No invented signals, no guesses. An unknown value is shown as unknown. A spectrum is allowed when it is made from the sound really received.
 4. **Nothing transmits or switches an antenna by accident.**
 5. **Colour carries meaning**, never decoration.
 6. **Nothing jumps** between receive and transmit. Position becomes memory.
@@ -222,6 +222,7 @@ When a knob on the console turns a value, that value takes the place of AF and R
 - Left of the second frequency is **the message line**, amber, size 20. A message stays for 1.4 seconds. While the console is locked, a lock and `LOCK` stand there.
 - **No mark under a digit** for the step of the dial. The step depends on how fast the dial is turned and is not reported, so a mark would often be under the wrong digit.
 - With the radio off, only the clock, the gear and `RADIO OFF` are shown.
+- With the setting Waterfall the frequencies are small and stand in one row, see 5.11.
 
 ### 5.8 Bottom row
 
@@ -255,6 +256,44 @@ The names of the macros stand above the keys of the console, six cells centred a
 - Otherwise the choice is `ANT 1` and `ANT 2`: the two connectors of the radio itself.
 - The antenna is a touch key only when the operator has chosen that. The default is to show it.
 - An antenna is sent only on receive and within one second of the touch. If that fails, the message line says `NOT SWITCHED`.
+
+### 5.11 Frequencies in one row, with the sound below
+
+Only with the client of a radio unit, whose received sound the display has, and only when the setting Waterfall is on. The top panel, the function words, the bottom row, the key names and the strips are as above.
+
+| Part | Small screen | Wide screen |
+|---|---|---|
+| Main digits, x | 16 - 320.5 | 16 - 345.8 |
+| Digits, top and lower edge y | 177 - 225 | 173 - 225 |
+| Square after the main digits, 36 x 36 | 329.5 - 365.5 | 354.8 - 390.8 |
+| Second digits begin at | x 432.5 | x 460.5 |
+| Letter of the second VFO, frame 38 x 38 | ends at width - 16 | ends at width - 16 |
+
+- Both frequencies have the digits of the second frequency. Colours, the frame in split, the rules for when the second frequency is shown, and RIT and XIT are as in 5.7. The last digit of each never moves.
+- Nine digits push the square to the right. The main frequency never begins left of x 16: with nine digits, shown or typed, its last digit gives way instead.
+- **LOCK** is only the lock symbol, 24, in the middle of the gap between the square and the second frequency. Between two frequencies of nine digits there is no gap, and it takes the place of the letter in the square.
+- **A message** takes the place of the second frequency for 1.4 seconds, right-aligned at width - 16, size 20, amber. The name of a memory channel stands there as well.
+- The main frequency answers to touch from the function words down to y 249, from x 16 to the end of the square.
+- With press + hold, SPLIT, RIT and XIT have a row of their own at y 246. Their touch areas are y 228 - 282, and that of the frequency ends at 228.
+
+**The sound** has x 16 to width - 16:
+
+| Key names | Area y | Curve of the spectrum at its top, small / wide screen |
+|---|---|---|
+| Off, press | 235 - 365 | 41 / 62 px |
+| Press + hold | 268 - 365 | 28 / 42 px |
+
+It ends above y 368, so a strip never covers it.
+
+| Radio | Shown |
+|---|---|
+| Receive | The spectrum as a curve, and below it a waterfall |
+| Transmit | A waveform of the microphone; in CW of the radio's sound, which holds the sidetone |
+| Off, or no link | Nothing |
+
+- **The scale** is what the receive filter passes, with 4 % of its width more on each side, within 0 - 5000 Hz, and lines at the edges of the filter. In CW there is also a line at the pitch.
+- When the edges are not known or cannot be true, or the CW pitch or the middle of the CW filter is not within 300 - 1200 Hz, the scale is 0 - 3600 Hz without lines.
+- A new scale empties the waterfall. So while the filter is turned, the scale changes only when the edges have rested for 300 ms.
 
 ## 6. Three depths
 
@@ -393,6 +432,7 @@ Only a build with the client (`CONFIG_RRC_CLIENT`) has what follows. All other b
 |---|---|
 | Menu | An eighth item, `Remote`, with a globe, above CAT & transverter. The line stands above it instead. The items are 47 high |
 | Remote | CONNECTION: Connection, Profile, Radio unit, Connect at start. TIMING: RX jitter delay, Key delay, TX time limit |
+| Main screen | LAYOUT ends with Waterfall: off is `Large frequency`, on is `Small frequency, sound below`, see 5.11. It counts when the main screen is shown again |
 | Audio | TRANSMIT begins with Mic gain. RECEIVE begins with Speaker volume (0 to 20) and ends with Full duplex and PTT-off mute delay (0 to 500 ms in steps of 50) |
 | CW | KEYING & SPLIT: Keyer speed (10 to 40 WPM, of the radio and the display), KEY jack (paddle, reverse, straight: a straight key on the dot contact), Auto filter A/B. SIDETONE: Radio volume, CW pitch, Display volume (0 to 20), Display pitch (Radio: the radio's CW pitch; or 300 to 1000 Hz in steps of 50), and with the USB sound card PC volume (0 to 20) |
 
@@ -437,6 +477,7 @@ The editor of a radio unit uses the whole screen: NAME (16 characters), ADDRESS 
 | ANT button | **Off** (the antenna is only shown), on |
 | Meter layout | 1 large, **3 small** |
 | F-key labels | Off, **press**, press + hold |
+| Waterfall | **Off**, on. Only with the client of a radio unit |
 
 ## 9. Macros
 
@@ -460,6 +501,13 @@ These rules keep the smallest board fast. A full screen takes 135 to 240 ms ther
 3. A part that changes gives fewer than 10 changed areas. When the graphics library runs out of places for them, it draws the whole screen.
 4. Bars that have a long way to go share the steps: 40 segments in one step at most, or 8 while something else moves.
 5. Settings pages never scroll. They fit, or they have page keys.
+
+The sound of 5.11 moves all over its area, about 30 times a second, which the graphics library cannot draw fast enough. So it goes past the library, straight to the screen (`components/sound_scope`). The two never draw in the same place at once:
+
+- Its area is black in the graphics library, and no part of the screen draws into it.
+- It pauses before the library draws anything that touches its area: a change of the layout, another screen, the screensaver.
+- It also pauses while the settings are shown and while the backlight is off.
+- It is closed when the setting is switched off, the radio is off or the link is lost, and the library paints the area again.
 
 ## 11. Tried and rejected
 
@@ -492,6 +540,7 @@ Do not bring these back without a new reason.
 | 5.2, 5.3 Top panel | `main/ui/main_screen/top_layout.h` and the `*_top.cpp` files beside it |
 | 5.5 Turned values | `main/radio/adjust_state.*`, `main/radio/turned_text.*` |
 | 5.7 Frequencies | `main/ui/main_screen/field.cpp`, `main/ui/widgets/frequency.*` |
+| 5.11 One row and the sound | `main/ui/main_screen/field.cpp`, `main/ui/main_screen/layout.h`, `main/ui/main_view_sound.*`, `main/radio/sound_scale.*`, `components/sound_scope` |
 | 6.1 Strips | `main/ui/main_screen/strip*.cpp`, `main/radio/choices.*` |
 | 6.2 Large filter | `main/ui/main_screen/large_filter*.cpp`, `main/radio/filter_scale.*` |
 | 7 Touch rules | `main/radio/touch_policy.*`, `main/ui/widgets/touch_pause.h` |

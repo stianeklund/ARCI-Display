@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "made_up_device.h"
+#include "made_up_sound_scope.h"
 #include "main_screen/function_word.h"
 #include "main_screen/layout.h"
 #include "main_screen/top_layout.h"
@@ -20,6 +21,7 @@
 #include "remote/remote_cw.h"
 #include "screen.h"
 #include "settings/remote_keyboard.h"
+#include "settings/section_main_screen.h"
 #include "settings/section_remote.h"
 #include "settings/section_remote_levels.h"
 #include "settings/layout.h"
@@ -586,6 +588,36 @@ void show_main_screen() {
     CHECK(lv_screen_active() == s_main && !shows("REMOTE LOST") && !shows("NO ARCI"), "no mark to begin with");
 }
 
+// The received sound below small frequencies, which only this firmware offers: the choice is saved and counts at once
+void test_waterfall_row() {
+    show_main_screen();
+    CHECK(scope.opens == 0, "off at first");
+    open_page(Section::MainScreen);
+    const int row = static_cast<int>(ui::MainScreenRow::Waterfall);
+    choose(row);
+    run(420);
+    CHECK(shows("Waterfall") && shows("Large frequency"), "%s", letters().c_str());
+    tap(option(row, 1));
+    run(420);
+    CHECK(lv_subject_get_int(&radio_waterfall_subject) == 1 && device.saved.waterfall_enabled, "on is saved");
+    CHECK(shows("Small frequency, sound below"), "%s", letters().c_str());
+    CHECK(scope.ticks == 0, "no picture over the settings");
+    tap(kSettingsClose);
+    run(1000);
+    CHECK(lv_screen_active() == s_main && scope.open && scope.ticks > 20, "%d pictures on the main screen", scope.ticks);
+
+    open_page(Section::MainScreen);
+    const int ticks = scope.ticks;
+    run(1000);
+    CHECK(scope.ticks == ticks && !scope.drawing, "it goes on behind the settings");
+    tap(option(row, 0));
+    run(420);
+    CHECK(lv_subject_get_int(&radio_waterfall_subject) == 0 && !device.saved.waterfall_enabled, "off is saved");
+    tap(kSettingsClose);
+    run(1000);
+    CHECK(!scope.open && scope.ticks == ticks, "switched off");
+}
+
 // A firmware with the USB sound card has one row more. It is asked when the settings open
 void test_sidetone_to_pc() {
     show_main_screen();
@@ -903,6 +935,7 @@ int main() {
     test_settings_while_lost();
     test_arci_is_followed();
     test_sidetone_to_pc();
+    test_waterfall_row();
 
     if (s_failures == 0) std::printf("ok\n");
     return s_failures == 0 ? 0 : 1;

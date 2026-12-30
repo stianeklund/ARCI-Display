@@ -12,6 +12,7 @@
 #include "radio/radio_text.h"
 #include "radio/turned_text.h"
 #include "radio_model.h"
+#include "remote_built.h"
 #include "settings_boot.h"
 #include "websocket_client.h"
 
@@ -242,6 +243,8 @@ ui::RadioState radio_state() {
 }
 
 ui::KeyNamesShown key_names_shown() { return static_cast<ui::KeyNamesShown>(value_of(radio_key_names_shown_subject)); }
+
+bool sound_below() { return kRemoteBuilt && is_on(radio_waterfall_subject); }
 
 void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_open) {
     const auto clock = radio::clock_text(std::time(nullptr));

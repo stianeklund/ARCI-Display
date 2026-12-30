@@ -61,6 +61,10 @@ void change_main_screen(ui::MainScreenRow row, int value) {
             settings.antenna_touch = static_cast<ui::AntennaTouch>(value);
             lv_subject_set_int(&radio_antenna_touch_subject, value);
             break;
+        case ui::MainScreenRow::Waterfall:
+            settings.waterfall_enabled = value != 0;
+            lv_subject_set_int(&radio_waterfall_subject, value);
+            break;
         case ui::MainScreenRow::MetersAtTop:
             settings.meters_at_top = static_cast<ui::MetersAtTop>(value);
             lv_subject_set_int(&radio_meters_at_top_subject, value);
@@ -237,7 +241,7 @@ ui::Reason change_setting(ui::Section section, int row, int value) {
         case Section::Display: change_display(static_cast<ui::DisplayRow>(row), value); break;
         case Section::Audio: return change_audio(static_cast<ui::AudioRow>(row), value);
         case Section::Cw: return change_cw(static_cast<ui::CwRow>(row), value);
-        case Section::MainScreen: change_main_screen(static_cast<ui::MainScreenRow>(row), value); break;
+        case Section::MainScreen: change_main_screen(ui::main_screen_row(row, kRemoteBuilt), value); break;
         case Section::Antennas: return change_antennas(static_cast<ui::AntennasRow>(row), value);
         case Section::Cat: return change_cat(static_cast<ui::CatRow>(row), value);
         case Section::Macros:

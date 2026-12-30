@@ -37,13 +37,16 @@ void format(uint32_t hz, char (&out)[Frequency::kMaxLength + 1]) {
 
 }  // namespace
 
-void Frequency::create(lv_obj_t *parent, DigitFont font, float left, float top) {
+void Frequency::create(lv_obj_t *parent, DigitFont font, float left, float top, float leftmost) {
     font_ = font;
     left_ = left;
     top_ = top;
     left_px_ = floor_px((left + frequency_width(font) / 2) * kScale - full_width(font) / 2.0f + 0.5f);
+    leftmost_px_ = px(leftmost);
     const float digit = digit_em(font) * kDigitEm;  // Room for a ninth digit, and for ten typed ones and the caret
-    create_part(parent, {left - digit - 1, top, digit * 11 + kCaretGap + kCaretWidth + 2,
+    // A bound moves them to the right by up to one digit
+    const float digits = leftmost > kNoBound ? 12 : 11;
+    create_part(parent, {left - digit - 1, top, digit * digits + kCaretGap + kCaretWidth + 2,
                          digit_height(font) + kBelowDigits});
 }
 
@@ -73,15 +76,19 @@ void Frequency::redraw_changed(const char *text) {
         int same = 0;
         while (same < length && text[same] == text_[same]) same++;
         if (same == length && length == old_length) return;
-        if (typed_left(text) != typed_left(text_)) {
+        if (start(text, true) != start(text_, true)) {
             redraw();
             return;
         }
-        redraw_columns(typed_left(text) + width(text, same), px(std::max(caret_x(text_), caret_x(text)) + kCaretWidth));
+        redraw_columns(start(text, true) + width(text, same), px(std::max(caret_x(text_), caret_x(text)) + kCaretWidth));
         return;
     }
     // From the last digit to the first. Neighbours that change together are one area
-    int x = left_px_ + full_width(font_);
+    int x = start(text, false) + width(text, length);
+    if (x != start(text_, false) + width(text_, old_length)) {  // At the bound, where the last digit moves
+        redraw();
+        return;
+    }
     int changed_until = x;
     for (int i = 1; i <= std::max(length, old_length); i++) {
         const char before = i <= old_length ? text_[old_length - i] : 0;
@@ -110,12 +117,20 @@ int Frequency::width(const char *text, size_t length) const {
     return total;
 }
 
-int Frequency::typed_left(const char *text) const {
-    return left_px_ - std::max(0, width(text, strnlen(text, kMaxLength)) - full_width(font_));
+int Frequency::start(const char *text, bool typed) const {
+    const int over = width(text, strnlen(text, kMaxLength)) - full_width(font_);
+    return std::max(left_px_ - (typed ? std::max(0, over) : over), leftmost_px_);
+}
+
+float Frequency::left_edge() const { return start(text_, typed_) / kScale; }
+
+float Frequency::right_edge() const {
+    if (typed_) return caret_x(text_) + kCaretWidth;
+    return (start(text_, false) + width(text_, strlen(text_))) / kScale;
 }
 
 float Frequency::caret_x(const char *text) const {
-    const float shift = (left_px_ - typed_left(text)) / kScale;
+    const float shift = (left_px_ - start(text, true)) / kScale;
     float ems = 0;
     for (; *text != 0; text++) ems += *text == '.' ? kPointEm : kDigitEm;
     return left_ + digit_em(font_) * ems + kCaretGap - shift;
@@ -124,7 +139,7 @@ float Frequency::caret_x(const char *text) const {
 void Frequency::draw(Painter &painter) const {
     const lv_font_t *face = digit_font(font_);
     const float height = digit_height(font_);
-    int x = typed_ ? typed_left(text_) : left_px_ + full_width(font_) - width(text_, strlen(text_));
+    int x = start(text_, typed_);
     for (const char *at = text_; *at != 0; at++) {
         // The letter's own width as the cell puts it exactly at x
         painter.digit(*at, x / kScale, lv_font_get_glyph_width(face, *at, 0) / kScale, top_ + height, font_, color_);

@@ -46,7 +46,8 @@ ui::MainScreenValues main_screen_values() {
             .smoothing = settings.smeter_averaging_enabled,
             .peak_hold = settings.peak_hold_enabled,
             .pep = settings.pep_enabled,
-            .peak_fall_ms = static_cast<int>(settings.peak_hold_duration_ms)};
+            .peak_fall_ms = static_cast<int>(settings.peak_hold_duration_ms),
+            .waterfall = settings.waterfall_enabled};
 }
 
 ui::DisplayValues display_values() {
@@ -163,7 +164,7 @@ ui::StateMark state_mark() {
 void show_section(ui::SettingsScreen &screen, ui::Section section) {
     using ui::Section;
     switch (section) {
-        case Section::MainScreen: screen.show(main_screen_rows(main_screen_values())); break;
+        case Section::MainScreen: screen.show(main_screen_rows(main_screen_values(), kRemoteBuilt)); break;
         case Section::Display: screen.show(display_rows(display_values())); break;
         case Section::Antennas: screen.show(antennas_values()); break;
         case Section::Cw:

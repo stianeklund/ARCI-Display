@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "settings/remote_editor.h"
+#include "settings/section_main_screen.h"
 #include "settings/section_remote.h"
 #include "settings/section_remote_levels.h"
 #include "settings/setting_columns.h"
@@ -104,6 +105,12 @@ bool show_remote(lv_obj_t *screen, const char *state) {
                                                                                : AudioClientRow::MicGain;
         show_page(screen, Section::Audio, audio_client_page(), audio_client_rows(audio, data),
                   static_cast<int>(chosen));
+    } else if (std::strncmp(state, "Settings_remote_main_screen", 27) == 0) {
+        const bool waterfall = is("Settings_remote_main_screen_waterfall");
+        static MainScreenRows values;  // The rows point into it
+        values = main_screen_rows({.waterfall = waterfall}, true);
+        show_page(screen, Section::MainScreen, main_screen_page(true), values,
+                  waterfall ? static_cast<int>(MainScreenRow::Waterfall) : 0);
     } else if (is("Settings_radio_unit_address")) {
         edit(RemoteField::Address, KeyboardLayer::Lower, "");
     } else if (is("Settings_radio_unit_password")) {

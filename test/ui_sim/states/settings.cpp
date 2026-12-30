@@ -57,7 +57,9 @@ AudioValues audio_values(const RadioAccess &radio) {
 void show_settings(lv_obj_t *screen, const char *state) {
     const auto is = [state](const char *name) { return std::strcmp(state, name) == 0; };
     const auto main_screen = [&](const MainScreenValues &values, int chosen = 0) {
-        show_page(screen, Section::MainScreen, main_screen_page(), main_screen_rows(values), chosen);
+        static MainScreenRows rows;  // The page points into it
+        rows = main_screen_rows(values, false);
+        show_page(screen, Section::MainScreen, main_screen_page(false), rows, chosen);
     };
     const auto cw = [&](const CwValues &values, int chosen = 0) {
         show_page(screen, Section::Cw, cw_page(), cw_rows(values), chosen);
@@ -91,10 +93,10 @@ void show_settings(lv_obj_t *screen, const char *state) {
                      .key_names_shown = KeyNamesShown::Off});
     }
 
-    if (is("Settings_main_screen_peak_decay_off")) main_screen({}, static_cast<int>(MainScreenRow::PeakFallTime));
+    constexpr int kPeakFallTime = static_cast<int>(MainScreenRow::PeakFallTime) - 1;  // Without the row of the client
+    if (is("Settings_main_screen_peak_decay_off")) main_screen({}, kPeakFallTime);
     if (is("Settings_main_screen_peak_hold")) {
-        main_screen({.smoothing = false, .peak_hold = true, .peak_fall_ms = 500},
-                    static_cast<int>(MainScreenRow::PeakFallTime));
+        main_screen({.smoothing = false, .peak_hold = true, .peak_fall_ms = 500}, kPeakFallTime);
     }
 
     if (is("Settings_antennas")) show_antennas(screen, antennas_of_switch({}));

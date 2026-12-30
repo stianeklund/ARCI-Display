@@ -5,6 +5,7 @@
 #include <array>
 
 #include "main_screen/lamp_word.h"
+#include "main_screen/layout.h"
 #include "main_screen/radio_state.h"
 #include "main_screen/shift_values.h"
 
@@ -12,7 +13,9 @@ namespace ui {
 
 class ShiftWords final : public Part {
 public:
-    void create(lv_obj_t *parent, float y, float right, Callback<BottomKey> on_press);
+    // touch_above: how much of the height of the touch areas is above y
+    void create(lv_obj_t *parent, float y, float right, Callback<BottomKey> on_press,
+                float touch_above = main_layout::kWordsTouchHeight / 2);
     void show(const ShiftValues &values, RadioState radio, bool touch);  // Not for a radio that is off
 
 private:

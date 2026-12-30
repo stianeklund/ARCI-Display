@@ -1,5 +1,6 @@
 // The black field in the middle of the main screen: the two frequencies, their VFO letters and the message line. SPLIT,
-// RIT and XIT stand in it when the F-keys below have two lines of names.
+// RIT and XIT stand in it when the F-keys below have two lines of names. With the received sound shown below them, the
+// frequencies are small and stand in one row. The sound itself is not drawn here.
 #pragma once
 
 #include <cstdint>
@@ -37,27 +38,51 @@ public:
         Callback<BottomKey> shift_key;  // SPLIT, RIT or XIT
     };
 
-    // names: what stands below the field decides its height
-    void create(lv_obj_t *parent, KeyNamesShown names, const Actions &actions);
+    // names: what stands below the field decides its height. sound_below: the layout with one row
+    void create(lv_obj_t *parent, KeyNamesShown names, const Actions &actions, bool sound_below = false);
     void show(const FieldData &data);
-    // Stands in place of the LOCK sign until it is empty. The text is copied
+    // Stands in place of the LOCK sign, with one row in place of the second frequency, until it is empty. The text is copied
     void show_message(const char *message);
 
 private:
+    // Where everything stands
+    struct Layout {
+        bool row = false;  // Both frequencies in one row
+        DigitFont main_font = DigitFont::Main;
+        Point main = {}, second = {};  // Left and top of 88.888.888
+        float leftmost = Frequency::kNoBound;  // Of the main frequency
+        // The square after the main frequency: where it rests, and the least room to the digits before it
+        float mark_x = 0, mark_size = 0, mark_gap = 0, mark_y = 0;
+        TextSize letter = TextSize::k40, channel = TextSize::k24;  // In the square
+        Point second_letter = {};  // Its middle
+        float frame = 0;
+        float name_right = 0, name_width = 0;
+        Point line = {};  // Of the message and, not in the row, of LOCK
+        float message_width = 0;
+        float words_y = 0, words_right = 0, words_above = 0;
+        Rect touch = {};  // Of the frequency
+    };
+    static Layout tall_layout(KeyNamesShown names, float bottom);
+    static Layout row_layout(KeyNamesShown names);
+
     void show_mark(const FieldData &data);
     void show_second_letter(const FieldData &data, bool shown);
     void show_name(const char *name);
     void show_left_line(const char *text, bool locked);
+    // Of the row
+    void show_row_message(const char *text);
+    void show_lock(bool locked);
+    bool message_over_second() const { return layout_.row && message_[0] != 0; }
+    bool lock_in_mark() const;
+    void show_second_frequency();
     void draw(Painter &painter) const override;
 
-    float second_centre() const;
     Rect mark() const;
     Rect frame() const;
 
     bool has_words_ = false;
     float bottom_ = 0;
-    float main_y_ = 0;  // Of the large digits
-    float line_x_ = 0, line_y_ = 0;  // Of the message, or LOCK
+    Layout layout_;
     ShiftWords words_;
     Frequency main_;
     Frequency second_;
@@ -65,8 +90,11 @@ private:
 
     // What is on the screen now
     bool radio_on_ = true;
+    bool second_shown_ = true;
     char mark_[6] = {};
     lv_color_t mark_color_ = {};
+    float mark_x_ = 0, mark_width_ = 0;
+    float lock_x_ = 0;  // Of the symbol in the row
     char second_letter_[2] = {};
     lv_color_t second_letter_color_ = {};
     bool framed_ = false;

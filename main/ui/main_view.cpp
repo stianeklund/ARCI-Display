@@ -12,6 +12,7 @@
 #include "main_view_filter.h"
 #include "main_view_keys.h"
 #include "main_view_parts.h"
+#include "main_view_sound.h"
 #include "main_view_strip.h"
 #include "main_view_values.h"
 #include "radio/antenna_choice.h"
@@ -81,6 +82,7 @@ constexpr Source kSources[] = {
     {&radio_agc_subject, kBottom | kStrip},
     {&radio_antenna_touch_subject, kBottom},
     {&radio_key_names_shown_subject, kTop | kField | kBottom | kKeyNames},
+    {&radio_waterfall_subject, kField | kBottom | kKeyNames},
     {&radio_antenna_select_subject, kBottom | kStrip},
     {&radio_antenna_state_subject, kBottom | kStrip},
 };
@@ -138,6 +140,7 @@ private:
 
     MainViewStrip strip_;
     MainViewFilter filter_;
+    MainViewSound sound_;
     bool strip_changed_ = false;  // Since the last update
 
     // The SHIFT/WIDTH knob of ARCI in the strip
@@ -165,6 +168,7 @@ lv_obj_t *MainView::create() {
     knob_timer_ = lv_timer_create([](lv_timer_t *timer) { of(lv_timer_get_user_data(timer)).work_knob(); }, kFrameMs, this);
     lv_timer_pause(knob_timer_);
     filter_.create({[](void *view) { of(view).changed(kFilter); }, this});
+    if constexpr (kRemoteBuilt) sound_.create(screen);
     observe(screen);
     changed(kAllParts);
     return screen;
@@ -246,7 +250,7 @@ void MainView::changed(Parts parts) {
 }
 
 void MainView::update() {
-    screen_.arrange(key_names_shown());
+    screen_.arrange(key_names_shown(), sound_below());
     end_touched_split();
     check_strip();
     filter_.update(strip_.key());
@@ -272,6 +276,7 @@ void MainView::update() {
         if (strip_.key() == radio::Touch::Notch) filter.marked = strip_.marked().value_or(-1);
         screen_.show_large_filter(filter);
     }
+    if constexpr (kRemoteBuilt) sound_.update(filter_.readings());
 }
 
 // While the link was lost ARCI could get other macros, and the names above the keys would be the old ones

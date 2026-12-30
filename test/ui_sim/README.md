@@ -40,6 +40,11 @@ The choices of the user stand before the name of a state: `Large_` one large met
 key, `Second_always_` the second frequency also without split, `Names_off_` and `Names_held_` the names of the F-keys.
 `Large_Antenna_key_SSB_receive` has two of them.
 
+`Waterfall_` stands before all of these: the frequencies in one row with the received sound below, which only a build with
+the client has. The mockup does not have this layout, so below y 368 such a state must equal the reference picture of the
+state without that name, and above it only `approved/` decides. The sound is drawn past LVGL by `components/sound_scope`,
+so its area is black in these pictures; `model/made_up_sound_scope.cpp` stands in for the component.
+
 | Path | Content |
 |---|---|
 | `states/` | The values of each named state. `main_screen.cpp` shows them on the real `ui::MainScreen` |
@@ -73,6 +78,7 @@ key, `Second_always_` the second frequency also without split, `Names_off_` and 
 | `model/screensaver.cpp` | The screensaver: requests of the console, touches, the time without touch, the brightness of the settings |
 | `model/macros_page.cpp` | The macros page of the settings on top of the real `radio::MacroStore`: typing, limits, moving, deleting, and what ARCI is told |
 | `model/remote_view.cpp` | The same in a build with the client of a radio unit, on top of a made-up client: the Remote page, the editor, the added CW and audio rows with the keyer speed and the sidetone pitch, the CW speed and pitch handed to the client |
+| `model/main_view_sound.cpp` | The received sound below the frequencies: when the sound scope is opened, ticked, paused and closed, that LVGL never draws into its area meanwhile, what it is told on receive, transmit and in CW, and the rules of its scale |
 | `model/settings_view.cpp` | The settings from the gear to CLOSE, with the real settings, subjects, macros, screensaver and main screen: every setting of every page, the remembered page and setting, touches that wake a dark display, values of the radio, a lost link, transmitting, macros, the SHIFT/WIDTH knob of ARCI in the menu, through both columns and the restart question, memory after opening 50 times. `made_up_device.cpp` plays the radio, ARCI, the antenna switch and the board. Saves `settings_view_*.png` |
 | `sim/` | Display in memory, simulated time and finger, counters for drawing work |
 | `reference/` | The design, from the mockup with `import_reference.py` |

@@ -45,7 +45,7 @@ PageSpec page_of(Section section, bool with_remote, bool usb_sound) {
         case Section::Display: return display_page();
         case Section::Audio: return audio_page();
         case Section::Cw: return cw_page();
-        case Section::MainScreen: return main_screen_page();
+        case Section::MainScreen: return main_screen_page(with_remote);
         case Section::Cat: return cat_page();
         case Section::Antennas:  // These two have pages of their own
         case Section::Macros:

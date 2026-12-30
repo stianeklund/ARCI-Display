@@ -39,7 +39,8 @@ public:
     lv_obj_t *create(const Actions &actions);
 
     // Another choice makes the field and what is below it new. They need their data again then
-    void arrange(KeyNamesShown names);
+    // sound_below: the field keeps room for the received sound, see main_layout::sound_area
+    void arrange(KeyNamesShown names, bool sound_below = false);
 
     // Texts are copied. Equal data redraws nothing. Every part needs the same RadioState
     void show_top(const TopPanelData &data) { top_.set(data); }
@@ -67,6 +68,7 @@ private:
     lv_obj_t *screen_ = nullptr;
     lv_obj_t *lower_area_ = nullptr;
     KeyNamesShown names_ = KeyNamesShown::Press;
+    bool sound_below_ = false;
     std::optional<Lower> lower_;
     Actions actions_;
     lv_timer_t *message_end_ = nullptr;  // Paused while there is no message

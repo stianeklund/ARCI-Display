@@ -21,9 +21,11 @@ constexpr float frequency_width(DigitFont font) { return digit_em(font) * (8 * k
 class Frequency : public Part {
 public:
     static constexpr size_t kMaxLength = 11;  // 999.999.999
+    static constexpr float kNoBound = -1000;
 
     // The digits stand between top and top + digit_height(font). left is where 88.888.888 and typed text begin.
-    void create(lv_obj_t *parent, DigitFont font, float left, float top);
+    // Nothing starts left of leftmost: what would, stands further right instead
+    void create(lv_obj_t *parent, DigitFont font, float left, float top, float leftmost = kNoBound);
 
     // The last digit always stands at the same place
     void show(uint32_t hz, lv_color_t color);
@@ -31,19 +33,24 @@ public:
     // A ninth digit pushes the others to the left
     void show_typed(const char *text, lv_color_t color);
 
+    // Of what is shown, the caret included
+    float left_edge() const;
+    float right_edge() const;
+
 private:
     void change(const char *text, bool typed, lv_color_t color);
     void redraw_changed(const char *text);
     void redraw_columns(int left, int right);
     int advance(char character) const;
     int width(const char *text, size_t length) const;
-    int typed_left(const char *text) const;
+    int start(const char *text, bool typed) const;  // Of the first character
     float caret_x(const char *text) const;
     void draw(Painter &painter) const override;
 
     DigitFont font_ = DigitFont::Main;
     float left_ = 0, top_ = 0;
     int left_px_ = 0;  // Of the first digit in 88.888.888
+    int leftmost_px_ = 0;
     char text_[kMaxLength + 1] = {};
     bool typed_ = false;
     lv_color_t color_ = {};

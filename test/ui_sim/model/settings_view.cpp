@@ -108,9 +108,12 @@ Point option(int row, int number, int count = 2) {
     choose(row);
     return {kRight - (count - number - 0.5f) * kUnit - (count - number - 1) * 4, kEditorMiddle};
 }
+// Where a row of the main screen stands on the page. A build without the client has no Waterfall, so the rows behind it
+// stand one place higher than their number
+constexpr int place(ui::MainScreenRow row) { return static_cast<int>(row) - (row > ui::MainScreenRow::Waterfall); }
 template <typename Choice>
 Point main_screen_option(ui::MainScreenRow row, Choice choice, int count = 2) {
-    return option(static_cast<int>(row), static_cast<int>(choice), count);
+    return option(place(row), static_cast<int>(choice), count);
 }
 Point plus(int row) {
     choose(row);
@@ -129,10 +132,10 @@ Point short_option(int row, int number) {
 // The rows of the pages that the tests name by number
 constexpr int kFmMicRow = 0, kUsbInputRow = 1, kUsbOutputRow = 3;
 constexpr int kFilterFollowsRow = 0, kSidetoneRow = 1, kPitchRow = 2;
-constexpr int kSmoothingRow = static_cast<int>(ui::MainScreenRow::Smoothing);
-constexpr int kPeakHoldRow = static_cast<int>(ui::MainScreenRow::PeakHold);
-constexpr int kPepRow = static_cast<int>(ui::MainScreenRow::Pep);
-constexpr int kPeakFallRow = static_cast<int>(ui::MainScreenRow::PeakFallTime);
+constexpr int kSmoothingRow = place(ui::MainScreenRow::Smoothing);
+constexpr int kPeakHoldRow = place(ui::MainScreenRow::PeakHold);
+constexpr int kPepRow = place(ui::MainScreenRow::Pep);
+constexpr int kPeakFallRow = place(ui::MainScreenRow::PeakFallTime);
 Point antenna_key(int number, float height) {
     const float width = (kRight - 232 - 8) / 2;
     return {232 + (number % 2) * (width + 8) + width / 2, 56 + (number / 2) * (height + 8) + height / 2};

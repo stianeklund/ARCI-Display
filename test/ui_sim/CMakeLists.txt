@@ -28,7 +28,8 @@ enable_testing()
 foreach(size 800x480 1280x720)
   file(GLOB FONTS ${UI}/theme/fonts/${size}/*.c)
   add_library(ui_${size} STATIC ${UI_SOURCES} ${STATES} sim/sim.c ${FONTS})
-  target_include_directories(ui_${size} PUBLIC ${UI} sim states)
+  # Of sound_scope only the header: the programs that call it have a stand-in of their own
+  target_include_directories(ui_${size} PUBLIC ${UI} sim states ${CMAKE_SOURCE_DIR}/../../components/sound_scope/include)
   target_link_libraries(ui_${size} PUBLIC lvgl)
   if(size STREQUAL 1280x720)
     target_compile_definitions(ui_${size} PUBLIC CONFIG_IDF_TARGET_ESP32P4=1)
@@ -70,7 +71,7 @@ endforeach()
 
 # The main screen on top of that state
 set(MAIN_VIEW ${UI}/main_view.cpp ${UI}/main_view_parts.cpp ${UI}/main_view_values.cpp ${UI}/main_view_strip.cpp
-  ${UI}/main_view_filter.cpp ${UI}/main_view_keys.cpp ${UI}/large_filter_data.cpp ${UI}/link_fault.cpp
+  ${UI}/main_view_filter.cpp ${UI}/main_view_keys.cpp ${UI}/main_view_sound.cpp ${UI}/large_filter_data.cpp ${UI}/link_fault.cpp
   ${MAIN}/macro_library.cpp)
 foreach(size 800x480 1280x720)
   foreach(name main_view main_view_strips main_view_choices main_view_filter main_view_knobs main_view_macros
@@ -83,6 +84,19 @@ foreach(size 800x480 1280x720)
       -Wno-deprecated-declarations -Wno-missing-field-initializers -Wno-missing-braces)
     add_test(NAME ${test} COMMAND ${test})
   endforeach()
+endforeach()
+
+# The picture of the received sound, in a build with the client of a radio unit
+foreach(size 800x480 1280x720)
+  set(test main_view_sound_${size})
+  add_executable(${test} model/main_view_sound.cpp model/made_up_sound_scope.cpp ${MAIN_VIEW} ${UI}/radio_model.cpp
+    ${MAIN}/screensaver.cpp ${RADIO_UNITS})
+  target_compile_definitions(${test} PRIVATE CONFIG_RRC_CLIENT=1)
+  target_include_directories(${test} PRIVATE . model/esp tests ${MAIN})
+  target_link_libraries(${test} PRIVATE ui_${size})
+  target_compile_options(${test} PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Werror
+    -Wno-deprecated-declarations -Wno-missing-field-initializers -Wno-missing-braces -Wno-return-type-c-linkage)
+  add_test(NAME ${test} COMMAND ${test})
 endforeach()
 
 # The large filter on top of its rules: what it draws, and fingers on it
@@ -114,7 +128,7 @@ set(SETTINGS_VIEW model/made_up_device.cpp ${UI}/ui.cpp ${UI}/filter_choice.cpp 
 foreach(size 800x480 1280x720)
   add_executable(settings_view_${size} model/settings_view.cpp ${SETTINGS_VIEW})
   # The same in a build with the client of a radio unit, on top of a made-up one
-  add_executable(remote_view_${size} model/remote_view.cpp ${SETTINGS_VIEW}
+  add_executable(remote_view_${size} model/remote_view.cpp model/made_up_sound_scope.cpp ${SETTINGS_VIEW}
     ${MAIN}/remote/remote_view.cpp ${MAIN}/remote/remote_cw.cpp)
   target_compile_definitions(remote_view_${size} PRIVATE CONFIG_RRC_CLIENT=1)
   foreach(name settings_view remote_view)

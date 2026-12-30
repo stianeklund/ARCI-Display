@@ -1,5 +1,6 @@
 #include "settings/section_main_screen.h"
 
+#include <algorithm>
 #include <cstdio>
 
 namespace ui {
@@ -23,13 +24,15 @@ constexpr const char *kAntennaKeyNotes[] = {"ANT only shows the antenna", "Tap A
 constexpr const char *kMetersNotes[] = {"ALC and SWR only on transmit", "ALC and SWR always in view"};
 constexpr const char *kKeyNamesNotes[] = {"No names above F1-F6", "Macros above F1-F6",
                                           "SPLIT, RIT, XIT move up"};
+constexpr const char *kWaterfallNotes[] = {"Large frequency", "Small frequency, sound below"};
 
 // In the order of MainScreenRow
-constexpr RowSpec kRows[] = {
+constexpr RowSpec kRows[kMainScreenRows] = {
     {.label = "VFO B", .options = kSecondVfo},
     {.label = "Filter style", .options = kFilter},
     {.label = "ANT button", .options = kAntennaKey, .first_is_off = true},
     {.label = "F-key labels", .options = kKeyNames, .first_is_off = true},
+    {.label = "Waterfall", .options = kOffOn, .first_is_off = true},
     {.label = "Meter layout", .options = kMeters},
     {.label = "S-meter smoothing", .note = "Rises fast, falls slowly", .options = kOffOn, .first_is_off = true},
     {.label = "Peak hold", .note = "A mark at the highest S or power", .options = kOffOn, .first_is_off = true},
@@ -44,23 +47,42 @@ RowValue with_note(Choice choice, const char *const (&notes)[kCount]) {
     return {.value = value, .note = notes[value]};
 }
 
+constexpr size_t kLeftRows = static_cast<size_t>(MainScreenRow::MetersAtTop);
+constexpr size_t kWaterfallPlace = static_cast<size_t>(MainScreenRow::Waterfall);
+
 }  // namespace
 
-PageSpec main_screen_page() { return {kRows, {"LAYOUT", "METERS"}, 4}; }
+PageSpec main_screen_page(bool client) {
+    static const std::array<RowSpec, kMainScreenRows - 1> without_client = [] {
+        std::array<RowSpec, kMainScreenRows - 1> rows;
+        std::copy_if(std::begin(kRows), std::end(kRows), rows.begin(),
+                     [](const RowSpec &row) { return &row != &kRows[kWaterfallPlace]; });
+        return rows;
+    }();
+    const std::span<const RowSpec> rows = client ? std::span<const RowSpec>(kRows) : without_client;
+    return {rows, {"LAYOUT", "METERS"}, client ? kLeftRows : kLeftRows - 1};
+}
 
-std::array<RowValue, 9> main_screen_rows(const MainScreenValues &values) {
+MainScreenRows main_screen_rows(const MainScreenValues &values, bool client) {
     const char *missing = values.peak_hold ? nullptr : "Needs Peak hold";
-    return {{
+    const std::array<RowValue, kMainScreenRows> all = {{
         with_note(values.second_vfo_shown, kSecondVfoNotes),
         {.value = values.solid_filter},
         with_note(values.antenna_touch, kAntennaKeyNotes),
         with_note(values.key_names_shown, kKeyNamesNotes),
+        with_note(values.waterfall, kWaterfallNotes),
         with_note(values.meters_at_top, kMetersNotes),
         {.value = values.smoothing},
         {.value = values.peak_hold},
         {.value = values.pep, .note = missing, .dead = !values.peak_hold},
         {.value = values.peak_fall_ms, .note = missing, .dead = !values.peak_hold},
     }};
+    MainScreenRows rows;
+    rows.count = client ? kMainScreenRows : kMainScreenRows - 1;
+    for (size_t place = 0; place < rows.count; place++) {
+        rows.values[place] = all[static_cast<size_t>(main_screen_row(static_cast<int>(place), client))];
+    }
+    return rows;
 }
 
 }  // namespace ui

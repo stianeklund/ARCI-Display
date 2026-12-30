@@ -13,14 +13,14 @@ constexpr float kAfterWord = 10;
 constexpr float kRitX = kMargin + 126;
 constexpr float kXitX = kRitX + 52;
 constexpr float kSplitTouch = 124, kTouch = 52;  // Widths
-constexpr float kTouchBefore = 10, kTouchHeight = 54;
+constexpr float kTouchBefore = 10, kTouchHeight = main_layout::kWordsTouchHeight;
 constexpr TextSize kOffsetSizes[] = {TextSize::k24, TextSize::k22, TextSize::k20, TextSize::k18};
 
 }  // namespace
 
-void ShiftWords::create(lv_obj_t *parent, float y, float right, Callback<BottomKey> on_press) {
+void ShiftWords::create(lv_obj_t *parent, float y, float right, Callback<BottomKey> on_press, float touch_above) {
     y_ = y;
-    const float left = kMargin - kTouchBefore, top = y - kTouchHeight / 2;
+    const float left = kMargin - kTouchBefore, top = y - touch_above;
     create_part(parent, {left, top, right - left, kTouchHeight});
     const auto word = [&](LampWord &lamp, const char *text, float x, float width, BottomKey key) {
         lamp.create(obj(), text, {.x = x, .y = y, .bar_y = y + 16, .touch = {x - kTouchBefore, top, width, kTouchHeight}}, key,

@@ -1,0 +1,403 @@
+// The picture of the received sound on the main screen: when sound_scope is opened, ticked, paused and closed, and
+// what it is told. Built as the firmware with the client of a radio unit, on a made-up sound scope.
+#include "model/made_up_sound_scope.h"
+#include "model/main_view_bench.h"
+#include "radio/sound_scale.h"
+#include "remote/remote_client.h"
+
+namespace {
+
+using sound_scope::Look;
+using sound_scope::Show;
+using ui::KeyNamesShown;
+
+constexpr Look kSsb = {.show = Show::Spectrum, .low_hz = 96, .high_hz = 2904, .filter_low_hz = 200, .filter_high_hz = 2800};
+
+// ---- The made-up client
+
+ui::RemoteStatus s_remote = {.state = ui::RemoteState::Connected};
+lv_subject_t s_remote_subject;
+
+void tell_remote(ui::RemoteState state) {
+    s_remote = {.state = state};
+    lv_subject_notify(&s_remote_subject);
+}
+
+// ---- What is checked
+
+int s_drawn_into = 0;  // Strips that LVGL sent into the area while the sound scope was drawing there
+std::vector<bool> s_repainted(static_cast<size_t>(ui::kScreenWidthPx) * ui::kScreenHeightPx);  // Since the last close
+
+void watch_the_area() {
+    lv_display_add_event_cb(
+        lv_display_get_default(),
+        [](lv_event_t *event) {
+            const auto &sent = *static_cast<const lv_area_t *>(lv_event_get_param(event));
+            const sound_scope::Area &area = scope.area;
+            const bool into = sent.x2 >= area.left && sent.x1 < area.left + area.width && sent.y2 >= area.top &&
+                              sent.y1 < area.top + area.height;
+            if (scope.drawing && into) s_drawn_into++;
+            static int closes = 0;
+            if (std::exchange(closes, scope.closes) != scope.closes) std::fill(s_repainted.begin(), s_repainted.end(), false);
+            for (int y = sent.y1; y <= sent.y2; y++) {
+                for (int x = sent.x1; x <= sent.x2; x++) s_repainted[static_cast<size_t>(y) * ui::kScreenWidthPx + x] = true;
+            }
+        },
+        LV_EVENT_FLUSH_START, nullptr);
+}
+
+sound_scope::Area wanted_area(KeyNamesShown names) {
+    const bool held = names == KeyNamesShown::PressAndHold;
+    return {.left = px(16),
+            .top = px(held ? 268 : 235),
+            .width = px(ui::kWidth - 16) - px(16),
+            .height = px(365) - px(held ? 268 : 235),
+            .curve_height = px(held ? 28 : 41.333f)};
+}
+
+std::string text_of(const Look &look) {
+    return std::to_string(static_cast<int>(look.show)) + " " + std::to_string(look.low_hz) + "-" +
+           std::to_string(look.high_hz) + " lines " + std::to_string(look.filter_low_hz) + " " +
+           std::to_string(look.filter_high_hz) + " pitch " + std::to_string(look.pitch_hz);
+}
+
+void check_look(const Look &wanted, const std::string &what) {
+    check(scope.look == wanted, what + ": told " + text_of(scope.look) + ", not " + text_of(wanted));
+}
+
+// About 30 pictures a second
+void check_ticking(const std::string &what) {
+    const int before = scope.ticks;
+    run_with_messages(1000);
+    const int ticks = scope.ticks - before;
+    check(scope.open && ticks >= 28 && ticks <= 31, what + ": " + std::to_string(ticks) + " ticks in a second");
+}
+
+void check_still(const std::string &what) {
+    const int before = scope.ticks;
+    run_with_messages(1000);
+    check(scope.ticks == before && !scope.drawing, what + ": " + std::to_string(scope.ticks - before) + " ticks");
+}
+
+// The sound scope drew past LVGL, so LVGL has to be told to paint there again
+void check_repainted(const std::string &what) {
+    int left = 0;
+    for (int y = scope.area.top; y < scope.area.top + scope.area.height; y++) {
+        for (int x = scope.area.left; x < scope.area.left + scope.area.width; x++) {
+            left += !s_repainted[static_cast<size_t>(y) * ui::kScreenWidthPx + x];
+        }
+    }
+    check(left == 0, what + ": " + std::to_string(left) + " pixels of the last picture stay");
+}
+
+// ---- The rules of the scale
+
+void test_scale() {
+    using radio::FilterKind;
+    using radio::SoundScale;
+    const SoundScale all;
+    check(all.low_hz == 0 && all.high_hz == 3600 && all.filter_low_hz == -1 && all.pitch_hz == -1, "all of the voice");
+
+    radio::FilterView view = {.kind = FilterKind::Cuts, .low_hz = 200, .high_hz = 2800};
+    check(radio::sound_scale(view) == SoundScale{96, 2904, 200, 2800, -1}, "a little more than the filter passes");
+    view = {.kind = FilterKind::AmCuts, .low_hz = 0, .high_hz = 5000};
+    check(radio::sound_scale(view) == SoundScale{0, 5000, 0, 5000, -1}, "not below 0 and not above 5000");
+    view = {.kind = FilterKind::Cuts, .low_hz = -1, .high_hz = -1};
+    check(radio::sound_scale(view) == all, "edges that are not known");
+    view = {.kind = FilterKind::Cuts, .low_hz = 2800, .high_hz = 200};
+    check(radio::sound_scale(view) == all, "edges the wrong way round");
+    view = {.kind = FilterKind::Cuts, .low_hz = 5200, .high_hz = 6000};
+    check(radio::sound_scale(view) == all, "edges above all sound");
+
+    view = {.kind = FilterKind::Cw, .low_hz = 450, .high_hz = 950, .pitch_hz = 700};
+    check(radio::sound_scale(view) == SoundScale{430, 970, 450, 950, 700}, "CW with its pitch");
+    for (const int pitch : {-1, 0, 8, 299, 1201, 5000}) {
+        view.pitch_hz = pitch;
+        check(radio::sound_scale(view) == all, "no CW pitch: " + std::to_string(pitch));
+    }
+    view = {.kind = FilterKind::Cw, .low_hz = -905, .high_hz = 1095, .pitch_hz = 300};
+    check(radio::sound_scale(view) == all, "the middle of the CW filter as a TS-480 tells it");
+    view = {.kind = FilterKind::Cw, .low_hz = 450, .high_hz = 950, .pitch_hz = 700};
+    for (const int pitch : {300, 1200}) {
+        view.pitch_hz = pitch;
+        check(radio::sound_scale(view).pitch_hz == pitch, "a CW pitch: " + std::to_string(pitch));
+    }
+
+    radio::RestedScale rested;
+    const SoundScale first = {96, 2904}, second = {96, 2400}, third = {96, 2000};
+    check(rested.at(first, 1000) == first, "the first counts at once");
+    check(rested.at(second, 1100) == first && rested.at(second, 1399) == first, "a new one waits");
+    check(rested.at(third, 1399) == first && rested.at(third, 1698) == first, "another one waits again");
+    check(rested.at(third, 1699) == third, "after 300 ms of rest");
+    check(rested.at(second, 2000) == third && rested.at(third, 2400) == third, "back before it counted");
+    rested.forget();
+    check(rested.at(second, 2500) == second, "at once after it was forgotten");
+}
+
+// ---- The view
+
+void test_off_at_first() {
+    run_with_messages(1000);
+    check(scope.opens == 0 && scope.ticks == 0 && scope.pauses == 0, "without the setting nothing is asked");
+}
+
+void test_switched_on() {
+    set(radio_waterfall_subject, 1);
+    run_with_messages(200);
+    check(scope.opens == 1 && scope.area == wanted_area(KeyNamesShown::Press), "opened for the area below the frequencies");
+    check_ticking("switched on");
+    check_look(kSsb, "SSB");
+    check_picture("SSB_receive", "the layout with one row");
+}
+
+void test_the_field_draws_beside_it() {
+    run_with_messages(1500);
+    const int pauses = scope.pauses;
+    const auto goes_on = [&](const std::string &what) {
+        run_with_messages(200);
+        check(scope.pauses == pauses, what + " stops the picture");
+    };
+    frequencies(14'195'010, 14'200'000);
+    goes_on("a step of the tuning");
+    frequencies(123'456'789, 123'000'000);
+    goes_on("nine digits");
+    frequencies(14'195'000, 14'200'000, true);
+    goes_on("split");
+    set(radio_lock_subject, 1);
+    goes_on("the lock");
+    set(radio_lock_subject, 0);
+    frequencies(14'195'000, 14'200'000);
+    goes_on("and back");
+    tap(BottomKey::Mode);
+    goes_on("a strip");
+    check_ticking("with a strip open");
+    tap(kClose.x, kClose.y);
+    goes_on("the strip closed");
+    run_with_messages(500);
+    run_with_messages(500);
+    tap_filter();
+    goes_on("the large filter");
+    run_with_messages(500);
+    tap(kClose.x, kClose.y);
+    goes_on("the large filter closed");
+    ssb_again();
+    check(scope.opens == 1 && scope.closes == 0, "opened once");
+}
+
+void test_transmit() {
+    event(Kind::Tx);
+    event(Kind::MainMeter, 24);
+    event(Kind::Swr, 4);
+    event(Kind::Alc, 15);
+    run_with_messages(400);
+    check(scope.look.show == Show::MicrophoneWave, "what the microphone gives on transmit");
+    check_ticking("on transmit");
+    check_picture("SSB_transmit", "on air");
+    event(Kind::Rx);
+    run_with_messages(400);
+    check(scope.look.show == Show::Spectrum, "the spectrum again on receive");
+    check(scope.opens == 1 && scope.closes == 0, "the same picture through it");
+}
+
+void cw_receive() {
+    kenwood_if_data_t data = {};
+    data.mode = 3;
+    post(radio_if_data_subject, data);
+    set(radio_cw_bandwidth_subject, 500);
+    set(radio_cw_pitch_hz_subject, 700);
+    run_with_messages(2500);
+}
+
+void test_cw() {
+    cw_receive();
+    check_look({Show::Spectrum, 430, 970, 450, 950, 700}, "CW");
+    event(Kind::Tx);
+    run_with_messages(400);
+    check(scope.look.show == Show::RadioWave, "the sidetone on transmit in CW");
+    event(Kind::Rx);
+    run_with_messages(400);
+    set(radio_cw_pitch_hz_subject, 2000);  // As another radio answers it
+    run_with_messages(600);
+    check_look({Show::Spectrum}, "a CW pitch that cannot be true");
+    set(radio_cw_pitch_hz_subject, 700);
+    ssb_again();
+    check_look(kSsb, "SSB again");
+}
+
+void test_scale_rests_while_the_filter_is_turned() {
+    for (const int high : {8, 7, 6}) {
+        set(radio_sh_filter_subject, high);
+        sim_run(200);
+        check_look(kSsb, "while the filter is turned");
+    }
+    sim_run(300);
+    check(scope.look.filter_high_hz > 0 && scope.look.filter_high_hz < 2800,
+          "the new scale after a rest, not " + text_of(scope.look));
+    ssb_again();
+    check_look(kSsb, "and back");
+}
+
+void test_another_screen() {
+    lv_obj_t *const settings = lv_obj_create(nullptr);
+    const int pauses = scope.pauses;
+    lv_screen_load(settings);
+    check(scope.pauses == pauses + 1 && !scope.drawing, "paused before the other screen is drawn");
+    check_still("behind the settings");
+    frequencies(14'196'000, 14'200'000);
+    set(radio_vox_subject, 1);
+    check_still("a change behind the settings");
+    lv_screen_load(s_screen);
+    run_with_messages(100);
+    check_ticking("back from the settings");
+    lv_obj_delete(settings);
+    check(scope.opens == 1 && scope.closes == 0, "the picture stays open behind the settings");
+    ssb_again();
+}
+
+void test_dark_display() {
+    screensaver_request_backlight(0);
+    run_with_messages(300);
+    check(s_backlight == 0, "the display is dark");
+    check_still("in the dark");
+    frequencies(14'196'000, 14'200'000);
+    check_still("a change in the dark");
+    screensaver_request_wake();
+    run_with_messages(300);
+    check_ticking("awake again");
+    check(scope.opens == 1 && scope.closes == 0, "the picture stays open in the dark");
+    ssb_again();
+}
+
+void check_closed(const std::string &what) {
+    run_with_messages(200);
+    check(!scope.open, what + ": not closed");
+    check_still(what);
+    check_repainted(what);
+}
+
+void check_open_again(const std::string &what, int opens) {
+    run_with_messages(200);
+    check(scope.opens == opens, what + ": opened " + std::to_string(scope.opens) + " times");
+    check_ticking(what);
+}
+
+void test_radio_off() {
+    const int opens = scope.opens;
+    s_power = CatPowerReport::Off;
+    run_with_messages(1200);
+    check_closed("radio off");
+    check_picture("Radio_off", "the radio is off");
+    run_with_messages(1500);  // "On" is ignored for 2 s after "off"
+    s_power = CatPowerReport::On;
+    event(Kind::MainMeter, 21);
+    run_with_messages(1200);
+    event(Kind::MainMeter, 21);
+    ssb_again();
+    check_open_again("the radio is on again", opens + 1);
+}
+
+void test_link_lost() {
+    const int opens = scope.opens;
+    s_arci_answers = false;
+    s_message = false;
+    sim_run(40'000);
+    check(radio_state() == ui::RadioState::NoLink, "the link is lost");
+    check(!scope.open && !scope.drawing, "closed without a link");
+    check_repainted("without a link");
+    s_arci_answers = true;
+    event(Kind::MainMeter, 21);
+    run_with_messages(3000);
+    event(Kind::MainMeter, 21);
+    ssb_again();
+    check_open_again("the link is back", opens + 1);
+}
+
+void test_call_lost() {
+    const int opens = scope.opens;
+    tell_remote(ui::RemoteState::Error);
+    check_closed("the call to the radio unit is down");
+    tell_remote(ui::RemoteState::Connected);
+    event(Kind::MainMeter, 21);
+    run_with_messages(6000);  // Until the message is gone
+    ssb_again();
+    check_open_again("the call is up again", opens + 1);
+}
+
+void test_key_names() {
+    int opens = scope.opens, closes = scope.closes;
+    choose(radio_key_names_shown_subject, KeyNamesShown::Off);
+    run_with_messages(200);
+    check(scope.opens == opens && scope.closes == closes, "without names the area is the same");
+    check_ticking("names off");
+    check_picture("SSB_receive", "names off");
+
+    choose(radio_key_names_shown_subject, KeyNamesShown::PressAndHold);
+    run_with_messages(200);
+    check(scope.closes == ++closes && scope.area == wanted_area(KeyNamesShown::PressAndHold),
+          "a lower area below the words");
+    check_open_again("names held", ++opens);
+    check_picture("SSB_receive", "names held");
+
+    choose(radio_key_names_shown_subject, KeyNamesShown::Press);
+    run_with_messages(200);
+    check(scope.closes == ++closes && scope.area == wanted_area(KeyNamesShown::Press), "the high area again");
+    check_open_again("names on a press", ++opens);
+
+    choose(radio_meters_at_top_subject, ui::MetersAtTop::OneLarge);
+    run_with_messages(200);
+    check(scope.opens == opens && scope.closes == closes, "the meters do not move the area");
+    check_picture("SSB_receive", "one large meter");
+    choose(radio_meters_at_top_subject, ui::MetersAtTop::Three);
+    run_with_messages(200);
+}
+
+void test_switched_off() {
+    set(radio_waterfall_subject, 0);
+    check_closed("switched off");
+    check_picture("SSB_receive", "the large frequency again");
+}
+
+void test_no_memory() {
+    scope.has_memory = false;
+    const int opens = scope.opens, pauses = scope.pauses;
+    set(radio_waterfall_subject, 1);
+    run_with_messages(200);
+    frequencies(14'196'000, 14'200'000);
+    check_still("without memory");
+    check(scope.opens == opens + 1 && scope.pauses == pauses, "asked once and then left alone");
+    set(radio_waterfall_subject, 0);
+    run_with_messages(200);
+}
+
+}  // namespace
+
+int main() {
+    test_scale();
+    lv_subject_init_pointer(&s_remote_subject, &s_remote);
+    start_receiving();
+    watch_the_area();
+    test_off_at_first();
+    test_switched_on();
+    test_the_field_draws_beside_it();
+    test_transmit();
+    test_cw();
+    test_scale_rests_while_the_filter_is_turned();
+    test_another_screen();
+    test_dark_display();
+    test_radio_off();
+    test_link_lost();
+    test_call_lost();
+    test_key_names();
+    test_switched_off();
+    test_no_memory();
+    check(s_drawn_into == 0, "LVGL drew " + std::to_string(s_drawn_into) + " times into the picture");
+    check(scope.ticks_not_open == 0, "ticked while not open");
+    return result();
+}
+
+void remote_observe(lv_observer_cb_t callback, lv_obj_t *owner) {
+    lv_subject_add_observer_obj(&s_remote_subject, callback, owner, nullptr);
+}
+ui::RemoteStatus remote_status() { return s_remote; }
+void remote_follow_arci(bool, bool) {}
+bool cat_take_arci_started(void) { return false; }

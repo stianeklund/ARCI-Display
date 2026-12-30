@@ -55,6 +55,10 @@ constexpr CatValues kCat = {
     .auto_information = AutoInformation::On, .arci_updates = true, .transverter = TransverterOffset::Off};
 
 // Stands in for the logic that owns the settings
+// Where a row of the main screen stands on the page. This menu is that of a build without the client, so the rows
+// behind Waterfall stand one place higher than their number
+static constexpr int place(MainScreenRow row) { return static_cast<int>(row) - (row > MainScreenRow::Waterfall); }
+
 struct Owner {
     lv_obj_t *screen = nullptr;
     SettingsFrame frame;
@@ -79,7 +83,7 @@ struct Owner {
 
     void show() {
         switch (section) {
-            case Section::MainScreen: show_rows(main_screen_rows(main_screen)); break;
+            case Section::MainScreen: show_rows(main_screen_rows(main_screen, false)); break;
             case Section::Display: show_rows(display_rows(display)); break;
             case Section::Cw: show_rows(cw_rows(cw)); break;
             case Section::Audio: show_rows(audio_rows(audio)); break;
@@ -95,7 +99,7 @@ struct Owner {
 
     static PageSpec page_of(Section section) {
         switch (section) {
-            case Section::MainScreen: return main_screen_page();
+            case Section::MainScreen: return main_screen_page(false);
             case Section::Display: return display_page();
             case Section::Cw: return cw_page();
             case Section::Audio: return audio_page();
@@ -135,11 +139,12 @@ struct Owner {
         }
         if (owner.section == Section::MainScreen) {
             MainScreenValues &values = owner.main_screen;
-            switch (static_cast<MainScreenRow>(row)) {
+            switch (main_screen_row(row, false)) {
                 case MainScreenRow::SecondVfo: values.second_vfo_shown = static_cast<SecondVfoShown>(value); break;
                 case MainScreenRow::Filter: values.solid_filter = value != 0; break;
                 case MainScreenRow::Antenna: values.antenna_touch = static_cast<AntennaTouch>(value); break;
                 case MainScreenRow::KeyNames: values.key_names_shown = static_cast<KeyNamesShown>(value); break;
+                case MainScreenRow::Waterfall: break;  // Not without the client
                 case MainScreenRow::MetersAtTop: values.meters_at_top = static_cast<MetersAtTop>(value); break;
                 case MainScreenRow::Smoothing: values.smoothing = value != 0; break;
                 case MainScreenRow::PeakHold: values.peak_hold = value != 0; break;
@@ -322,7 +327,7 @@ static void check_option_keys() {
         const float x = on ? kRight - kUnit : two;
         const auto key = [&](int row) { return Target{on ? "ON" : "OFF", {x, kKeyY, kUnit, 56}, row, on}; };
         const auto main = [&](MainScreenRow row, auto choose) {
-            check(Section::MainScreen, key(static_cast<int>(row)), choose);
+            check(Section::MainScreen, key(place(row)), choose);
         };
         main(MainScreenRow::SecondVfo, [&] { owner.main_screen.second_vfo_shown = static_cast<SecondVfoShown>(!on); });
         main(MainScreenRow::Filter, [&] { owner.main_screen.solid_filter = !on; });
@@ -347,12 +352,12 @@ static void check_option_keys() {
         for (int i = 0; i < option; i++) x += widths[i] + 4;
         return Target{name, {x, kKeyY, widths[option], 56}, row, option};
     };
-    const int key_names = static_cast<int>(MainScreenRow::KeyNames);
+    const int key_names = place(MainScreenRow::KeyNames);
     for (int option = 0; option < 3; option++) {
         const Target auto_information = third("AI", cat_page().rows, 1, option);
         check(Section::Cat, auto_information, [&] { owner.cat.auto_information = static_cast<AutoInformation>((option + 1) % 3); });
         const Target transverter = third("transverter", cat_page().rows, 4, option);
-        const Target names = third("names", main_screen_page().rows, key_names, option);
+        const Target names = third("names", main_screen_page(false).rows, key_names, option);
         check(Section::MainScreen, names, [&] { owner.main_screen.key_names_shown = static_cast<KeyNamesShown>((option + 1) % 3); });
         check(Section::Cat, transverter, [&] { owner.cat.transverter = static_cast<TransverterOffset>((option + 1) % 3); });
     }
@@ -431,7 +436,7 @@ static void check_limits() {
     owner.cw = kCw;
     owner.audio = kAudio;
 
-    owner.open(Section::MainScreen, static_cast<int>(MainScreenRow::PeakFallTime));
+    owner.open(Section::MainScreen, place(MainScreenRow::PeakFallTime));
     owner.main_screen = {.peak_hold = true};
     owner.show();
     const float track = 3 * kUnit + 8 - std::ceil(text_width("30.0 s", TextSize::k24, Weight::Wide)) - 18;
@@ -722,16 +727,16 @@ static void check_refused_and_dead() {
     CHECK(owner.reports.size() == 2 && owner.reports[1].row == 1, "a refused plus key must answer");
 
     // PEP and peak fall time have no meaning without peak hold. The design gives them no touch
-    owner.open(Section::MainScreen, static_cast<int>(MainScreenRow::Pep));
+    owner.open(Section::MainScreen, place(MainScreenRow::Pep));
     owner.reports.clear();
     tap(off, kKeyMiddle);
-    choose_row(static_cast<int>(MainScreenRow::PeakFallTime));
+    choose_row(place(MainScreenRow::PeakFallTime));
     tap(kRight - 200, kKeyMiddle);
     CHECK(owner.reports.empty(), "a row without meaning reported %zu times", owner.reports.size());
     owner.main_screen.peak_hold = true;
     owner.show();
     tap(kRight - 200, kKeyMiddle);
-    choose_row(static_cast<int>(MainScreenRow::Pep));
+    choose_row(place(MainScreenRow::Pep));
     tap(off, kKeyMiddle);
     CHECK(owner.reports.size() == 2, "rows with a meaning again reported %zu times", owner.reports.size());
     owner.main_screen = {};

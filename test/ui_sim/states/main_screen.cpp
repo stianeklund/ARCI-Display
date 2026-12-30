@@ -50,6 +50,13 @@ constexpr const char *kStates[] = {
     "Large_Names_off_Radio_off", "Large_Names_off_Choose_F_key", "Large_Names_off_Choose_F_key_refused_when_locked",
     "Large_Names_off_Choose_F_key_while_asked", "Large_Names_off_Choose_F_key_without_an_answer",
     "Large_Antenna_key_Names_off_Choose_F_key_with_long_names", "Large_Antenna_key_Names_off_Largest_offsets",
+
+    // The received sound below small frequencies
+    "Waterfall_SSB_receive", "Waterfall_SSB_transmit", "Waterfall_Split_pile_up", "Waterfall_CW_with_RIT",
+    "Waterfall_Everything_on", "Waterfall_Locked", "Waterfall_Refused_on_air", "Waterfall_Memory_channel",
+    "Waterfall_Link_lost", "Waterfall_Radio_off", "Waterfall_Names_off_SSB_receive", "Waterfall_Names_held_SSB_receive",
+    "Waterfall_Names_held_Everything_on", "Waterfall_Large_SSB_receive", "Waterfall_Choose_mode",
+    "Waterfall_Type_a_frequency", "Waterfall_Type_a_frequency_complete",
 };
 
 constexpr const char *kMessages[][2] = {
@@ -69,6 +76,7 @@ struct ChoiceName {
     void (*choose)(MainScreenChoices &);
 };
 constexpr ChoiceName kChoices[] = {
+    {"Waterfall_", [](MainScreenChoices &c) { c.sound_below = true; }},
     {"Large_", [](MainScreenChoices &c) { c.meters_at_top = ui::MetersAtTop::OneLarge; }},
     {"Antenna_key_", [](MainScreenChoices &c) { c.antenna_touch = ui::AntennaTouch::TouchKey; }},
     {"Second_always_", [](MainScreenChoices &c) { c.second_vfo_shown = ui::SecondVfoShown::Always; }},
@@ -105,6 +113,7 @@ MainScreenState main_screen_state(const char *state) {
     const MainScreenChoices choices = choices_of(state);
     state = without_choices(state);
     MainScreenState result = {.key_names_shown = choices.key_names_shown,
+                              .sound_below = choices.sound_below,
                               .top = top_panel_state(state),
                               .field = field_state(state),
                               .functions = function_row_state(state),
@@ -125,7 +134,7 @@ MainScreenState main_screen_state(const char *state) {
 }
 
 void show_main_screen(ui::MainScreen &screen, const MainScreenState &state) {
-    screen.arrange(state.key_names_shown);
+    screen.arrange(state.key_names_shown, state.sound_below);
     screen.show_top(state.top);
     screen.show_field(state.field);
     screen.show_functions(state.functions);

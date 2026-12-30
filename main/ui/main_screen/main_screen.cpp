@@ -41,7 +41,8 @@ lv_obj_t *MainScreen::create(const Actions &actions) {
 void MainScreen::make_lower() {
     lv_obj_clean(lower_area_);  // The parts notice that their objects are gone
     Lower &lower = lower_.emplace();
-    lower.field.create(lower_area_, names_, {.open_bands = actions_.open_bands, .shift_key = actions_.bottom_key});
+    lower.field.create(lower_area_, names_, {.open_bands = actions_.open_bands, .shift_key = actions_.bottom_key},
+                       sound_below_);
     if (names_ == KeyNamesShown::PressAndHold) {
         lower.bottom.emplace<BottomLine>().create(lower_area_, actions_.bottom_key);
     } else {
@@ -53,9 +54,10 @@ void MainScreen::make_lower() {
     show_key_names({});
 }
 
-void MainScreen::arrange(KeyNamesShown names) {
-    if (names == names_) return;
+void MainScreen::arrange(KeyNamesShown names, bool sound_below) {
+    if (names == names_ && sound_below == sound_below_) return;
     names_ = names;
+    sound_below_ = sound_below;
     make_lower();
 }
 

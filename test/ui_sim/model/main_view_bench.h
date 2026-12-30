@@ -204,6 +204,7 @@ bool large_meter() { return chosen(radio_meters_at_top_subject, ui::MetersAtTop:
 // The name of a state with the choices of the user as they are now
 std::string with_choices(const char *state) {
     std::string name;
+    if (sound_below()) name += "Waterfall_";
     if (large_meter()) name += "Large_";
     if (chosen(radio_antenna_touch_subject, ui::AntennaTouch::TouchKey)) name += "Antenna_key_";
     if (chosen(radio_second_vfo_shown_subject, ui::SecondVfoShown::Always)) name += "Second_always_";

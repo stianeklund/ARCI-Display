@@ -221,6 +221,9 @@ extern lv_subject_t radio_antenna_touch_subject;
 /** Which macro names stand above the F-keys (ui::KeyNamesShown) */
 extern lv_subject_t radio_key_names_shown_subject;
 
+/** The received sound as curve and waterfall below smaller frequencies (0=OFF, 1=ON) */
+extern lv_subject_t radio_waterfall_subject;
+
 /** Transverter enabled (UIXD) toggle (0=OFF, 1=ON, -1 until ARCI has told it) */
 extern lv_subject_t radio_transverter_enabled_subject;
 
