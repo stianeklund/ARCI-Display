@@ -377,7 +377,7 @@ With SMALL TALL it ends above y 368, so a strip never covers it. Where the one l
 |---|---|---|
 | Gain | -12 to +12 dB in steps of 1, **0** | Moves the black level: at +6 dB sound shows that is 6 dB weaker |
 | Contrast | 0 to 10, **5** | From black to white are 48 dB at 5, 4 dB less for each step up (28 at 10), 4 more for each down (68 at 0) |
-| Averaging | **Off**, low, medium, high | Calms the noise: each bin follows its level over the lines, a new line weighing 1/2, 1/4 or 1/8. A bin that stands 8, 9 or 9.5 dB (low, medium, high) above the noise, in this line or the one before, is a signal and is taken as it is, so it keeps its brightness and leaves no tail. It begins with the line as it is, after a new source or scale too |
+| Averaging | **Off**, low, medium, high | Calms the noise: each bin follows its level over the lines, a new line weighing 1/2, 1/4 or 1/8 near the noise. From 4 dB above the noise, in this line or the one before, it weighs more, on the square of the way, and from 14 dB it is taken as it is: a signal keeps its brightness and leaves no long tail, and there is no step between noise and signal. It begins with the line as it is, after a new source or scale too |
 | Flatten | **Off**, on | Evens out the noise across the filter's passband |
 | Speed | **Fast**, slow | Slow gives the waterfall half as many lines, see above |
 

@@ -21,9 +21,10 @@ constexpr int32_t kFastFollow = 6;       // The same while the gain has just cha
 // in a row. Speech and keying come back within it sooner
 constexpr int32_t kJumpQ8 = 6 << 8;
 constexpr int kLinesUp = 60, kLinesDown = 30;
-// Averaged: a bin so far above the noise, now or a line ago, is a signal coming, there or going, and is taken as it
-// is. By the setting: low, medium, high. Lower, and more single bins of the noise would be taken so and sparkle
-constexpr std::array<int32_t, 4> kSignalAboveQ8{0, 8 << 8, 9 << 8, 9 * 256 + 128};
+// Averaged: the further a bin is above the noise, now or a line ago, the more the new line counts, from what the
+// setting gives up to all of it, on the square of the way, so that there is no step between noise and signal. Higher,
+// and a weak signal comes and goes more slowly
+constexpr int32_t kSoftFromQ8 = 4 << 8, kSoftSpanQ8 = 10 << 8;  // 4 to 14 dB above the noise
 // Flatten
 constexpr size_t kLeastBlocks = 4;  // A narrower filter has no slope to speak of
 // A pass of learning takes so many lines, so that each cell is looked at 12 times a second however wide the filter is,
@@ -261,20 +262,21 @@ int Spectrum::fill_fft() const {
 }
 
 // The power of each bin as a level, with lift and flatten, and the histogram of them for the noise. Averaged: each
-// level moves 1 / 2^weight of the way to the new one, rounded, so that it does not settle below it, unless it is a
-// signal: the noise is calmed, and a signal is as bright as without
+// level moves 1 / 2^weight of the way to the new one, rounded, so that it does not settle below it, and the further
+// above the noise the more, up to all of it: the noise is calmed, and a signal is as bright as without
 template <bool kAveraged>
 void Spectrum::take_levels(int exponent, int weight, std::array<uint16_t, kSteps> &count) {
-    const int32_t half = 1 << weight >> 1;
-    const int32_t known = floor_q8_[static_cast<size_t>(source_)];
-    const int32_t signal = known < 0 ? INT32_MAX / 2 : known + kSignalAboveQ8[weight];
+    const int32_t least = 256 >> weight;  // Of the new line, in 1/256
+    const int32_t from = floor_q8_[static_cast<size_t>(source_)] + kSoftFromQ8;
     for (size_t k = first_bin_; k <= last_bin_; ++k) {
         int32_t level = k == 0 ? level_q8(fft_[0], 0, exponent) : level_q8(fft_[2 * k], fft_[2 * k + 1], exponent);
         level = level > 0 ? std::max<int32_t>(level + add_q8_[k], 0) : 0;
         if constexpr (kAveraged) {
             const int32_t last = level_[k];
-            // Either above it, told by the sign of the one and the other difference together
-            level = ((signal - level) | (signal - last)) < 0 ? level : last + ((level - last + half) >> weight);
+            const int32_t over = std::clamp<int32_t>(std::max(level, last) - from, 0, kSoftSpanQ8);
+            const uint32_t way = static_cast<uint32_t>(over) / (kSoftSpanQ8 >> 8);  // 256: all the way
+            const int32_t by = least + static_cast<int32_t>((static_cast<uint32_t>(256 - least) * way * way) >> 16);
+            level = last + (((level - last) * by + 128) >> 8);
         }
         level_[k] = static_cast<uint16_t>(level);
         ++count[std::min<int32_t>(level >> 8, kSteps - 1)];

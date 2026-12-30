@@ -863,9 +863,9 @@ void averaging_keeps_signals_bright() {
                 const auto [peak, low] = peak_and_low(trace(averaging, cw ? dots : syllables, 8), period);
                 std::printf(" %.1f", off - peak);
                 TEST_ASSERT_TRUE(off - peak < (db < 15 ? kMostLost[averaging] : 0.5));
-                if (db == 20 && cw && averaging == 3) {
+                if (db < 25 && cw && averaging == 3) {  // The dots stay apart, the weak ones too
                     std::printf(" (%.1f dB between the dots)", peak - low);
-                    TEST_ASSERT_TRUE(peak - low > 10);
+                    TEST_ASSERT_TRUE(peak - low > (db < 15 ? 4 : 10));
                 }
             }
             std::printf(" dB\n");
@@ -887,33 +887,98 @@ void averaging_keeps_signals_bright() {
     }
 }
 
-// How long a signal of 30 dB is still seen after its end: until within 3 dB of the noise, over ten ends
+// How long a signal of 10 and of 30 dB is still seen after its end: until within 3 dB of the noise, over ten ends
 void averaging_leaves_no_tail() {
-    const double amplitude = amplitude_above(30);
     constexpr std::array<double, 4> kBefore{0, 0.118, 0.170, 0.212};  // Before signals were taken as they are
-    for (int averaging = 1; averaging <= 3; ++averaging) {
-        double total = 0;
-        for (int end = 0; end < 10; ++end) {
-            const double stop = 2 + end * 0.0031;
-            const Sound carrier = [amplitude, stop](double t, std::mt19937 &) {
-                return t < stop ? amplitude * std::sin(2 * kPi * 85 * kBinHz * t) : 0.0;
-            };
-            Scope scope(narrow({.gain_db = 20, .contrast = 0, .averaging = static_cast<uint8_t>(averaging)}),
-                        both(white(300), carrier));
-            scope.play(1.9);
-            double gone = -1;
-            scope.play(1, [&] {
-                const Spectrum::Line &line = scope.spectrum->line();
-                std::vector<uint8_t> noise_bins(line.begin() + bin_of(1200), line.begin() + bin_of(1800));
-                std::nth_element(noise_bins.begin(), noise_bins.begin() + noise_bins.size() / 2, noise_bins.end());
-                if (gone < 0 && scope.now() > stop && (line[85] - noise_bins[noise_bins.size() / 2]) / kWidePerDb < 3) {
-                    gone = scope.now() - stop;
-                }
-            });
-            total += gone;
+    for (const double db : {10.0, 30.0}) {
+        const double amplitude = amplitude_above(db);
+        for (int averaging = 1; averaging <= 3; ++averaging) {
+            double total = 0;
+            for (int end = 0; end < 10; ++end) {
+                const double stop = 2 + end * 0.0031;
+                const Sound carrier = [amplitude, stop](double t, std::mt19937 &) {
+                    return t < stop ? amplitude * std::sin(2 * kPi * 85 * kBinHz * t) : 0.0;
+                };
+                Scope scope(narrow({.gain_db = 20, .contrast = 0, .averaging = static_cast<uint8_t>(averaging)}),
+                            both(white(300), carrier));
+                scope.play(1.9);
+                double gone = -1;
+                scope.play(1, [&] {
+                    const Spectrum::Line &line = scope.spectrum->line();
+                    std::vector<uint8_t> noise_bins(line.begin() + bin_of(1200), line.begin() + bin_of(1800));
+                    std::nth_element(noise_bins.begin(), noise_bins.begin() + noise_bins.size() / 2, noise_bins.end());
+                    const double over_noise = (line[85] - noise_bins[noise_bins.size() / 2]) / kWidePerDb;
+                    if (gone < 0 && scope.now() > stop && over_noise < 3) {
+                        gone = scope.now() - stop;
+                    }
+                });
+                total += gone;
+            }
+            std::printf("averaging %d: a signal of %.0f dB is gone %.0f ms after it\n", averaging, db, 100 * total);
+            TEST_ASSERT_TRUE(total / 10 < kBefore[averaging]);
         }
-        std::printf("averaging %d: a signal of 30 dB is gone %.0f ms after it\n", averaging, 100 * total);
-        TEST_ASSERT_TRUE(total / 10 < kBefore[averaging]);
+    }
+}
+
+// A steady signal near the noise is as bright as with the step there was before between noise and signal, within half a
+// dB: at low, medium and high, what it showed then in dB of brightness
+void averaging_keeps_a_weak_carrier_as_bright_as_before() {
+    struct Was {
+        double db;
+        std::array<double, 3> shown;
+    };
+    constexpr Was kWas[] = {{3, {20.85, 21.35, 21.90}},
+                            {6, {23.45, 23.92, 24.36}},
+                            {8, {25.36, 25.69, 26.02}},
+                            {10, {27.33, 27.50, 27.61}},
+                            {20, {37.34, 37.47, 37.54}}};
+    for (const Was &was : kWas) {
+        const double amplitude = amplitude_above(was.db);
+        std::printf("a carrier of %.0f dB shows", was.db);
+        for (int averaging = 1; averaging <= 3; ++averaging) {
+            Scope scope(narrow({.gain_db = 20, .contrast = 0, .averaging = static_cast<uint8_t>(averaging)}),
+                        both(white(300), [amplitude](double t, std::mt19937 &) {
+                            return amplitude * std::sin(2 * kPi * 85 * kBinHz * t);
+                        }));
+            scope.play(2);
+            const double shown = scope.mean(20)[85] / kWidePerDb;
+            std::printf(" %.2f", shown);
+            TEST_ASSERT_TRUE(shown > was.shown[averaging - 1] - 0.5);
+        }
+        std::printf("\n");
+    }
+}
+
+// Single bins of the noise that stand out of a row of the waterfall, the peak of two lines, by 9 dB and more over its
+// middle: per thousand, at a gain that shows all the noise
+double specks(int averaging) {
+    Scope scope(narrow({.gain_db = 10, .contrast = 8, .averaging = static_cast<uint8_t>(averaging)}), white(300));
+    scope.play(2);
+    std::array<uint8_t, kBins> row{};
+    size_t lines = 0, out = 0, all = 0;
+    scope.play(30, [&] {
+        for (size_t k = 0; k < kBins; ++k) {
+            row[k] = std::max(row[k], scope.spectrum->line()[k]);
+        }
+        if (++lines % 2 == 0) {
+            std::vector<uint8_t> bins(row.begin() + bin_of(500), row.begin() + bin_of(1750));
+            std::nth_element(bins.begin(), bins.begin() + bins.size() / 2, bins.end());
+            const double limit = bins[bins.size() / 2] + 9 * 255.0 / range_db(8);
+            out += std::count_if(bins.begin(), bins.end(), [limit](uint8_t value) { return value > limit; });
+            all += bins.size();
+            row.fill(0);
+        }
+    });
+    return 1000.0 * out / all;
+}
+
+// With the step there was before, a bin just across it stood as it was among calmed ones: 4.2, 8.7 and 9.4 per
+// thousand at low, medium and high. Without averaging 0.76
+void averaging_leaves_few_specks() {
+    for (int averaging = 1; averaging <= 3; ++averaging) {
+        const double now = specks(averaging);
+        std::printf("averaging %d: %.2f specks per thousand bins\n", averaging, now);
+        TEST_ASSERT_TRUE(now < 1.2);
     }
 }
 
@@ -1036,6 +1101,8 @@ int main() {
     RUN_TEST(flatten_keeps_a_narrow_voice_narrow);
     RUN_TEST(averaging_keeps_signals_bright);
     RUN_TEST(averaging_leaves_no_tail);
+    RUN_TEST(averaging_keeps_a_weak_carrier_as_bright_as_before);
+    RUN_TEST(averaging_leaves_few_specks);
     RUN_TEST(averaging_high_still_calms_the_noise);
     RUN_TEST(speech_is_not_taken_for_a_change_of_gain);
     RUN_TEST(keying_is_not_taken_for_a_change_of_gain);

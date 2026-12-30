@@ -892,15 +892,13 @@ void the_curve_falls_as_soon_as_before() {
     TEST_ASSERT_INT_WITHIN(3, 15, ticks);
 }
 
-// The waterfall does not change with how often the curve is drawn: this is what it gave when both were at every tick
-constexpr uint32_t kRowsAsBefore = 0xa2b18dc3;
-
-void the_waterfall_is_as_it_was_with_the_curve_at_every_tick() {
+// The rows of the waterfall over a fixed run, as one number
+uint32_t rows_of_a_run(uint8_t averaging) {
     Look look = {.low_hz = 200,
                  .high_hz = 2800,
                  .passband_low_hz = 200,
                  .passband_high_hz = 2800,
-                 .tuning = {.averaging = 2, .flatten = true}};
+                 .tuning = {.averaging = averaging, .flatten = true}};
     Sound sound{.tones = {{900, 3000}, {2100, 400}}, .noise = 600};
     auto rig = std::make_unique<Rig>();
     rig->check_writes = false;
@@ -917,13 +915,18 @@ void the_waterfall_is_as_it_was_with_the_curve_at_every_tick() {
             }
         }
     }
-    TEST_ASSERT_EQUAL_HEX32(kRowsAsBefore, hash);
+    return hash;
 }
 
-// With the speed at fast the pictures are those from before there was a speed: this is what they were then
-constexpr uint32_t kPicturesBeforeTheSpeed = 0x130741af;
+// The waterfall does not change with how often the curve is drawn: without averaging this is what it gave when both
+// were at every tick. With it, the rows are those of the soft averaging
+void the_waterfall_is_as_it_was_with_the_curve_at_every_tick() {
+    TEST_ASSERT_EQUAL_HEX32(0x0f00a3be, rows_of_a_run(0));
+    TEST_ASSERT_EQUAL_HEX32(0x50931366, rows_of_a_run(2));
+}
 
-void fast_is_as_it_was_before_there_was_a_speed() {
+// All of the pictures over a run that changes the settings, at the speed of fast
+uint32_t pictures_at_fast(bool averaged) {
     auto rig = std::make_unique<Rig>();
     rig->check_writes = false;
     rig->open(kLarge);
@@ -932,7 +935,7 @@ void fast_is_as_it_was_before_there_was_a_speed() {
     uint32_t hash = 2166136261u;
     for (int i = 0; i < 400; ++i) {
         look.tuning.contrast = i < 100 ? 5 : i < 200 ? 9 : 2;
-        look.tuning.averaging = static_cast<uint8_t>(i / 100);
+        look.tuning.averaging = static_cast<uint8_t>(averaged ? i / 100 : 0);
         look.tuning.flatten = i >= 300;
         look.transmit = i >= 150 && i < 180;
         look.covered_rows = i >= 220 && i < 250 ? 100 : 0;
@@ -943,7 +946,14 @@ void fast_is_as_it_was_before_there_was_a_speed() {
             }
         }
     }
-    TEST_ASSERT_EQUAL_HEX32(kPicturesBeforeTheSpeed, hash);
+    return hash;
+}
+
+// With the speed at fast and without averaging the pictures are those from before there was a speed: this is what
+// they were then. With averaging they are those of the soft averaging
+void fast_is_as_it_was_before_there_was_a_speed() {
+    TEST_ASSERT_EQUAL_HEX32(0x0f30b66b, pictures_at_fast(false));
+    TEST_ASSERT_EQUAL_HEX32(0x183cb158, pictures_at_fast(true));
 }
 
 // A row is the peak of two lines, so a short tone shows in whichever half of the row's time it comes
