@@ -29,6 +29,8 @@
 #define UI_FONT_SYMBOLS_32 ui_font_symbols_48
 #define UI_FONT_FREQUENCY_MAIN ui_font_freq_187
 #define UI_FONT_FREQUENCY_SECOND ui_font_freq_101
+#define UI_FONT_FREQUENCY_TOP ui_font_freq_122
+#define UI_FONT_FREQUENCY_SMALL ui_font_freq_52
 #else
 #define UI_FONT_BOLD_16 ui_font_bold_16
 #define UI_FONT_BOLD_18 ui_font_bold_18
@@ -53,6 +55,8 @@
 #define UI_FONT_SYMBOLS_32 ui_font_symbols_32
 #define UI_FONT_FREQUENCY_MAIN ui_font_freq_114
 #define UI_FONT_FREQUENCY_SECOND ui_font_freq_62
+#define UI_FONT_FREQUENCY_TOP ui_font_freq_73
+#define UI_FONT_FREQUENCY_SMALL ui_font_freq_31
 #endif
 
 #ifdef __cplusplus
@@ -81,6 +85,8 @@ LV_FONT_DECLARE(UI_FONT_SYMBOLS_28)
 LV_FONT_DECLARE(UI_FONT_SYMBOLS_32)
 LV_FONT_DECLARE(UI_FONT_FREQUENCY_MAIN)
 LV_FONT_DECLARE(UI_FONT_FREQUENCY_SECOND)
+LV_FONT_DECLARE(UI_FONT_FREQUENCY_TOP)
+LV_FONT_DECLARE(UI_FONT_FREQUENCY_SMALL)
 #ifdef __cplusplus
 }
 #endif

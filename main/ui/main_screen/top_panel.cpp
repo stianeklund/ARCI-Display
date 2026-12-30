@@ -35,12 +35,14 @@ MetersAtTop TopPanel::arranged() const {
 }
 
 void TopPanel::arrange(MetersAtTop meters) {
-    if (!std::holds_alternative<std::monostate>(arrangement_) && arranged() == meters) return;
+    const bool same = arranged() == meters && arranged_at_top_ == frequency_at_top_;
+    if (!std::holds_alternative<std::monostate>(arrangement_) && same) return;
     lv_obj_clean(values_);  // The parts notice that their objects are gone
+    arranged_at_top_ = frequency_at_top_;
     if (meters == MetersAtTop::OneLarge) {
-        arrangement_.emplace<LargeMeterTop>().create(values_, open_filter_, open_macros_);
+        arrangement_.emplace<LargeMeterTop>().create(values_, open_filter_, open_macros_, frequency_at_top_);
     } else {
-        arrangement_.emplace<ThreeMetersTop>().create(values_, open_filter_);
+        arrangement_.emplace<ThreeMetersTop>().create(values_, open_filter_, frequency_at_top_);
     }
     place(turned_line_, turned_line(meters));
 }
@@ -50,7 +52,8 @@ void TopPanel::set(const TopPanelData &data) {
     arrange(data.meters_at_top);
     lv_obj_set_hidden(clock_when_off_.obj(), !off);
     lv_obj_set_hidden(powered_, off);
-    lv_obj_set_hidden(turned_line_, data.radio == RadioState::NoLink || data.turned == nullptr);
+    // Under the frequency the line would look like a part of it
+    lv_obj_set_hidden(turned_line_, data.radio == RadioState::NoLink || data.turned == nullptr || frequency_at_top_);
     lv_obj_set_clickable(gear_.obj(), off || !data.strip_open);
     if (!off && data.meters_at_top == MetersAtTop::OneLarge) {
         gear_.set_place(half::kGearX, half::kGearSize);
@@ -58,9 +61,16 @@ void TopPanel::set(const TopPanelData &data) {
         gear_.set_place(kGearX, kGearSize);
     }
     clock_when_off_.set(data.clock);
+    set_taken(taken_);  // A new arrangement does not know it yet
     if (off) return;
     if (auto *large = std::get_if<LargeMeterTop>(&arrangement_)) large->set(data);
     if (auto *three = std::get_if<ThreeMetersTop>(&arrangement_)) three->set(data);
+}
+
+void TopPanel::set_taken(const FieldTakes &taken) {
+    taken_ = taken;
+    if (auto *large = std::get_if<LargeMeterTop>(&arrangement_)) large->set_taken(taken);
+    if (auto *three = std::get_if<ThreeMetersTop>(&arrangement_)) three->set_taken(taken);
 }
 
 }  // namespace ui

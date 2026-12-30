@@ -10,49 +10,21 @@ namespace ui {
 namespace {
 
 using namespace main_layout;
+using Kind = FieldLayout::Kind;
 
-constexpr float kMainHeight = digit_height(DigitFont::Main);
-constexpr float kSecondHeight = digit_height(DigitFont::Second);
-constexpr float kMarkSize = 56;
-constexpr float kMarkGap = 18;
-constexpr float kLineGap = kWide ? 26 : 24;
-constexpr float kFrameSize = 44;
-constexpr float kAboveStrip = 14;  // A strip opens over a low bottom row. It must not touch the frequencies
-
-constexpr float kLeft =
-    floor_px((kWidth - frequency_width(DigitFont::Main) - kMarkGap - kMarkSize) / 2 + 0.5f);
-constexpr float kDigitsRight = kLeft + frequency_width(DigitFont::Main);
-constexpr float kSecondLeft = kDigitsRight - frequency_width(DigitFont::Second);
-constexpr float kMarkX = kDigitsRight + kMarkGap;
-constexpr float kMarkCentre = kMarkX + kMarkSize / 2;
-
-constexpr float kLineX = kLeft + 8;
-constexpr float kAboveWords = 28;  // The line, when SPLIT, RIT and XIT have its place
-constexpr float kNameWidth = kDigitsRight - kMargin - 150;
 constexpr float kLockCentre = 12;  // From the start of the line
 constexpr float kLockTextX = 31;
 constexpr char kLockText[] = "LOCK";
 
-constexpr float kTouchY = kWordsTouchY + kWordsTouchHeight;
-// Both make the area as high as in the mockup, although the panel is higher
-constexpr float kTouchBelow = 24;
-static_assert(kTouchBelow <= kLineGap);        // The second frequency does not answer
-constexpr float kTouchHeightWithoutNames = 133;  // Here its upper edge does
-
-// The one row
-constexpr float kRowMarkSize = 36, kRowFrameSize = 38;
-constexpr float kRowGap = 9;  // From digits to their square or frame
-constexpr float kRowRight = kWidth - kMargin;
-constexpr float kRowSecondLeft = kRowRight - kRowFrameSize - kRowGap - frequency_width(DigitFont::Second);
-constexpr float kRowMarkX = kMargin + frequency_width(DigitFont::Second) + kRowGap;
-constexpr float kRowWordsY = 246;
-constexpr float kRowWordsAbove = 18;  // Their touch areas reach down, to leave the frequency its own
-constexpr float kRowTouchBelow = 24;
-constexpr float kRowLockSize = 24;
+constexpr float kLockSize = 24;
+constexpr float kLockSlack = 0.5f;  // Room that is as wide as the symbol, but for rounding
 constexpr float kChannelPad = 8;  // Around M and the channel, where the square grows for them
 
-constexpr TextStyle kNameStyle = {TextSize::k40, color::kIdle, Align::Right};
 constexpr TextStyle kMessageStyle = {TextSize::k20, color::kOn, Align::Left, Weight::Wide};
+constexpr TextSize kMessageSizes[] = {TextSize::k20, TextSize::k18, TextSize::k16};  // In the narrow places at the top
+// In the square at the top, which gets smaller under nine digits
+constexpr TextSize kLetterSizes[] = {TextSize::k28, TextSize::k22, TextSize::k18, TextSize::k16};
+constexpr TextSize kChannelSizes[] = {TextSize::k18, TextSize::k16};
 
 // High enough for accents and commas
 constexpr Rect line_around(float x, float y, float width, TextSize size) {
@@ -62,70 +34,22 @@ constexpr Rect line_around(float x, float y, float width, TextSize size) {
 
 }  // namespace
 
-Field::Layout Field::tall_layout(KeyNamesShown names, float bottom) {
-    const bool low_row = names == KeyNamesShown::Off, words = names == KeyNamesShown::PressAndHold;
-    constexpr float kTogether = kMainHeight + kLineGap + kSecondHeight;
-    const float centred = floor_px((kTopPanelHeight + bottom - kTogether) / 2 + 0.5f);
-    const float main_y = low_row ? std::min(centred, kBottomRowY - kAboveStrip - kTogether) : centred;
-    const float second_y = main_y + kMainHeight + kLineGap;
-    const float second_centre = second_y + kSecondHeight / 2;
-    const float line_x = words ? kMargin : kLineX;
-    const float touch_height = low_row ? kTouchHeightWithoutNames : main_y + kMainHeight + kTouchBelow - kTouchY;
-    return {.main = {kLeft, main_y},
-            .second = {kSecondLeft, second_y},
-            .mark_x = kMarkX,
-            .mark_size = kMarkSize,
-            .mark_y = main_y + kMainHeight / 2,
-            .second_letter = {kMarkCentre, second_centre},
-            .frame = kFrameSize,
-            .name_right = kDigitsRight,
-            .name_width = kNameWidth,
-            .line = {line_x, second_centre - (words ? kAboveWords : 0)},
-            .message_width = kSecondLeft - line_x - 10,
-            .words_y = second_centre,
-            .words_right = kSecondLeft,
-            .words_above = kWordsTouchHeight / 2,
-            .touch = {kLeft, kTouchY, kWidth - 2 * kLeft, touch_height}};
-}
-
-Field::Layout Field::row_layout(KeyNamesShown names) {
-    const bool words = names == KeyNamesShown::PressAndHold;
-    const float top = kRowDigitsBottom - kSecondHeight;
-    const float centre = top + kSecondHeight / 2;
-    const float touch_bottom = words ? kRowWordsY - kRowWordsAbove : kRowDigitsBottom + kRowTouchBelow;
-    return {.row = true,
-            .main_font = DigitFont::Second,
-            .main = {kMargin, top},
-            .second = {kRowSecondLeft, top},
-            .leftmost = kMargin,
-            .mark_x = kRowMarkX,
-            .mark_size = kRowMarkSize,
-            .mark_gap = kRowGap,
-            .mark_y = centre,
-            .letter = TextSize::k28,
-            .channel = TextSize::k18,
-            .second_letter = {kRowRight - kRowFrameSize / 2, centre},
-            .frame = kRowFrameSize,
-            .name_right = kRowRight,
-            .name_width = kRowRight - kRowSecondLeft,
-            .line = {kRowRight, centre},
-            .message_width = kRowRight - kRowSecondLeft,
-            .words_y = kRowWordsY,
-            .words_right = kRowSecondLeft,
-            .words_above = kRowWordsAbove,
-            .touch = {kMargin, kTouchY, kRowMarkX + kRowMarkSize - kMargin, touch_bottom - kTouchY}};
-}
-
-void Field::create(lv_obj_t *parent, KeyNamesShown names, const Actions &actions, bool sound_below) {
+void Field::create(lv_obj_t *parent, KeyNamesShown names, Waterfall waterfall, MetersAtTop meters, const Actions &actions) {
     has_words_ = names == KeyNamesShown::PressAndHold;
     bottom_ = names == KeyNamesShown::Off ? kLowBottomRowY : kBottomRowY;
-    layout_ = sound_below ? row_layout(names) : tall_layout(names, bottom_);
+    layout_ = field_layout(names, waterfall, meters, bottom_);
     mark_x_ = layout_.mark_x;
     mark_width_ = layout_.mark_size;
 
+    const bool top = layout_.kind == Kind::Top;
     main_.create(parent, layout_.main_font, layout_.main.x, layout_.main.y, layout_.leftmost);
-    second_.create(parent, DigitFont::Second, layout_.second.x, layout_.second.y);
-    create_part(parent, {0, kTopPanelHeight, kWidth, bottom_ - kTopPanelHeight});
+    second_.create(parent, layout_.second_font, layout_.second.x, layout_.second.y, layout_.second_leftmost);
+    const float from = top ? 0 : kTopPanelHeight;
+    create_part(parent, {0, from, kWidth, bottom_ - from});
+    if (top) {
+        filter_touch_.create(parent, layout_.filter_touch);
+        filter_touch_.set_action(Trigger::Press, actions.open_filter);
+    }
     touch_.create(parent, layout_.touch);
     touch_.set_action(Trigger::Press, actions.open_bands);
     if (has_words_) words_.create(parent, layout_.words_y, layout_.words_right, actions.shift_key, layout_.words_above);
@@ -142,9 +66,12 @@ void Field::show(const FieldData &data) {
     const bool on = data.radio != RadioState::Off, link_lost = data.radio == RadioState::NoLink;
     const bool second_shown = data.second_shown && data.memory_channel < 0;
     second_shown_ = second_shown;
+    set_transmit(data.radio == RadioState::Transmit);
     lv_obj_set_hidden(main_.obj(), !on);
     // Not hidden: LVGL would draw all of its area again
-    lv_obj_set_clickable(touch_.obj(), on && !link_lost && !data.strip_open && data.typed == nullptr);
+    const bool touch = on && !link_lost && !data.strip_open;
+    lv_obj_set_clickable(touch_.obj(), touch && data.typed == nullptr);
+    if (filter_touch_.obj() != nullptr) lv_obj_set_clickable(filter_touch_.obj(), touch);
     if (has_words_) lv_obj_set_hidden(words_.obj(), !on);
     if (on != radio_on_) {
         radio_on_ = on;
@@ -164,15 +91,53 @@ void Field::show(const FieldData &data) {
     show_second_letter(data, second_shown);
     show_name(data.memory_channel < 0 ? "" : data.memory_name);
     if (has_words_) words_.show(data.shifts, data.radio, !data.strip_open);
-    if (layout_.row) {
-        show_lock(data.locked);
-    } else {
+    if (layout_.kind == Kind::Tall) {
         show_left_line(message_, data.locked);
+    } else {
+        show_lock(data.locked);
     }
 }
 
+FieldTakes Field::takes() const {
+    if (layout_.kind != Kind::Top) return {};
+    const bool second = radio_on_ && (layout_.second_on_transmit || !transmit_) && (second_shown_ || name_[0] != 0);
+    return {.message = message_[0] != 0, .second = second};
+}
+
+void Field::set_value_shown(bool shown) {
+    if (layout_.kind != Kind::Top || shown == value_shown_) return;
+    value_shown_ = shown;
+    show_second_frequency();
+    redraw_second_place();
+}
+
+void Field::set_transmit(bool transmit) {
+    if (transmit == transmit_) return;
+    // A message and the second frequency may stand elsewhere then
+    const bool moves = layout_.kind == Kind::Top && !layout_.second_on_transmit;
+    if (moves) redraw_second_place();
+    transmit_ = transmit;
+    if (moves) redraw_second_place();
+}
+
+bool Field::second_hidden() const {
+    return layout_.kind == Kind::Top && (value_shown_ || (!layout_.second_on_transmit && transmit_));
+}
+
 void Field::show_second_frequency() {
-    lv_obj_set_hidden(second_.obj(), !radio_on_ || !second_shown_ || message_over_second());
+    lv_obj_set_hidden(second_.obj(), !radio_on_ || !second_shown_ || message_over_second() || second_hidden());
+}
+
+// The letter in its frame, the name and the message
+void Field::redraw_second_place() {
+    redraw(frame());
+    redraw_line(layout_.name, layout_.name.width, layout_.name_size);
+    redraw_line(message_line(), message_line().width, layout_.name_size);
+}
+
+void Field::redraw_line(const FieldLine &line, float width, TextSize size) {
+    const float x = line.align == Align::Right ? line.at.x - width : line.at.x;
+    redraw(line_around(x, line.at.y, width, size));
 }
 
 void Field::show_mark(const FieldData &data) {
@@ -185,10 +150,15 @@ void Field::show_mark(const FieldData &data) {
     const lv_color_t color = data.radio == RadioState::NoLink || !known ? color::kKey
                              : data.radio == RadioState::Transmit ? color::kTransmit
                                                                   : color::kMeasure;
-    // A wider frequency pushes it to the right
-    const float x = std::max(layout_.mark_x, main_.right_edge() + layout_.mark_gap);
     float width = layout_.mark_size;
-    if (layout_.row && text[1] != 0) width = std::max(width, text_width(text, layout_.channel) + kChannelPad);
+    if (layout_.kind != Kind::Tall && text[1] != 0) width = std::max(width, text_width(text, layout_.channel) + kChannelPad);
+    // A wider frequency pushes it to the right
+    const float least = main_.right_edge() + layout_.mark_gap;
+    float x = std::max(layout_.mark_x, least);
+    if (layout_.mark_right > 0) {
+        x = std::max(layout_.mark_right - width, least);
+        width = layout_.mark_right - x;
+    }
     const bool moved = x != mark_x_ || width != mark_width_;
     if (!moved && strcmp(text, mark_) == 0 && lv_color_eq(color, mark_color_)) return;
     if (moved) redraw(mark());
@@ -211,43 +181,53 @@ void Field::show_second_letter(const FieldData &data, bool shown) {
 }
 
 void Field::show_name(const char *name) {
+    const TextSize size = layout_.name_size;
     char text[sizeof name_];
-    fit_text(name, layout_.name_width, kNameStyle.size, text, sizeof text);
+    fit_text(name, layout_.name.width, size, text, sizeof text);
     if (strcmp(text, name_) == 0) return;
-    const float width = std::max(text_width(text, kNameStyle.size), text_width(name_, kNameStyle.size));
+    const float width = std::max(text_width(text, size), text_width(name_, size));
     memcpy(name_, text, sizeof name_);
-    redraw(line_around(layout_.name_right - width, layout_.second_letter.y, width, kNameStyle.size));
+    redraw_line(layout_.name, width, size);
 }
 
 void Field::show_message(const char *message) {
+    const float width = layout_.message.width;
+    Letters letters = {kMessageStyle.size, kMessageStyle.weight};
+    if (layout_.kind == Kind::Top) letters = fitting_letters(message, width, kMessageSizes);
     char text[sizeof message_];
-    fit_text(message, layout_.message_width, kMessageStyle.size, text, sizeof text, kMessageStyle.weight);
-    if (layout_.row) {
-        show_row_message(text);
-    } else {
+    fit_text(message, width, letters.size, text, sizeof text, letters.weight);
+    if (layout_.kind == Kind::Tall) {
         show_left_line(text, locked_);
+    } else {
+        message_letters_ = letters;
+        show_line_message(text);
     }
 }
 
-void Field::show_row_message(const char *text) {
+void Field::show_line_message(const char *text) {
     if (strcmp(text, message_) == 0) return;
     strcpy(message_, text);
     show_second_frequency();
     // All that stands there: the name is the highest of it
-    const float width = layout_.name_width;
-    redraw(line_around(layout_.name_right - width, layout_.second_letter.y, width, kNameStyle.size));
+    redraw_second_place();
 }
 
 bool Field::lock_in_mark() const { return locked_ && lock_x_ == mark_x_ + mark_width_ / 2; }
 
 void Field::show_lock(bool locked) {
-    const float from = mark_x_ + mark_width_;
-    const float to = second_shown_ ? std::min(layout_.second.x, second_.left_edge()) : layout_.second.x;
-    // Between two frequencies of nine digits there is no room: it takes the place of the letter in the square then
-    const float x = to - from >= kRowLockSize ? (from + to) / 2 : mark_x_ + mark_width_ / 2;
+    float from = mark_x_ + mark_width_;
+    float to = second_shown_ ? std::min(layout_.second.x, second_.left_edge()) : layout_.second.x;
+    float room = kLockSize;
+    if (layout_.kind == Kind::Top) {  // Between the last digit and the square
+        from = main_.right_edge();
+        to = mark_x_;
+        room -= kLockSlack;
+    }
+    // With nine digits there is no room: it takes the place of the letter in the square then
+    const float x = to - from >= room ? (from + to) / 2 : mark_x_ + mark_width_ / 2;
     if (locked == locked_ && (!locked || x == lock_x_)) return;
     const auto around = [&](float at) {
-        return Rect{at - kRowLockSize / 2 - 2, layout_.mark_y - kRowLockSize / 2 - 2, kRowLockSize + 4, kRowLockSize + 4};
+        return Rect{at - kLockSize / 2 - 2, layout_.mark_y - kLockSize / 2 - 2, kLockSize + 4, kLockSize + 4};
     };
     if (locked_) redraw(around(lock_x_));
     if (locked) redraw(around(x));
@@ -264,7 +244,19 @@ void Field::show_left_line(const char *text, bool locked) {
     float width = std::max(wide(text), wide(message_));
     if (has_sign || had_sign) width = std::max(width, kLockTextX + wide(kLockText));
     if (!same_text) strcpy(message_, text);
-    redraw(line_around(layout_.line.x, layout_.line.y, width, kMessageStyle.size));
+    redraw_line(layout_.message, width, kMessageStyle.size);
+}
+
+void Field::draw_mark(Painter &painter) const {
+    painter.rect(mark(), mark_color_);
+    if (layout_.kind != Kind::Tall && lock_in_mark()) return;
+    const bool channel = mark_[0] == 'M';
+    TextSize size = channel ? layout_.channel : layout_.letter;
+    if (layout_.kind == Kind::Top) {
+        size = channel ? fitting_size(mark_, mark_width_ - 2, kChannelSizes, std::size(kChannelSizes))
+                       : fitting_size(mark_, mark_width_ - 2, kLetterSizes, std::size(kLetterSizes));
+    }
+    painter.text(mark_, mark_x_ + mark_width_ / 2, layout_.mark_y, {size, color::kValue, Align::Center});
 }
 
 void Field::draw(Painter &painter) const {
@@ -273,27 +265,29 @@ void Field::draw(Painter &painter) const {
                      {TextSize::k40, color::kIdle, Align::Center});
         return;
     }
-    painter.rect(mark(), mark_color_);
-    if (!layout_.row || !lock_in_mark()) {
-        painter.text(mark_, mark_x_ + mark_width_ / 2, layout_.mark_y,
-                     {mark_[0] == 'M' ? layout_.channel : layout_.letter, color::kValue, Align::Center});
+    draw_mark(painter);
+    if (layout_.kind != Kind::Tall && locked_) {
+        painter.symbol(Symbol::Lock, lock_x_, layout_.mark_y, SymbolSize::k24, color::kOn);
     }
-    if (layout_.row && locked_) painter.symbol(Symbol::Lock, lock_x_, layout_.mark_y, SymbolSize::k24, color::kOn);
     if (message_over_second()) {
-        painter.text(message_, layout_.line.x, layout_.line.y,
-                     {kMessageStyle.size, kMessageStyle.color, Align::Right, kMessageStyle.weight});
+        const FieldLine &line = message_line();
+        painter.text(message_, line.at.x, line.at.y,
+                     {message_letters_.size, kMessageStyle.color, line.align, message_letters_.weight});
         return;
     }
-    if (framed_) painter.frame(frame(), color::kTransmit, 3);
-    painter.text(second_letter_, layout_.second_letter.x, layout_.second_letter.y,
-                 {TextSize::k28, second_letter_color_, Align::Center});
-    painter.text(name_, layout_.name_right, layout_.second_letter.y, kNameStyle);
-    if (layout_.row) return;
-    if (locked_ && message_[0] == 0) {
-        painter.symbol(Symbol::Lock, layout_.line.x + kLockCentre, layout_.line.y, SymbolSize::k24, color::kOn);
-        painter.text(kLockText, layout_.line.x + kLockTextX, layout_.line.y, kMessageStyle);
+    if (!second_hidden()) {
+        if (framed_) painter.frame(frame(), color::kTransmit, layout_.frame_line);
+        painter.text(second_letter_, layout_.second_letter.x, layout_.second_letter.y,
+                     {layout_.second_letter_size, second_letter_color_, Align::Center});
+        painter.text(name_, layout_.name.at.x, layout_.name.at.y, {layout_.name_size, color::kIdle, layout_.name.align});
     }
-    painter.text(message_, layout_.line.x, layout_.line.y, kMessageStyle);
+    if (layout_.kind != Kind::Tall) return;
+    const Point line = layout_.message.at;
+    if (locked_ && message_[0] == 0) {
+        painter.symbol(Symbol::Lock, line.x + kLockCentre, line.y, SymbolSize::k24, color::kOn);
+        painter.text(kLockText, line.x + kLockTextX, line.y, kMessageStyle);
+    }
+    painter.text(message_, line.x, line.y, kMessageStyle);
 }
 
 }  // namespace ui

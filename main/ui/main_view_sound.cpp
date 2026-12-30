@@ -12,7 +12,7 @@ namespace {
 constexpr uint32_t kTickMs = 33;
 
 sound_scope::Place place_in_pixels() {
-    const ui::main_layout::SoundArea sound = ui::main_layout::sound_area(key_names_shown());
+    const ui::main_layout::SoundArea sound = ui::main_layout::sound_area(key_names_shown(), waterfall_shown());
     const lv_area_t area = ui::to_px(sound.area);
     return {.area = {.left = static_cast<int>(area.x1),
                      .top = static_cast<int>(area.y1),
@@ -62,7 +62,8 @@ void MainViewSound::create(lv_obj_t *screen) {
 
 void MainViewSound::update(const radio::FilterReadings &filter) {
     const ui::RadioState radio = radio_state();
-    const bool wanted = sound_below() && (radio == ui::RadioState::Receive || radio == ui::RadioState::Transmit);
+    const bool on_air = radio == ui::RadioState::Receive || radio == ui::RadioState::Transmit;
+    const bool wanted = on_air && waterfall_shown() != ui::Waterfall::Off;
     const sound_scope::Place place = place_in_pixels();
     if (asked_ && (!wanted || place != place_)) close();
 

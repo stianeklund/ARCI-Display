@@ -244,7 +244,11 @@ ui::RadioState radio_state() {
 
 ui::KeyNamesShown key_names_shown() { return static_cast<ui::KeyNamesShown>(value_of(radio_key_names_shown_subject)); }
 
-bool sound_below() { return kRemoteBuilt && is_on(radio_waterfall_subject); }
+ui::Waterfall waterfall_shown() {
+    return kRemoteBuilt ? static_cast<ui::Waterfall>(value_of(radio_waterfall_subject)) : ui::Waterfall::Off;
+}
+
+ui::MetersAtTop meters_at_top() { return static_cast<ui::MetersAtTop>(value_of(radio_meters_at_top_subject)); }
 
 void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_open) {
     const auto clock = radio::clock_text(std::time(nullptr));
@@ -255,7 +259,7 @@ void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_o
     screen.show_top({
         .radio = radio_state(),
         .remote_lost = link_fault() == LinkFault::RemoteLost,
-        .meters_at_top = static_cast<ui::MetersAtTop>(value_of(radio_meters_at_top_subject)),
+        .meters_at_top = meters_at_top(),
         .processor = processor_works() && is_on(radio_proc_subject),
         .meters = meters(),
         .clock = clock.data(),

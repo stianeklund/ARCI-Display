@@ -18,6 +18,7 @@ lv_obj_t *MainScreen::create(const Actions &actions) {
     screen_ = create_screen();
     top_.create(screen_, {.open_filter = actions.open_filter, .open_settings = actions.open_settings, .open_macros = actions.open_macros});
     lower_area_ = create_panel(screen_, {0, kTop, kWidth, kHeight - kTop}, color::kBackground);
+    field_area_ = create_group(screen_, {0, 0, kWidth, kHeight});
     make_lower();
     functions_.create(screen_, actions.function_key);  // On top of the panel and the field: its touch areas reach into both
     strip_.create(screen_, actions.choose, actions.close_strip);
@@ -30,7 +31,9 @@ lv_obj_t *MainScreen::create(const Actions &actions) {
 
     message_end_ = lv_timer_create(
         [](lv_timer_t *timer) {
-            static_cast<MainScreen *>(lv_timer_get_user_data(timer))->lower_->field.show_message("");
+            auto &screen = *static_cast<MainScreen *>(lv_timer_get_user_data(timer));
+            screen.lower_->field.show_message("");
+            screen.share_top();
             lv_timer_pause(timer);
         },
         kMessageMs, this);
@@ -40,9 +43,11 @@ lv_obj_t *MainScreen::create(const Actions &actions) {
 
 void MainScreen::make_lower() {
     lv_obj_clean(lower_area_);  // The parts notice that their objects are gone
+    lv_obj_clean(field_area_);
     Lower &lower = lower_.emplace();
-    lower.field.create(lower_area_, names_, {.open_bands = actions_.open_bands, .shift_key = actions_.bottom_key},
-                       sound_below_);
+    lower.field.create(waterfall_ == Waterfall::Large ? field_area_ : lower_area_, names_, waterfall_, meters_,
+                       {.open_bands = actions_.open_bands, .open_filter = actions_.open_filter, .shift_key = actions_.bottom_key});
+    lower.field.set_value_shown(value_shown_);
     if (names_ == KeyNamesShown::PressAndHold) {
         lower.bottom.emplace<BottomLine>().create(lower_area_, actions_.bottom_key);
     } else {
@@ -54,12 +59,28 @@ void MainScreen::make_lower() {
     show_key_names({});
 }
 
-void MainScreen::arrange(KeyNamesShown names, bool sound_below) {
-    if (names == names_ && sound_below == sound_below_) return;
+void MainScreen::arrange(KeyNamesShown names, Waterfall waterfall, MetersAtTop meters) {
+    const bool moves = waterfall == Waterfall::Large && meters != meters_;
+    meters_ = meters;
+    if (names == names_ && waterfall == waterfall_ && !moves) return;
     names_ = names;
-    sound_below_ = sound_below;
+    waterfall_ = waterfall;
+    top_.set_frequency_at_top(waterfall == Waterfall::Large);
     make_lower();
 }
+
+void MainScreen::show_top(const TopPanelData &data) {
+    top_.set(data);
+    value_shown_ = data.turned != nullptr && data.radio != RadioState::Off && data.radio != RadioState::NoLink;
+    lower_->field.set_value_shown(value_shown_);
+}
+
+void MainScreen::show_field(const FieldData &data) {
+    lower_->field.show(data);
+    share_top();
+}
+
+void MainScreen::share_top() { top_.set_taken(lower_->field.takes()); }
 
 void MainScreen::show_bottom(const BottomValues &values) {
     if (auto *row = std::get_if<BottomRow>(&lower_->bottom)) row->show(values);
@@ -68,6 +89,7 @@ void MainScreen::show_bottom(const BottomValues &values) {
 
 void MainScreen::show_message(const char *text) {
     lower_->field.show_message(text);
+    share_top();
     lv_timer_reset(message_end_);
     lv_timer_resume(message_end_);
 }

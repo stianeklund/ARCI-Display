@@ -1,8 +1,10 @@
-// The filter in the top panel: its name and width above a small picture. Touching it opens the filter choice.
+// The filter in the top panel: its name and width, above a small picture where there is room. Touching it opens the
+// filter choice.
 #pragma once
 
 #include <array>
 
+#include "main_screen/layout.h"
 #include "widgets/filter_graph.h"
 #include "widgets/text_part.h"
 
@@ -18,17 +20,19 @@ public:
 
     struct Place {
         float x, width;
-        float shape_y, shape_height;
+        float shape_y = 0, shape_height = 0;  // No height: no picture
+        float line_y = main_layout::kFirstLineY;  // Of the name and the width
     };
 
     void create(lv_obj_t *parent, const Place &place);
     void set(const Values &values);
+    void show(bool shown);  // With the width and the picture, which are parts beside this one
 
 private:
     void draw(Painter &painter) const override;
     void set_name(char name);
 
-    float x_ = 0, width_ = 0;
+    float x_ = 0, width_ = 0, line_y_ = 0;
     std::array<char, 9> title_ = {};
     TextPart width_text_;
     ShapeMask triangle_;

@@ -58,6 +58,9 @@ constexpr State kStates[] = {
     {"Choose_mode_with_DATA_on", {.radio = Receive, .main_hz = 14074000, .second_hz = 14080000}},
     {"Choose_AGC_on_transmit", {.radio = Transmit, .main_hz = 14195000, .second_hz = 14200000}},
     {"Choose_band_refused_on_air", {.radio = Transmit, .main_hz = 14195000, .second_hz = 14200000}},
+    // A transverter: a ninth digit
+    {"Nine_digits", {.radio = Receive, .main_hz = 144195000, .second_hz = 144200000}},
+    {"Nine_digits_locked", {.radio = Receive, .locked = true, .main_hz = 144195000, .second_hz = 144200000}},
     {"Type_a_frequency", {.radio = Receive, .main_hz = 14195000, .second_hz = 14200000, .typed = "14.2"}},
     {"Type_a_frequency_empty", {.radio = Receive, .main_hz = 14195000, .second_hz = 14200000, .typed = ""}},
     {"Type_a_frequency_complete", {.radio = Receive, .main_hz = 14195000, .second_hz = 14200000, .typed = "14.195.500"}},

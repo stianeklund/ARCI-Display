@@ -13,6 +13,7 @@ public:
     void create(lv_obj_t *parent, float x, float y, float max_width, const TextStyle &style, const char *text = "");
     void set(const char *text);
     void move_to(float y);
+    void move_across(float x);
 
 private:
     void draw(Painter &painter) const override;

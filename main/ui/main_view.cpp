@@ -70,7 +70,7 @@ constexpr Source kSources[] = {
     {&radio_cw_shift_hz_subject, kFilter},
     {&radio_cw_pitch_hz_subject, kFilter},
     {&radio_solid_filter_graph_subject, kFilter},
-    {&radio_meters_at_top_subject, kTop},
+    {&radio_meters_at_top_subject, kTop | kField | kBottom | kKeyNames},  // With Waterfall LARGE it moves the field
     {&radio_af_gain_subject, kTop},
     {&radio_rf_gain_subject, kTop},
     {&radio_lock_subject, kField},
@@ -82,7 +82,7 @@ constexpr Source kSources[] = {
     {&radio_agc_subject, kBottom | kStrip},
     {&radio_antenna_touch_subject, kBottom},
     {&radio_key_names_shown_subject, kTop | kField | kBottom | kKeyNames},
-    {&radio_waterfall_subject, kField | kBottom | kKeyNames},
+    {&radio_waterfall_subject, kTop | kField | kBottom | kKeyNames},
     {&radio_antenna_select_subject, kBottom | kStrip},
     {&radio_antenna_state_subject, kBottom | kStrip},
 };
@@ -250,7 +250,7 @@ void MainView::changed(Parts parts) {
 }
 
 void MainView::update() {
-    screen_.arrange(key_names_shown(), sound_below());
+    screen_.arrange(key_names_shown(), waterfall_shown(), meters_at_top());
     end_touched_split();
     check_strip();
     filter_.update(strip_.key());

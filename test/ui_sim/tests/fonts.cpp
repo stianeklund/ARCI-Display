@@ -195,7 +195,7 @@ int main() {
         check_widths(face, letters, size);
         if (text_font.names) check_accents(face, size);
     }
-    for (const DigitFont which : {DigitFont::Main, DigitFont::Second}) {
+    for (const DigitFont which : {DigitFont::Main, DigitFont::Second, DigitFont::Top, DigitFont::Small}) {
         const int width = lv_font_get_glyph_width(digit_font(which), '0', 0);
         for (char digit = '0'; digit <= '9'; digit++) {
             check(in_font(digit_font(which), digit), "frequency font: %c is missing", digit);

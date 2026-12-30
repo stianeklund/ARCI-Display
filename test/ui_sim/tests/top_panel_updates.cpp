@@ -311,7 +311,7 @@ void check_room_before_value() {
     TopPanelData data = transmit();
     data.meters_at_top = ui::MetersAtTop::OneLarge;
     for (const char *text : {"100 W", "100%", "60 WPM", "20 ms", "MUTED"}) {
-        const ui::TurnedValue value = {"CW SPEED", "WPM", text, Track::Level, 1};
+        const ui::TurnedValue value = {"CW SPEED", "SPEED", text, Track::Level, 1};
         data.turned = &value;
         s_panel.set(data);
         sim_refresh_us();

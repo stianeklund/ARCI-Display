@@ -12,14 +12,14 @@ struct MainScreenChoices {
     ui::AntennaTouch antenna_touch = ui::AntennaTouch::ShowOnly;  // Antenna_key_
     ui::SecondVfoShown second_vfo_shown = ui::SecondVfoShown::InSplit;  // Second_always_
     ui::KeyNamesShown key_names_shown = ui::KeyNamesShown::Press;  // Names_off_, Names_held_
-    bool sound_below = false;  // Waterfall_
+    ui::Waterfall waterfall = ui::Waterfall::Off;  // Waterfall_ is SMALL, Waterfall_top_ is LARGE
 };
 MainScreenChoices choices_of(const char *state);
 const char *without_choices(const char *state);
 
 struct MainScreenState {
     ui::KeyNamesShown key_names_shown = ui::KeyNamesShown::Press;
-    bool sound_below = false;
+    ui::Waterfall waterfall = ui::Waterfall::Off;
     ui::TopPanelData top;
     ui::FieldData field;
     ui::FunctionRowValues functions;
@@ -41,7 +41,7 @@ ui::StripData strip_state(const char *state);
 bool strip_open(const char *state);
 ui::LargeFilterData large_filter_state(const char *state);
 
-// Every state of the main screen. All have a picture in reference/, but for Waterfall_: that layout is not in the design
+// Every state of the main screen. All have a picture in reference/, but for Waterfall_: those layouts are not in the design
 extern const std::span<const char *const> kMainScreenStates;
 void show_main_screen(ui::MainScreen &screen, const char *state);  // With its message
 void show_settings(lv_obj_t *screen, const char *state);

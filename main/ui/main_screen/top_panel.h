@@ -4,6 +4,7 @@
 
 #include <variant>
 
+#include "main_screen/field_takes.h"
 #include "main_screen/gear_key.h"
 #include "main_screen/large_meter_top.h"
 #include "main_screen/three_meters_top.h"
@@ -22,6 +23,9 @@ public:
     void create(lv_obj_t *parent, const Actions &actions);
     // Texts are copied. Equal data redraws nothing
     void set(const TopPanelData &data);
+    // The field draws the frequency at the top of the panel. From the next set()
+    void set_frequency_at_top(bool at_top) { frequency_at_top_ = at_top; }
+    void set_taken(const FieldTakes &taken);
 
 private:
     MetersAtTop arranged() const;
@@ -32,6 +36,8 @@ private:
     lv_obj_t *values_ = nullptr;   // The arranged part of it
     lv_obj_t *turned_line_ = nullptr;
     std::variant<std::monostate, ThreeMetersTop, LargeMeterTop> arrangement_;  // Only the chosen one exists
+    bool frequency_at_top_ = false, arranged_at_top_ = false;
+    FieldTakes taken_;
     TextPart clock_when_off_;
     GearKey gear_;
 };

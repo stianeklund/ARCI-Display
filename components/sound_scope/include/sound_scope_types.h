@@ -13,7 +13,7 @@ struct Area {
 
 struct Place {
     Area area;             // The curve with the waterfall below it
-    int curve_height = 0;  // At the top of that area
+    int curve_height = 0;  // At the top of that area, not more than 88
     bool operator==(const Place &) const = default;
 };
 

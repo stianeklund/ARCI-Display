@@ -62,7 +62,7 @@ void change_main_screen(ui::MainScreenRow row, int value) {
             lv_subject_set_int(&radio_antenna_touch_subject, value);
             break;
         case ui::MainScreenRow::Waterfall:
-            settings.waterfall_enabled = value != 0;
+            settings.waterfall = static_cast<ui::Waterfall>(value);
             lv_subject_set_int(&radio_waterfall_subject, value);
             break;
         case ui::MainScreenRow::TxWave:

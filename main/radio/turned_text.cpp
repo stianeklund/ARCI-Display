@@ -70,7 +70,7 @@ TurnedText turned_text(const Adjustment &adjustment) {
         case Control::Power: return with_value(level("RF POWER", "PWR", kPowerTicks), value, " W");
         case Control::TxMonitor: return with_value(level("TX MONITOR", "MON", kMonitorTicks, Judge::Alc), value);
         case Control::CwCarrier: return with_value(level("CW CARRIER", "CARR", kPercentTicks, Judge::Alc), value, "%");
-        case Control::KeyingSpeed: return with_value(level("CW SPEED", "WPM", kSpeedTicks), value, " WPM");
+        case Control::KeyingSpeed: return with_value(level("CW SPEED", "SPEED", kSpeedTicks), value, " WPM");
         case Control::Nr1Level: return with_value(level("NR1 LEVEL", "NR1", kTenStepsTicks), value);
         case Control::Nr2Speed: return with_value(level("NR2", "NR2", kNr2Ticks), 2 * (value + 1), " ms");
         case Control::NbLevel: return with_value(level("NB LEVEL", "NB", kTenStepsTicks), value);

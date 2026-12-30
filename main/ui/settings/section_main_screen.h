@@ -32,7 +32,7 @@ struct MainScreenValues {
     bool peak_hold = false;
     bool pep = true;
     int peak_fall_ms = 100;  // For one of the 30 steps, 10 to 1000
-    bool waterfall = false;
+    Waterfall waterfall = Waterfall::Off;
     bool tx_wave = false;
 };
 

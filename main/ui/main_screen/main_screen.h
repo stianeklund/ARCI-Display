@@ -38,13 +38,15 @@ public:
     // Returns the LVGL screen, which is not shown yet. It looks as with the radio off until each part has its data
     lv_obj_t *create(const Actions &actions);
 
-    // Another choice makes the field and what is below it new. They need their data again then
-    // sound_below: the field keeps room for the received sound, see main_layout::sound_area
-    void arrange(KeyNamesShown names, bool sound_below = false);
+    // Another choice makes the field and what is below it new. They need their data again then, and with
+    // Waterfall::Large or without it now the top panel too
+    // waterfall: the field keeps room for the received sound, see main_layout::sound_area
+    // meters: how the top panel is arranged, which the field with Waterfall::Large has to know
+    void arrange(KeyNamesShown names, Waterfall waterfall = Waterfall::Off, MetersAtTop meters = MetersAtTop::Three);
 
     // Texts are copied. Equal data redraws nothing. Every part needs the same RadioState
-    void show_top(const TopPanelData &data) { top_.set(data); }
-    void show_field(const FieldData &data) { lower_->field.show(data); }
+    void show_top(const TopPanelData &data);
+    void show_field(const FieldData &data);
     void show_functions(const FunctionRowValues &values) { functions_.show(values); }
     void show_bottom(const BottomValues &values);
     void show_key_names(const KeyNamesValues &values) { if (names_ != KeyNamesShown::Off) lower_->key_names.show(values); }
@@ -64,11 +66,16 @@ private:
         KeyNames key_names;
     };
     void make_lower();
+    // With the frequency in the top panel the field and the panel give way to each other
+    void share_top();
 
     lv_obj_t *screen_ = nullptr;
     lv_obj_t *lower_area_ = nullptr;
+    lv_obj_t *field_area_ = nullptr;  // For the field that reaches into the top panel
     KeyNamesShown names_ = KeyNamesShown::Press;
-    bool sound_below_ = false;
+    Waterfall waterfall_ = Waterfall::Off;
+    MetersAtTop meters_ = MetersAtTop::Three;
+    bool value_shown_ = false;  // A turned value in the top panel
     std::optional<Lower> lower_;
     Actions actions_;
     lv_timer_t *message_end_ = nullptr;  // Paused while there is no message

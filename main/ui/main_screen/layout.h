@@ -23,8 +23,11 @@ inline constexpr float kLineTouchBefore = 8, kLineTouchHeight = 52;  // Of the b
 inline constexpr float kCoverY = kBottomRowY - kLineTouchBefore;  // What lies over the bottom of the screen takes the finger from here
 static_assert(kCoverY <= kBottomTouchY);
 
-// With the received sound below the frequencies, those stand small in one row. The sound ends above every strip
+// With the received sound below them, the frequencies stand small in one row, or in the top panel. The sound ends above
+// every strip
 inline constexpr float kRowDigitsBottom = 225;
+// SPLIT, RIT and XIT, directly below the function words, when the frequencies are in the top panel
+inline constexpr float kTopWordsY = 186;
 inline constexpr float kSoundBottom = 365;
 static_assert(kSoundBottom < kBottomRowY);
 
@@ -33,10 +36,11 @@ struct SoundArea {
     float curve_height;  // At its top, the waterfall below
 };
 
-constexpr SoundArea sound_area(KeyNamesShown names) {
+constexpr SoundArea sound_area(KeyNamesShown names, Waterfall waterfall = Waterfall::Small) {
     const bool words = names == KeyNamesShown::PressAndHold;  // SPLIT, RIT and XIT have a row above it
-    const float top = words ? 268 : 235;
-    const float curve = (words ? 42 : 62) / 1.5f;  // Whole pixels on the wide screen
+    const bool large = waterfall == Waterfall::Large;
+    const float top = large ? (words ? 212 : kTopPanelHeight + 4) : (words ? 268 : 235);
+    const float curve = (large ? 88 : words ? 42 : 62) / 1.5f;  // Whole pixels on the wide screen
     return {{kMargin, top, kWidth - 2 * kMargin, kSoundBottom - top}, curve};
 }
 

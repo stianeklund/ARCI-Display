@@ -16,6 +16,9 @@ constexpr uint64_t cell_pixels(ui::DigitFont font) {
 }
 constexpr uint64_t kMainCell = cell_pixels(ui::DigitFont::Main);
 constexpr uint64_t kSecondCell = cell_pixels(ui::DigitFont::Second);
+constexpr uint64_t kTopCell = cell_pixels(ui::DigitFont::Top);
+constexpr uint64_t kSmallCell = cell_pixels(ui::DigitFont::Small);
+constexpr uint64_t kLockPixels = static_cast<uint64_t>(29 * ui::kScale * (29 * ui::kScale));
 constexpr uint64_t kNoLimit = ~0ull;
 
 int failures = 0;
@@ -71,7 +74,7 @@ void test_row() {
     lv_obj_t *screen = ui::create_screen();
     lv_screen_load(screen);
     ui::Field field;
-    field.create(screen, ui::KeyNamesShown::Press, {.open_bands = {}, .shift_key = {}}, true);
+    field.create(screen, ui::KeyNamesShown::Press, ui::Waterfall::Small, ui::MetersAtTop::Three, {.open_bands = {}, .shift_key = {}});
     sim_refresh_us();
     sim_reset_stats();
 
@@ -132,6 +135,98 @@ void test_row() {
     lv_screen_load(ui::create_screen());
 }
 
+// The frequency at the top, over the panel. The top panel is told what the field takes of it, and tells back that a
+// value is being turned
+void test_top(ui::MetersAtTop meters) {
+    lv_obj_t *screen = ui::create_screen();
+    lv_screen_load(screen);
+    ui::Field field;
+    int filter = 0, bands = 0;
+    const auto count = [](void *to) { ++*static_cast<int *>(to); };
+    field.create(screen, ui::KeyNamesShown::Press, ui::Waterfall::Large, meters,
+                 {.open_bands = {count, &bands}, .open_filter = {count, &filter}, .shift_key = {}});
+    sim_refresh_us();
+    sim_reset_stats();
+
+    const bool large = meters == ui::MetersAtTop::OneLarge;
+    const uint64_t cell = large ? kSecondCell : kTopCell;
+    ui::FieldData data = {.radio = RadioState::Receive, .main_hz = 14195000, .second_hz = 14200000};
+    step(field, "top: first picture", data, kNoLimit, 2);
+    data.main_hz = 14195001;
+    step(field, "top: 1 Hz digit", data, cell, 1);
+    data.main_hz = 14199990;
+    step(field, "top: four digits", data, 4 * cell, 2);
+    data.second_hz = 14200010;
+    step(field, "top: second frequency, one digit", data, kSmallCell, 1);
+    check(field.takes().second && !field.takes().message, "top: takes", "not the place of the second frequency alone");
+    data.second_shown = false;
+    step(field, "top: without the second", data, kNoLimit, 5);
+    check(!field.takes().second, "top: takes", "the place is not free");
+    data.second_shown = true;
+    step(field, "top: with the second", data, kNoLimit, 5);
+
+    data.shifts.split = true;
+    data.radio = RadioState::Transmit;
+    step(field, "top: split transmit", data, kNoLimit, 5);
+    check(field.takes().second != large, "top: takes on transmit", "wrong for the second frequency");
+    data.radio = RadioState::Receive;
+    step(field, "top: split receive", data, kNoLimit, 5);
+
+    field.set_value_shown(true);
+    step(field, "top: a value takes the place", data, kNoLimit, 5);
+    data.second_hz = 14200020;
+    step(field, "top: second frequency behind it", data, 0, 0);
+    field.set_value_shown(false);
+    step(field, "top: the value goes", data, kNoLimit, 5);
+
+    data.locked = true;
+    step(field, "top: lock", data, kLockPixels, 1);
+    field.show_message("LOCKED");
+    step(field, "top: message", data, kNoLimit, 5);
+    check(field.takes().message, "top: takes", "not the message");
+    field.show_message("");
+    step(field, "top: no message", data, kNoLimit, 5);
+    data.main_hz = 999999999;  // Nine digits come up to the square, which gets smaller where it must
+    step(field, "top: nine digits, locked", data, kNoLimit, 5);
+    data.locked = false;
+    step(field, "top: unlocked", data, cell, 2);
+    data.main_hz = 14195000;
+    step(field, "top: back to eight digits", data, kNoLimit, 5);
+
+    data.memory_channel = 119;
+    data.memory_name = "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW";
+    step(field, "top: memory channel with a long name", data, kNoLimit, 5);
+    field.show_message("OUT OF RANGE");
+    step(field, "top: message over the name", data, kNoLimit, 5);
+    field.show_message("");
+    data.memory_channel = -1;
+    step(field, "top: back to the VFO", data, kNoLimit, 5);
+
+    const float x = large ? ui::kWidth - 200 : ui::kWidth / 2 + 100, y = large ? 40 : 90;
+    tap(x, y);
+    tap(100, 280);
+    check(bands == 1 && filter == 1, "top: touch", "the frequency or the sound does not answer");
+    data.strip_open = true;
+    for (const char *typed : {"", "14.195.678", "123.456.789"}) {
+        data.typed = typed;
+        step(field, "top: typing", data, kNoLimit, 5);
+    }
+    tap(x, y);
+    tap(100, 280);
+    data.typed = nullptr;
+    data.strip_open = false;
+    data.radio = RadioState::NoLink;
+    step(field, "top: link lost", data, kNoLimit, 5);
+    tap(x, y);
+    tap(100, 280);
+    data.radio = RadioState::Off;
+    step(field, "top: radio off", data, kNoLimit, 5);
+    tap(x, y);
+    tap(100, 280);
+    check(bands == 1 && filter == 1, "top: touch", "answers behind a strip, without link or with the radio off");
+    lv_screen_load(ui::create_screen());
+}
+
 }  // namespace
 
 int main() {
@@ -141,7 +236,8 @@ int main() {
 
     int opened = 0;
     ui::Field field;
-    field.create(screen, ui::KeyNamesShown::Press, {.open_bands = {[](void *count) { ++*static_cast<int *>(count); }, &opened}, .shift_key = {}});
+    field.create(screen, ui::KeyNamesShown::Press, ui::Waterfall::Off, ui::MetersAtTop::Three,
+                 {.open_bands = {[](void *count) { ++*static_cast<int *>(count); }, &opened}, .shift_key = {}});
 
     ui::FieldData data = {.radio = RadioState::Receive, .main_hz = 14195000, .second_hz = 14200000};
     step(field, "first picture", data, kNoLimit, 1);
@@ -243,6 +339,8 @@ int main() {
     check(opened == 3, "touch", "no answer after the radio is on again");
 
     test_row();
+    test_top(ui::MetersAtTop::Three);
+    test_top(ui::MetersAtTop::OneLarge);
 
     std::printf("%s\n", failures == 0 ? "All good" : "There are failures");
     return failures == 0 ? 0 : 1;

@@ -58,7 +58,7 @@ void check_older_settings(const user_settings_t &s) {
 void check_default_choices(const user_settings_t &s, const char *what) {
     check(s.second_vfo_shown == ui::SecondVfoShown::InSplit && s.meters_at_top == ui::MetersAtTop::Three &&
               s.antenna_touch == ui::AntennaTouch::ShowOnly &&
-              s.key_names_shown == ui::KeyNamesShown::Press && !s.waterfall_enabled && !s.tx_wave_enabled, what);
+              s.key_names_shown == ui::KeyNamesShown::Press && s.waterfall == ui::Waterfall::Off && !s.tx_wave_enabled, what);
 }
 
 void test_empty_flash() {
@@ -99,7 +99,7 @@ void test_choices_are_kept() {
     settings.second_vfo_shown = ui::SecondVfoShown::Always;
     settings.meters_at_top = ui::MetersAtTop::OneLarge;
     settings.antenna_touch = ui::AntennaTouch::TouchKey;
-    settings.waterfall_enabled = true;
+    settings.waterfall = ui::Waterfall::Large;
     settings.tx_wave_enabled = true;
     for (const auto names : {ui::KeyNamesShown::Off, ui::KeyNamesShown::PressAndHold}) {
         settings.key_names_shown = names;
@@ -107,7 +107,7 @@ void test_choices_are_kept() {
         const user_settings_t again = load();
         check(again.second_vfo_shown == ui::SecondVfoShown::Always &&
                   again.meters_at_top == ui::MetersAtTop::OneLarge && again.antenna_touch == ui::AntennaTouch::TouchKey &&
-                  again.key_names_shown == names && again.waterfall_enabled && again.tx_wave_enabled, "the choices are kept");
+                  again.key_names_shown == names && again.waterfall == ui::Waterfall::Large && again.tx_wave_enabled, "the choices are kept");
         check_older_settings(again);
     }
     for (const auto &[key, value] : s_flash) check(key.size() <= 15, "a key of NVS has at most 15 characters");
@@ -129,6 +129,16 @@ void test_keys_without_a_use() {
     }
 }
 
+// Waterfall was off or on before it had a second size. Those numbers keep their meaning
+void test_saved_waterfall() {
+    constexpr ui::Waterfall kSaved[] = {ui::Waterfall::Off, ui::Waterfall::Small, ui::Waterfall::Large};
+    for (const uint8_t number : {0, 1, 2}) {
+        store_older_settings();
+        store<uint8_t>(KEY_WATERFALL, number);
+        check(load().waterfall == kSaved[number], "a saved Waterfall");
+    }
+}
+
 void test_damaged_choices() {
     const char *const keys[] = {KEY_SECOND_VFO_SHOWN, KEY_METERS_AT_TOP, KEY_ANTENNA_TOUCH, KEY_KEY_NAMES_SHOWN,
                                 KEY_WATERFALL,        KEY_TX_WAVE};
@@ -140,8 +150,8 @@ void test_damaged_choices() {
     store<uint8_t>(KEY_SECOND_VFO_SHOWN, 2);
     store<uint8_t>(KEY_METERS_AT_TOP, 2);
     store<uint8_t>(KEY_ANTENNA_TOUCH, 2);
-    store<uint8_t>(KEY_WATERFALL, 2);
     store<uint8_t>(KEY_TX_WAVE, 2);
+    store<uint8_t>(KEY_WATERFALL, 3);
     check_default_choices(load(), "2 is no choice where there are two");
     for (const char *key : keys) s_flash[key] = "";
     check_default_choices(load(), "a choice without a number gives the default");
@@ -181,6 +191,7 @@ int main() {
     test_only_the_meters_were_saved();
     test_choices_are_kept();
     test_keys_without_a_use();
+    test_saved_waterfall();
     test_damaged_choices();
     test_pending();
     if (s_failures == 0) std::printf("settings storage: good\n");

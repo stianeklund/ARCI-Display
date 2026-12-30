@@ -57,6 +57,31 @@ constexpr const char *kStates[] = {
     "Waterfall_Link_lost", "Waterfall_Radio_off", "Waterfall_Names_off_SSB_receive", "Waterfall_Names_held_SSB_receive",
     "Waterfall_Names_held_Everything_on", "Waterfall_Large_SSB_receive", "Waterfall_Choose_mode",
     "Waterfall_Type_a_frequency", "Waterfall_Type_a_frequency_complete",
+
+    // The frequencies in the top panel, above a higher sound. First beside three meters
+    "Waterfall_top_SSB_receive", "Waterfall_top_Split_pile_up", "Waterfall_top_Second_always_SSB_receive",
+    "Waterfall_top_SSB_transmit", "Waterfall_top_CW_with_RIT", "Waterfall_top_CW_transmit", "Waterfall_top_Transmit_with_PROC",
+    "Waterfall_top_Split_transmit", "Waterfall_top_High_SWR", "Waterfall_top_Everything_on", "Waterfall_top_Largest_offsets",
+    "Waterfall_top_Memory_channel", "Waterfall_top_Locked", "Waterfall_top_Refused_when_locked", "Waterfall_top_Refused_on_air",
+    "Waterfall_top_Type_a_frequency", "Waterfall_top_Type_a_frequency_complete", "Waterfall_top_Turn_AF_gain",
+    "Waterfall_top_Turn_RIT", "Waterfall_top_Turn_DATA", "Waterfall_top_PROC_level_on_transmit",
+    "Waterfall_top_Turn_RF_power_at_high_SWR", "Waterfall_top_Nine_digits", "Waterfall_top_Second_always_Nine_digits",
+    "Waterfall_top_Nine_digits_locked", "Waterfall_top_Link_lost", "Waterfall_top_Radio_off", "Waterfall_top_Names_off_SSB_receive",
+    "Waterfall_top_Names_held_SSB_receive", "Waterfall_top_Names_held_Everything_on", "Waterfall_top_Choose_mode",
+    "Waterfall_top_Turn_low_cut",
+    // And beside one large meter
+    "Waterfall_top_Large_SSB_receive", "Waterfall_top_Large_Split_pile_up", "Waterfall_top_Large_Second_always_SSB_receive",
+    "Waterfall_top_Large_SSB_transmit", "Waterfall_top_Large_CW_with_RIT", "Waterfall_top_Large_CW_transmit",
+    "Waterfall_top_Large_Transmit_with_PROC", "Waterfall_top_Large_Split_transmit", "Waterfall_top_Large_High_SWR",
+    "Waterfall_top_Large_Everything_on", "Waterfall_top_Large_Memory_channel", "Waterfall_top_Large_Locked",
+    "Waterfall_top_Large_Refused_when_locked", "Waterfall_top_Large_Refused_on_air", "Waterfall_top_Large_Type_a_frequency",
+    "Waterfall_top_Large_Turn_AF_gain", "Waterfall_top_Large_Turn_RIT", "Waterfall_top_Large_Turn_DATA",
+    "Waterfall_top_Large_PROC_level_on_transmit", "Waterfall_top_Large_Turn_PROC_output_on_transmit",
+    "Waterfall_top_Large_Turn_RIT_on_transmit", "Waterfall_top_Large_Turn_CW_speed_on_transmit",
+    "Waterfall_top_Large_Nine_digits", "Waterfall_top_Large_Second_always_Nine_digits",
+    "Waterfall_top_Large_Nine_digits_locked", "Waterfall_top_Large_Link_lost", "Waterfall_top_Large_Radio_off",
+    "Waterfall_top_Large_Names_off_SSB_receive", "Waterfall_top_Large_Names_held_SSB_receive",
+    "Waterfall_top_Large_Choose_tuner", "Waterfall_top_Large_Turn_low_cut",
 };
 
 constexpr const char *kMessages[][2] = {
@@ -76,7 +101,9 @@ struct ChoiceName {
     void (*choose)(MainScreenChoices &);
 };
 constexpr ChoiceName kChoices[] = {
-    {"Waterfall_", [](MainScreenChoices &c) { c.sound_below = true; }},
+    // Not Waterfall_large_: beside Waterfall_Large_ that would be the same file name on Windows
+    {"Waterfall_top_", [](MainScreenChoices &c) { c.waterfall = ui::Waterfall::Large; }},
+    {"Waterfall_", [](MainScreenChoices &c) { c.waterfall = ui::Waterfall::Small; }},
     {"Large_", [](MainScreenChoices &c) { c.meters_at_top = ui::MetersAtTop::OneLarge; }},
     {"Antenna_key_", [](MainScreenChoices &c) { c.antenna_touch = ui::AntennaTouch::TouchKey; }},
     {"Second_always_", [](MainScreenChoices &c) { c.second_vfo_shown = ui::SecondVfoShown::Always; }},
@@ -113,7 +140,7 @@ MainScreenState main_screen_state(const char *state) {
     const MainScreenChoices choices = choices_of(state);
     state = without_choices(state);
     MainScreenState result = {.key_names_shown = choices.key_names_shown,
-                              .sound_below = choices.sound_below,
+                              .waterfall = choices.waterfall,
                               .top = top_panel_state(state),
                               .field = field_state(state),
                               .functions = function_row_state(state),
@@ -134,7 +161,7 @@ MainScreenState main_screen_state(const char *state) {
 }
 
 void show_main_screen(ui::MainScreen &screen, const MainScreenState &state) {
-    screen.arrange(state.key_names_shown, state.sound_below);
+    screen.arrange(state.key_names_shown, state.waterfall, state.top.meters_at_top);
     screen.show_top(state.top);
     screen.show_field(state.field);
     screen.show_functions(state.functions);

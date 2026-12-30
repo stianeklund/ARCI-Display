@@ -32,7 +32,7 @@ constexpr int kPanelHeight = 1280;
 constexpr size_t kFrameBytes = size_t{kPanelWidth} * kPanelHeight * sizeof(uint16_t);
 
 constexpr size_t kCacheLine = 128;       // Enough for either size of the L2 line
-constexpr int64_t kPauseUs = 50'000;     // The copies of a tick take up to 17 ms
+constexpr int64_t kPauseUs = 50'000;     // Longer than the copies of a tick take
 constexpr size_t kReadSamples = 512;
 
 struct State {

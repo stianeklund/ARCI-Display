@@ -13,8 +13,9 @@ The top panel and the frequencies are no longer drawn as in the design. There th
 touch areas: all of them must be there, and no others. How it looks is in approved/, pictures and touch areas of our
 own firmware, which must be the same to the last pixel.
 
-The layout with the received sound (Waterfall_) is not in the design. Below the frequencies it must be as the state
-without that name, above that only approved/ decides. Needs: pip install pillow numpy
+The layouts with the received sound (Waterfall_, Waterfall_top_) are not in the design. Below the frequencies they must
+be as the state without that name, where the design has it, above that only approved/ decides.
+Needs: pip install pillow numpy
 """
 import argparse
 import json
@@ -41,7 +42,7 @@ TOUCH_LIMIT = 1.0       # logical units an edge of a touch area may differ
 INK_COLOR_LIMIT = 20    # of 255: the strongest ink of a word. The greys of an idle and an unlit word are 55 apart
 SHARE_LIMIT = 0.45      # part of the ink that may differ, which catches a wrong weight or place
 OWN_LAYOUT_HEIGHT = 368  # Above this the main screen has its own layout
-NOT_IN_DESIGN = "Waterfall_"  # Before the name of a state: below that height the design of the state without it
+NOT_IN_DESIGN = ("Waterfall_top_", "Waterfall_")  # Before a name: below that height the design of the state without it
 TYPED_IN = ("NAME", "CAT COMMANDS")     # Touch areas of the fields with a cursor. It stands after a word
 CURSOR_Y, CURSOR_H = 29, 26
 TRIANGLE_W, TRIANGLE_H = 11, 7  # It stands 4 to 8 units behind the word
@@ -239,11 +240,14 @@ def check(render, size, state, only, out, approving):
     run = subprocess.run([str(render), state, str(ours_path)], capture_output=True, text=True, timeout=60)
     if run.returncode:
         return [f"render failed with code {run.returncode}: {(run.stdout + run.stderr).strip()[:300]}"]
-    designed = state.removeprefix(NOT_IN_DESIGN)
-    ours, design = load(ours_path), load(reference / f"{designed}.png")
+    designed = next((state.removeprefix(p) for p in NOT_IN_DESIGN if state.startswith(p)), state)
+    ours = load(ours_path)
     if approving:
         approve(size, state, ours, run.stdout)
         return []
+    if designed != state and not (reference / f"{designed}.png").exists():
+        return check_approved(size, state, ours, run.stdout, out)
+    design = load(reference / f"{designed}.png")
     log = json.loads((reference / f"{designed}.json").read_text(encoding="utf8"))
     texts = log["texts"]
     counts = np.ones(ours.shape[:2], bool)
@@ -326,7 +330,7 @@ def main():
     out = args.out or args.build / "pictures"
     out.mkdir(parents=True, exist_ok=True)
     def every_state(size):
-        own = (HERE / "approved" / size).glob(f"{NOT_IN_DESIGN}*.png")
+        own = (HERE / "approved" / size).glob("Waterfall_*.png")
         return sorted(p.stem for p in [*(HERE / "reference" / size).glob("*.png"), *own])
     jobs = [(size, state) for size in args.size or SIZES for state in args.states or every_state(size)
             if not args.approve or is_main_screen(state)]

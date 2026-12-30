@@ -61,6 +61,7 @@ One layout in logical units, always **480 high**.
 | Notes and the messages in settings | Vernier, bold. It is a little lighter than Vernier Text | 16 18 |
 | Main frequency | Vernier, bold | 88 / 96 high |
 | Second frequency | The same | 48 / 52 high |
+| Frequencies at the top (Waterfall LARGE) | The same, digits and point only | main 56 / 62.7 high (with one large meter the 48 / 52 of the second), second 24 / 26.7 |
 | Clock | The same. Only the size 40 | 40 |
 | Symbols: gear, lock, settings menu | The one of the two that is sharpest at that size | 24 28 32 |
 
@@ -139,6 +140,7 @@ Peak hold, when it is on, leaves one lit segment at the highest S or power. It f
 - On receive the first row is S, on transmit PWR.
 - The receive mark is a 44 x 30 frame with green "RX". On transmit it is filled red with white "TX". Without a link it is red, its text in size 20 with 15 on each side: "NO ARCI" while nothing is heard from the console, "REMOTE LOST" while the call to the radio unit is down (section 7).
 - Without a link the filter, the gains and the clock are hidden.
+- With Waterfall LARGE the frequency has the place of the filter's picture and of the gains; the name and width of the filter stay. See 5.11.
 
 ### 5.3 Top panel with one large meter
 
@@ -156,6 +158,8 @@ The panel has two halves with a thin line between them, at x 391 / 432.67.
 | AF and RF gain (receive) | centre y 42 and 87 |
 
 The bar is as high as each of the three meters. Higher bars were tried (38 and 24) and took over the screen.
+
+With Waterfall LARGE the frequency stands at the top of the right half, and the filter, ALC and SWR in the rows below it, see 5.11.
 
 ### 5.4 The small filter
 
@@ -188,6 +192,7 @@ When a knob on the console turns a value, that value takes the place of AF and R
 - The label is amber, size 20 (22 with one large meter). The value is white, size 28.
 - A label that does not fit beside its value is replaced by a short one, such as OFFSET.
 - With one large meter on transmit, the meter that judges the value stays below it: ALC for the carrier, the monitor and the processor output, COMP for the processor input, SWR for the rest.
+- With Waterfall LARGE a value has one line, and there is no amber line at the edge of the panel, see 5.11.
 
 ### 5.6 Function words
 
@@ -222,7 +227,7 @@ When a knob on the console turns a value, that value takes the place of AF and R
 - Left of the second frequency is **the message line**, amber, size 20. A message stays for 1.4 seconds. While the console is locked, a lock and `LOCK` stand there.
 - **No mark under a digit** for the step of the dial. The step depends on how fast the dial is turned and is not reported, so a mark would often be under the wrong digit.
 - With the radio off, only the clock, the gear and `RADIO OFF` are shown.
-- With the setting Waterfall the frequencies are small and stand in one row, see 5.11.
+- With the setting Waterfall the frequencies move: SMALL has them small in one row, LARGE has them in the top panel, see 5.11.
 
 ### 5.8 Bottom row
 
@@ -257,9 +262,13 @@ The names of the macros stand above the keys of the console, six cells centred a
 - The antenna is a touch key only when the operator has chosen that. The default is to show it.
 - An antenna is sent only on receive and within one second of the touch. If that fails, the message line says `NOT SWITCHED`.
 
-### 5.11 Frequencies in one row, with the sound below
+### 5.11 The sound below the frequencies
 
-Only with the client of a radio unit, whose sound the display has, and only when the setting Waterfall is on. The top panel, the function words, the bottom row, the key names and the strips are as above.
+Only with the client of a radio unit, whose sound the display has, and only when the setting Waterfall is SMALL or LARGE. The function words, the bottom row, the key names and the strips are as above.
+
+#### SMALL: the frequencies in one row
+
+The top panel is as above.
 
 | Part | Small screen | Wide screen |
 |---|---|---|
@@ -276,12 +285,39 @@ Only with the client of a radio unit, whose sound the display has, and only when
 - The main frequency answers to touch from the function words down to y 249, from x 16 to the end of the square.
 - With press + hold, SPLIT, RIT and XIT have a row of their own at y 246. Their touch areas are y 228 - 282, and that of the frequency ends at 228.
 
+#### LARGE: the frequency in the top panel
+
+The sound begins right below the function words. What the frequency takes the place of depends on the meter layout.
+
+| Part | Three meters | One large meter |
+|---|---|---|
+| Main digits, left x | 360 / 370, lower edge 111 / 110.7 | 406 / 449.3, lower edge 59 / 58.7. The same on receive and transmit |
+| Square, 34.7 x 34.7 | ends at width - 16 | ends at width - 16 |
+| Second frequency | in the row of the filter's name, from x 360 / 370 | at the right end of the filter's row |
+| Its letter, frame 21.3 x 21.3 | after it | ends at width - 16 |
+
+- **FILTER**, its triangle and the width stay, without the picture and without the gains. The second frequency, grey, takes their place with three meters whenever it is shown. On transmit it stays, without the red frame; beside one large meter it is not shown on transmit.
+- **One large meter on transmit:** short ALC at the left and short SWR with its figures at the right of the lower row. With the processor on, COMP stands above ALC. ALC and SWR are at the same place with and without COMP.
+- **A memory channel** has M and its number in the square, and its name in the place of the second frequency.
+- **A message** takes the place of the second frequency, size 20 to 16. With one large meter it stands at the right of the filter's row, and on transmit in the place of ALC and COMP. SWR stays.
+- **A value being turned** stands on one line: its name (the short one where room is short) and the value. With three meters in the row of the filter, and the value ends where the filter does (on 800x480, where the longest offset needs the room, just before the receive mark). With one large meter on receive in the filter's row, with a short track; one without a track leaves the filter and takes the right part, its name right before the value. On transmit it stands where COMP does, with ALC or COMP below it when that meter judges it. SWR and the frequency are never covered.
+- **The lock** stands between the last digit and the square, else in the square in place of the letter.
+- A typed frequency takes the place of the main one.
+- Nine digits may begin 16 left of the place above with three meters, and 4 right of the line between the halves with one. The square gets smaller where the digits reach it.
+- The frequency answers to touch and opens the bands. A tap on the sound opens the filter choice, as FILTER does, which the second frequency can hide. Neither answers while a strip is open.
+- With press + hold, SPLIT, RIT and XIT have a row of their own at y 186, directly below the function words.
+- With the radio off, `RADIO OFF` stands where it always does, and with the link lost the frequencies are grey.
+
+#### The sound
+
 **The sound** has x 16 to width - 16:
 
-| Key names | Area y | Curve of the spectrum at its top, small / wide screen |
-|---|---|---|
-| Off, press | 235 - 365 | 41 / 62 px |
-| Press + hold | 268 - 365 | 28 / 42 px |
+| Waterfall | Key names | Area y | Curve of the spectrum at its top, small / wide screen |
+|---|---|---|---|
+| SMALL | Off, press | 235 - 365 | 41 / 62 px |
+| SMALL | Press + hold | 268 - 365 | 28 / 42 px |
+| LARGE | Off, press | 172 - 365 | 59 / 88 px |
+| LARGE | Press + hold | 212 - 365 | 59 / 88 px |
 
 It ends above y 368, so a strip never covers it.
 
@@ -435,7 +471,7 @@ Only a build with the client (`CONFIG_RRC_CLIENT`) has what follows. All other b
 |---|---|
 | Menu | An eighth item, `Remote`, with a globe, above CAT & transverter. The line stands above it instead. The items are 47 high |
 | Remote | CONNECTION: Connection, Profile, Radio unit, Connect at start. TIMING: RX jitter delay, Key delay, TX time limit |
-| Main screen | LAYOUT ends with Waterfall (off is `Large frequency`, on is `Small frequency, sound below`) and TX waveform (off is `Curve on transmit`, on is `Your audio in the curve's place`), see 5.11. Without Waterfall TX waveform is dim, with the note `Needs Waterfall`, and keeps its value. Both count when the main screen is shown again |
+| Main screen | LAYOUT ends with Waterfall (OFF is `Large frequency`, SMALL is `Small frequency, sound below`, LARGE is `Frequency at the top`) and TX waveform (off is `Curve on transmit`, on is `Your audio in the curve's place`), see 5.11. Without Waterfall TX waveform is dim, with the note `Needs Waterfall`, and keeps its value. Both count when the main screen is shown again |
 | Audio | TRANSMIT begins with Mic gain. RECEIVE begins with Speaker volume (0 to 20) and ends with Full duplex and PTT-off mute delay (0 to 500 ms in steps of 50) |
 | CW | KEYING & SPLIT: Keyer speed (10 to 40 WPM, of the radio and the display), KEY jack (paddle, reverse, straight: a straight key on the dot contact), Auto filter A/B. SIDETONE: Radio volume, CW pitch, Display volume (0 to 20), Display pitch (Radio: the radio's CW pitch; or 300 to 1000 Hz in steps of 50), and with the USB sound card PC volume (0 to 20) |
 
@@ -480,7 +516,7 @@ The editor of a radio unit uses the whole screen: NAME (16 characters), ADDRESS 
 | ANT button | **Off** (the antenna is only shown), on |
 | Meter layout | 1 large, **3 small** |
 | F-key labels | Off, **press**, press + hold |
-| Waterfall | **Off**, on. Only with the client of a radio unit |
+| Waterfall | **Off**, small, large. Only with the client of a radio unit |
 | TX waveform | **Off**, on. Only with the client of a radio unit, and with Waterfall |
 
 ## 9. Macros
@@ -543,8 +579,8 @@ Do not bring these back without a new reason.
 | 5.1 Meters | `main/ui/main_screen/meter_marks.h`, `main/radio/meter_ballistics.*` |
 | 5.2, 5.3 Top panel | `main/ui/main_screen/top_layout.h` and the `*_top.cpp` files beside it |
 | 5.5 Turned values | `main/radio/adjust_state.*`, `main/radio/turned_text.*` |
-| 5.7 Frequencies | `main/ui/main_screen/field.cpp`, `main/ui/widgets/frequency.*` |
-| 5.11 One row and the sound | `main/ui/main_screen/field.cpp`, `main/ui/main_screen/layout.h`, `main/ui/main_view_sound.*`, `main/radio/sound_scale.*`, `components/sound_scope` |
+| 5.7 Frequencies | `main/ui/main_screen/field*.cpp`, `main/ui/widgets/frequency.*` |
+| 5.11 The sound and the frequencies with it | `main/ui/main_screen/field*.cpp`, `main/ui/main_screen/large_meter_row.*`, `main/ui/main_screen/turned_line.*`, `main/ui/main_screen/layout.h`, `main/ui/main_view_sound.*`, `main/radio/sound_scale.*`, `components/sound_scope` |
 | 6.1 Strips | `main/ui/main_screen/strip*.cpp`, `main/radio/choices.*` |
 | 6.2 Large filter | `main/ui/main_screen/large_filter*.cpp`, `main/radio/filter_scale.*` |
 | 7 Touch rules | `main/radio/touch_policy.*`, `main/ui/widgets/touch_pause.h` |

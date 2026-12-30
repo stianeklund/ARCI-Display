@@ -41,13 +41,14 @@ class View {
 public:
     static constexpr int kMinWidth = 16;
     static constexpr int kMaxWidth = 1232;
-    static constexpr int kMaxHeight = 196;
+    static constexpr int kMaxHeight = 290;
+    static constexpr int kMaxCurveHeight = 88;  // The curve is a picture of its own, much lower than the whole
     static constexpr size_t kBackgroundPixels = size_t{kMaxWidth} * kMaxHeight;
-    static constexpr size_t kCurvePixels = size_t{kMaxWidth} * kMaxHeight;
+    static constexpr size_t kCurvePixels = size_t{kMaxWidth} * kMaxCurveHeight;
     static constexpr int kWaveColumnWidth = 3;  // 2 pixels of bar and a gap
     // Of the waterfall, with each line twice. The waveform's black picture and its ring lie at the end: together they
-    // are a pixel wider than two lines of the waterfall, so there is one more pixel for each row
-    static constexpr size_t kRingPixels = (2 * size_t{kMaxWidth} + 1) * kMaxHeight;
+    // are a pixel wider than two lines of the waterfall, so there is one more pixel for each row of the curve
+    static constexpr size_t kRingPixels = 2 * size_t{kMaxWidth} * kMaxHeight + kMaxCurveHeight;
     static constexpr size_t kWriteBytesPerTick = 32 * 1024;
     static constexpr size_t kMaxSamplesPerTick = 3072;  // More would be more lines than a tick may write
     static constexpr size_t kMaxBlits = 4;              // Two for the waveform or one for the curve, two below

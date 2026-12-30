@@ -1,14 +1,17 @@
 // All parts of the main screen change at once. LVGL draws the whole screen when it runs out of places for changed areas,
 // so this checks that there are enough (LV_INV_BUF_SIZE).
 #include <cstdio>
+#include <vector>
 
 #include "main_screen/main_screen.h"
+#include "main_screen/top_layout.h"
 #include "screen.h"
 
 namespace {
 using namespace ui;
 
 int s_failures = 0;
+std::vector<lv_area_t> s_changed;
 
 struct Data {
     TopPanelData top;
@@ -81,10 +84,48 @@ void step(MainScreen &shown, const char *name, const Data &data) {
         std::printf("FAILED  %s: %s\n", name, share > 65 ? "too much is drawn again" : "something old is left");
     }
 }
+// Whether anything left or right of x was drawn again since the last call, in real pixels
+bool drawn_beside(float x, bool left) {
+    bool found = false;
+    for (const lv_area_t &area : s_changed) found |= area.x2 > 0 && (left ? area.x1 < px(x) : area.x2 >= px(x));  // LVGL asks for rounding with x2 = 0
+    s_changed.clear();
+    return found;
+}
+
+// With the frequency at the top it stands beside the meters, which move all the time: neither draws the other again
+void check_beside_the_meters(MainScreen &shown) {
+    for (const MetersAtTop meters : {MetersAtTop::Three, MetersAtTop::OneLarge}) {
+        const bool large = meters == MetersAtTop::OneLarge;
+        const float between = large ? top_layout::half::kMiddleX : top_layout::kFilterX - 16;
+        shown.arrange(KeyNamesShown::Press, Waterfall::Large, meters);
+        Data data = ssb();
+        data.top.meters_at_top = meters;
+        show(shown, data);
+        sim_refresh_us();
+        s_changed.clear();
+
+        data.top.meters = {.signal = 0.1f, .signal_peak = 0.9f};
+        show(shown, data);
+        sim_refresh_us();
+        const bool meters_alone = !s_changed.empty() && !drawn_beside(between, false);
+        data.field.main_hz = 14195001;
+        show(shown, data);
+        sim_refresh_us();
+        const bool digit_alone = !s_changed.empty() && !drawn_beside(between, true);
+        if (!meters_alone || !digit_alone) {
+            s_failures++;
+            std::printf("FAILED  %s: %s\n", large ? "One large meter" : "Three meters",
+                        meters_alone ? "a digit draws the meters" : "the meters draw the frequency");
+        }
+    }
+}
 }  // namespace
 
 int main() {
-    start_display();
+    lv_display_t *display = start_display();
+    lv_display_add_event_cb(
+        display, [](lv_event_t *event) { s_changed.push_back(*static_cast<lv_area_t *>(lv_event_get_param(event))); },
+        LV_EVENT_INVALIDATE_AREA, nullptr);
     MainScreen shown;
     lv_screen_load(shown.create({}));
     for (const KeyNamesShown names : {KeyNamesShown::Press, KeyNamesShown::PressAndHold, KeyNamesShown::Off}) {
@@ -98,6 +139,7 @@ int main() {
         step(shown, "Transmit", data);
         step(shown, "Back", ssb());
     }
+    check_beside_the_meters(shown);
     lv_screen_load(create_screen());
     return s_failures == 0 ? 0 : 1;
 }

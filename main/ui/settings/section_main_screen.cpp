@@ -12,6 +12,7 @@ constexpr const char *kAntennaKey[] = {"OFF", "ON"};
 constexpr const char *kMeters[] = {"1 LARGE", "3 SMALL"};
 constexpr const char *kKeyNames[] = {"OFF", "PRESS", "PRESS + HOLD"};
 constexpr const char *kOffOn[] = {"OFF", "ON"};
+constexpr const char *kWaterfall[] = {"OFF", "SMALL", "LARGE"};
 
 // The setting is the time of one step, the text the time of all 30 from full scale to zero
 void format_fall_time(int ms, char *out, size_t size) {
@@ -23,7 +24,8 @@ constexpr const char *kAntennaKeyNotes[] = {"ANT only shows the antenna", "Tap A
 constexpr const char *kMetersNotes[] = {"ALC and SWR only on transmit", "ALC and SWR always in view"};
 constexpr const char *kKeyNamesNotes[] = {"No names above F1-F6", "Macros above F1-F6",
                                           "SPLIT, RIT, XIT move up"};
-constexpr const char *kWaterfallNotes[] = {"Large frequency", "Small frequency, sound below"};
+constexpr const char *kWaterfallNotes[] = {"Large frequency", "Small frequency, sound below",
+                                           "Frequency at the top"};
 constexpr const char *kTxWaveNotes[] = {"Curve on transmit", "Your audio in the curve's place"};
 
 // In the order of MainScreenRow
@@ -32,7 +34,7 @@ constexpr RowSpec kRows[kMainScreenRows] = {
     {.label = "Filter style", .options = kFilter},
     {.label = "ANT button", .options = kAntennaKey, .first_is_off = true},
     {.label = "F-key labels", .options = kKeyNames, .first_is_off = true},
-    {.label = "Waterfall", .options = kOffOn, .first_is_off = true},
+    {.label = "Waterfall", .options = kWaterfall, .first_is_off = true},
     {.label = "TX waveform", .options = kOffOn, .first_is_off = true},
     {.label = "Meter layout", .options = kMeters},
     {.label = "S-meter smoothing", .note = "Rises fast, falls slowly", .options = kOffOn, .first_is_off = true},
@@ -69,7 +71,7 @@ MainScreenRows main_screen_rows(const MainScreenValues &values, bool client) {
     const char *missing = values.peak_hold ? nullptr : "Needs Peak hold";
     // The waveform stands in the place of the curve above the waterfall. Its value is kept without that
     RowValue tx_wave = with_note(values.tx_wave, kTxWaveNotes);
-    if (!values.waterfall) tx_wave = {.value = values.tx_wave, .note = "Needs Waterfall", .dead = true};
+    if (values.waterfall == Waterfall::Off) tx_wave = {.value = values.tx_wave, .note = "Needs Waterfall", .dead = true};
     const std::array<RowValue, kMainScreenRows> all = {{
         with_note(values.second_vfo_shown, kSecondVfoNotes),
         {.value = values.solid_filter},

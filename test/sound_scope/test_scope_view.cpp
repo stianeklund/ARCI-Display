@@ -32,6 +32,7 @@ constexpr int kScreenWidth = 1280, kScreenHeight = 720;
 constexpr int kCurve = 62;
 const Area kBelow = {.left = 24, .top = 424, .width = 1232, .height = 196};
 const Place kSpectrum = {.area = kBelow, .curve_height = kCurve};
+const Place kTall = {.area = {.left = 24, .top = 258, .width = 1232, .height = 290}, .curve_height = 88};
 Place place_of(int width, int height, int curve) {
     return {.area = {.left = 24, .top = 424, .width = width, .height = height}, .curve_height = curve};
 }
@@ -271,9 +272,10 @@ double peak_column(int width, Value value) {
 
 // Rows from the baseline up to the line of the curve
 int curve_height_at(const Rig &rig, int x) {
-    for (int y = 0; y < kCurve - 1; ++y) {
+    const int curve = rig.place.curve_height;
+    for (int y = 0; y < curve - 1; ++y) {
         if (rig.at(x, y) == kCurveColor) {
-            return kCurve - 1 - y;
+            return curve - 1 - y;
         }
     }
     return 0;
@@ -586,10 +588,11 @@ void each_source_keeps_its_own_noise_floor() {
 // Every tick of change-overs with all at once, the largest place and the most sound a tick takes: transmit and source,
 // the filter, and the wave coming and going, also while the pictures are first painted
 void a_change_over_stays_within_the_write_bound() {
-    for (const int curve : {0, 42, kCurve, 196}) {
+    for (const Place &place : {place_of(1232, 196, 0), place_of(1232, 196, 42), kSpectrum, kTall,
+                               Place{.area = kTall.area, .curve_height = 0}}) {
         Sound sound{.tones = {{700, 12000}, {2100, 6000}}, .noise = 1500};
         auto rig = std::make_unique<Rig>();
-        rig->open(place_of(1232, 196, curve));
+        rig->open(place);
         Look look = {.filter_low_hz = 300, .filter_high_hz = 2700, .pitch_hz = 700};
         for (int i = 0; i < 90; ++i) {
             look.wave = i < 30 || i % 2 == 0;
@@ -605,20 +608,46 @@ void a_change_over_stays_within_the_write_bound() {
     }
 }
 
+// The tallest picture is more than a tick may write, so it comes over several: the waterfall and a flat curve at
+// once, then the waveform's black, then the curve itself
+void the_tall_picture_is_complete_after_some_ticks() {
+    const Look look = {.filter_low_hz = 300, .filter_high_hz = 2700};
+    Sound sound{.tones = {{900, 8000}}, .noise = 1500};
+    auto rig = std::make_unique<Rig>();
+    rig->open(kSpectrum);
+    rig->settle(look);  // The background is painted once, after the first open ever
+    rig->open(kTall);
+    const auto live = [&] {
+        std::array<Blit, View::kMaxBlits> blits;
+        const size_t count = rig->view->blits(blits);
+        return std::any_of(blits.begin(), blits.begin() + count, [&](const Blit &b) {
+            const uint16_t *curve = rig->curve.data();
+            return b.picture == curve;
+        });
+    };
+    int ticks = 0;
+    for (; ticks < 100 && !live(); ++ticks) {
+        rig->tick(look, sound.take(kTickSamples));
+    }
+    TEST_ASSERT_LESS_OR_EQUAL(18, ticks);
+    TEST_ASSERT_LESS_OR_EQUAL(View::kWriteBytesPerTick, rig->most_written);
+}
+
 // Random looks and places, then the same pixels as pictures that had only what they still hold
 void equal_to_a_complete_redraw() {
     std::mt19937 random(7);
     const auto any = [&](int from, int to) { return std::uniform_int_distribution<int>(from, to)(random); };
     const Place places[] = {
         kSpectrum,
-        {.area = {.left = 0, .top = 0, .width = 1232, .height = 196}, .curve_height = 0},
-        {.area = {.left = 10, .top = 200, .width = 801, .height = 150}, .curve_height = 150},
+        kTall,
+        {.area = {.left = 0, .top = 0, .width = 1232, .height = 290}, .curve_height = 0},
+        {.area = {.left = 10, .top = 200, .width = 801, .height = 150}, .curve_height = View::kMaxCurveHeight},
         place_of(1001, 116, 42)};
     const std::array<std::array<int, 2>, 3> scales = {{{0, 3600}, {400, 1000}, {0, 5000}}};
     auto changed = std::make_unique<Rig>();
     changed->check_writes = false;
     for (int round = 0; round < 10; ++round) {
-        const Place &with = places[round < 4 ? round : any(0, 3)];
+        const Place &with = places[round < 5 ? round : any(0, 4)];
         changed->open(with);
         Sound sound{.tones = {{600, 3000}, {1900, 1000}}, .noise = 200};
         Look look = {};
@@ -703,9 +732,8 @@ std::vector<uint16_t> rows_of(const Rig &rig, int from, int to) {
 
 // Over the full width, 60 columns a second, the newest at the right, while the waterfall goes on below
 void the_wave_in_the_curve_scrolls_above_the_waterfall() {
-    for (const Place &place : {place_of(1232, 196, 62), place_of(1232, 116, 42),
-                                 place_of(801, 150, 42), place_of(1232, 196, 196),
-                                 place_of(1232, 196, 4)}) {
+    for (const Place &place : {kSpectrum, kTall, place_of(1232, 116, 42), place_of(801, 150, 42),
+                               place_of(1232, 290, 4)}) {
         const int curve = place.curve_height;
         const Look off = {.filter_low_hz = 300, .filter_high_hz = 2700, .pitch_hz = 700};
         Look on = off;
@@ -794,41 +822,42 @@ void check_whole_curve(const Rig &rig) {
 // Nothing of what the hidden curve held, after a long or a short transmission: not of what was sent, which stood high
 // all over it, and not of what was received before
 void the_curve_after_the_wave_shows_nothing_old() {
-    const Place place = place_of(1232, 196, 62);
     const Look receive = {.filter_low_hz = 300, .filter_high_hz = 2700};
     Look transmit = receive;
     transmit.source = Source::Sent;
     transmit.transmit = true;
     transmit.wave = true;
-    for (const int length : {1, 2, 5, 30}) {
-        Sound radio{.tones = {{500, 12000}}, .noise = 2000};
-        Sound microphone{.noise = 30};
-        auto rig = std::make_unique<Rig>();
-        rig->open(place);
-        rig->settle(receive);
-        play(*rig, transmit, microphone, 10);  // Its floor is that of a quiet room
-        play(*rig, receive, radio, 30);
-        TEST_ASSERT_GREATER_THAN(30, curve_height_at(*rig, static_cast<int>(column_of(kBelow, receive, 500))));
-        microphone.noise = 8000;
-        play(*rig, transmit, microphone, length);
-        radio.tones[0].hz = 2400;
-        const int heard = static_cast<int>(column_of(kBelow, receive, 2400));
-        for (int i = 0; i < 30; ++i) {
-            rig->tick(receive, radio.take(kTickSamples));
-            check_whole_curve(*rig);
-            for (int x = 0; x < kBelow.width; ++x) {
-                if (std::abs(x - heard) > 40) {
-                    TEST_ASSERT_LESS_THAN(30, curve_height_at(*rig, x));
+    for (const Place &place : {kSpectrum, kTall}) {
+        for (const int length : {1, 2, 5, 30}) {
+            Sound radio{.tones = {{500, 12000}}, .noise = 2000};
+            Sound microphone{.noise = 30};
+            auto rig = std::make_unique<Rig>();
+            rig->open(place);
+            rig->settle(receive);
+            play(*rig, transmit, microphone, 10);  // Its floor is that of a quiet room
+            play(*rig, receive, radio, 30);
+            TEST_ASSERT_GREATER_THAN(30, curve_height_at(*rig, static_cast<int>(column_of(kBelow, receive, 500))));
+            microphone.noise = 8000;
+            play(*rig, transmit, microphone, length);
+            radio.tones[0].hz = 2400;
+            const int heard = static_cast<int>(column_of(kBelow, receive, 2400));
+            for (int i = 0; i < 30; ++i) {
+                rig->tick(receive, radio.take(kTickSamples));
+                check_whole_curve(*rig);
+                for (int x = 0; x < kBelow.width; ++x) {
+                    if (std::abs(x - heard) > 40) {
+                        TEST_ASSERT_LESS_THAN(30, curve_height_at(*rig, x));
+                    }
                 }
             }
+            TEST_ASSERT_GREATER_THAN(30, curve_height_at(*rig, heard));
         }
-        TEST_ASSERT_GREATER_THAN(30, curve_height_at(*rig, heard));
     }
 }
 
 void switching_the_wave_at_every_tick() {
-    for (const int curve : {42, 62}) {
-        const Place place = place_of(1232, 196, curve);
+    for (const Place &place : {place_of(1232, 196, 42), kSpectrum, kTall}) {
+        const int curve = place.curve_height;
         Sound sound{.tones = {{700, 12000}, {2100, 6000}}, .noise = 1500};
         auto rig = std::make_unique<Rig>();
         rig->open(place);
@@ -854,8 +883,9 @@ void switching_the_wave_at_every_tick() {
 
 void places_that_do_not_fit_are_refused() {
     auto rig = std::make_unique<Rig>();
-    for (const Place &place : {place_of(1233, 100, 40), place_of(100, 197, 40), place_of(8, 100, 40), Place{},
-                               place_of(100, 100, 101), place_of(100, 100, -1)}) {
+    for (const Place &place : {place_of(1233, 100, 40), place_of(100, 291, 40), place_of(8, 100, 40), Place{},
+                               place_of(100, 60, 61), place_of(100, 100, -1),
+                               place_of(100, 200, View::kMaxCurveHeight + 1)}) {
         TEST_ASSERT_FALSE(rig->view->open(place));
         std::array<Blit, View::kMaxBlits> blits;
         rig->view->begin({.wave = true});
@@ -1008,6 +1038,7 @@ int main(int argc, char **argv) {
     RUN_TEST(the_room_after_digital_silence_is_not_painted_white);
     RUN_TEST(each_source_keeps_its_own_noise_floor);
     RUN_TEST(a_change_over_stays_within_the_write_bound);
+    RUN_TEST(the_tall_picture_is_complete_after_some_ticks);
     RUN_TEST(equal_to_a_complete_redraw);
     RUN_TEST(the_wave_in_the_curve_scrolls_above_the_waterfall);
     RUN_TEST(the_curve_is_back_as_soon_as_the_wave_ends);

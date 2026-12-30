@@ -221,7 +221,7 @@ extern lv_subject_t radio_antenna_touch_subject;
 /** Which macro names stand above the F-keys (ui::KeyNamesShown) */
 extern lv_subject_t radio_key_names_shown_subject;
 
-/** The received sound as curve and waterfall below smaller frequencies (0=OFF, 1=ON) */
+/** The received sound as curve and waterfall below the frequencies (ui::Waterfall: 0=OFF, 1=SMALL, 2=LARGE) */
 extern lv_subject_t radio_waterfall_subject;
 
 /** On transmit the waveform of the sent sound in the place of the spectrum's curve (0=OFF, 1=ON) */

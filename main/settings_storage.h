@@ -48,7 +48,7 @@ typedef struct {
     ui::MetersAtTop meters_at_top;
     ui::AntennaTouch antenna_touch;
     ui::KeyNamesShown key_names_shown;
-    bool waterfall_enabled;  // Only a build with the client shows it
+    ui::Waterfall waterfall;  // Only a build with the client shows it
     bool tx_wave_enabled;    // The same
     uint8_t brightness;                       // 1-255
     screensaver_timeout_t screensaver_timeout;
@@ -70,7 +70,7 @@ typedef struct {
 #define DEFAULT_METERS_AT_TOP ui::MetersAtTop::Three
 #define DEFAULT_ANTENNA_TOUCH ui::AntennaTouch::ShowOnly
 #define DEFAULT_KEY_NAMES_SHOWN ui::KeyNamesShown::Press
-#define DEFAULT_WATERFALL false
+#define DEFAULT_WATERFALL ui::Waterfall::Off
 #define DEFAULT_TX_WAVE false
 #define DEFAULT_BRIGHTNESS 200
 #define DEFAULT_SCREENSAVER_TIMEOUT SCREENSAVER_15_MIN

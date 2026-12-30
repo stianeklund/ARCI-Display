@@ -63,6 +63,13 @@ inline constexpr float kMacrosRight = kGearX - 26;  // The end of F-KEYS
 inline constexpr float kFilterWidth = kWide ? 200 : 180;
 inline constexpr float kFilterHeight = 38;
 inline constexpr float kFilterY = kFootY - 20 - kFilterHeight;  // Its figures end at the foot of the meter
+// With the frequency at the top of this half, the rest has one row at its foot
+inline constexpr float kRowY = kMeterY + kMeterBarHeight / 2;
+inline constexpr float kRowFilterWidth = kWide ? 160 : 150;  // Of the name and the width of the filter, without a picture
+inline constexpr float kRowPartX = kRightX + kRowFilterWidth + 12;  // What is left of the row beside them
+// Short ALC or COMP at the left, short SWR at the right, both behind the longer name COMP
+inline constexpr float kCompWidth = 60;
+inline constexpr float kPairWidth = kCompWidth + kShortPitch * (kSegments / 2);
 inline constexpr float kGainsX = kRightX + kFilterWidth + 28;
 inline constexpr float kGainsY[] = {42, 87};
 inline constexpr Rect kGainsArea = {kGainsX, 0, ui::kWidth - kGainsX, kRuleY - 1};

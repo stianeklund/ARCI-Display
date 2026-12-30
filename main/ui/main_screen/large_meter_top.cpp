@@ -15,7 +15,8 @@ constexpr Rect kRow = {kMargin, half::kMeterY, half::kLeftWidth, kMeterBarHeight
 constexpr Rect kMiddleLine = {half::kMiddleX, half::kTopY, 1, half::kFootY - half::kTopY};
 }  // namespace
 
-void LargeMeterTop::create(lv_obj_t *parent, const Action &open_filter, const Action &open_macros) {
+void LargeMeterTop::create(lv_obj_t *parent, const Action &open_filter, const Action &open_macros, bool frequency_at_top) {
+    frequency_at_top_ = frequency_at_top;
     clock_.create(parent, half::kClockX, kFirstLineY, kClockWidth, {.size = kClockSize, .weight = kClockWeight});
     mark_.create(parent, kMargin);
     macros_.create(parent, half::kMacrosRight);
@@ -26,6 +27,11 @@ void LargeMeterTop::create(lv_obj_t *parent, const Action &open_filter, const Ac
     power_scale_.create(parent, kNamedPower, std::size(kNamedPower), kMargin, half::kScaleY, half::kLeftWidth, fraction(kPowerBlue));
 
     right_ = create_panel(parent, half::kArea, color::kPanel);
+    create_panel(parent, kMiddleLine, color::kLine);
+    if (frequency_at_top) {
+        row_.create(right_, open_filter);
+        return;
+    }
     listening_ = create_panel(right_, half::kArea, color::kPanel);
     filter_.create(listening_, {.x = half::kRightX, .width = half::kFilterWidth, .shape_y = half::kFilterY, .shape_height = half::kFilterHeight});
     filter_.set_action(Trigger::Press, open_filter);
@@ -33,7 +39,6 @@ void LargeMeterTop::create(lv_obj_t *parent, const Action &open_filter, const Ac
     gains_.create(gains_area_, {.x = half::kGainsX, .width = kRightEdge - half::kGainsX, .af_y = half::kGainsY[0], .rf_y = half::kGainsY[1]});
     turned_.create(right_);
     transmit_.create(right_);
-    create_panel(parent, kMiddleLine, color::kLine);
 }
 
 void LargeMeterTop::set(const TopPanelData &data) {
@@ -61,6 +66,10 @@ void LargeMeterTop::set_left(const TopPanelData &data) {
 }
 
 void LargeMeterTop::set_right(const TopPanelData &data) {
+    if (frequency_at_top_) {
+        row_.set(data);
+        return;
+    }
     const bool transmit = data.radio == RadioState::Transmit;
     // Beside a value without a track, such as a place in the filter, the filter stays: the value takes the place of the gains
     const bool listening = !transmit && (data.turned == nullptr || data.turned->track == TurnedValue::Track::None);

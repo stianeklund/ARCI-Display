@@ -193,12 +193,12 @@ void check_main_screen() {
                                          .antenna_touch = static_cast<AntennaTouch>(second),
                                          .meters_at_top = static_cast<MetersAtTop>(second),
                                          .key_names_shown = static_cast<KeyNamesShown>(option),
-                                         .waterfall = second,
+                                         .waterfall = static_cast<Waterfall>(option),
                                          .tx_wave = second};
         for (const bool client : {false, true}) check_rows(main_screen_page(client), main_screen_rows(values, client));
     }
     // TX waveform has notes of its own without Waterfall, and with it on and off
-    for (const bool waterfall : {false, true}) {
+    for (const Waterfall waterfall : {Waterfall::Off, Waterfall::Small, Waterfall::Large}) {
         for (const bool tx_wave : {false, true}) {
             const MainScreenValues values = {.waterfall = waterfall, .tx_wave = tx_wave};
             check_rows(main_screen_page(true), main_screen_rows(values, true));

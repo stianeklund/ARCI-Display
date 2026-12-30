@@ -7,8 +7,6 @@
 
 namespace ui {
 namespace {
-using main_layout::kFirstLineY;
-
 constexpr float kTouchMargin = 8, kTouchHeight = top_layout::kRuleY - 2;
 constexpr TextSize kSize = TextSize::k20;
 constexpr float kLineHeight = 24;
@@ -18,26 +16,33 @@ constexpr float kTriangleGap = 7;
 void FilterBox::create(lv_obj_t *parent, const Place &place) {
     x_ = place.x;
     width_ = place.width;
+    line_y_ = place.line_y;
     create_part(parent, {x_ - kTouchMargin, 0, width_ + 2 * kTouchMargin, kTouchHeight});
-    width_text_.create(parent, x_ + width_, kFirstLineY, width_ / 2, {.size = kSize, .align = Align::Right});
-    graph_.create(parent, {x_, place.shape_y, width_, place.shape_height});
+    width_text_.create(parent, x_ + width_, line_y_, width_ / 2, {.size = kSize, .align = Align::Right});
+    if (place.shape_height > 0) graph_.create(parent, {x_, place.shape_y, width_, place.shape_height});
     set_name('A');
 }
 
 void FilterBox::set_name(char name) {
     std::snprintf(title_.data(), title_.size(), "FILTER %c", name);
-    make_down_triangle(triangle_, x_ + text_width(title_.data(), kSize, Weight::Wide) + kTriangleGap, kFirstLineY);
-    redraw({x_, kFirstLineY - kLineHeight / 2, width_, kLineHeight});
+    make_down_triangle(triangle_, x_ + text_width(title_.data(), kSize, Weight::Wide) + kTriangleGap, line_y_);
+    redraw({x_, line_y_ - kLineHeight / 2, width_, kLineHeight});
 }
 
 void FilterBox::set(const Values &values) {
     if (values.name != title_[7]) set_name(values.name);
     width_text_.set(values.width_text);
-    graph_.set(values.graph);
+    if (graph_.obj() != nullptr) graph_.set(values.graph);
+}
+
+void FilterBox::show(bool shown) {
+    lv_obj_set_hidden(obj(), !shown);
+    lv_obj_set_hidden(width_text_.obj(), !shown);
+    if (graph_.obj() != nullptr) lv_obj_set_hidden(graph_.obj(), !shown);
 }
 
 void FilterBox::draw(Painter &painter) const {
-    painter.text(title_.data(), x_, kFirstLineY, {.size = kSize, .color = color::kOn, .weight = Weight::Wide});
+    painter.text(title_.data(), x_, line_y_, {.size = kSize, .color = color::kOn, .weight = Weight::Wide});
     painter.mask(triangle_, color::kOn);
 }
 

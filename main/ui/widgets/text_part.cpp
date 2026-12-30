@@ -38,6 +38,12 @@ void TextPart::move_to(float y) {
     place(obj(), area());
 }
 
+void TextPart::move_across(float x) {
+    if (x == x_) return;
+    x_ = x;
+    place(obj(), area());
+}
+
 void TextPart::set(const char *text) {
     std::array<char, 24> next = {};
     strncpy(next.data(), text, next.size() - 1);

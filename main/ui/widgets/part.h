@@ -61,6 +61,9 @@ private:
 // A plain filled rectangle, or a container when it is given the colour of what is behind it
 lv_obj_t *create_panel(lv_obj_t *parent, const Rect &area, lv_color_t color);
 
+// A container that shows nothing and takes no touch, for parts that are deleted together
+lv_obj_t *create_group(lv_obj_t *parent, const Rect &area);
+
 // A black screen without styles or scrolling. It is not shown yet
 lv_obj_t *create_screen();
 

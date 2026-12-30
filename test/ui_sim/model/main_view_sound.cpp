@@ -1,5 +1,6 @@
 // The picture of the sound on the main screen, the received one and on transmit the sent one: when sound_scope is opened,
 // ticked, paused and closed, and what it is told. Built as the firmware with the client of a radio unit, on a made-up sound scope.
+#include "model/growth.h"
 #include "model/made_up_sound_scope.h"
 #include "model/main_view_filter_bench.h"
 #include "radio/sound_scale.h"
@@ -46,13 +47,14 @@ void watch_the_area() {
         LV_EVENT_FLUSH_START, nullptr);
 }
 
-sound_scope::Place wanted_place(KeyNamesShown names) {
-    const bool held = names == KeyNamesShown::PressAndHold;
+sound_scope::Place wanted_place(KeyNamesShown names, ui::Waterfall size = ui::Waterfall::Small) {
+    const bool held = names == KeyNamesShown::PressAndHold, large = size == ui::Waterfall::Large;
+    const float top = large ? (held ? 212 : 172) : (held ? 268 : 235);
     return {.area = {.left = px(16),
-                     .top = px(held ? 268 : 235),
+                     .top = px(top),
                      .width = px(ui::kWidth - 16) - px(16),
-                     .height = px(365) - px(held ? 268 : 235)},
-            .curve_height = px(held ? 28 : 41.333f)};
+                     .height = px(365) - px(top)},
+            .curve_height = px(large ? 58.667f : held ? 28 : 41.333f)};
 }
 
 std::string text_of(const Look &look) {
@@ -427,6 +429,78 @@ void test_switched_off() {
     check_picture("SSB_receive", "the large frequency again");
 }
 
+// The frequencies in the top panel: a higher picture, which a tap on it answers with the filter choice
+void test_large() {
+    const int opens = scope.opens, closes = scope.closes;
+    set(radio_waterfall_subject, 2);
+    run_with_messages(200);
+    check(scope.opens == opens + 1 && scope.place == wanted_place(KeyNamesShown::Press, ui::Waterfall::Large),
+          "opened for the higher area");
+    ssb_again();
+    check_ticking("the higher area");
+    check_picture("SSB_receive", "the frequencies at the top");
+
+    tap(400, 280);
+    run_with_messages(500);
+    check(large_filter_open(), "a tap on the picture does not open the filter choice");
+    tap(kClose.x, kClose.y);
+    run_with_messages(500);
+    check(!large_filter_open(), "the filter choice stays open");
+
+    frequencies(14'195'000, 14'202'300, true);
+    run_with_messages(300);
+    check_picture("Split_pile_up", "split: the second frequency in the place of FILTER");
+    frequencies(14'195'000, 14'200'000);
+
+    go_on_air();
+    check_picture("SSB_transmit", "the frequencies at the top on air");
+    go_off_air();
+    ssb_again();
+
+    // The meters move the frequencies, not the picture
+    choose(radio_meters_at_top_subject, ui::MetersAtTop::OneLarge);
+    run_with_messages(300);
+    check(scope.opens == opens + 1, "the meters do not move the area");
+    check_picture("SSB_receive", "at the top beside one large meter");
+    choose(radio_meters_at_top_subject, ui::MetersAtTop::Three);
+    run_with_messages(300);
+
+    choose(radio_key_names_shown_subject, KeyNamesShown::PressAndHold);
+    run_with_messages(300);
+    check(scope.place == wanted_place(KeyNamesShown::PressAndHold, ui::Waterfall::Large), "below SPLIT, RIT and XIT");
+    check_picture("SSB_receive", "names held, frequencies at the top");
+    choose(radio_key_names_shown_subject, KeyNamesShown::Press);
+    run_with_messages(300);
+
+    set(radio_waterfall_subject, 1);
+    run_with_messages(200);
+    check(scope.place == wanted_place(KeyNamesShown::Press), "the lower area again");
+    check_picture("SSB_receive", "one row again");
+    set(radio_waterfall_subject, 0);
+    check_closed("switched off from LARGE");
+    check_picture("SSB_receive", "the large frequency after LARGE");
+    check(scope.closes > closes, "not closed");
+}
+
+// Every change of the setting makes the parts new. Nothing of the old ones may stay
+void test_nothing_grows() {
+    const auto round = [] {
+        for (const auto meters : {ui::MetersAtTop::OneLarge, ui::MetersAtTop::Three}) {
+            choose(radio_meters_at_top_subject, meters);
+            for (const int size : {2, 1, 2, 0}) {
+                set(radio_waterfall_subject, size);
+                run_with_messages(300);
+            }
+        }
+    };
+    round();  // The first one fills what is kept
+    const size_t heap = heap_used();
+    const int timers = timer_count();
+    for (int i = 0; i < 20; i++) round();
+    check(timer_count() == timers, "timers: " + std::to_string(timer_count()) + ", not " + std::to_string(timers));
+    check(heap_used() < heap + 4096, "the heap grew by " + std::to_string(heap_used() - heap) + " bytes");
+}
+
 void test_no_memory() {
     scope.has_memory = false;
     const int opens = scope.opens, pauses = scope.pauses;
@@ -460,6 +534,8 @@ int main() {
     test_key_names();
     test_tx_wave();
     test_switched_off();
+    test_large();
+    test_nothing_grows();
     test_no_memory();
     check(s_drawn_into == 0, "LVGL drew " + std::to_string(s_drawn_into) + " times into the picture");
     check(scope.ticks_not_open == 0, "ticked while not open");

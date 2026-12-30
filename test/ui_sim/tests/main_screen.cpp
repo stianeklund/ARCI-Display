@@ -8,8 +8,10 @@
 #include <string>
 #include <vector>
 
+#include "main_screen/field_layout.h"
 #include "main_screen/layout.h"
 #include "main_screen/top_layout.h"
+#include "main_screen/turned_line.h"
 #include "screen.h"
 #include "states.h"
 
@@ -181,6 +183,101 @@ void check_row_touch(MainScreen &shown) {
                   lines);
 }
 
+// The design has no frequency at the top: its touch areas, with the frequency and the sound in their places. The sound
+// opens the filter choice, as FILTER does, which the second frequency can hide
+void check_top(MainScreen &shown, const std::string &name, bool filter_shown) {
+    const std::string state = "Waterfall_top_" + name;
+    const MainScreenChoices choices = choices_of(state.c_str());
+    const bool large = choices.meters_at_top == MetersAtTop::OneLarge;
+    const bool held = choices.key_names_shown == KeyNamesShown::PressAndHold;
+    const std::string design = std::string(large ? "Large_" : "") + without_choices(state.c_str());
+    std::vector<Hit> hits = hits_of_design(design.c_str());
+    std::erase_if(hits, [&](const Hit &hit) {
+        return hit.action == "bands" || (!filter_shown && hit.action == "filter");
+    });
+    for (Hit &hit : hits) {
+        if (large && hit.action == "filter") hit.w = top_layout::half::kRowFilterWidth + 16;
+    }
+    const Rect bands = field_layout(choices.key_names_shown, Waterfall::Large, choices.meters_at_top, 0).touch;
+    const Rect sound = main_layout::sound_area(choices.key_names_shown, Waterfall::Large).area;
+    hits.push_back({"bands", bands.x, bands.y, bands.w, bands.h});
+    hits.push_back({"filter", sound.x, sound.y, sound.w, sound.h});
+    const auto lines = {1.0f,   30.0f,  47.0f,  57.0f,  62.0f,  70.0f,  100.0f, 120.0f, 128.0f, 150.0f, 170.0f,
+                        174.0f, 180.0f, 205.0f, 214.0f, 228.0f, 240.0f, 280.0f, 340.0f};
+    if (held) {
+        const auto word = [](BottomKey key, float x, float width) {
+            return Hit{"field " + std::to_string(int(key)), x, 176, width, main_layout::kWordsTouchHeight};
+        };
+        hits.push_back(word(BottomKey::Split, 6, 124));
+        hits.push_back(word(BottomKey::Rit, 132, 52));
+        hits.push_back(word(BottomKey::Xit, 184, 52));
+    }
+    check_answers(shown, state.c_str(), hits, lines);
+}
+
+void check_top_touch(MainScreen &shown) {
+    for (const char *meters : {"", "Large_"}) {
+        const std::string before = meters;
+        check_top(shown, before + "SSB_receive", true);
+        check_top(shown, before + "Names_held_SSB_receive", true);
+        // One large meter has room for both
+        check_top(shown, before + "Split_pile_up", !before.empty());
+    }
+    // Nothing of it answers behind a strip or without the link
+    for (const char *name : {"Choose_mode", "Link_lost", "Radio_off", "Large_Choose_tuner", "Large_Link_lost"}) {
+        const std::string state = std::string("Waterfall_top_") + name;
+        check_answers(shown, state.c_str(), hits_of_design(name), {30, 70, 100, 150, 200, 280, 340, 400, 440});
+    }
+}
+
+// Every message fits in each place the frequency at the top leaves for one
+void check_messages_fit() {
+    for (const MetersAtTop meters : {MetersAtTop::Three, MetersAtTop::OneLarge}) {
+        const FieldLayout layout = field_layout(KeyNamesShown::Press, Waterfall::Large, meters, 0);
+        const float width = std::min(layout.message.width, layout.transmit_message.width);
+        for (const char *message :
+             {"LOCKED", "ON AIR", "TX UNKNOWN", "NO ARCI", "REMOTE LOST", "NOT AVAILABLE", "NOT SWITCHED", "NO ANSWER",
+              "NOT IN FM", "NOT IN AM", "NOT IN CW", "NOTHING HEARD", "NAME NOT FOUND", "WRONG PASSWORD", "REJECTED",
+              "RADIO UNIT HUNG UP", "NO NETWORK", "OUT OF RANGE"}) {
+            const TextSize sizes[] = {TextSize::k20, TextSize::k18, TextSize::k16};
+            const Letters letters = fitting_letters(message, width, sizes);
+            check(text_width(message, letters.size, letters.weight) <= width, "Messages at the top", message);
+        }
+    }
+}
+
+// The name of a turned value, or its short one, and the widest value stand beside each other in each place at the top
+void check_values_fit() {
+    using short_track::kWidestLevel, short_track::kWidestOffset;
+    struct Value {
+        const char *short_label, *widest;
+        const char *track_room = nullptr;  // With a track: what its right end is kept free for
+    };
+    constexpr Value kValues[] = {
+        {"PWR", "100 W", kWidestLevel},  {"MON", "20", kWidestLevel},    {"CARR", "100%", kWidestLevel},
+        {"SPEED", "60 WPM", kWidestLevel}, {"NR1", "10", kWidestLevel},    {"NR2", "20 ms", kWidestLevel},
+        {"NB", "10", kWidestLevel},      {"IN", "100", kWidestLevel},    {"OUT", "100", kWidestLevel},
+        {"AF", "MUTED", kWidestLevel},   {"RF", "100", kWidestLevel},    {"OFFSET", "\xE2\x88\x92" "9999 Hz", kWidestOffset},
+        {"DATA", "OFF"},                 {"LO CUT", "9999 Hz"},          {"HI CUT", "9999 Hz"},
+        {"WIDTH", "9999 Hz"},            {"SHIFT", "9999 Hz"},           {"NOTCH", "9999 Hz"},
+    };
+    using namespace top_layout;
+    constexpr float kSpace = 10, kLeastTrack = 50;
+    constexpr float kBesideThree = kWide ? kFilterWidth : kRightX - 8 - kFilterX, kEndOfRow = kRightEdge - half::kRowPartX;
+    constexpr float kWholeRow = kRightEdge - half::kRightX;
+    for (const Value &value : kValues) {
+        const float label = short_track::whole_width(value.short_label, TextSize::k20);
+        const float plain = label + kSpace + short_track::whole_width(value.widest, TextSize::k28);
+        check(plain <= kBesideThree && plain <= half::kPairWidth, "Values at the top", value.short_label);
+        if (value.track_room == nullptr) {
+            check(plain <= kEndOfRow, "Values at the end of the row", value.short_label);
+            continue;
+        }
+        const float kept = short_track::whole_width(value.track_room, TextSize::k28);
+        check(label + kept + 2 * short_track::kGap + kLeastTrack <= kWholeRow, "Values with a track", value.short_label);
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -204,6 +301,9 @@ int main() {
             check_touch(shown, state);
         }
         check_row_touch(shown);
+        check_top_touch(shown);
+        check_messages_fit();
+        check_values_fit();
         lv_screen_load(create_screen());
     }
     std::printf(failures == 0 ? "all good\n" : "%d failures\n", failures);

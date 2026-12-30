@@ -40,10 +40,13 @@ The choices of the user stand before the name of a state: `Large_` one large met
 key, `Second_always_` the second frequency also without split, `Names_off_` and `Names_held_` the names of the F-keys.
 `Large_Antenna_key_SSB_receive` has two of them.
 
-`Waterfall_` stands before all of these: the frequencies in one row with the received sound below, which only a build with
-the client has. The mockup does not have this layout, so below y 368 such a state must equal the reference picture of the
-state without that name, and above it only `approved/` decides. The sound is drawn past LVGL by `components/sound_scope`,
-so its area is black in these pictures; `model/made_up_sound_scope.cpp` stands in for the component.
+`Waterfall_` and `Waterfall_top_` stand before all of these: the setting Waterfall at SMALL (the frequencies in one row)
+and at LARGE (the frequency in the top panel), with the received sound below, which only a build with the client has. LARGE
+is not called `Waterfall_large_`, because `Waterfall_Large_` (SMALL with one large meter) would be the same file name on
+Windows. The mockup does not have these layouts, so below y 368 such a state must equal the reference picture of the state
+without that name, where there is one, and above it only `approved/` decides. The sound is drawn past LVGL by
+`components/sound_scope`, so its area is black in these pictures; `model/made_up_sound_scope.cpp` stands in for the
+component.
 
 | Path | Content |
 |---|---|

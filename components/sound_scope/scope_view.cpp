@@ -57,7 +57,8 @@ void View::init(const Memory &memory, Transform transform, void *context) {
 bool View::open(const Place &place) {
     const Area &area = place.area;
     const bool good = area.width >= kMinWidth && area.width <= kMaxWidth && area.height >= 4 &&
-                      area.height <= kMaxHeight && place.curve_height >= 0 && place.curve_height <= area.height;
+                      area.height <= kMaxHeight && place.curve_height >= 0 && place.curve_height <= area.height &&
+                      place.curve_height <= kMaxCurveHeight;
     place_ = good ? place : Place{};
     fresh_ = true;
     known_ = 0;

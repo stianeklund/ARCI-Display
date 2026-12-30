@@ -135,6 +135,13 @@ Point jack(int row, int number) {
     const float width = (3 * kUnit + 8 - 8) / 3;
     return {kRight - 3 * kUnit - 8 + static_cast<float>(number) * (width + 4) + width / 2, kEditorMiddle};
 }
+// Of three short texts, which share the short control
+Point third(int row, int number) {
+    choose(row);
+    constexpr float kControl = 2 * kUnit + ui::settings_layout::kKeyGap;
+    const float width = (kControl - 2 * ui::settings_layout::kKeyGap) / 3;
+    return {kRight - kControl + static_cast<float>(number) * (width + ui::settings_layout::kKeyGap) + width / 2, kEditorMiddle};
+}
 Point plus(int row) {
     choose(row);
     return {kRight - 20, kEditorMiddle};
@@ -598,9 +605,9 @@ void test_waterfall_row() {
     choose(row);
     run(420);
     CHECK(shows("Waterfall") && shows("Large frequency"), "%s", letters().c_str());
-    tap(option(row, 1));
+    tap(third(row, 1));
     run(420);
-    CHECK(lv_subject_get_int(&radio_waterfall_subject) == 1 && device.saved.waterfall_enabled, "on is saved");
+    CHECK(lv_subject_get_int(&radio_waterfall_subject) == 1 && device.saved.waterfall == ui::Waterfall::Small, "SMALL is saved");
     CHECK(shows("Small frequency, sound below"), "%s", letters().c_str());
     CHECK(scope.ticks == 0, "no picture over the settings");
     tap(kSettingsClose);
@@ -611,12 +618,22 @@ void test_waterfall_row() {
     const int ticks = scope.ticks;
     run(1000);
     CHECK(scope.ticks == ticks && !scope.drawing, "it goes on behind the settings");
-    tap(option(row, 0));
+    tap(third(row, 2));
     run(420);
-    CHECK(lv_subject_get_int(&radio_waterfall_subject) == 0 && !device.saved.waterfall_enabled, "off is saved");
+    CHECK(lv_subject_get_int(&radio_waterfall_subject) == 2 && device.saved.waterfall == ui::Waterfall::Large, "LARGE is saved");
+    CHECK(shows("Frequency at the top"), "%s", letters().c_str());
     tap(kSettingsClose);
     run(1000);
-    CHECK(!scope.open && scope.ticks == ticks, "switched off");
+    CHECK(lv_screen_active() == s_main && scope.open && scope.ticks > ticks, "no picture in the higher area");
+
+    open_page(Section::MainScreen);
+    const int large_ticks = scope.ticks;
+    tap(third(row, 0));
+    run(420);
+    CHECK(lv_subject_get_int(&radio_waterfall_subject) == 0 && device.saved.waterfall == ui::Waterfall::Off, "off is saved");
+    tap(kSettingsClose);
+    run(1000);
+    CHECK(!scope.open && scope.ticks == large_ticks, "switched off");
 }
 
 // The waveform of the sent sound, the other row for the client: dead without Waterfall, saved, and counting on transmit
@@ -633,7 +650,7 @@ void test_tx_wave_row() {
     CHECK(lv_subject_get_int(&radio_tx_wave_subject) == 0 && !device.saved.tx_wave_enabled, "a dead row was changed");
 
     // The row follows Waterfall, changed on the same page
-    tap(option(waterfall, 1));
+    tap(third(waterfall, 1));
     run(420);
     choose(row);
     run(420);
@@ -643,7 +660,7 @@ void test_tx_wave_row() {
     CHECK(lv_subject_get_int(&radio_tx_wave_subject) == 1 && device.saved.tx_wave_enabled, "on is saved");
     CHECK(shows("Your audio in the curve's place"), "%s", letters().c_str());
 
-    tap(option(waterfall, 0));
+    tap(third(waterfall, 0));
     run(420);
     choose(row);
     run(420);
@@ -652,7 +669,7 @@ void test_tx_wave_row() {
     run(420);
     CHECK(lv_subject_get_int(&radio_tx_wave_subject) == 1 && device.saved.tx_wave_enabled, "the value is not kept");
 
-    tap(option(waterfall, 1));
+    tap(third(waterfall, 1));
     run(420);
     tap(kSettingsClose);
     run(1000);
@@ -668,7 +685,7 @@ void test_tx_wave_row() {
     run(420);
     CHECK(lv_subject_get_int(&radio_tx_wave_subject) == 0 && !device.saved.tx_wave_enabled, "off is saved");
     CHECK(shows("Curve on transmit"), "%s", letters().c_str());
-    tap(option(waterfall, 0));
+    tap(third(waterfall, 0));
     run(420);
     tap(kSettingsClose);
     run(1000);

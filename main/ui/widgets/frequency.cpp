@@ -13,8 +13,13 @@ struct Cells {
     int digit, point;
 };
 constexpr Cells cells(DigitFont font) {
-    if (font == DigitFont::Main) return kWide ? Cells{99, 61} : Cells{60, 39};
-    return kWide ? Cells{53, 35} : Cells{33, 20};
+    switch (font) {
+        case DigitFont::Second: return kWide ? Cells{53, 35} : Cells{33, 20};
+        case DigitFont::Top: return kWide ? Cells{64, 40} : Cells{39, 24};
+        case DigitFont::Small: return kWide ? Cells{27, 17} : Cells{16, 10};
+        case DigitFont::Main: break;
+    }
+    return kWide ? Cells{99, 61} : Cells{60, 39};
 }
 constexpr int full_width(DigitFont font) { return 8 * cells(font).digit + 2 * cells(font).point; }
 

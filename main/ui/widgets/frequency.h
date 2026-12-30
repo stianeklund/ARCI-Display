@@ -9,8 +9,13 @@
 namespace ui {
 
 constexpr float digit_height(DigitFont font) {
-    if (font == DigitFont::Main) return kWide ? 96 : 88;
-    return kWide ? 52 : 48;
+    switch (font) {
+        case DigitFont::Second: return kWide ? 52 : 48;
+        case DigitFont::Top: return kWide ? 94 / 1.5f : 56;
+        case DigitFont::Small: return kWide ? 40 / 1.5f : 24;
+        case DigitFont::Main: break;
+    }
+    return kWide ? 96 : 88;
 }
 constexpr float digit_em(DigitFont font) { return digit_height(font) / 0.77f; }
 inline constexpr float kDigitEm = 0.528f;

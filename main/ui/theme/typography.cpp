@@ -71,7 +71,13 @@ const lv_font_t *font(TextSize size, Weight weight) {
 }
 
 const lv_font_t *digit_font(DigitFont which) {
-    return which == DigitFont::Main ? &UI_FONT_FREQUENCY_MAIN : &UI_FONT_FREQUENCY_SECOND;
+    switch (which) {
+        case DigitFont::Second: return &UI_FONT_FREQUENCY_SECOND;
+        case DigitFont::Top: return &UI_FONT_FREQUENCY_TOP;
+        case DigitFont::Small: return &UI_FONT_FREQUENCY_SMALL;
+        case DigitFont::Main: break;
+    }
+    return &UI_FONT_FREQUENCY_MAIN;
 }
 
 const lv_font_t *symbol_font(SymbolSize size) {

@@ -28,7 +28,7 @@ constexpr Filter kOutline = {
     "2.6k", {.low_hz = 200, .high_hz = 2800, .notch_hz = 1150, .notch_wide = true, .solid = false}};
 constexpr ui::TurnedValue kPower = {"RF POWER", "PWR", "100 W", Track::Level, 1, Judge::Swr,
                                     {{{"5", 0}, {"25", 20 / 95.0f}, {"50", 45 / 95.0f}, {"75", 70 / 95.0f}, {"100", 1}}}};
-constexpr ui::TurnedValue kCwSpeed = {"CW SPEED", "WPM", "24 WPM", Track::Level, 20 / 56.0f, Judge::Swr,
+constexpr ui::TurnedValue kCwSpeed = {"CW SPEED", "SPEED", "24 WPM", Track::Level, 20 / 56.0f, Judge::Swr,
                                       {{{"4", 0}, {"20", 16 / 56.0f}, {"40", 36 / 56.0f}, {"60", 1}}}};
 constexpr ui::TurnedValue kOffset = {"RIT/XIT OFFSET", "OFFSET", "+120 Hz", Track::Offset, 10119 / 19998.0f, Judge::Swr,
                                      {{{"\u221210k", 0}, {"+10k", 1}}}};
@@ -110,6 +110,7 @@ constexpr State kStates[] = {
     {"Turn_RF_power", Radio::Receive, signal(0.7f), kSsb, false, false, kPower},
     {"Turn_RF_power_at_high_SWR", Radio::Transmit, kBadSwr, kSsb, false, false, kPower},
     {"Turn_RIT", Radio::Receive, signal(0.5f), kCw, false, false, kOffset},
+    {"Turn_DATA", Radio::Receive, signal(0.7f), kSsb, false, false, {"DATA", "DATA", "ON", Track::None}},
     {"Turn_NR_level", Radio::Receive, signal(0.7f), kSsb, false, false, one_to_ten("NR1 LEVEL", "NR1", "5", 5)},
     {"Choose_NR", Radio::Receive, signal(0.7f), kSsb, false, false, one_to_ten("NR1 LEVEL", "NR1", "5", 5)},
     {"Choose_NB", Radio::Receive, signal(0.7f), kSsb, false, false, one_to_ten("NB LEVEL", "NB", "4", 4)},

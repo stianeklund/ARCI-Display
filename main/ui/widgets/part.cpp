@@ -30,6 +30,12 @@ lv_obj_t *create_panel(lv_obj_t *parent, const Rect &area, lv_color_t color) {
     return obj;
 }
 
+lv_obj_t *create_group(lv_obj_t *parent, const Rect &area) {
+    lv_obj_t *obj = create_plain(parent);
+    place(obj, area);
+    return obj;
+}
+
 lv_obj_t *create_screen() {
     lv_obj_t *obj = create_plain(nullptr);
     lv_obj_set_style_bg_color(obj, color::kBackground, 0);

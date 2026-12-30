@@ -9,7 +9,8 @@
 
 ui::RadioState radio_state();
 ui::KeyNamesShown key_names_shown();
-bool sound_below();  // The frequencies in one row, the received sound below them
+ui::Waterfall waterfall_shown();  // Off in a build without the client of a radio unit, whose sound it shows
+ui::MetersAtTop meters_at_top();
 
 // strip_open: with a choice in the strip
 void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_open);

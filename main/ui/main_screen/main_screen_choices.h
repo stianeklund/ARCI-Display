@@ -28,4 +28,11 @@ enum class KeyNamesShown : uint8_t {
     PressAndHold = 2,  // Two lines, so the settings stand on one line and SPLIT, RIT and XIT beside the second frequency
 };
 
+// The received sound below the frequencies
+enum class Waterfall : uint8_t {
+    Off = 0,
+    Small = 1,  // Both frequencies small in one row above it
+    Large = 2,  // The frequencies in the top panel, so that it is higher
+};
+
 }  // namespace ui

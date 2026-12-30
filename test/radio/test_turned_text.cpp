@@ -19,7 +19,7 @@ void test_levels() {
     expect("RF POWER", "PWR", "100 W", Track::Level, Control::Power, 100);
     expect("TX MONITOR", "MON", "9", Track::Level, Control::TxMonitor, 9);
     expect("CW CARRIER", "CARR", "50%", Track::Level, Control::CwCarrier, 50);
-    expect("CW SPEED", "WPM", "24 WPM", Track::Level, Control::KeyingSpeed, 24);
+    expect("CW SPEED", "SPEED", "24 WPM", Track::Level, Control::KeyingSpeed, 24);
     expect("NR1 LEVEL", "NR1", "10", Track::Level, Control::Nr1Level, 10);
     expect("NB LEVEL", "NB", "4", Track::Level, Control::NbLevel, 4);
     expect("PROC INPUT", "IN", "50", Track::Level, Control::ProcInput, 50);
