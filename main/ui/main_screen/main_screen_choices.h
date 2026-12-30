@@ -60,12 +60,23 @@ enum class SoundAveraging : uint8_t {
 };
 
 // Of the waterfall: a slow one takes half as many rows, so that it holds twice as much, a long one about a row in a
-// quarter of a second, so that it holds over a minute. In the order of sound_scope::Speed
+// quarter of a second, so that it holds over a minute, a rapid one twice as many as a fast one. In the order of
+// sound_scope::Speed. Rapid came last: the settings store the number
 enum class SoundSpeed : uint8_t {
     Fast = 0,
     Slow = 1,
     Long = 2,
+    Rapid = 3,
 };
+
+// As every screen offers them
+inline constexpr SoundSpeed kSoundSpeeds[] = {SoundSpeed::Rapid, SoundSpeed::Fast, SoundSpeed::Slow, SoundSpeed::Long};
+
+constexpr int sound_speed_place(SoundSpeed speed) {
+    int place = 0;
+    while (kSoundSpeeds[place] != speed) place++;
+    return place;
+}
 
 // Of the waterfall. In the order of sound_scope::Colors
 enum class SoundColors : uint8_t {

@@ -109,6 +109,7 @@ void View::apply(const Look &look) {
     const bool rescaled =
         fresh_ || fine != fine_ || low_of(look) != low_of(look_) || high_of(look) != high_of(look_);
     fine_ = fine;
+    const bool new_speed = fresh_ || look.tuning.speed != look_.tuning.speed;
     const bool restarted = rescaled || look.source != look_.source;
     if (rescaled) {
         reset_spectrum(look);
@@ -145,6 +146,7 @@ void View::apply(const Look &look) {
     fast_rise_ = at_contrast(fine_ ? kFineRise[averaging] : kPairRise);
     slow_rise_ = at_contrast(fine_ ? kFineSlowRise[averaging] : kFourRise[averaging]);
     long_rise_ = at_contrast(kLongRise[averaging]);
+    rapid_rise_ = at_contrast(kRapidRise[averaging]);
     // A covered curve still holds what was heard before: all of it is drawn anew before it is seen again
     if (restarted && (look_.wave || look.wave)) {
         stale_ = place_.area.width;
@@ -152,6 +154,10 @@ void View::apply(const Look &look) {
     marks_ = marks_of(look);
     columns_heard_ = columns_heard(look);
     look_ = look;
+    // The curve is due with the second row of a rapid copy, so that the two copies do not start together
+    if ((restarted || new_speed) && look.tuning.speed == Speed::Rapid) {
+        curve_lines_ = waiting_count_ % rows_per_copy();
+    }
     fresh_ = false;
     curve_now_ = true;  // Another scale, or a line or a listening edge that follows the knob
 }
@@ -323,6 +329,7 @@ size_t View::lines_of_row() const {
     switch (look_.tuning.speed) {
         case Speed::Long: return kLongLines;
         case Speed::Slow: return 2 * lines_per_row();
+        case Speed::Rapid: return 1;
         case Speed::Fast: break;
     }
     return lines_per_row();
@@ -332,18 +339,22 @@ int View::rise_of(Speed speed) const {
     switch (speed) {
         case Speed::Long: return long_rise_;
         case Speed::Slow: return slow_rise_;
+        case Speed::Rapid: return rapid_rise_;
         case Speed::Fast: break;
     }
     return fast_rise_;
 }
 
-// With the rows, fast or slow. Long rows come too seldom for a curve
+// With the rows, fast or slow. Long rows come too seldom for a curve, and rapid ones more often than it has to
 size_t View::lines_of_curve() const {
-    return look_.tuning.speed == Speed::Long ? lines_per_row() * (kRowHz / kLongCurveHz) : lines_of_row();
+    if (look_.tuning.speed == Speed::Long) {
+        return lines_per_row() * (kRowHz / kLongCurveHz);
+    }
+    return std::max(lines_of_row(), lines_per_row());
 }
 
 // Into the curve's history, and with every other line a row is due on top of the waterfall, when it is slow with every
-// fourth, and when it is long with every eighth. A line of the finer bins stands for two
+// fourth, when it is long with every eighth, and when it is rapid with each. A line of the finer bins stands for two
 void View::add_line(const Spectrum::Line &line, const Spectrum::Line &shade) {
     history_[history_next_] = line;
     history_next_ = (history_next_ + 1) % history_lines();
@@ -377,7 +388,10 @@ void View::add_line(const Spectrum::Line &line, const Spectrum::Line &shade) {
     }
     const size_t next = (waiting_first_ + waiting_count_) % kWaiting;
     waiting_[next] = row_;
-    waiting_as_[next] = mean ? Speed::Long : row_lines_ > lines_per_row() ? Speed::Slow : Speed::Fast;
+    waiting_as_[next] = mean                           ? Speed::Long
+                        : row_lines_ > lines_per_row() ? Speed::Slow
+                        : row_lines_ < lines_per_row() ? Speed::Rapid
+                                                       : Speed::Fast;
     ++waiting_count_;
     row_.fill(0);
     row_lines_ = 0;
@@ -399,6 +413,9 @@ void View::add_row(const Spectrum::Line &line, int rise) {
 }
 
 void View::write_rows() {
+    if (waiting_count_ < rows_per_copy()) {
+        return;
+    }
     const size_t row_bytes = 2 * size_t(place_.area.width) * sizeof(uint16_t);  // Each line is there twice
     for (size_t i = 0; i < kRowsPerTick && waiting_count_ > 0 && written_ + row_bytes <= kWriteBytesPerTick; ++i) {
         add_row(waiting_[waiting_first_], rise_of(waiting_as_[waiting_first_]));

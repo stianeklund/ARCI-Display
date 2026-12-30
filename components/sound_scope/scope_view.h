@@ -3,6 +3,7 @@
 // kWriteBytesPerTick, what takes more is spread over ticks, and what was never written is never shown.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -56,7 +57,7 @@ public:
     static constexpr size_t kBackgroundPixels = size_t{kMaxWidth} * kMaxHeight;
     static constexpr size_t kCurvePixels = size_t{kMaxWidth} * kMaxCurveHeight;
     static constexpr int kWaveColumnWidth = 3;  // 2 pixels of bar and a gap
-    static constexpr int kRowHz = 30;           // Rows a second of a fast waterfall
+    static constexpr int kRowHz = 30;           // Rows a second of a fast waterfall, and its copies with a rapid one
     // Curves a second while the waterfall runs long, whose rows would make it seem to stand
     static constexpr int kLongCurveHz = 15;
     static_assert(kRowHz % kLongCurveHz == 0);
@@ -73,6 +74,9 @@ public:
     // The same by the peak of four, which a slow waterfall takes. By Tuning::averaging: the more the lines are
     // averaged, the less two more of them add to the peak
     static constexpr std::array<int, 4> kFourRise = {13, 12, 11, 9};
+    // The same of one line, which a rapid waterfall takes. By Tuning::averaging. Not averaged, its noise comes out up
+    // to 1 dB darker than that of a fast one: nothing is added, which would paint silence
+    static constexpr std::array<int, 4> kRapidRise = {0, 0, 2, 3};
     // The same with the finer bins, whose rows are one line, or two when slow, to be as dark as those. By
     // Tuning::averaging, which goes twice as far there for a line
     static constexpr std::array<int, 4> kFineRise = {0, 0, 2, 4};
@@ -109,7 +113,7 @@ public:
     // The same, but none while the screen shows the pane as it is. What is returned counts as shown from now on
     size_t take(Pane pane, std::span<Blit, kMaxPaneBlits> out);
     void show_anew();  // What is on the screen is lost
-    bool rows_waiting() const { return waiting_count_ > 0; }
+    bool rows_waiting() const { return waiting_count_ >= rows_per_copy(); }  // For the copy to end
     bool fine() const { return fine_; }  // The spectrum has the finer bins. For the tests
 
     // Bytes written into the pictures since begin()
@@ -118,13 +122,13 @@ public:
 
 private:
     static constexpr size_t kHistory = 12;     // Lines, whose peak the curve shows: 200 ms
-    // A row of the waterfall shows the peak of so many: 30 rows a second. A slow one takes twice as many. With the
-    // finer bins the lines come half as often, and both counts and that of the history are half
+    // A row of the waterfall shows the peak of so many: 30 rows a second. A slow one takes twice as many, a rapid one
+    // a single line. With the finer bins the lines come half as often, and both counts and that of the history are half
     static constexpr size_t kLinesPerRow = 2;
     // The finer bins, for a filter as narrow as this, in Hz, and until it is wider than the second: so that a filter
     // turned to and fro at the one does not change them each time
     static constexpr int kFineAtHz = 600, kCoarseAboveHz = 700;
-    static constexpr size_t kWaiting = 4;      // Rows that wait for the waterfall's copy to end
+    static constexpr size_t kWaiting = 8;      // Rows that wait for the waterfall's copy to end
     static constexpr size_t kRowsPerTick = 2;  // Which keeps a tick within what it may write
     static constexpr uint32_t kWaveColumnSamples = kInputHz / 60;
 
@@ -177,7 +181,9 @@ private:
     Marks marks_of(const Look &look) const;
     Heard columns_heard(const Look &look) const;
     void reset_spectrum(const Look &look);
-    size_t lines_per_row() const { return fine_ ? kLinesPerRow / 2 : kLinesPerRow; }  // Not slow
+    size_t lines_per_row() const { return fine_ ? kLinesPerRow / 2 : kLinesPerRow; }  // Fast
+    // Rows that go into one copy of the waterfall. A copy takes long, so there are no more of them with rapid rows
+    size_t rows_per_copy() const { return lines_per_row() / std::min(lines_per_row(), lines_of_row()); }
     size_t history_lines() const { return fine_ ? kHistory / 2 : kHistory; }
     void restart_sound(Source source);
     void reset_wave();
@@ -213,6 +219,7 @@ private:
     bool fine_ = false;    // The spectrum has the finer bins
     int fast_rise_ = kPairRise;     // Of a fast row, at the contrast and the averaging of look_
     int slow_rise_ = kFourRise[0];  // Of a slow one
+    int rapid_rise_ = kRapidRise[0];  // Of a rapid one
     int long_rise_ = kLongRise[0];  // Of a long one
     bool fresh_ = true;  // Nothing of look_ is applied
     Marks marks_{};

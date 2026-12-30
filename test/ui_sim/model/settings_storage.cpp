@@ -141,7 +141,10 @@ void test_sound_choices() {
         settings.sound_contrast = static_cast<uint8_t>(gain < 0 ? 0 : 10);
         settings.sound_averaging = ui::SoundAveraging::High;
         settings.sound_flatten = true;
-        const auto speed = gain < 0 ? ui::SoundSpeed::Fast : gain == 0 ? ui::SoundSpeed::Slow : ui::SoundSpeed::Long;
+        const auto speed = gain == -12  ? ui::SoundSpeed::Rapid
+                           : gain < 0  ? ui::SoundSpeed::Fast
+                           : gain == 0 ? ui::SoundSpeed::Slow
+                                       : ui::SoundSpeed::Long;
         settings.sound_speed = speed;
         const auto colors = gain < 0 ? ui::SoundColors::Blue : ui::SoundColors::Classic;
         settings.sound_colors = colors;
@@ -157,7 +160,7 @@ void test_sound_choices() {
     store<uint8_t>("sound_contrast", 11);
     store<uint8_t>("sound_avg", 4);
     store<uint8_t>("sound_flatten", 2);
-    store<uint8_t>("sound_speed", 3);
+    store<uint8_t>("sound_speed", 4);
     store<uint8_t>("sound_colors", 2);
     const user_settings_t bad = load();
     check(bad.sound_gain_db == 0 && bad.sound_contrast == 5 && bad.sound_averaging == ui::SoundAveraging::Off &&

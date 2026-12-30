@@ -714,6 +714,11 @@ void test_the_keys_of_the_picture() {
     check_tuning({.gain_db = -12, .contrast = 0, .averaging = 2, .flatten = true, .speed = sound_scope::Speed::Long},
                  "speed long");
     press(kSpeedKey);
+    const sound_scope::Tuning rapid = {.gain_db = -12, .contrast = 0, .averaging = 2, .flatten = true,
+                                       .speed = sound_scope::Speed::Rapid};
+    check_tuning(rapid, "speed rapid");
+    check_picture("Choose_waterfall", "the strip with a rapid waterfall", "", strip_shows(rapid));
+    press(kSpeedKey);
     check_tuning({.gain_db = -12, .contrast = 0, .averaging = 2, .flatten = true}, "speed fast again");
     press(kFlattenKey);
     check_tuning({.gain_db = -12, .contrast = 0, .averaging = 2}, "flatten off");
@@ -768,7 +773,9 @@ void test_the_knob_on_the_strip_of_the_picture() {
     knob(Knob::Push);
     check_tuning({.speed = sound_scope::Speed::Long}, "a second push on the speed");
     knob(Knob::Push);
-    check_tuning({}, "a third push on the speed");
+    check_tuning({.speed = sound_scope::Speed::Rapid}, "a third push on the speed");
+    knob(Knob::Push);
+    check_tuning({}, "a fourth push on the speed");
     knob(Knob::Hold);
     check(!strip_open(), "a hold of the knob does not close");
 

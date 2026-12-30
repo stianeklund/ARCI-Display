@@ -26,9 +26,10 @@ enum class Source : uint8_t {
 // with the black level lower, so that the noise shows
 enum class Colors : uint8_t { Blue, Classic };
 
-// How fast the waterfall runs: 30 rows a second, 15, or about 4, which holds over a minute. Each row is the peak of its
-// sound, but for Long the mean of its power, which calms the noise
-enum class Speed : uint8_t { Fast, Slow, Long };
+// How fast the waterfall runs: 30 rows a second, 15, about 4, which holds over a minute, or 60, which shows a voice
+// better. Each row is the peak of its sound, but for Long the mean of its power, which calms the noise. With the finer
+// bins Rapid is as Fast
+enum class Speed : uint8_t { Fast, Slow, Long, Rapid };
 
 // The settings of the picture. As they stand here it is drawn as it was before there were any
 struct Tuning {

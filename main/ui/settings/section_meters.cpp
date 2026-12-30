@@ -24,8 +24,9 @@ constexpr const char *kMetersNotes[] = {"ALC and SWR only on transmit", "ALC and
 constexpr const char *kWaterfallNotes[] = {"Large frequency", "Small frequency, sound below",
                                            "Frequency at the top"};
 constexpr const char *kTxWaveNotes[] = {"Curve on transmit", "Your audio in the curve's place"};
-constexpr const char *kSpeed[] = {"FAST", "SLOW", "LONG"};  // In the order of SoundSpeed
-constexpr const char *kSpeedNotes[] = {"About 30 rows a second", "Twice as much of the past", "Over a minute, for FT8"};
+constexpr const char *kSpeed[] = {"RAPID", "FAST", "SLOW", "LONG"};  // In the order of kSoundSpeeds
+constexpr const char *kSpeedNotes[] = {"About 60 rows a second", "About 30 rows a second", "Twice as far back",
+                                       "Over a minute, for FT8"};
 
 // In the order of MeterRow
 constexpr RowSpec kRows[kMeterRows] = {
@@ -73,7 +74,7 @@ std::array<RowValue, kMeterRows> meter_rows(const MeterValues &values) {
     };
     // The waveform stands in the place of the curve above the waterfall
     const int wave = values.tx_wave;
-    const int speed = static_cast<int>(values.sound_speed);
+    const int speed = sound_speed_place(values.sound_speed);
     return {{
         with_note(values.meters_at_top, kMetersNotes),
         {.value = values.smoothing},

@@ -190,7 +190,7 @@ Pick MainViewStrip::press_sound_key(int option, const ChoiceState &state) {
             break;
         case SoundKey::Flatten: now.flatten = !now.flatten; break;
         case SoundKey::Speed:
-            now.speed = static_cast<ui::SoundSpeed>((static_cast<int>(now.speed) + 1) % 3);
+            now.speed = ui::kSoundSpeeds[(ui::sound_speed_place(now.speed) + 1) % std::size(ui::kSoundSpeeds)];
             break;
         case SoundKey::Defaults: now = {}; break;
     }

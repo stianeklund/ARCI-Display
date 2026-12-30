@@ -242,7 +242,7 @@ extern lv_subject_t radio_sound_averaging_subject;
 /** The slope of the received noise taken out (0=OFF, 1=ON) */
 extern lv_subject_t radio_sound_flatten_subject;
 
-/** How fast the waterfall runs (ui::SoundSpeed: 0=FAST, 1=SLOW, 2=LONG) */
+/** How fast the waterfall runs (ui::SoundSpeed: 0=FAST, 1=SLOW, 2=LONG, 3=RAPID) */
 extern lv_subject_t radio_sound_speed_subject;
 
 /** The colors of the waterfall (ui::SoundColors: 0=BLUE, 1=CLASSIC) */

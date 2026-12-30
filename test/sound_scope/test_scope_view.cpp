@@ -1191,7 +1191,8 @@ void a_finer_waterfall_gets_as_many_rows() {
 // while the waterfall's copy is under way for good, without a waterfall, and with the finer bins
 void the_curve_goes_with_the_rows() {
     const Place curve_only = {.area = {kBelow.left, kBelow.top, kBelow.width, kCurve}, .curve_height = kCurve};
-    const std::array<std::pair<Speed, int>, 3> speeds = {{{Speed::Fast, 120}, {Speed::Slow, 60}, {Speed::Long, 60}}};
+    const std::array<std::pair<Speed, int>, 4> speeds = {
+        {{Speed::Fast, 120}, {Speed::Slow, 60}, {Speed::Long, 60}, {Speed::Rapid, 120}}};
     for (const auto &[speed, expected] : speeds) {
         for (const auto &[place, copying] :
              {std::pair{kSpectrum, false}, std::pair{kSpectrum, true}, std::pair{curve_only, false}}) {
@@ -1221,9 +1222,10 @@ void the_curve_goes_with_the_rows() {
                 std::snprintf(message, sizeof(message), "speed %d, %d Hz, held up %d, height %d: %d curves, %d with",
                               static_cast<int>(speed), width, copying, place.area.height, copies, together);
                 TEST_ASSERT_INT_WITHIN_MESSAGE(2, expected, copies, message);
-                TEST_ASSERT_LESS_OR_EQUAL_MESSAGE(speed == Speed::Fast ? 3 : 5, longest, message);
+                const bool often = speed == Speed::Fast || speed == Speed::Rapid;
+                TEST_ASSERT_LESS_OR_EQUAL_MESSAGE(often ? 3 : 5, longest, message);
                 // Only where two rows come in two ticks running, and a long row does not always have its curve apart
-                TEST_ASSERT_LESS_OR_EQUAL_MESSAGE(speed == Speed::Fast ? 25 : 8, together, message);
+                TEST_ASSERT_LESS_OR_EQUAL_MESSAGE(often ? 25 : 8, together, message);
                 if (speed != Speed::Long && !copying && place.area.height > kCurve) {
                     TEST_ASSERT_INT_WITHIN_MESSAGE(2, copies, rows, message);
                 }
@@ -1324,6 +1326,70 @@ void a_slow_row_is_the_peak_of_four_lines() {
     }
 }
 
+// Twice the rows of a fast one in as many copies, which take long. The curve is as with Fast. More is written only for
+// the rows themselves, each twice into the ring
+void a_rapid_waterfall_gets_twice_the_rows_in_as_many_copies() {
+    Look look = {.line_low_hz = 300, .line_high_hz = 2700};
+    Sound sound{.tones = {{900, 3000}}, .noise = 1000};
+    auto rig = std::make_unique<Rig>();
+    rig->check_writes = false;
+    rig->open(kLarge);
+    rig->settle(look);
+    play(*rig, look, sound, 4);
+    const auto second_of = [&](Speed speed) {
+        look.tuning.speed = speed;
+        play(*rig, look, sound, 30);
+        struct {
+            int rows = 0, copies = 0, curve_copies = 0;
+            size_t written = 0;
+        } in;
+        auto before = waterfall_rows(*rig);
+        for (int i = 0; i < static_cast<int>(10 * kInputHz / kFrameSamples); ++i) {
+            rig->tick(look, sound.take(kFrameSamples));
+            const auto now = waterfall_rows(*rig);
+            in.rows += rows_that_came(before, now);
+            in.copies += !rig->taken[static_cast<size_t>(Pane::kWaterfall)].empty();
+            in.curve_copies += !rig->taken[static_cast<size_t>(Pane::kCurve)].empty();
+            in.written += rig->view->written();
+            before = now;
+        }
+        in.rows /= 10;
+        in.copies /= 10;
+        in.curve_copies /= 10;
+        in.written /= 10;
+        char message[120];
+        std::snprintf(message, sizeof(message), "speed %d: %d rows, %d copies, %d curve copies, %d bytes a second",
+                      static_cast<int>(speed), in.rows, in.copies, in.curve_copies, static_cast<int>(in.written));
+        std::puts(message);
+        return in;
+    };
+    const auto fast = second_of(Speed::Fast);
+    const auto rapid = second_of(Speed::Rapid);
+    TEST_ASSERT_INT_WITHIN(1, 30, fast.rows);
+    TEST_ASSERT_INT_WITHIN(2, 60, rapid.rows);
+    TEST_ASSERT_INT_WITHIN(1, fast.copies, rapid.copies);
+    TEST_ASSERT_INT_WITHIN(1, fast.curve_copies, rapid.curve_copies);
+    const int more = 30 * 2 * kLarge.area.width * static_cast<int>(sizeof(uint16_t));
+    TEST_ASSERT_INT_WITHIN(more / 4, more, static_cast<int>(rapid.written) - static_cast<int>(fast.written));
+}
+
+// The lines of the finer bins come 30 times a second: no more rows than that
+void a_rapid_waterfall_of_finer_bins_is_as_a_fast_one() {
+    std::array<std::vector<uint16_t>, 2> screens;
+    for (const Speed speed : {Speed::Fast, Speed::Rapid}) {
+        Look look = filter_of(500);
+        look.tuning = {.averaging = 2, .speed = speed};
+        Sound sound{.tones = {{900, 3000}}, .noise = 1000};
+        auto rig = std::make_unique<Rig>();
+        rig->check_writes = false;
+        rig->open(kSpectrum);
+        rig->settle(look);
+        play(*rig, look, sound, 100);
+        screens[speed == Speed::Rapid] = rig->screen;
+    }
+    TEST_ASSERT_TRUE(screens[0] == screens[1]);
+}
+
 // The mean brightness of a waterfall of noise, in dB above black
 double noise_db(const Look &look) {
     auto rig = std::make_unique<Rig>();
@@ -1395,6 +1461,25 @@ void the_noise_of_a_slow_waterfall_is_as_dark_as_that_of_a_fast_one() {
                           averaging, gain, contrast, fast, slow);
             std::puts(message);
             TEST_ASSERT_DOUBLE_WITHIN_MESSAGE(0.5, fast, slow, message);
+        }
+    }
+}
+
+void the_noise_of_a_rapid_waterfall_is_as_dark_as_that_of_a_fast_one() {
+    constexpr std::array<std::pair<int, int>, 4> kGainContrast = {{{0, 5}, {6, 5}, {12, 5}, {6, 9}}};
+    for (uint8_t averaging = 0; averaging < 4; ++averaging) {
+        for (const auto &[gain, contrast] : kGainContrast) {
+            Look look = {.low_hz = 200, .high_hz = 2800};
+            look.tuning = {.gain_db = static_cast<int8_t>(gain), .contrast = static_cast<uint8_t>(contrast),
+                           .averaging = averaging};
+            const double fast = noise_db(look);
+            look.tuning.speed = Speed::Rapid;
+            const double rapid = noise_db(look);
+            char message[120];
+            std::snprintf(message, sizeof(message), "averaging %d, gain %d, contrast %d: fast %.2f dB, rapid %.2f dB",
+                          averaging, gain, contrast, fast, rapid);
+            std::puts(message);
+            TEST_ASSERT_DOUBLE_WITHIN_MESSAGE(averaging == 0 ? 1.0 : 0.5, fast, rapid, message);
         }
     }
 }
@@ -2493,6 +2578,9 @@ int main(int argc, char **argv) {
     RUN_TEST(a_slow_row_is_the_peak_of_four_lines);
     RUN_TEST(the_noise_of_a_slow_waterfall_is_as_dark_as_that_of_a_fast_one);
     RUN_TEST(the_noise_of_a_long_waterfall_is_as_dark_as_that_of_a_fast_one);
+    RUN_TEST(a_rapid_waterfall_gets_twice_the_rows_in_as_many_copies);
+    RUN_TEST(a_rapid_waterfall_of_finer_bins_is_as_a_fast_one);
+    RUN_TEST(the_noise_of_a_rapid_waterfall_is_as_dark_as_that_of_a_fast_one);
     RUN_TEST(a_long_waterfall_holds_over_a_minute);
     RUN_TEST(a_change_to_long_and_back_does_not_wait_for_rows);
     RUN_TEST(a_long_row_is_the_mean_of_its_power);

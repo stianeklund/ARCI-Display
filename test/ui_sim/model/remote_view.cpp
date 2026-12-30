@@ -740,7 +740,7 @@ void test_tx_wave_row() {
     CHECK(!scope.open, "switched off");
 }
 
-// Of the four keys of "Averaging", which take the long control
+// Of the four keys of "Averaging" and of "Speed", which take the long control
 Point averaging_key(int row, int number) {
     choose(row);
     const ui::RowSpec &spec = page().rows[static_cast<size_t>(row)];
@@ -770,7 +770,7 @@ void test_waterfall_tuning_rows() {
     CHECK(values() == defaults, "not the defaults to begin with");
 
     for (const Point &at : {plus(gain), plus(contrast), averaging_key(averaging, 2), option(flatten, 1),
-                             third(speed, 1)}) {
+                             averaging_key(speed, 2)}) {
         tap(at);
         run(420);
         CHECK(shows("Needs Waterfall"), "%s", letters().c_str());
@@ -796,11 +796,15 @@ void test_waterfall_tuning_rows() {
     tap(option(flatten, 1));
     run(420);
     CHECK(values()[3] == 1 && device.saved.sound_flatten, "flatten: %d", values()[3]);
-    tap(third(speed, 2));
+    tap(averaging_key(speed, 0));
+    run(420);
+    CHECK(values()[4] == 3 && device.saved.sound_speed == ui::SoundSpeed::Rapid, "speed: %d", values()[4]);
+    CHECK(shows("About 60 rows a second"), "%s", letters().c_str());
+    tap(averaging_key(speed, 3));
     run(420);
     CHECK(values()[4] == 2 && device.saved.sound_speed == ui::SoundSpeed::Long, "speed: %d", values()[4]);
     CHECK(shows("Over a minute, for FT8"), "%s", letters().c_str());
-    tap(third(speed, 1));
+    tap(averaging_key(speed, 2));
     run(420);
     CHECK(values()[4] == 1 && device.saved.sound_speed == ui::SoundSpeed::Slow, "speed: %d", values()[4]);
 
@@ -832,7 +836,7 @@ void test_waterfall_tuning_rows() {
     while (values()[1] != 5) tap(values()[1] > 5 ? minus(contrast) : plus(contrast));
     tap(averaging_key(averaging, 0));
     tap(option(flatten, 0));
-    tap(third(speed, 0));
+    tap(averaging_key(speed, 1));
     run(420);
     CHECK(values() == defaults, "not back to the defaults");
     tap(third(waterfall, 0));
