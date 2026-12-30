@@ -253,10 +253,10 @@ void test_client_rows() {
           "FILTERED in the speaker and WIDE over USB as they come");
     // The view of SSB stands on the page Waterfall, and also works with the waterfall off
     const auto view_at = static_cast<size_t>(WaterfallRow::ListenView);
-    const auto waterfall = waterfall_rows({.waterfall = Waterfall::Off});
+    const auto waterfall = waterfall_rows({.waterfall = Waterfall::Off}, true);
     CHECK(waterfall[view_at].value == 1 && !waterfall[view_at].dead, "the view of SSB up to 5 kHz as it comes");
-    CHECK(waterfall_rows({.listen_view = ListenView::Voice})[view_at].value == 0, "and up to 3.4 kHz");
-    const RowSpec &view = waterfall_page().rows[view_at];
+    CHECK(waterfall_rows({.listen_view = ListenView::Voice}, true)[view_at].value == 0, "and up to 3.4 kHz");
+    const RowSpec &view = waterfall_page(true).rows[view_at];
     CHECK(view.type == RowType::Keys && view.options.size() == 2 && std::strcmp(view.options[0], "3.4 kHz") == 0 &&
               std::strcmp(view.options[1], "5 kHz") == 0, "%s", view.label);
     audio = audio_client_rows({.radio = {.link = false}, .listen_speaker = ListenSound::Wide,

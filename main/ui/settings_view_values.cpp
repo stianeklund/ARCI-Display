@@ -177,7 +177,7 @@ ui::StateMark state_mark() {
 void show_section(ui::SettingsScreen &screen, ui::Section section) {
     using ui::Section;
     switch (section) {
-        case Section::Waterfall: screen.show(waterfall_rows(waterfall_values())); break;
+        case Section::Waterfall: screen.show(waterfall_rows(waterfall_values(), kRemoteBuilt)); break;
         case Section::Display: screen.show(display_rows(display_values())); break;
         case Section::Antennas: screen.show(antennas_values()); break;
         case Section::Cw:

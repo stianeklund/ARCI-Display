@@ -97,9 +97,9 @@ bool show_waterfall(lv_obj_t *screen, const char *state) {
     if (std::strncmp(state, kPrefix, sizeof kPrefix - 1) != 0) return false;
     for (const auto &picture : kWaterfallStates) {
         if (std::strcmp(state + sizeof kPrefix - 1, picture.name) != 0) continue;
-        static std::array<RowValue, kWaterfallRows> values;  // The rows point into it
-        values = waterfall_rows(picture.values);
-        show_page(screen, Section::Waterfall, waterfall_page(), values, static_cast<int>(picture.chosen));
+        static WaterfallShown values;  // The rows point into it
+        values = waterfall_rows(picture.values, true);
+        show_page(screen, Section::Waterfall, waterfall_page(true), values, static_cast<int>(picture.chosen));
         return true;
     }
     return false;

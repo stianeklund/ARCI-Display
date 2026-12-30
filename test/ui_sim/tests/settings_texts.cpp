@@ -220,17 +220,23 @@ void check_display_and_waterfall() {
     // The deck size has a note of its own without the small waterfall
     for (const Waterfall waterfall : {Waterfall::Off, Waterfall::Small, Waterfall::Large}) {
         for (const DeckSize deck : {DeckSize::Slim, DeckSize::Tall}) {
-            check_rows(waterfall_page(), waterfall_rows({.waterfall = waterfall, .deck_size = deck}));
+            check_rows(waterfall_page(true), waterfall_rows({.waterfall = waterfall, .deck_size = deck}, true));
         }
+    }
+    // A program with its own sound has no key LISTEN, so no row about it
+    check_rows(waterfall_page(false), waterfall_rows({.waterfall = Waterfall::Large}, false));
+    if (waterfall_page(false).rows.size() != kWaterfallRows - 1) {
+        failures++;
+        std::printf("the page without LISTEN has not one row less\n");
     }
     // Flatten has a note of its own for AUTO
     for (const SoundFlatten flatten : kSoundFlattens) {
-        check_rows(waterfall_page(), waterfall_rows({.waterfall = Waterfall::Large, .sound_flatten = flatten}));
+        check_rows(waterfall_page(true), waterfall_rows({.waterfall = Waterfall::Large, .sound_flatten = flatten}, true));
     }
     // TX waveform has notes of its own without Waterfall, and with it on and off
     for (const Waterfall waterfall : {Waterfall::Off, Waterfall::Small, Waterfall::Large}) {
         for (const bool on : {false, true}) {
-            check_rows(waterfall_page(),
+            check_rows(waterfall_page(true),
                        waterfall_rows({.waterfall = waterfall,
                                        .sound_colors = static_cast<SoundColors>(on),
                                        .sound_speed = on ? SoundSpeed::Slow : SoundSpeed::Fast,
@@ -239,7 +245,7 @@ void check_display_and_waterfall() {
                                        .sound_gain_db = on ? -kSoundGainMost : kSoundGainMost,
                                        .sound_contrast = on ? kSoundContrastMost : 0,
                                        .sound_averaging = on ? SoundAveraging::Medium : SoundAveraging::Off,
-                                       .sound_flatten = on ? SoundFlatten::On : SoundFlatten::Off}));
+                                       .sound_flatten = on ? SoundFlatten::On : SoundFlatten::Off}, true));
         }
     }
 }

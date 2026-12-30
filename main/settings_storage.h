@@ -63,8 +63,8 @@ typedef struct {
     ui::BesideFilter beside_filter;
     ui::AntennaTouch antenna_touch;
     ui::KeyNamesShown key_names_shown;
-    ui::DeckSize deck_size;   // Only counts with Waterfall SMALL, so only in a build with the client
-    ui::Waterfall waterfall;  // Only a build with the client shows it
+    ui::DeckSize deck_size;   // Only counts with Waterfall SMALL, so only in a build with sound
+    ui::Waterfall waterfall;  // Only a build with sound shows it
     bool tx_wave_enabled;    // The same
     int8_t sound_gain_db;    // Of the picture of the sound, these six
     uint8_t sound_contrast;

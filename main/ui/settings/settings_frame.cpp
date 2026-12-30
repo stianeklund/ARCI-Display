@@ -132,14 +132,15 @@ void SettingsFrame::create(lv_obj_t *screen, Callback<Section> open, Action clos
     close_.set_text("CLOSE");
     close_.set_action(Trigger::Press, close);
     const bool client = kRemoteBuilt && with_remote;
-    const size_t items = kSectionCount - (client ? 0 : kClientSections);
+    size_t items = 0;
+    for (size_t i = 0; i < kSectionCount; i++) items += in_menu(static_cast<Section>(i), client);
     item_count_ = 0;
     bool line[kSectionCount + 1] = {};  // Above each item of this menu
     for (size_t i = 0; i < kSectionCount; i++) {
         const auto section = static_cast<Section>(i);
-        // A line stands above each page of the client. Without the client it stays, above the page that follows
-        if (of_client(section)) line[item_count_] = true;
-        if (!client && of_client(section)) continue;
+        // The line of a page that is left out stays, above the page that follows
+        if (set_apart(section)) line[item_count_] = true;
+        if (!in_menu(section, client)) continue;
         items_[item_count_].create(screen, section, item_count_, items, open_);
         item_count_++;
     }
@@ -220,7 +221,7 @@ void SettingsFrame::MenuItem::draw(Painter &painter) const {
     if (line_below_) painter.rect({16, y + height - 1, kMenuWidth - 32, kLineHeight}, color::kLine);
     if (kRemoteBuilt && section_ == Section::Remote) {
         draw_globe(painter, kSymbolX, y + height / 2, info(section_).symbol_color);
-    } else if (kRemoteBuilt && section_ == Section::Waterfall) {
+    } else if (kSoundBuilt && section_ == Section::Waterfall) {
         draw_waterfall(painter, kSymbolX, y + height / 2, info(section_).symbol_color);
     } else {
         painter.symbol(info(section_).symbol, kSymbolX, y + height / 2, SymbolSize::k24, info(section_).symbol_color);

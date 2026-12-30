@@ -26,6 +26,7 @@
 #include "remote_built.h"
 #include "remote_notice.h"
 #include "screensaver.h"
+#include "sound_built.h"
 #include "theme/screen_size.h"
 #include "uart.h"
 #include "ui.h"
@@ -188,7 +189,7 @@ lv_obj_t *MainView::create() {
         [](lv_timer_t *timer) { of(lv_timer_get_user_data(timer)).work_knob(); }, ui::kFrameMs, this);
     lv_timer_pause(knob_timer_);
     filter_.create({[](void *view) { of(view).changed(kFilter); }, this});
-    if constexpr (kRemoteBuilt) sound_.create(screen);
+    if constexpr (kSoundBuilt) sound_.create(screen);
     observe(screen);
     changed(kAllParts);
     return screen;
@@ -312,7 +313,7 @@ void MainView::update() {
         screen_.show_large_filter(filter);
         screen_.show_sound_strip(strip_.sound_data());
     }
-    if constexpr (kRemoteBuilt) sound_.update(filter_.readings(), covered);
+    if constexpr (kSoundBuilt) sound_.update(filter_.readings(), covered);
 }
 
 // While the link was lost ARCI could get other macros, and the names above the keys would be the old ones

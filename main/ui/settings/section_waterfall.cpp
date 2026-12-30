@@ -46,6 +46,12 @@ constexpr RowSpec kRows[kWaterfallRows] = {
     {.label = "Noise cleaning", .note = "Darkens received noise", .options = kCleaning, .first_is_off = true},
 };
 
+constexpr auto kRowsWithoutListen = [] {
+    std::array<RowSpec, kWaterfallRows - 1> rows{};
+    for (size_t i = 0; i < rows.size(); i++) rows[i] = kRows[static_cast<size_t>(waterfall_row(static_cast<int>(i), false))];
+    return rows;
+}();
+
 template <typename Choice, size_t kCount>
 RowValue with_note(Choice choice, const char *const (&notes)[kCount]) {
     const int value = static_cast<int>(choice);
@@ -54,9 +60,13 @@ RowValue with_note(Choice choice, const char *const (&notes)[kCount]) {
 
 }  // namespace
 
-PageSpec waterfall_page() { return {kRows, {"VIEW", "SIGNAL"}, static_cast<size_t>(WaterfallRow::SoundGain)}; }
+PageSpec waterfall_page(bool listen) {
+    const size_t right = static_cast<size_t>(WaterfallRow::SoundGain);
+    if (listen) return {kRows, {"VIEW", "SIGNAL"}, right};
+    return {kRowsWithoutListen, {"VIEW", "SIGNAL"}, right - 1};
+}
 
-std::array<RowValue, kWaterfallRows> waterfall_rows(const WaterfallValues &values) {
+WaterfallShown waterfall_rows(const WaterfallValues &values, bool listen) {
     // Without the waterfall the rows about its picture have no meaning. Their values are kept
     const bool shown = values.waterfall != Waterfall::Off;
     const auto with_waterfall = [shown](int value, const char *note = nullptr) {
@@ -73,7 +83,7 @@ std::array<RowValue, kWaterfallRows> waterfall_rows(const WaterfallValues &value
     // The waveform stands in the place of the curve above the waterfall
     const int wave = values.tx_wave;
     const int flatten = sound_flatten_place(values.sound_flatten);
-    return {{
+    const std::array<RowValue, kWaterfallRows> all = {{
         with_note(values.waterfall, kWaterfallNotes),
         deck,
         with_waterfall(colors, kColorsNotes[colors]),
@@ -86,6 +96,9 @@ std::array<RowValue, kWaterfallRows> waterfall_rows(const WaterfallValues &value
         with_waterfall(flatten, kFlattenNotes[flatten]),
         with_waterfall(static_cast<int>(values.sound_cleaning)),
     }};
+    WaterfallShown rows{.values = {}, .count = kWaterfallRows - (listen ? 0 : 1)};
+    for (size_t i = 0; i < rows.count; i++) rows.values[i] = all[static_cast<size_t>(waterfall_row(static_cast<int>(i), listen))];
+    return rows;
 }
 
 }  // namespace ui

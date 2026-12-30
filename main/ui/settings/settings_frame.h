@@ -5,16 +5,24 @@
 #include <span>
 
 #include "settings/setting_row.h"
+#include "sound_built.h"
 #include "widgets/key.h"
 
 namespace ui {
 
-// The pages in the order of the menu. Waterfall and Remote are about the client of a radio unit
+// The pages in the order of the menu. Waterfall is about the sound, Remote about the client of a radio unit
 enum class Section : uint8_t { Display, Audio, Cw, Waterfall, Antennas, Macros, Remote, Cat };
 inline constexpr size_t kSectionCount = 8;
-inline constexpr size_t kClientSections = 2;  // Those that only a menu with the client has
+inline constexpr size_t kClientSections = 2;  // Those that only the client brings
 
-constexpr bool of_client(Section section) { return section == Section::Waterfall || section == Section::Remote; }
+// A line stands above each of these in the menu
+constexpr bool set_apart(Section section) { return section == Section::Waterfall || section == Section::Remote; }
+
+// Whether the menu has the page. client: it has those of the client of a radio unit
+constexpr bool in_menu(Section section, bool client) {
+    if (section == Section::Waterfall) return client || kSoundOfHost;
+    return section != Section::Remote || client;
+}
 
 // Replaces the word "Settings" above the menu
 enum class StateMark : uint8_t { None, Transmit, LinkLost };

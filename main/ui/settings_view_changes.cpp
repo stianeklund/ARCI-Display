@@ -307,7 +307,7 @@ ui::Reason change_setting(ui::Section section, int row, int value) {
         case Section::Display: change_display(static_cast<ui::DisplayRow>(row), value); break;
         case Section::Audio: return change_audio(static_cast<ui::AudioRow>(row), value);
         case Section::Cw: return change_cw(static_cast<ui::CwRow>(row), value);
-        case Section::Waterfall: change_waterfall(static_cast<ui::WaterfallRow>(row), value); break;
+        case Section::Waterfall: change_waterfall(ui::waterfall_row(row, kRemoteBuilt), value); break;
         case Section::Antennas: return change_antennas(static_cast<ui::AntennasRow>(row), value);
         case Section::Cat: return change_cat(static_cast<ui::CatRow>(row), value);
         case Section::Macros:

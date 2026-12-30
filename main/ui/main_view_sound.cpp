@@ -8,9 +8,9 @@
 #include "main_view_parts.h"
 #include "radio/radio_subjects.h"
 #include "radio/touch_policy.h"
-#include "remote_built.h"
+#include "sound_built.h"
 
-// The component is only in a build with the client, so every call to it stands behind kRemoteBuilt
+// The component is only in a build with sound to show, so every call to it stands behind kSoundBuilt
 namespace {
 
 static_assert(sound_scope::Tuning{}.contrast == ui::kSoundContrastDefault);
@@ -104,7 +104,7 @@ void MainViewSound::update(const radio::FilterReadings &filter, bool covered_bel
         asked_ = true;
         place_ = place;
         rested_.forget();
-        if constexpr (kRemoteBuilt) open_ = sound_scope::open(place);
+        if constexpr (kSoundBuilt) open_ = sound_scope::open(place);
     }
     // Every strip begins where the bottom row does
     const int below = place.area.top + place.area.height - ui::px(ui::main_layout::kBottomRowY);
@@ -114,7 +114,7 @@ void MainViewSound::update(const radio::FilterReadings &filter, bool covered_bel
 
 void MainViewSound::cover(int rows) {
     const int before = std::exchange(covered_rows_, rows);
-    if constexpr (kRemoteBuilt) {
+    if constexpr (kSoundBuilt) {
         // No copy under way may land on what LVGL draws there. Those of later ticks leave these rows out
         if (rows > before) sound_scope::pause();
     }
@@ -139,7 +139,7 @@ void MainViewSound::follow() {
         return;
     }
     lv_timer_pause(timer_);
-    if constexpr (kRemoteBuilt) sound_scope::pause();
+    if constexpr (kSoundBuilt) sound_scope::pause();
 }
 
 void MainViewSound::tick() {
@@ -174,7 +174,7 @@ void MainViewSound::tick() {
                                     .covered_rows = covered_rows_,
                                     .tuning = tuning(),
                                     .af_gain = lv_subject_get_int(&radio_af_gain_subject)};
-    if constexpr (kRemoteBuilt) sound_scope::tick(look);
+    if constexpr (kSoundBuilt) sound_scope::tick(look);
 }
 
 void MainViewSound::close() {
@@ -182,7 +182,7 @@ void MainViewSound::close() {
     asked_ = open_ = false;
     follow();
     if (!was_open) return;
-    if constexpr (kRemoteBuilt) sound_scope::close();
+    if constexpr (kSoundBuilt) sound_scope::close();
     // Else the last picture would stay, for one where the link is lost
     const lv_area_t area = pixels_of(place_.area);
     lv_obj_invalidate_area(screen_, &area);

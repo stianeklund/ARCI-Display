@@ -1,5 +1,6 @@
 // The sound as a picture: a spectrum curve or a waveform above a waterfall. The picture goes past LVGL straight to the
-// screen, because LVGL would take a third of a core for it. Only for the ESP32-P4 display with the OpenRRC client.
+// screen, because LVGL would take a third of a core for it. This component is for the ESP32-P4 display with the OpenRRC
+// client; a program on a PC implements this header itself.
 // Everything but start() belongs to the LVGL task.
 #pragma once
 

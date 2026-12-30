@@ -9,7 +9,7 @@
 
 ui::RadioState radio_state();
 ui::KeyNamesShown key_names_shown();
-ui::Waterfall waterfall_shown();  // Off in a build without the client of a radio unit, whose sound it shows
+ui::Waterfall waterfall_shown();  // Off in a build without sound to show
 ui::MetersAtTop meters_at_top();
 ui::DeckSize deck_size();
 

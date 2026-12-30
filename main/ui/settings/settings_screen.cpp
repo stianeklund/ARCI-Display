@@ -1,6 +1,7 @@
 #include "settings/settings_screen.h"
 
 #include "remote_built.h"
+#include "sound_built.h"
 #include "settings/remote_editor.h"
 #include "settings/section_audio.h"
 #include "settings/section_cat.h"
@@ -39,7 +40,7 @@ PageSpec page_of(Section section, bool with_remote, bool usb_sound) {
     if constexpr (kRemoteBuilt) {
         if (with_remote && section == Section::Cw) return cw_client_page(usb_sound);
         if (with_remote && section == Section::Audio) return audio_client_page(usb_sound);
-        if (with_remote && section == Section::Waterfall) return waterfall_page();
+        if (with_remote && section == Section::Waterfall) return waterfall_page(true);
         if (with_remote && section == Section::Remote) return remote_page();
     }
     switch (section) {
@@ -47,9 +48,11 @@ PageSpec page_of(Section section, bool with_remote, bool usb_sound) {
         case Section::Audio: return audio_page();
         case Section::Cw: return cw_page();
         case Section::Cat: return cat_page();
+        case Section::Waterfall:
+            if constexpr (kSoundOfHost) return waterfall_page(false);  // No LISTEN key without the client
+            break;
         case Section::Antennas:  // These two have pages of their own
         case Section::Macros:
-        case Section::Waterfall:
         case Section::Remote: break;  // Above
     }
     return {};

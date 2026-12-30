@@ -12,8 +12,8 @@
 #include "radio/radio_text.h"
 #include "radio/turned_text.h"
 #include "radio_model.h"
-#include "remote_built.h"
 #include "settings_boot.h"
+#include "sound_built.h"
 #include "websocket_client.h"
 
 namespace {
@@ -247,7 +247,7 @@ ui::RadioState radio_state() {
 ui::KeyNamesShown key_names_shown() { return static_cast<ui::KeyNamesShown>(value_of(radio_key_names_shown_subject)); }
 
 ui::Waterfall waterfall_shown() {
-    return kRemoteBuilt ? static_cast<ui::Waterfall>(value_of(radio_waterfall_subject)) : ui::Waterfall::Off;
+    return kSoundBuilt ? static_cast<ui::Waterfall>(value_of(radio_waterfall_subject)) : ui::Waterfall::Off;
 }
 
 ui::MetersAtTop meters_at_top() { return static_cast<ui::MetersAtTop>(value_of(radio_meters_at_top_subject)); }
