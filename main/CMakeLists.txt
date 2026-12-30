@@ -75,6 +75,7 @@ set(COMPONENT_REQUIRES
     "esp_driver_ledc"
     "spi_flash"
     "esp_hal_mspi"
+    "sound_scope"  # Only the header but with the client on the ESP32-P4
 )
 
 # Target-specific dependencies. IDF_TARGET, not CONFIG_: requirements are read before the configuration.

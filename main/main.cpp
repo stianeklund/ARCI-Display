@@ -31,6 +31,7 @@
 #include "gfx/lcd_config.h"
 #if CONFIG_RRC_CLIENT
 #include "remote/remote_rrc.h"
+#include "sound_scope.h"
 #endif
 
 static const char *TAG = "MAIN";
@@ -239,6 +240,9 @@ extern "C" void app_main(void) {
     }
     ESP_LOGI(TAG, "LVGL initialized");
     log_heap_status("After LVGL init");
+#if CONFIG_RRC_CLIENT
+    sound_scope::start(panel_handle);  // Before the UI, which may open it
+#endif
 
     // Initialize antenna control system BEFORE UI so antenna names are available
     // when the main screen shows the antenna

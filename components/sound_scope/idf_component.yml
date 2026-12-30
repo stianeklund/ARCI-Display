@@ -1,0 +1,5 @@
+dependencies:
+  espressif/dl_fft:  # MIT
+    version: "~0.8.1"
+    rules:
+      - if: "target in [esp32p4]"

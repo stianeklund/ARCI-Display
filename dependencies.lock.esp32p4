@@ -19,6 +19,16 @@ dependencies:
       registry_url: https://components.espressif.com
       type: service
     version: 0.5.3
+  espressif/dl_fft:
+    component_hash: 9b7287ae3e8a23ec55b7ce325cdbf9f9c06243eacacbea77235220ca95f30ca0
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.0'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 0.8.1
   espressif/eppp_link:
     component_hash: 37eec7e7e8316f530a9e5a5531339bf2c297540f57b1c1135158579434db45e1
     dependencies:
@@ -284,6 +294,7 @@ dependencies:
     version: 1.0.3
 direct_dependencies:
 - espressif/cjson
+- espressif/dl_fft
 - espressif/esp_codec_dev
 - espressif/esp_hosted
 - espressif/esp_lcd_touch_gt911
@@ -295,6 +306,6 @@ direct_dependencies:
 - idf
 - lvgl/lvgl
 - waveshare/esp_lcd_hx8394
-manifest_hash: 20ad091b6dab4e0f148351919ccea6b9616409ac39b167e4d30f31040bb84404
+manifest_hash: 9a9f00b37e21fe914fcbe0d3141d729df0750c7c2caa63d7ec358d4e45bd0d5a
 target: esp32p4
 version: 3.0.0

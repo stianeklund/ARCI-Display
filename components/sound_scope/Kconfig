@@ -1,0 +1,10 @@
+menu "Sound scope"
+
+    config SOUND_SCOPE_LOG
+        bool "Log what the sound scope costs"
+        depends on RRC_CLIENT
+        default n
+        help
+            Logs every 10 s what the parts of the picture take, the copies and lost sound, tag SOUND_SCOPE.
+
+endmenu
