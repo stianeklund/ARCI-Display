@@ -17,6 +17,28 @@ constexpr float kSilent = 1e-10f;
 // of full scale sound, and times unity gain it fits 32 bits
 constexpr float kMostFiltered = 65535;
 
+// The order of the Butterworth low-pass that a narrow filter is made of
+constexpr unsigned kNarrowOrder = 5;
+
+// A wide filter is made of two elliptic low-passes with their passband edge at 1, from scipy.signal.ellipap. Of each
+// pair of poles: its frequency, 1 / Q, and the square of its frequency over that of the pair of zeros
+struct Pair {
+    float frequency, k, zeros;
+};
+constexpr Pair kHighPass[] = {  // ellipap(4, 0.3, 35), turned into a high-pass
+    {0.7505205f, 1.4137057f, 0.0438699f},
+    {1.0564533f, 0.2774834f, 0.4195983f},
+};
+constexpr Pair kLowPass[] = {  // ellipap(8, 0.2, 57)
+    {0.4909256f, 1.5554490f, 0.0137740f},
+    {0.7823200f, 0.5643629f, 0.2296585f},
+    {0.9494487f, 0.1909812f, 0.5842208f},
+    {1.0099382f, 0.0456001f, 0.7821310f},
+};
+// The sections give unity where these are at the bottom of their ripple: all of it 0.3 + 0.2 dB down, so that the
+// most is unity
+constexpr float kRippleGain = 0.9440609f;
+
 int32_t rounded(float value, float low, float high) {
     const float limited = std::clamp(value, low, high);
     return static_cast<int32_t>(limited + std::copysign(0.5f, limited));
@@ -32,32 +54,49 @@ int16_t clipped(int32_t value) {
 
 }  // namespace
 
-// The Butterworth low-pass turned into a band-pass, with the edges warped as the bilinear transform needs them
+// The edges are warped as the bilinear transform needs them
 ListenFilter::Design ListenFilter::design(uint16_t low_hz, uint16_t high_hz) {
     constexpr float kPerHz = kPi / static_cast<float>(board_audio::kSampleRateHz);
     const float low = std::tan(kPerHz * static_cast<float>(low_hz));
     const float high = std::tan(kPerHz * static_cast<float>(high_hz));
-    const float center_squared = low * high;
-    const float width = high - low;
-    const unsigned order = high_hz > 3 * low_hz ? 7 : 5;
 
     Design design;
-    const auto add = [&](float g, float k) { design.shapes[design.sections++] = {g, k, width / g}; };
+    const auto add = [&design](const Shape &shape) { design.shapes[design.sections++] = shape; };
+    // Wide: a high-pass and a low-pass of their own, far enough apart to leave each other alone
+    if (high_hz > 3 * low_hz) {
+        // A change to or from the other kind fades over because the number of sections differs
+        static_assert(std::size(kHighPass) + std::size(kLowPass) == kMaxSections && kMaxSections != kNarrowOrder);
+        for (const Pair &pair : kHighPass) {
+            add({.g = low / pair.frequency, .k = pair.k, .gain = 1, .mix = {1, -pair.k, pair.zeros - 1}});
+        }
+        for (const Pair &pair : kLowPass) {
+            add({.g = high * pair.frequency,
+                 .k = pair.k,
+                 .gain = 1,
+                 .mix = {pair.zeros, -pair.zeros * pair.k, 1 - pair.zeros}});
+        }
+        design.shapes[0].gain = kRippleGain;
+        return design;
+    }
+
+    // Narrow: the Butterworth low-pass turned into a band-pass
+    const float center_squared = low * high;
+    const float width = high - low;
     // Each pair of poles of the low-pass gives two sections
-    for (unsigned i = 0; i < order / 2; ++i) {
-        const float angle = kPi * (0.5f + static_cast<float>(2 * i + 1) / static_cast<float>(2 * order));
+    for (unsigned i = 0; i < kNarrowOrder / 2; ++i) {
+        const float angle = kPi * (0.5f + static_cast<float>(2 * i + 1) / static_cast<float>(2 * kNarrowOrder));
         const std::complex<float> half = 0.5f * width * std::complex<float>(std::cos(angle), std::sin(angle));
         const std::complex<float> first = half - std::sqrt(half * half - center_squared);
         // The other root from the product of the two: as a difference it would lose digits
         const std::complex<float> second = center_squared / first;
         for (const std::complex<float> pole : {first, second}) {
             const float g = std::abs(pole);
-            add(g, -2.0f * pole.real() / g);
+            add({.g = g, .k = -2.0f * pole.real() / g, .gain = width / g});
         }
     }
     // The order is odd: the real pole gives one
     const float g = std::sqrt(center_squared);
-    add(g, width / g);
+    add({.g = g, .k = width / g, .gain = width / g});
     return design;
 }
 
@@ -94,8 +133,9 @@ void ListenFilter::Filter::start(const Design &design) {
     }
 }
 
-// In equal ratios, not equal differences: then the filters on the way are as well behaved as those at the ends, where
-// straight lines would peak by tens of dB between a low and a high band. Square roots give the ratio of a step
+// As many sections are the same kind of filter, so the mix of each stays. In equal ratios, not equal differences: then
+// the filters on the way are as well behaved as those at the ends, where straight lines would peak by tens of dB
+// between a low and a high band. Square roots give the ratio of a step
 void ListenFilter::Filter::glide_to(const Design &design) {
     target_ = design;
     steps_ = kGlideSteps;
@@ -130,14 +170,16 @@ void ListenFilter::Filter::run(std::span<float> sound) {
     for (size_t i = 0; i < target_.sections; ++i) {
         Section &section = sections_[i];
         const float a1 = section.a1, a2 = section.a2, a3 = section.a3, gain = section.now.gain;
+        const auto [m0, m1, m2] = section.now.mix;
         float s1 = section.s1, s2 = section.s2;
         for (float &sample : sound) {
-            const float v3 = gain * sample - s2;
+            const float v0 = gain * sample;
+            const float v3 = v0 - s2;
             const float v1 = a1 * s1 + a2 * v3;
             const float v2 = s2 + a2 * s1 + a3 * v3;
             s1 = 2.0f * v1 - s1;
             s2 = 2.0f * v2 - s2;
-            sample = v1;
+            sample = m0 * v0 + m1 * v1 + m2 * v2;
         }
         const bool silent = std::fabs(s1) + std::fabs(s2) < kSilent;
         section.s1 = silent ? 0.0f : s1;

@@ -131,11 +131,10 @@ void off_leaves_every_sample_as_it_is() {
     TEST_ASSERT_EQUAL_INT16_ARRAY(before.data() + faded, sound.data() + faded, sound.size() - faded);
 }
 
-// -3 dB at the edges, flat within 1 dB over the inner 80 %, 40 dB down an octave outside
+// The narrow ones: -3 dB at the edges, flat within 1 dB over the inner 80 %, 40 dB down an octave outside
 void the_response_has_its_edges_passband_and_stopband() {
-    constexpr Edges kEdges[] = {{500, 800},  {575, 825},   {650, 750},   {675, 725},   {450, 950},   {300, 2400},
-                                {100, 3000}, {200, 600},   {200, 601},   {300, 3000},  {50, 5000},   {50, 100},
-                                {50, 200},   {1400, 1600}, {4950, 5000}, {1000, 5000}, {2000, 2700}};
+    constexpr Edges kEdges[] = {{500, 800},   {575, 825}, {650, 750},   {675, 725},   {450, 950},
+                                {200, 600},   {50, 100},  {1400, 1600}, {4950, 5000}, {2000, 2700}};
     printf("     edges   at low  at high  worst inner  octave below  octave above\n");
     for (const Edges &edges : kEdges) {
         const double width = edges.high - edges.low;
@@ -156,6 +155,69 @@ void the_response_has_its_edges_passband_and_stopband() {
         TEST_ASSERT_TRUE(most <= 0.05);
         TEST_ASSERT_TRUE(below <= -40.0);
         TEST_ASSERT_TRUE(above <= -40.0);
+    }
+}
+
+// The wide ones: within 1 dB from edge to edge, steep above, at least 30 dB down below two thirds of the low edge
+void a_wide_filter_is_flat_to_its_edges_and_steep_outside() {
+    constexpr Edges kEdges[] = {{300, 2700}, {300, 2400},  {100, 3000},  {200, 601},  {300, 3000},
+                                {50, 5000},  {50, 151},    {50, 200},    {1000, 5000}, {1666, 5000}};
+    printf("     edges  in the band  10 %% above  from 20 %% above  below 2/3 of low\n");
+    for (const Edges &edges : kEdges) {
+        double worst = 0, most = -100;
+        for (int i = 0; i <= 80; ++i) {
+            const double db = gain_db(edges, edges.low + (edges.high - edges.low) * (i / 80.0));
+            worst = std::min(worst, db);
+            most = std::max(most, db);
+        }
+        const double near = gain_db(edges, edges.high * 1.1);
+        double above = -200, below = -200;
+        for (double times = 1.2; times * edges.high < kRate / 2; times *= times < 1.6 ? 1.004 : 1.1) {
+            above = std::max(above, gain_db(edges, edges.high * times));
+        }
+        for (double times = 2.0 / 3; times > 0.1; times -= 0.02) {
+            below = std::max(below, gain_db(edges, edges.low * times));
+        }
+        printf("%4u-%-4u %5.2f..%5.2f %11.1f %16.1f %17.1f\n", edges.low, edges.high, worst, most, near, above, below);
+        TEST_ASSERT_TRUE(worst >= -1.0);
+        TEST_ASSERT_TRUE(most <= 0.05);
+        TEST_ASSERT_TRUE(near <= -30.0);
+        TEST_ASSERT_TRUE(above <= -55.0);
+        TEST_ASSERT_TRUE(below <= -30.0);
+    }
+}
+
+// From a single sample until the sound stays 40 and 60 dB below its peak
+void a_click_dies_away_quickly_enough_in_a_wide_filter() {
+    struct Case {
+        Edges edges;
+        double down40_ms, down60_ms;
+    };
+    constexpr Case kCases[] = {{{300, 2700}, 12, 22}, {{100, 3000}, 17, 50}, {{300, 1100}, 24, 42}};
+    for (const Case &which : kCases) {
+        ListenFilter filter;
+        TEST_ASSERT_TRUE(filter.set(which.edges.low, which.edges.high));
+        Sound quiet(samples_of(0.1));
+        run(filter, quiet);  // The filter has faded in
+        Sound sound(samples_of(0.5));
+        sound[0] = 32000;
+        run(filter, sound);
+        const int most = peak(sound);
+        size_t last40 = 0, last60 = 0;
+        for (size_t i = 0; i < sound.size(); ++i) {
+            if (std::abs(static_cast<int>(sound[i])) * 100 > most) {
+                last40 = i;
+            }
+            if (std::abs(static_cast<int>(sound[i])) * 1000 > most) {
+                last60 = i;
+            }
+        }
+        const double ms40 = static_cast<double>(last40) * 1000 / kRate;
+        const double ms60 = static_cast<double>(last60) * 1000 / kRate;
+        printf("%u-%u after a click: 40 dB down after %.1f ms, 60 dB after %.1f ms\n", which.edges.low, which.edges.high,
+               ms40, ms60);
+        TEST_ASSERT_TRUE(ms40 <= which.down40_ms);
+        TEST_ASSERT_TRUE(ms60 <= which.down60_ms);
     }
 }
 
@@ -263,6 +325,9 @@ void changing_the_edges_under_a_tone_makes_no_click() {
     sweep("high edge of SSB", there_and_back({300, 3000}, {300, 750}, 45));
     sweep("low edge past the tone", there_and_back({100, 2400}, {900, 2400}, 40));
     sweep("across narrow and wide", there_and_back({300, 850}, {300, 950}, 10));
+    sweep("steep high edge over the tone", there_and_back({100, 600}, {100, 1400}, 40));
+    sweep("steep edge in coarse steps", there_and_back({100, 600}, {100, 1400}, 8));
+    sweep("steep low edge over the tone", there_and_back({200, 3000}, {900, 3000}, 40));
     // Jumps, as a preset makes them, and on and off, also faster than one fade after the other
     std::vector<Edges> jumps;
     for (int i = 0; i < 8; ++i) {
@@ -280,7 +345,8 @@ void a_jump_to_a_far_filter_makes_no_click() {
     constexpr double kHz = 400, kAmplitude = 16000;
     constexpr Edges kJumps[][2] = {{{150, 450}, {1000, 1300}}, {{300, 600}, {2000, 2300}},  {{200, 500}, {250, 550}},
                                    {{50, 500}, {1500, 5000}},  {{50, 1000}, {50, 5000}},    {{300, 2400}, {1200, 2400}},
-                                   {{100, 3000}, {700, 900}},  {{1200, 2400}, {2000, 2500}}};
+                                   {{100, 3000}, {700, 900}},  {{1200, 2400}, {2000, 2500}},
+                                   {{300, 2700}, {100, 600}},  {{50, 200}, {1000, 3400}}};
     for (const auto &jump : kJumps) {
         ListenFilter filter;
         TEST_ASSERT_TRUE(filter.set(jump[0].low, jump[0].high));
@@ -613,6 +679,8 @@ int main() {
     RUN_TEST(a_refused_pair_changes_nothing);
     RUN_TEST(off_leaves_every_sample_as_it_is);
     RUN_TEST(the_response_has_its_edges_passband_and_stopband);
+    RUN_TEST(a_wide_filter_is_flat_to_its_edges_and_steep_outside);
+    RUN_TEST(a_click_dies_away_quickly_enough_in_a_wide_filter);
     RUN_TEST(a_cw_filter_of_250_hz_is_40_db_down_300_hz_from_its_edges);
     RUN_TEST(a_dot_dies_away_quickly_enough);
     RUN_TEST(changing_the_edges_under_a_tone_makes_no_click);

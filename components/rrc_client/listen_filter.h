@@ -2,14 +2,18 @@
 // wide open for the waterfall while the operator hears a part of it. No ESP-IDF headers, no allocation: tests on the PC
 // use it.
 //
-// A Butterworth band-pass between the two edges, which are 3 dB down, as a chain of state-variable sections. These
-// keep their precision in float at low frequencies, and no change of g and k can make them unstable. IIR, because an
-// operator notices delay sooner than phase. Up to high = 3 * low the order is 5 (10 poles, ringing matters there), for
-// wider filters 7: either way at most 1 dB down over the inner 80 % and more than 40 dB one octave outside the edges.
+// A band-pass between the two edges as a chain of state-variable sections. These keep their precision in float at low
+// frequencies, and no change of g and k can make them unstable. IIR, because an operator notices delay sooner than
+// phase.
+// - Up to high = 3 * low (CW) a Butterworth band-pass of order 5 (10 poles), because ringing matters there: the edges
+//   are 3 dB down, at most 1 dB over the inner 80 %, more than 40 dB one octave outside the edges.
+// - Wider (voice) an elliptic high-pass of order 4 and an elliptic low-pass of order 8, steep, so that a station beside
+//   the voice stays out: within 0.5 dB from edge to edge; above the high edge 30 dB down 10 % out and 55 dB from
+//   20 % out; below the low edge, where ringing would last longer, 30 dB from two thirds of it down.
 //
 // set() and off() compute in the caller's task and hand over without the audio task ever waiting. While sound plays,
 // g, k and the gain glide to their new values; a change of the number of sections (on, off, narrow to wide) starts a
-// second filter and fades over to it.
+// second filter and fades over to it. What a section puts out of its state does not move with the edges.
 //
 // The filter runs once for the speaker and the PC, at full scale, before the speaker's volume. Each of the two hears it
 // or the sound as it was, and fades over in 10 ms when that changes. While neither hears it, it does not run; then it
@@ -50,7 +54,7 @@ public:
     void play(std::span<int16_t> speaker, std::span<int16_t> pc, GainRamp volume);
 
 private:
-    static constexpr size_t kMaxSections = 7;
+    static constexpr size_t kMaxSections = 6;
     static constexpr size_t kPiece = 16;  // Samples from one step of a glide to the next
     static constexpr unsigned kHalvings = 6;
     static constexpr unsigned kGlideSteps = 1u << kHalvings;  // 21 ms, as far apart as a knob's changes may be
@@ -59,9 +63,11 @@ private:
     // Of the outputs, for heard_ and share_
     static constexpr size_t kSpeaker = 0, kPc = 1, kOutputs = 2;
 
-    // What a section is: tan(pi * frequency / rate), 1 / Q and the gain before it
+    // What a section is: tan(pi * frequency / rate), 1 / Q, the gain before it, and how much it puts out of its input,
+    // band-pass and low-pass. By default the band-pass alone
     struct Shape {
         float g = 0, k = 0, gain = 0;
+        std::array<float, 3> mix{0, 1, 0};
     };
     struct Design {
         std::array<Shape, kMaxSections> shapes{};
