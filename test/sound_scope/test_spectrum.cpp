@@ -1,7 +1,9 @@
-// The spectrum on its own: its settings, how it takes the noise, and how soon it is right after a change of gain.
+// The spectrum on its own: its settings, how it takes the noise, what flatten and averaging do to noise and signals,
+// and how soon it is right after a change of gain.
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <complex>
 #include <cstdio>
 #include <functional>
 #include <memory>
@@ -168,8 +170,8 @@ Look ssb(Tuning tuning = {}) {
     Look look;
     look.low_hz = 96;
     look.high_hz = 2904;
-    look.filter_low_hz = 200;
-    look.filter_high_hz = 2800;
+    look.passband_low_hz = 200;
+    look.passband_high_hz = 2800;
     look.tuning = tuning;
     return look;
 }
@@ -359,8 +361,8 @@ Look narrow(Tuning tuning = {}) {
     Look look = ssb(tuning);
     look.low_hz = 400;
     look.high_hz = 1850;
-    look.filter_low_hz = 450;
-    look.filter_high_hz = 1800;
+    look.passband_low_hz = 450;
+    look.passband_high_hz = 1800;
     return look;
 }
 
@@ -436,8 +438,8 @@ void flatten_leaves_the_rest_alone() {
     Look cw = ssb({.gain_db = 12});
     cw.low_hz = 430;
     cw.high_hz = 970;
-    cw.filter_low_hz = 450;
-    cw.filter_high_hz = 950;
+    cw.passband_low_hz = 450;
+    cw.passband_high_hz = 950;
     same(cw);
     Look sidetone = ssb({.gain_db = 12});
     sidetone.transmit = true;
@@ -446,8 +448,507 @@ void flatten_leaves_the_rest_alone() {
     sent.source = Source::Sent;
     same(sent);
     Look unknown = ssb({.gain_db = 12});
-    unknown.filter_low_hz = unknown.filter_high_hz = -1;
+    unknown.passband_low_hz = unknown.passband_high_hz = -1;
     same(unknown);
+}
+
+// Flatten on the radio's noise: its level changes across the filter, and falls steeply at both ends
+
+// Power in dB at 18 places across the filter, in dB / 256 from the middle one, as measured on a radio
+constexpr std::array<int, 18> kRadioShape{-4257, -2466, -675, 0,   0,   0,   1251, 2151, 2151,
+                                          1359,  1222,  935,  309, 544, -10, -10,  -664, -1318};
+constexpr std::array<int, 18> kOtherShape{-1279, -587, 105,  855,  855,  565,  365,   365,   37,
+                                          37,    37,   -37,  -413, -870, -955, -1098, -1599, -2100};
+
+// Noise of this rms whose power follows db(hz), periodic in 11 s: made backwards from its spectrum
+Sound shaped(const std::function<double(double)> &db, double rms) {
+    constexpr size_t n = 1 << 19;
+    std::vector<std::complex<double>> a(n, 0);
+    std::mt19937 random(5);
+    std::uniform_real_distribution<double> phase(0, 2 * kPi);
+    for (size_t k = 1; k < n / 2; ++k) {
+        const double level = db(static_cast<double>(k) * kInputHz / n);
+        if (level > -150) {
+            a[k] = std::polar(std::pow(10.0, level / 20), phase(random));
+            a[n - k] = std::conj(a[k]);
+        }
+    }
+    for (size_t i = 1, j = 0; i < n; ++i) {
+        size_t bit = n >> 1;
+        for (; j & bit; bit >>= 1) {
+            j ^= bit;
+        }
+        j |= bit;
+        if (i < j) {
+            std::swap(a[i], a[j]);
+        }
+    }
+    for (size_t half = 1; half < n; half *= 2) {
+        const std::complex<double> turn = std::polar(1.0, kPi / half);
+        for (size_t at = 0; at < n; at += 2 * half) {
+            std::complex<double> w = 1;
+            for (size_t k = 0; k < half; ++k, w *= turn) {
+                const std::complex<double> u = a[at + k], v = a[at + half + k] * w;
+                a[at + k] = u + v;
+                a[at + half + k] = u - v;
+            }
+        }
+    }
+    double square = 0;
+    for (const auto &value : a) {
+        square += value.real() * value.real();
+    }
+    auto samples = std::make_shared<std::vector<float>>(n);
+    for (size_t i = 0; i < n; ++i) {
+        (*samples)[i] = static_cast<float>(a[i].real() * rms / std::sqrt(square / n));
+    }
+    return [samples, at = size_t{0}](double, std::mt19937 &) mutable {
+        const float value = (*samples)[at];
+        at = (at + 1) % samples->size();
+        return static_cast<double>(value);
+    };
+}
+
+// The radio's noise of a shape in a filter of 0 to 3400 Hz, as it shows after the lift, 27 dB down in its outer 100 Hz.
+// Nothing is sent above `top`
+Sound radio_noise(const std::array<int, 18> &shape, double top = 3600) {
+    return shaped(
+        [&shape, top](double hz) {
+            const auto centre = [](int i) { return (1 + (i + 0.5) * 290.0 / 18) * kBinHz; };
+            int i = 0;
+            while (i < 16 && hz >= centre(i + 1)) {
+                ++i;
+            }
+            const double t = std::clamp((hz - centre(i)) / (centre(i + 1) - centre(i)), 0.0, 1.0);
+            double db = (shape[i] + t * (shape[i + 1] - shape[i])) / 256 - (hz > 300 ? 5 * std::log2(hz / 300) : 0);
+            db -= 27 * std::clamp((100 - hz) / 100, 0.0, 1.0) + 27 * std::clamp((hz - 3300) / 100, 0.0, 1.0);
+            db -= std::max(0.0, hz - 3400) * 0.3;
+            return hz > top ? -200.0 : db;
+        },
+        2500);
+}
+
+Look wide(bool flatten, int averaging = 0, int gain = 40) {
+    Look look;
+    look.low_hz = look.passband_low_hz = 0;
+    look.high_hz = look.passband_high_hz = 3400;
+    look.tuning = {.gain_db = static_cast<int8_t>(gain),
+                   .contrast = 0,
+                   .averaging = static_cast<uint8_t>(averaging),
+                   .flatten = flatten};
+    return look;
+}
+
+constexpr double kWidePerDb = 255.0 / 68;  // At contrast 0
+
+// The mean of each 100 Hz of the next so many seconds, in dB from the middle one
+std::vector<double> slices(Scope &scope, double seconds) {
+    const std::vector<double> mean = scope.mean(seconds);
+    std::vector<double> out;
+    for (int from = 0; from + 100 <= 3400; from += 100) {
+        double sum = 0;
+        int count = 0;
+        for (size_t k = 0; k < kBins; ++k) {
+            if (k * kBinHz >= from && k * kBinHz < from + 100) {
+                sum += mean[k] / kWidePerDb;
+                ++count;
+            }
+        }
+        out.push_back(sum / count);
+    }
+    std::vector<double> sorted = out;
+    std::nth_element(sorted.begin(), sorted.begin() + sorted.size() / 2, sorted.end());
+    const double middle = sorted[sorted.size() / 2];
+    for (double &value : out) {
+        value -= middle;
+    }
+    return out;
+}
+
+// The farthest from the middle, of all slices from the `first`
+double worst(const std::vector<double> &values, size_t first = 0) {
+    double most = 0;
+    for (size_t i = first; i < values.size(); ++i) {
+        most = std::max(most, std::abs(values[i]));
+    }
+    return most;
+}
+
+// What flatten takes off one scope more than another, in dB: the mean over these frequencies
+double taken_more(const Scope &scope, const Scope &than, double from_hz, double to_hz) {
+    double sum = 0;
+    size_t count = 0;
+    for (size_t k = bin_of(from_hz); k < bin_of(to_hz); ++k, ++count) {
+        sum += (scope.spectrum->taken_q8(k) - than.spectrum->taken_q8(k)) / 256.0;
+    }
+    return sum / count;
+}
+
+// The same in the 100 Hz where it is the most, either way
+double most_taken_more(const Scope &scope, const Scope &than) {
+    double most = 0;
+    for (double from = 0; from + 100 <= 3400; from += 100) {
+        most = std::max(most, std::abs(taken_more(scope, than, from, from + 100)));
+    }
+    return most;
+}
+
+void flatten_evens_the_radios_noise_to_the_edges() {
+    for (const auto *shape : {&kRadioShape, &kOtherShape}) {
+        for (const int averaging : {0, 3}) {
+            const Sound sound = radio_noise(*shape);
+            Scope off(wide(false, averaging), sound);
+            off.play(1);
+            const double before = worst(slices(off, 4));
+            double after[2];
+            int i = 0;
+            for (const double learnt : {1.0, 3.0}) {
+                Scope flat(wide(true, averaging), sound);
+                flat.play(learnt);
+                const std::vector<double> at = slices(flat, 4);
+                for (const double value : at) {
+                    std::printf(" %.1f", value);
+                }
+                std::printf("\n");
+                // The first 100 Hz of the first shape lie up to 45 dB down, more than is raised
+                after[i] = worst(at, shape == &kRadioShape ? 1 : 0);
+                TEST_ASSERT_TRUE(std::abs(at[0]) < 4);
+                ++i;
+            }
+            std::printf("averaging %d: %.1f dB from even, flatten after 1 s %.1f dB, after 3 s %.1f dB\n", averaging, before,
+                        after[0], after[1]);
+            TEST_ASSERT_TRUE(before > 15);
+            TEST_ASSERT_TRUE(after[0] < 2.5);
+            TEST_ASSERT_TRUE(after[1] < 1.6);
+        }
+    }
+}
+
+// Where the radio sends nothing, flatten must not make a bright band of it
+void flatten_does_not_raise_nothing() {
+    Scope flat(wide(true, 0, 6), radio_noise(kOtherShape, 2700));
+    flat.play(6);
+    const std::vector<double> mean = flat.mean(3);
+    std::printf("nothing above 2700 Hz: %.1f there, %.1f in the noise below\n", mean_of(mean, 2800, 3400) / kWidePerDb,
+                mean_of(mean, 500, 2500) / kWidePerDb);
+    TEST_ASSERT_TRUE(mean_of(mean, 2800, 3400) <= mean_of(mean, 500, 2500));
+}
+
+// A change of the gain is not one of the noise's shape, told or not
+void flatten_holds_over_a_change_of_gain() {
+    for (const bool told : {false, true}) {
+        double gain = 1;
+        const Sound under = radio_noise(kRadioShape);
+        Scope flat(wide(true), [&gain, under = under](double t, std::mt19937 &random) mutable { return gain * under(t, random); });
+        Scope ref(wide(true), under);
+        flat.play(6);
+        ref.play(6);
+        for (const double to : {3.0, 0.5}) {
+            gain = to;
+            if (told) {
+                flat.spectrum->follow_fast();
+            }
+            flat.play(8);
+            ref.play(8);
+            std::printf("gain %.1f, %s: flatten moves %.2f dB at most\n", to, told ? "told" : "not told",
+                        most_taken_more(flat, ref));
+            TEST_ASSERT_TRUE(most_taken_more(flat, ref) < 1.5);
+        }
+    }
+}
+
+// Noise, and what `on` says on top of it from when it is set
+struct Over {
+    std::shared_ptr<bool> on = std::make_shared<bool>(false);
+    Scope scope;
+    Over(const Look &look, Sound under, Sound over)
+        : scope(look, [on = on, under = std::move(under), over = std::move(over)](double t, std::mt19937 &random) mutable {
+              const double value = over(t, random);
+              return under(t, random) + (*on ? value : 0);
+          }) {}
+};
+
+void speech_hardly_moves_flatten() {
+    for (const double loudness : {3000.0, 16000.0}) {
+        for (const auto &[phrase, pause] : {std::pair{2.3, 0.6}, std::pair{7.0, 0.3}}) {
+            Over talk(wide(true), radio_noise(kRadioShape), speech(0, loudness, phrase, pause));
+            Scope ref(wide(true), radio_noise(kRadioShape));
+            talk.scope.play(6);
+            ref.play(6);
+            *talk.on = true;
+            double most = 0;
+            for (int second = 0; second < 20; ++second) {
+                talk.scope.play(1);
+                ref.play(1);
+                most = std::max(most, most_taken_more(talk.scope, ref));
+            }
+            *talk.on = false;
+            talk.scope.play(10);
+            ref.play(10);
+            const double after = most_taken_more(talk.scope, ref);
+            std::printf("speech %.0f, %.1f/%.1f s: flatten moves %.2f dB at most, %.2f dB 10 s after\n", loudness, phrase, pause,
+                        most, after);
+            TEST_ASSERT_TRUE(most < 1.5);
+            TEST_ASSERT_TRUE(after < 1.5);
+        }
+    }
+}
+
+// Steady, and keyed with dots of 48 ms: what a minute takes of them, against the noise alone
+void flatten_keeps_signals_for_a_minute() {
+    double steady = 0, keyed = 0, keyed_at_the_end = 0;
+    for (const double hz : {130.0, 713.0, 1297.0, 2464.0, 3047.0}) {
+        for (const double amplitude : {400.0, 3000.0}) {
+            for (const bool is_keyed : {false, true}) {
+                const Sound signal = [=](double t, std::mt19937 &) {
+                    const double at = std::fmod(t, 0.096), edge = 0.005;
+                    double envelope = 1;
+                    if (is_keyed) {
+                        envelope = at < 0.048 ? std::min(1.0, at / edge) : std::max(0.0, 1 - (at - 0.048) / edge);
+                    }
+                    return envelope * amplitude * std::sin(2 * kPi * hz * t);
+                };
+                Over with(wide(true), radio_noise(kRadioShape), signal);
+                Scope ref(wide(true), radio_noise(kRadioShape));
+                with.scope.play(5);
+                ref.play(5);
+                *with.on = true;
+                with.scope.play(60);
+                ref.play(60);
+                const double lost = (with.scope.spectrum->taken_q8(bin_of(hz)) - ref.spectrum->taken_q8(bin_of(hz))) / 256.0;
+                // At 130 Hz the noise is some 15 dB down, and the signal as much higher above it
+                double &of = !is_keyed ? steady : hz < 200 ? keyed_at_the_end : keyed;
+                of = std::max(of, lost);
+            }
+        }
+    }
+    std::printf("after a minute a carrier loses %.2f dB, a keyed one %.2f dB, at the steep end %.2f dB\n", steady, keyed,
+                keyed_at_the_end);
+    TEST_ASSERT_TRUE(steady < 2);
+    TEST_ASSERT_TRUE(keyed < 2);
+    TEST_ASSERT_TRUE(keyed_at_the_end < 3);
+}
+
+// A signal narrower than the filter must never look as if it filled it: with a voice of 300 to 2400 Hz in a filter of
+// 0 to 3400, what is above stays as dark as noise is, and the voice keeps its contrast to it
+void flatten_keeps_a_narrow_voice_narrow() {
+    const auto voice = [](double phrase, double pause) {
+        // The voice's harmonics between 300 and 2400 Hz, without the hiss, which would be all over
+        return Sound([=, phase = 0.0, syllable = 0.0](double t, std::mt19937 &) mutable {
+            syllable += 4.0 / kInputHz;
+            const bool quiet = pause > 0 && std::fmod(t, phrase + pause) >= phrase;
+            const double envelope = quiet ? 0 : std::pow(std::max(0.0, std::sin(2 * kPi * syllable)), 0.7);
+            const double f0 = 125 + 20 * std::sin(2 * kPi * 0.7 * t);
+            phase += 2 * kPi * f0 / kInputHz;
+            double sum = 0;
+            for (int harmonic = 3; harmonic * f0 < 2400; ++harmonic) {
+                sum += std::sin(harmonic * phase) / std::sqrt(harmonic);
+            }
+            return envelope * 1000 * sum;
+        });
+    };
+    struct Case {
+        const char *what;
+        Sound over;
+        bool learnt;  // From noise alone, before it starts
+        double seconds;
+    };
+    const Sound data = shaped([](double hz) { return hz >= 300 && hz <= 2400 ? 0.0 : -200.0; }, 3000);
+    const Case cases[] = {{"a voice with pauses, 2 minutes", voice(2.3, 0.6), true, 120},
+                          {"a dense voice, 30 s", voice(100, 0), true, 30},
+                          {"a data mode, 60 s", data, true, 60},
+                          {"switched on in a voice", voice(2.3, 0.6), false, 20},
+                          {"switched on in a dense voice", voice(100, 0), false, 20}};
+    for (const Case &of : cases) {
+        Over with(wide(true), radio_noise(kRadioShape), of.over);
+        Scope ref(wide(true), radio_noise(kRadioShape));
+        ref.play(8);
+        if (of.learnt) {
+            with.scope.play(6);
+        }
+        *with.on = true;
+        double lost = 0, raised = 0;
+        for (double t = 1; t <= of.seconds; ++t) {
+            with.scope.play(1);
+            // More taken off the voice's part than off the part above it
+            const double above = taken_more(with.scope, ref, 2450, 3400);
+            lost = std::max(lost, taken_more(with.scope, ref, 300, 2400) - above);
+            raised = std::max(raised, -above);
+        }
+        std::printf("%s: contrast down %.2f dB at most, the noise above raised %.2f dB\n", of.what, lost, raised);
+        TEST_ASSERT_TRUE(lost < 2);
+        TEST_ASSERT_TRUE(raised < 1.5);
+    }
+}
+
+// Averaging calms the noise and leaves signals their brightness. In the narrow view, where white noise is flat
+
+// The brightness of a bin above the noise in dB, line by line
+struct Trace {
+    std::vector<double> at, above;
+};
+
+Sound both(Sound under, Sound over) {
+    return [under = std::move(under), over = std::move(over)](double t, std::mt19937 &random) mutable {
+        const double value = under(t, random);
+        return value + over(t, random);
+    };
+}
+
+Trace trace(int averaging, const Sound &signal, double seconds) {
+    Scope scope(narrow({.gain_db = 20, .contrast = 0, .averaging = static_cast<uint8_t>(averaging)}),
+                both(white(300), signal));
+    scope.play(2);
+    Trace out;
+    std::vector<uint8_t> noise_bins;
+    scope.play(seconds, [&] {
+        const Spectrum::Line &line = scope.spectrum->line();
+        noise_bins.assign(line.begin() + bin_of(1200), line.begin() + bin_of(1800));
+        std::nth_element(noise_bins.begin(), noise_bins.begin() + noise_bins.size() / 2, noise_bins.end());
+        out.at.push_back(scope.now());
+        out.above.push_back((line[bin_of(1000)] - noise_bins[noise_bins.size() / 2]) / kWidePerDb);
+    });
+    return out;
+}
+
+// The mean over the periods of the highest line, and of the lowest
+std::pair<double, double> peak_and_low(const Trace &trace, double period) {
+    double peaks = 0, lows = 0;
+    int count = 0;
+    for (double from = 2.1; from + period < trace.at.back(); from += period, ++count) {
+        double most = -100, least = 100;
+        for (size_t i = 0; i < trace.at.size(); ++i) {
+            if (trace.at[i] >= from && trace.at[i] < from + period) {
+                most = std::max(most, trace.above[i]);
+                least = std::min(least, trace.above[i]);
+            }
+        }
+        peaks += most;
+        lows += least;
+    }
+    return {peaks / count, lows / count};
+}
+
+// The tone's amplitude that is so many dB above the noise in the middle of it, without averaging
+double amplitude_above(double db) {
+    static double at_1000 = 0;
+    if (at_1000 == 0) {
+        const Trace of = trace(0, [](double t, std::mt19937 &) { return 1000 * std::sin(2 * kPi * 85 * kBinHz * t); }, 4);
+        for (const double value : of.above) {
+            at_1000 += value / of.above.size();
+        }
+    }
+    return 1000 * std::pow(10.0, (db - at_1000) / 20);
+}
+
+void averaging_keeps_signals_bright() {
+    constexpr std::array<double, 4> kMostLost{0, 0.5, 1.5, 3.0};  // At 10 dB above the noise
+    for (const double db : {10.0, 20.0, 30.0}) {
+        const double amplitude = amplitude_above(db);
+        // CW at 25 words a minute, and a tone in syllables of 4 a second
+        const Sound dots = [amplitude](double t, std::mt19937 &) {
+            const double at = std::fmod(t, 0.096), edge = 0.005;
+            const double envelope = at < 0.048 ? std::min(1.0, at / edge) : std::max(0.0, 1 - (at - 0.048) / edge);
+            return envelope * amplitude * std::sin(2 * kPi * 85 * kBinHz * t);
+        };
+        const Sound syllables = [amplitude](double t, std::mt19937 &) {
+            const double envelope = std::pow(std::max(0.0, std::sin(2 * kPi * 4 * t)), 0.7);
+            return envelope * amplitude * std::sin(2 * kPi * 85 * kBinHz * t);
+        };
+        for (const bool cw : {true, false}) {
+            const double period = cw ? 0.096 : 0.25;
+            const double off = peak_and_low(trace(0, cw ? dots : syllables, 8), period).first;
+            std::printf("%s %.0f dB: lost", cw ? "CW" : "syllables", db);
+            for (int averaging = 1; averaging <= 3; ++averaging) {
+                const auto [peak, low] = peak_and_low(trace(averaging, cw ? dots : syllables, 8), period);
+                std::printf(" %.1f", off - peak);
+                TEST_ASSERT_TRUE(off - peak < (db < 15 ? kMostLost[averaging] : 0.5));
+                if (db == 20 && cw && averaging == 3) {
+                    std::printf(" (%.1f dB between the dots)", peak - low);
+                    TEST_ASSERT_TRUE(peak - low > 10);
+                }
+            }
+            std::printf(" dB\n");
+        }
+    }
+    // A weak carrier is not dimmer for it
+    for (const double db : {4.0, 6.0}) {
+        const double amplitude = amplitude_above(db);
+        const Sound carrier = [amplitude](double t, std::mt19937 &) { return amplitude * std::sin(2 * kPi * 85 * kBinHz * t); };
+        const auto mean = [&](int averaging) {
+            const Trace of = trace(averaging, carrier, 8);
+            double sum = 0;
+            for (const double value : of.above) {
+                sum += value / of.above.size();
+            }
+            return sum;
+        };
+        TEST_ASSERT_TRUE(mean(3) > mean(0) - 0.3);
+    }
+}
+
+// How long a signal of 30 dB is still seen after its end: until within 3 dB of the noise, over ten ends
+void averaging_leaves_no_tail() {
+    const double amplitude = amplitude_above(30);
+    constexpr std::array<double, 4> kBefore{0, 0.118, 0.170, 0.212};  // Before signals were taken as they are
+    for (int averaging = 1; averaging <= 3; ++averaging) {
+        double total = 0;
+        for (int end = 0; end < 10; ++end) {
+            const double stop = 2 + end * 0.0031;
+            const Sound carrier = [amplitude, stop](double t, std::mt19937 &) {
+                return t < stop ? amplitude * std::sin(2 * kPi * 85 * kBinHz * t) : 0.0;
+            };
+            Scope scope(narrow({.gain_db = 20, .contrast = 0, .averaging = static_cast<uint8_t>(averaging)}),
+                        both(white(300), carrier));
+            scope.play(1.9);
+            double gone = -1;
+            scope.play(1, [&] {
+                const Spectrum::Line &line = scope.spectrum->line();
+                std::vector<uint8_t> noise_bins(line.begin() + bin_of(1200), line.begin() + bin_of(1800));
+                std::nth_element(noise_bins.begin(), noise_bins.begin() + noise_bins.size() / 2, noise_bins.end());
+                if (gone < 0 && scope.now() > stop && (line[85] - noise_bins[noise_bins.size() / 2]) / kWidePerDb < 3) {
+                    gone = scope.now() - stop;
+                }
+            });
+            total += gone;
+        }
+        std::printf("averaging %d: a signal of 30 dB is gone %.0f ms after it\n", averaging, 100 * total);
+        TEST_ASSERT_TRUE(total / 10 < kBefore[averaging]);
+    }
+}
+
+// The noise: how far its bins scatter in time in dB, and its middle
+std::pair<double, double> scatter(int averaging) {
+    Scope scope(narrow({.gain_db = 20, .contrast = 0, .averaging = static_cast<uint8_t>(averaging)}), white(300));
+    scope.play(2);
+    std::vector<double> sum(kBins, 0), squares(kBins, 0), all;
+    size_t count = 0;
+    scope.play(10, [&] {
+        for (size_t k = bin_of(500); k < bin_of(1750); ++k) {
+            const double db = scope.spectrum->line()[k] / kWidePerDb;
+            sum[k] += db;
+            squares[k] += db * db;
+            all.push_back(db);
+        }
+        ++count;
+    });
+    double variance = 0;
+    for (size_t k = bin_of(500); k < bin_of(1750); ++k) {
+        const double mean = sum[k] / count;
+        variance += squares[k] / count - mean * mean;
+    }
+    const double bins = bin_of(1750) - bin_of(500);
+    std::nth_element(all.begin(), all.begin() + all.size() / 2, all.end());
+    return {std::sqrt(variance / bins), all[all.size() / 2]};
+}
+
+void averaging_high_still_calms_the_noise() {
+    const auto [off, off_middle] = scatter(0);
+    const auto [high, high_middle] = scatter(3);
+    std::printf("noise scatters %.2f dB, at HIGH %.2f dB, its middle moves %.2f dB\n", off, high, high_middle - off_middle);
+    // Before signals were left out of it: 2.0 dB of 5.2
+    TEST_ASSERT_TRUE(high < off - 0.8 * (off - 2.0));
+    TEST_ASSERT_TRUE(std::abs(high_middle - off_middle) < 0.5);
 }
 
 // How often the sound was taken to have changed its gain
@@ -527,6 +1028,15 @@ int main() {
     RUN_TEST(flatten_keeps_a_steady_carrier);
     RUN_TEST(flatten_keeps_a_carrier_above_sloped_noise);
     RUN_TEST(flatten_leaves_the_rest_alone);
+    RUN_TEST(flatten_evens_the_radios_noise_to_the_edges);
+    RUN_TEST(flatten_does_not_raise_nothing);
+    RUN_TEST(flatten_holds_over_a_change_of_gain);
+    RUN_TEST(speech_hardly_moves_flatten);
+    RUN_TEST(flatten_keeps_signals_for_a_minute);
+    RUN_TEST(flatten_keeps_a_narrow_voice_narrow);
+    RUN_TEST(averaging_keeps_signals_bright);
+    RUN_TEST(averaging_leaves_no_tail);
+    RUN_TEST(averaging_high_still_calms_the_noise);
     RUN_TEST(speech_is_not_taken_for_a_change_of_gain);
     RUN_TEST(keying_is_not_taken_for_a_change_of_gain);
     RUN_TEST(a_change_of_gain_is_followed_fast);

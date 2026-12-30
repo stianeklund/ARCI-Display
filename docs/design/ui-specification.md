@@ -345,11 +345,12 @@ With SMALL it ends above y 368, so a strip never covers it. With LARGE it ends 3
 | Radio | Shown |
 |---|---|
 | Receive | The spectrum as a curve, and below it a waterfall |
-| Transmit | The same in the same colours, of the sent sound: the microphone, and in CW the radio's sound, which holds the sidetone. Only the lines of the filter turn grey |
+| Transmit | The same in the same colours, of the sent sound: the microphone, and in CW the radio's sound, which holds the sidetone. A line of a filter that is being changed is grey then |
 | Transmit with TX waveform on | The waveform of the sent sound in the place of the curve, on black. The waterfall below it goes on |
 | Off, or no link | Nothing |
 
-- **The scale** is what the receive filter passes, with 4 % of its width more on each side, within 0 - 5000 Hz, and lines at the edges of the filter. In CW there is also a line at the pitch.
+- **The scale** is just what the receive filter passes, from its low to its high edge, within 0 - 5000 Hz: the passband fills the width. A signal narrower than the filter takes only its part, as the scale never follows the sound. In CW there is a line at the pitch.
+- **Lines at the edges of the filter** are there only while the filter is changed: from the first change until the new scale is taken, each edge that moved stands where it now is in the old scale. An edge outside that scale, or one that has not moved, has no line. There is none when the edges become known, nor for another mode or the other filter (A or B).
 - When the edges are not known or cannot be true, or the CW pitch or the middle of the CW filter is not within 300 - 1200 Hz, the scale is 0 - 3600 Hz without lines.
 - The curve and the waveform change up to 55 times a second. The waterfall gets 30 lines a second, each the stronger of two looks at the sound, so a short sound is not lost.
 - A new scale empties the waterfall. So while the filter is turned, the scale changes only when the edges have rested for 300 ms.
@@ -365,11 +366,11 @@ With SMALL it ends above y 368, so a strip never covers it. With LARGE it ends 3
 |---|---|---|
 | Gain | -12 to +12 dB in steps of 1, **0** | Moves the black level: at +6 dB sound shows that is 6 dB weaker |
 | Contrast | 0 to 10, **5** | From black to white are 48 dB at 5, 4 dB less for each step up (28 at 10), 4 more for each down (68 at 0) |
-| Averaging | **Off**, low, medium, high | Each bin follows its level over the lines: a new line weighs 1/2, 1/4 or 1/8. It begins with the line as it is, after a new source or scale too |
-| Flatten | **Off**, on | Takes the slope of the noise out of the filter's passband |
+| Averaging | **Off**, low, medium, high | Calms the noise: each bin follows its level over the lines, a new line weighing 1/2, 1/4 or 1/8. A bin that stands 8, 9 or 9.5 dB (low, medium, high) above the noise, in this line or the one before, is a signal and is taken as it is, so it keeps its brightness and leaves no tail. It begins with the line as it is, after a new source or scale too |
+| Flatten | **Off**, on | Evens out the noise across the filter's passband |
 
 - Gain and contrast are relative to the noise. All four count for the curve and the waterfall, are kept over a restart, and change the picture without emptying it.
-- Flatten works on the radio's sound while receiving only, between the edges of the filter, and only where these are at least 64 bins (750 Hz) apart. The noise of each block of about 16 bins is the level that a quarter of them lie below, followed over seconds, down sooner than up. What the blocks lie above or below the middle one is taken off, at most 12 dB, straight from block to block. A carrier or a CW tone stays as strong, and what is outside the filter is not raised.
+- **Flatten** works on the radio's sound while receiving only, between the edges of the scale, and only where these are at least 64 bins (750 Hz) apart. The noise of each pair of bins (23 Hz) is the mean of what it shows near the noise, told against the quiet of its line, so that a change of gain is not one of its shape. It is learnt in about a second, settled in about three, and then followed very slowly, so speech hardly moves it, and what lies far above the noise does not count. What the noise lies above the middle one is taken off, at most 30 dB, and what lies below is lifted, at most 33 dB; where there is practically nothing, nothing is lifted. A rise narrower than 200 Hz, as of a carrier or a CW tone, is left in and stays as strong. What is outside the filter is not raised. It is learnt anew after a new scale and when Flatten is switched on. A signal that is there then and never pauses is taken for noise until it stops.
 
 **Holding the sound** for 500 ms, in SMALL and LARGE, opens the strip WATERFALL (6.1) with these four settings. A shorter touch does what a tap did. A finger that slides off does neither.
 

@@ -42,7 +42,10 @@ struct Look {
     bool wave = false;  // The waveform stands in the place of the curve. It begins empty each time
     // Another scale starts an empty waterfall
     int low_hz = 0, high_hz = 3600;
-    int filter_low_hz = -1, filter_high_hz = -1;  // Lines at the edges of the filter, -1 for none
+    // The edges of the filter that this scale shows, -1 for none. Flatten works between them
+    int passband_low_hz = -1, passband_high_hz = -1;
+    // Lines to draw, -1 for none: where the edges go while the filter is changed and the scale is still the old one
+    int line_low_hz = -1, line_high_hz = -1;
     int pitch_hz = -1;                            // A line in the curve, -1 for none
     int covered_rows = 0;  // At the bottom, in pixels: something of LVGL lies over them
     Tuning tuning{};

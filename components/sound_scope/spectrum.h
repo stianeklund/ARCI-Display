@@ -56,10 +56,15 @@ public:
     // set_source()
     void set_tuning(const Look &look);
     // The radio's gain has changed, which the noise of the received sound goes with: it is followed fast for a moment
-    void follow_fast() { fast_[static_cast<size_t>(Source::Radio)] = kFastLines; }
+    void follow_fast() {
+        fast_[static_cast<size_t>(Source::Radio)] = kFastLines;
+        quiet_q8_ = -1;
+    }
     // Of the noise of this source, in dB / 256, -1 while not known. For the tests
     int32_t floor_q8() const { return floor_q8_[static_cast<size_t>(source_)]; }
     bool following_fast() const { return fast_[static_cast<size_t>(source_)] > 0; }
+    // What flatten takes off a bin now, in dB / 256: below 0 it is raised. For the tests
+    int32_t taken_q8(size_t bin) const { return lift_q8_[bin] - add_q8_[bin]; }
     // Takes sound until a line is due or the input ends. True with a new line(), and `in` holds what is left
     bool feed(std::span<const int16_t> &in);
     const Line &line() const { return line_; }
@@ -67,8 +72,10 @@ public:
 private:
     static constexpr int32_t kSteps = 192;    // dB, of the histogram: a full-scale sine is 138, and the lift on top
     static constexpr int kFastLines = 30;     // Half a second
-    static constexpr size_t kBlockBins = 16;  // Of the blocks that flatten takes the noise of
+    static constexpr size_t kBlockBins = 16;  // Of the blocks that flatten takes the middle of
     static constexpr size_t kMaxBlocks = kBins / kBlockBins;
+    static constexpr size_t kCellBins = 2;  // Flatten learns the noise of each pair of bins
+    static constexpr size_t kCells = (kBins + kCellBins - 1) / kCellBins;
 
     void restart();
     bool push(int16_t sample);
@@ -77,11 +84,16 @@ private:
     template <bool kAveraged>
     void take_levels(int exponent, int weight, std::array<uint16_t, kSteps> &count);
     void follow_noise(int32_t median, int32_t low);
-    void track_slope();
-    int32_t quarter_of(size_t block) const;
-    void make_flat();
-    void forget_slope();
-    size_t block_start(size_t block) const { return band_first_ + block * (band_end_ - band_first_) / blocks_; }
+    void learn_noise();
+    int32_t quiet_of_line() const;
+    int32_t heard_q8(size_t cell, int32_t quiet) const;
+    void apply_step();
+    void take_out(size_t from, size_t to, bool sum);
+    void find_middle();
+    void forget_noise();
+    size_t first_cell() const { return band_first_ / kCellBins; }
+    size_t end_cell() const { return (band_end_ + kCellBins - 1) / kCellBins; }
+    size_t apply_chunk() const;
     uint32_t log2_q8(uint32_t value) const;
     int32_t level_q8(int32_t re, int32_t im, int exponent) const;
 
@@ -121,13 +133,19 @@ private:
     int away_ = 0;                           // Lines in a row above (+) or below (-) the known one
     bool watch_ = true;                      // Not while transmitting
 
-    // Flatten: the noise of each block of bins inside the filter
-    std::array<int32_t, kMaxBlocks> slope_q8_{};
-    size_t band_first_ = 0, band_end_ = 0;  // The bins inside the filter
-    size_t blocks_ = 0;                     // 0 where the filter is too narrow or not known
-    size_t turn_ = 0;                       // The block of this line
+    // Flatten: the level of each cell, as it was heard, above what is quiet in its line; smoothed over time, and what of
+    // that is the noise
+    std::array<int16_t, kCells> smooth_q8_{};
+    std::array<int16_t, kCells> noise_q8_{};
+    std::array<int32_t, kMaxBlocks> block_sum_{};  // Of the pass of take_out() that is under way
+    size_t band_first_ = 0, band_end_ = 0;         // The bins inside the filter
+    size_t blocks_ = 0;                            // 0 where the filter is too narrow or not known
+    uint32_t passes_ = 0;                          // Of learning over all cells
+    size_t learn_at_ = 0, apply_at_ = 0;           // The chunk of this line
+    int32_t quiet_q8_ = -1;                        // Of the lines, as it was lately, -1 while not known
+    int32_t middle_q8_ = 0;                        // Of the noise, which stays where it is
+    bool middle_known_ = false;
     bool flatten_ = false;
-    bool slope_known_ = false;
     int16_t *fft_ = nullptr;
     Transform transform_ = nullptr;
     void *context_ = nullptr;

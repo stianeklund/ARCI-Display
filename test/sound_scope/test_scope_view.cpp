@@ -355,8 +355,8 @@ void check_lines(const Rig &rig, const Look &look) {
         }
         return std::clamp(static_cast<int>(std::lround(column_of(area, look, hz))) - 1, 0, area.width - 2);
     };
-    const int low = first(look.filter_low_hz);
-    const int high = first(look.filter_high_hz);
+    const int low = first(look.line_low_hz);
+    const int high = first(look.line_high_hz);
     const int pitch = first(look.pitch_hz);
     const auto on = [](int line, int x) { return x == line || x == line + 1; };
     const uint16_t filter = look.transmit ? kTransmitFilterColor : kFilterColor;
@@ -379,18 +379,18 @@ void filter_and_pitch_lines_are_where_they_belong() {
     auto rig = std::make_unique<Rig>();
     rig->check_writes = false;
     Sound sound{.tones = {{700, 2000}}, .noise = 300};
-    for (Look look : {Look{.low_hz = 100, .high_hz = 2900, .filter_low_hz = 300, .filter_high_hz = 2700},
-                      Look{.low_hz = 400, .high_hz = 1000, .filter_low_hz = 450, .filter_high_hz = 950, .pitch_hz = 700},
-                      Look{.low_hz = 0, .high_hz = 5000, .filter_low_hz = 0, .filter_high_hz = 5000},
-                      Look{.low_hz = 0, .high_hz = 3600, .filter_low_hz = 200, .filter_high_hz = 4000, .pitch_hz = 200}}) {
+    for (Look look : {Look{.low_hz = 100, .high_hz = 2900, .line_low_hz = 300, .line_high_hz = 2700},
+                      Look{.low_hz = 400, .high_hz = 1000, .line_low_hz = 450, .line_high_hz = 950, .pitch_hz = 700},
+                      Look{.low_hz = 0, .high_hz = 5000, .line_low_hz = 0, .line_high_hz = 5000},
+                      Look{.low_hz = 0, .high_hz = 3600, .line_low_hz = 200, .line_high_hz = 4000, .pitch_hz = 200}}) {
         rig->open(kSpectrum);
         rig->settle(look);
         check_lines(*rig, look);  // Without any sound
         play(*rig, look, sound, 8);
         check_lines(*rig, look);
         // Moved and taken away while the waterfall holds lines
-        look.filter_low_hz += 30;
-        look.filter_high_hz -= 100;
+        look.line_low_hz += 30;
+        look.line_high_hz -= 100;
         look.pitch_hz = -1;
         play(*rig, look, sound, 8);
         rig->settle(look);
@@ -400,7 +400,7 @@ void filter_and_pitch_lines_are_where_they_belong() {
             look.transmit = transmit;
             play(*rig, look, sound, 1);
             const uint16_t grey_or_not = transmit ? kTransmitFilterColor : kFilterColor;
-            const int x = static_cast<int>(std::lround(column_of(kBelow, look, look.filter_low_hz)));
+            const int x = static_cast<int>(std::lround(column_of(kBelow, look, look.line_low_hz)));
             for (int y = kCurve; y < kBelow.height; ++y) {
                 const bool drawn = rig->at(std::max(x - 1, 0), y) == grey_or_not || rig->at(x, y) == grey_or_not;
                 TEST_ASSERT_TRUE(drawn);
@@ -408,14 +408,69 @@ void filter_and_pitch_lines_are_where_they_belong() {
             rig->settle(look);
             check_lines(*rig, look);
         }
-        look.filter_low_hz = look.filter_high_hz = -1;
+        look.line_low_hz = look.line_high_hz = -1;
         rig->settle(look);
         check_lines(*rig, look);
     }
 }
 
+// The lines of a filter being changed come, move and go over a picture that is otherwise as it would be without them:
+// nothing is restarted or emptied, the noise is not learnt again, and nothing stays where a line was
+void the_lines_of_a_changing_filter_leave_nothing_behind() {
+    for (const bool transmit : {false, true}) {
+        const Look plain = {.transmit = transmit,
+                            .low_hz = 200,
+                            .high_hz = 2800,
+                            .passband_low_hz = 200,
+                            .passband_high_hz = 2800,
+                            .tuning = {.averaging = 2, .flatten = true}};
+        Look turned = plain;
+        auto rig = std::make_unique<Rig>();
+        auto without = std::make_unique<Rig>();
+        rig->check_writes = without->check_writes = false;
+        Sound sound{.tones = {{700, 2000}}, .noise = 600};
+        Sound same = sound;
+        const auto both = [&](int ticks) {
+            for (int i = 0; i < ticks; ++i) {
+                play(*rig, turned, sound, 1);
+                play(*without, plain, same, 1);
+            }
+        };
+        rig->open(kSpectrum);
+        without->open(kSpectrum);
+        both(200);
+        TEST_ASSERT_TRUE(rig->screen == without->screen);
+        // Comes, moves at every tick, and one of the two goes outside the scale
+        for (int i = 0; i < 20; ++i) {
+            turned.line_low_hz = 300 + 40 * i;
+            turned.line_high_hz = i < 10 ? 2500 - 30 * i : 3000;
+            both(1);
+            check_lines(*rig, turned);
+        }
+        // Gone: at once, in the curve, in every row of the waterfall and in the rows that move down later
+        turned.line_low_hz = turned.line_high_hz = -1;
+        for (int i = 0; i < 100; ++i) {
+            both(1);
+            TEST_ASSERT_TRUE(rig->screen == without->screen);
+        }
+        // And without sound, where only the background shows
+        rig->open(kSpectrum);
+        without->open(kSpectrum);
+        rig->settle(plain);
+        without->settle(plain);
+        turned.line_low_hz = 900;
+        rig->tick(turned);
+        without->tick(plain);
+        TEST_ASSERT_FALSE(rig->screen == without->screen);
+        turned.line_low_hz = -1;
+        rig->tick(turned);
+        without->tick(plain);
+        TEST_ASSERT_TRUE(rig->screen == without->screen);
+    }
+}
+
 void nothing_but_the_baseline_and_lines_without_sound() {
-    const Look look = {.low_hz = 100, .high_hz = 2900, .filter_low_hz = 300, .filter_high_hz = 2700};
+    const Look look = {.low_hz = 100, .high_hz = 2900, .line_low_hz = 300, .line_high_hz = 2700};
     auto rig = std::make_unique<Rig>();
     rig->open(kSpectrum);
     rig->settle(look);
@@ -432,7 +487,7 @@ void another_scale_starts_an_empty_waterfall() {
     rig->open(kSpectrum);
     rig->settle(look);
     play(*rig, look, sound, 150);
-    look = {.low_hz = 400, .high_hz = 1000, .filter_low_hz = 500, .filter_high_hz = 900, .pitch_hz = 700};
+    look = {.low_hz = 400, .high_hz = 1000, .line_low_hz = 500, .line_high_hz = 900, .pitch_hz = 700};
     rig->tick(look, sound.take(View::kMaxSamplesPerTick));
     int lit = 0;
     for (int y = kCurve + 3; y < kBelow.height; ++y) {
@@ -479,7 +534,7 @@ std::vector<uint16_t> row_pixels(const Rig &rig, int y) {
 
 // Receive, transmit, receive: one waterfall in one set of colours, only the filter's lines turn grey
 void transmit_goes_on_in_the_same_waterfall_and_colours() {
-    Look receive = {.filter_low_hz = 300, .filter_high_hz = 2700};
+    Look receive = {.line_low_hz = 300, .line_high_hz = 2700};
     Look transmit = receive;
     transmit.source = Source::Sent;
     transmit.transmit = true;
@@ -611,14 +666,14 @@ void a_change_over_stays_within_the_write_bound() {
         Sound sound{.tones = {{700, 12000}, {2100, 6000}}, .noise = 1500};
         auto rig = std::make_unique<Rig>();
         rig->open(place);
-        Look look = {.filter_low_hz = 300, .filter_high_hz = 2700, .pitch_hz = 700};
+        Look look = {.line_low_hz = 300, .line_high_hz = 2700, .pitch_hz = 700};
         for (int i = 0; i < 90; ++i) {
             look.wave = i < 30 || i % 2 == 0;
             look.transmit = i % 4 < 2;
             look.source = i % 8 < 4 ? Source::Sent : Source::Radio;
             if (i % 3 == 0) {
-                look.filter_low_hz += 20;
-                look.filter_high_hz -= 20;
+                look.line_low_hz += 20;
+                look.line_high_hz -= 20;
             }
             rig->tick(look, sound.take(View::kMaxSamplesPerTick));
         }
@@ -629,7 +684,7 @@ void a_change_over_stays_within_the_write_bound() {
 // The tallest picture is more than a tick may write, so it comes over several: the waterfall and a flat curve at
 // once, then the waveform's black, then the curve itself
 void the_tall_picture_is_complete_after_some_ticks() {
-    const Look look = {.filter_low_hz = 300, .filter_high_hz = 2700};
+    const Look look = {.line_low_hz = 300, .line_high_hz = 2700};
     Sound sound{.tones = {{900, 8000}}, .noise = 1500};
     auto rig = std::make_unique<Rig>();
     rig->open(kSpectrum);
@@ -684,8 +739,8 @@ void equal_to_a_complete_redraw() {
                 look.transmit = any(0, 1);
                 look.source = static_cast<Source>(any(0, 1));
             } else if (what < 8) {
-                look.filter_low_hz = any(0, 1) ? any(0, 2000) : -1;
-                look.filter_high_hz = any(0, 1) ? look.filter_low_hz + any(0, 1) * any(0, 2000) : -1;
+                look.line_low_hz = any(0, 1) ? any(0, 2000) : -1;
+                look.line_high_hz = any(0, 1) ? look.line_low_hz + any(0, 1) * any(0, 2000) : -1;
                 look.pitch_hz = any(0, 1) ? any(300, 1200) : -1;
             }
             if (look.low_hz != old.low_hz || look.high_hz != old.high_hz) {
@@ -724,7 +779,7 @@ void equal_to_a_complete_redraw() {
 
 // At the panel's rate the curve is new at every tick, and the waterfall still moves 30 rows a second
 void the_curve_moves_at_every_tick_and_the_waterfall_30_rows_a_second() {
-    const Look look = {.filter_low_hz = 300, .filter_high_hz = 2700};
+    const Look look = {.line_low_hz = 300, .line_high_hz = 2700};
     Sound sound{.tones = {{900, 3000}}, .noise = 1000};
     auto rig = std::make_unique<Rig>();
     rig->check_writes = false;
@@ -833,7 +888,7 @@ void a_full_waterfall_and_moving_lines_stay_within_what_a_tick_may_write() {
         Sound sound{.tones = {{900, 3000}}, .noise = 1000};
         auto rig = std::make_unique<Rig>();
         rig->open(place);
-        Look look = {.wave = true, .filter_low_hz = 300, .filter_high_hz = 2700, .pitch_hz = 700};
+        Look look = {.wave = true, .line_low_hz = 300, .line_high_hz = 2700, .pitch_hz = 700};
         rig->settle(look);
         rig->check_writes = false;
         for (int i = 0; i < 200; ++i) {
@@ -841,8 +896,8 @@ void a_full_waterfall_and_moving_lines_stay_within_what_a_tick_may_write() {
         }
         rig->check_writes = true;
         for (int i = 0; i < 40; ++i) {
-            look.filter_low_hz = 300 + 40 * (i % 7);
-            look.filter_high_hz = 2700 - 40 * (i % 5);
+            look.line_low_hz = 300 + 40 * (i % 7);
+            look.line_high_hz = 2700 - 40 * (i % 5);
             look.pitch_hz = 700 + 20 * (i % 3);
             rig->tick(look, sound.take(View::kMaxSamplesPerTick));
         }
@@ -859,7 +914,7 @@ void covered_rows_are_left_alone_and_their_history_is_kept() {
             rig->check_writes = open->check_writes = false;
             rig->open(place);
             open->open(place);
-            Look look = {.filter_low_hz = 300, .filter_high_hz = 2700};
+            Look look = {.line_low_hz = 300, .line_high_hz = 2700};
             rig->settle(look);
             open->settle(look);
             const auto both = [&](int ticks) {
@@ -873,7 +928,7 @@ void covered_rows_are_left_alone_and_their_history_is_kept() {
             };
             rig->draw_over(rows);
             both(40);
-            look.filter_high_hz = 2100;  // The lines move below the strip too
+            look.line_high_hz = 2100;  // The lines move below the strip too
             both(40);
             const Area strip = {place.area.left, place.area.top + place.area.height - rows, place.area.width, rows};
             const std::vector<uint16_t> under = rig->pixels(strip);
@@ -957,7 +1012,7 @@ void nothing_is_drawn_into_what_a_copy_still_reads() {
         plain->check_writes = false;
         rig->open(place);
         plain->open(place);
-        Look look = {.filter_low_hz = 300, .filter_high_hz = 2700, .pitch_hz = 700};
+        Look look = {.line_low_hz = 300, .line_high_hz = 2700, .pitch_hz = 700};
         rig->settle(look);
         plain->settle(look);
         const auto read = [&] {
@@ -980,8 +1035,8 @@ void nothing_is_drawn_into_what_a_copy_still_reads() {
                 look.transmit = !look.transmit;
                 look.source = look.transmit ? Source::Sent : Source::Radio;
             } else if (what < 5) {
-                look.filter_low_hz = any(0, 1) ? any(0, 1500) : -1;
-                look.filter_high_hz = any(0, 1) ? any(1500, 3500) : -1;
+                look.line_low_hz = any(0, 1) ? any(0, 1500) : -1;
+                look.line_high_hz = any(0, 1) ? any(1500, 3500) : -1;
             } else if (what == 5 && i % 7 == 0) {
                 look.high_hz = look.high_hz == 3600 ? 3000 : 3600;
             }
@@ -1006,7 +1061,7 @@ void nothing_is_drawn_into_what_a_copy_still_reads() {
 }
 
 void only_what_changed_is_copied() {
-    const Look look = {.filter_low_hz = 300, .filter_high_hz = 2700};
+    const Look look = {.line_low_hz = 300, .line_high_hz = 2700};
     auto rig = std::make_unique<Rig>();
     rig->open(kSpectrum);
     rig->settle(look);
@@ -1020,7 +1075,7 @@ void only_what_changed_is_copied() {
     TEST_ASSERT_EQUAL(1, copies(Pane::kCurve));
     TEST_ASSERT_EQUAL(1, copies(Pane::kWaterfall));
     // Moved lines of the filter change both
-    const Look moved = {.filter_low_hz = 500, .filter_high_hz = 2700};
+    const Look moved = {.line_low_hz = 500, .line_high_hz = 2700};
     rig->tick(moved);
     TEST_ASSERT_EQUAL(1, copies(Pane::kCurve));
     TEST_ASSERT_EQUAL(1, copies(Pane::kWaterfall));
@@ -1059,7 +1114,7 @@ void the_wave_in_the_curve_scrolls_above_the_waterfall() {
     for (const Place &place : {kSpectrum, kTall, place_of(1232, 116, 42), place_of(801, 150, 42),
                                place_of(1232, 290, 4)}) {
         const int curve = place.curve_height;
-        const Look off = {.filter_low_hz = 300, .filter_high_hz = 2700, .pitch_hz = 700};
+        const Look off = {.line_low_hz = 300, .line_high_hz = 2700, .pitch_hz = 700};
         Look on = off;
         on.wave = true;
         auto rig = std::make_unique<Rig>();
@@ -1103,7 +1158,7 @@ void the_wave_in_the_curve_scrolls_above_the_waterfall() {
 // From the first tick after the wave the curve is there, complete, with what is heard now
 void the_curve_is_back_as_soon_as_the_wave_ends() {
     const Place place = place_of(1232, 196, 62);
-    const Look receive = {.filter_low_hz = 300, .filter_high_hz = 2700};
+    const Look receive = {.line_low_hz = 300, .line_high_hz = 2700};
     Look keying = receive;  // As in CW: the wave on transmit, the sound of the radio all the time
     keying.transmit = true;
     keying.wave = true;
@@ -1146,7 +1201,7 @@ void check_whole_curve(const Rig &rig) {
 // Nothing of what the hidden curve held, after a long or a short transmission: not of what was sent, which stood high
 // all over it, and not of what was received before
 void the_curve_after_the_wave_shows_nothing_old() {
-    const Look receive = {.filter_low_hz = 300, .filter_high_hz = 2700};
+    const Look receive = {.line_low_hz = 300, .line_high_hz = 2700};
     Look transmit = receive;
     transmit.source = Source::Sent;
     transmit.transmit = true;
@@ -1185,7 +1240,7 @@ void switching_the_wave_at_every_tick() {
         Sound sound{.tones = {{700, 12000}, {2100, 6000}}, .noise = 1500};
         auto rig = std::make_unique<Rig>();
         rig->open(place);
-        Look look = {.filter_low_hz = 300, .filter_high_hz = 2700, .pitch_hz = 700};
+        Look look = {.line_low_hz = 300, .line_high_hz = 2700, .pitch_hz = 700};
         for (int i = 0; i < 200; ++i) {
             look.wave = i % 2 == 0;
             if (i >= 60) {
@@ -1303,13 +1358,13 @@ void write_pictures(const std::string &folder) {
         }
     };
 
-    const Look voice = {.low_hz = 0, .high_hz = 3600, .filter_low_hz = 200, .filter_high_hz = 2800};
+    const Look voice = {.low_hz = 0, .high_hz = 3600, .line_low_hz = 200, .line_high_hz = 2800};
     rig->open(kSpectrum);
     rig->settle(voice);
     talk(voice, 140);
     write_ppm(folder + "/spectrum_voice.ppm", *rig, kBelow);
 
-    const Look cw = {.low_hz = 400, .high_hz = 1000, .filter_low_hz = 450, .filter_high_hz = 950, .pitch_hz = 700};
+    const Look cw = {.low_hz = 400, .high_hz = 1000, .line_low_hz = 450, .line_high_hz = 950, .pitch_hz = 700};
     rig->open(kSpectrum);
     rig->settle(cw);
     Sound keyed{.tones = {{700, 0}, {560, 0}, {840, 0}}, .noise = 400};
@@ -1354,6 +1409,7 @@ int main(int argc, char **argv) {
     RUN_TEST(a_sine_appears_at_its_column_on_each_scale);
     RUN_TEST(curve_and_waterfall_agree);
     RUN_TEST(filter_and_pitch_lines_are_where_they_belong);
+    RUN_TEST(the_lines_of_a_changing_filter_leave_nothing_behind);
     RUN_TEST(nothing_but_the_baseline_and_lines_without_sound);
     RUN_TEST(another_scale_starts_an_empty_waterfall);
     RUN_TEST(transmit_goes_on_in_the_same_waterfall_and_colours);

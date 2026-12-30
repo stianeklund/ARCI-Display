@@ -97,7 +97,11 @@ void View::apply(const Look &look) {
     if (!fresh_ && look.af_gain != look_.af_gain && look.af_gain >= 0 && look_.af_gain >= 0) {
         spectrum_.follow_fast();
     }
-    spectrum_.set_tuning(look);
+    // Not for a line that moves, which is all that changes at most ticks while the filter is turned
+    if (restarted || look.transmit != look_.transmit || look.tuning != look_.tuning ||
+        look.passband_low_hz != look_.passband_low_hz || look.passband_high_hz != look_.passband_high_hz) {
+        spectrum_.set_tuning(look);
+    }
     // What the peak of two lines puts on the noise stays about 1 dB, however many dB the colours span
     const int range = range_db(look.tuning.contrast);
     pair_rise_ = (kPairRise * range_db(Tuning{}.contrast) + range / 2) / range;
@@ -120,8 +124,8 @@ View::Marks View::marks_of(const Look &look) const {
         const int x = ((hz - low) * (place_.area.width - 1) + span / 2) / span;
         return std::clamp(x - 1, 0, place_.area.width - 2);
     };
-    return {.filter_low = column(look.filter_low_hz),
-            .filter_high = column(look.filter_high_hz),
+    return {.filter_low = column(look.line_low_hz),
+            .filter_high = column(look.line_high_hz),
             .pitch = column(look.pitch_hz)};
 }
 
@@ -179,7 +183,7 @@ void View::set_filter_columns(const Marks &marks, uint16_t color) {
         return;
     }
     filter_color_ = color;
-    if (lines_ > 0) {
+    if (lines_ > 0 && (count > 0 || filter_count_ > 0)) {
         changed(Pane::kWaterfall);
     }
     const size_t height = waterfall_height();

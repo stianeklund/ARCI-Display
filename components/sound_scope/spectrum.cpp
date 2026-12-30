@@ -21,10 +21,29 @@ constexpr int32_t kFastFollow = 6;       // The same while the gain has just cha
 // in a row. Speech and keying come back within it sooner
 constexpr int32_t kJumpQ8 = 6 << 8;
 constexpr int kLinesUp = 60, kLinesDown = 30;
+// Averaged: a bin so far above the noise, now or a line ago, is a signal coming, there or going, and is taken as it
+// is. By the setting: low, medium, high. Lower, and more single bins of the noise would be taken so and sparkle
+constexpr std::array<int32_t, 4> kSignalAboveQ8{0, 8 << 8, 9 << 8, 9 * 256 + 128};
 // Flatten
-constexpr size_t kLeastBlocks = 4;       // A narrower filter has no slope to speak of
-constexpr int32_t kMostFlatQ8 = 12 << 8;
-constexpr int kFlatDown = 2, kFlatUp = 4;  // Of the way to a lower or higher noise, 1/4 or 1/16 each time
+constexpr size_t kLeastBlocks = 4;  // A narrower filter has no slope to speak of
+// A pass of learning takes so many lines, so that each cell is looked at 12 times a second however wide the filter is,
+// and a pass of taking the noise out so many
+constexpr size_t kLearnLines = 5, kApplyLines = 10;
+constexpr uint32_t kSeedPasses = 8;      // Of the first two thirds of a second all that is heard counts
+constexpr int32_t kLearnLeakQ8 = 40;    // And while learning a level far above raises the noise this much a look
+constexpr uint32_t kSettledPasses = 42;  // Three and a half seconds of learning
+constexpr uint32_t kMostLooks = 192;     // The mean is of all looks up to so many, then they weigh less and less
+// So far below the noise it was too high, and comes down at once by what is beyond. Once settled it takes much more,
+// as the noise itself would else do it now and then
+constexpr int32_t kFarQ8 = 8 << 8, kSettledFarQ8 = 14 << 8;
+constexpr int32_t kSignalQ8 = 6 << 8;      // So far above it is a signal, which hardly moves it
+constexpr int32_t kSettledSignalQ8 = 4 << 8;  // Nearer once settled, or a keyed signal would creep in
+constexpr int32_t kLoudQ8 = 4 << 8;        // A line whose quiet part is this much louder than lately is not noise
+constexpr size_t kRadius = 4;          // Cells: a peak of less than twice this is a signal and not the noise
+constexpr int32_t kPeakQ8 = 1 << 8;
+constexpr int32_t kMostCutQ8 = 30 << 8, kMostRaiseQ8 = 33 << 8;
+// What lies further below the middle holds practically nothing, and is not raised: less and less from the one to the other
+constexpr int32_t kNothingFromQ8 = 48 << 8, kNothingQ8 = 60 << 8;
 constexpr size_t kSilentSamples = 64;    // Zeros in a row, 5 ms: digital silence, which sound does not have
 
 // Voices are weak at the top of a wide view
@@ -107,7 +126,7 @@ void Spectrum::set_scale(int low_hz, int high_hz) {
     low_q8_.fill(-1);
     fast_.fill(0);
     band_first_ = band_end_ = blocks_ = 0;
-    forget_slope();
+    forget_noise();
     restart();
 }
 
@@ -125,9 +144,10 @@ void Spectrum::set_tuning(const Look &look) {
     watch_ = !look.transmit;
 
     size_t first = 0, end = 0;
-    if (look.filter_low_hz >= 0 && look.filter_high_hz > look.filter_low_hz) {
-        first = std::max<size_t>(first_bin_, look.filter_low_hz * kFftPoints / kRateHz + 1);
-        end = std::min<size_t>(last_bin_, look.filter_high_hz * kFftPoints / kRateHz) + 1;
+    if (look.passband_low_hz >= 0 && look.passband_high_hz > look.passband_low_hz) {
+        // With the bins at the edges, which the pixels there are drawn from
+        first = std::max<size_t>(first_bin_, look.passband_low_hz * kFftPoints / kRateHz);
+        end = std::min<size_t>(last_bin_, (look.passband_high_hz * kFftPoints + kRateHz - 1) / kRateHz) + 1;
         end = std::max(end, first);
     }
     if (first != band_first_ || end != band_end_) {
@@ -135,21 +155,30 @@ void Spectrum::set_tuning(const Look &look) {
         band_end_ = end;
         const size_t blocks = std::min((end - first) / kBlockBins, kMaxBlocks);
         blocks_ = blocks >= kLeastBlocks ? blocks : 0;
-        forget_slope();
+        forget_noise();
+    }
+    if (!tuning.flatten) {
+        forget_noise();  // Switched on again it learns anew
     }
     // Received sound only. What was learnt is kept over a transmission
+    const bool was = flatten_;
     flatten_ = tuning.flatten && !look.transmit && source_ == Source::Radio && blocks_ > 0;
-    if (flatten_ && slope_known_) {
-        make_flat();
-    } else {
+    if (!flatten_) {
         std::copy(lift_q8_.begin(), lift_q8_.end(), add_q8_.begin());
+    } else if (!was && middle_known_) {
+        for (size_t from = first_cell(); from < end_cell(); from += apply_chunk()) {
+            take_out(from, std::min(end_cell(), from + apply_chunk()), false);
+        }
     }
 }
 
-void Spectrum::forget_slope() {
+void Spectrum::forget_noise() {
     std::copy(lift_q8_.begin(), lift_q8_.end(), add_q8_.begin());
-    slope_known_ = false;
-    turn_ = 0;
+    block_sum_.fill(0);
+    passes_ = 0;
+    learn_at_ = apply_at_ = 0;
+    quiet_q8_ = -1;
+    middle_known_ = false;
 }
 
 void Spectrum::restart() {
@@ -232,16 +261,20 @@ int Spectrum::fill_fft() const {
 }
 
 // The power of each bin as a level, with lift and flatten, and the histogram of them for the noise. Averaged: each
-// level moves 1 / 2^weight of the way to the new one, rounded, so that it does not settle below it
+// level moves 1 / 2^weight of the way to the new one, rounded, so that it does not settle below it, unless it is a
+// signal: the noise is calmed, and a signal is as bright as without
 template <bool kAveraged>
 void Spectrum::take_levels(int exponent, int weight, std::array<uint16_t, kSteps> &count) {
     const int32_t half = 1 << weight >> 1;
+    const int32_t known = floor_q8_[static_cast<size_t>(source_)];
+    const int32_t signal = known < 0 ? INT32_MAX / 2 : known + kSignalAboveQ8[weight];
     for (size_t k = first_bin_; k <= last_bin_; ++k) {
         int32_t level = k == 0 ? level_q8(fft_[0], 0, exponent) : level_q8(fft_[2 * k], fft_[2 * k + 1], exponent);
         level = level > 0 ? std::max<int32_t>(level + add_q8_[k], 0) : 0;
         if constexpr (kAveraged) {
             const int32_t last = level_[k];
-            level = last + ((level - last + half) >> weight);
+            // Either above it, told by the sign of the one and the other difference together
+            level = ((signal - level) | (signal - last)) < 0 ? level : last + ((level - last + half) >> weight);
         }
         level_[k] = static_cast<uint16_t>(level);
         ++count[std::min<int32_t>(level >> 8, kSteps - 1)];
@@ -283,7 +316,8 @@ void Spectrum::make_line() {
     if (whole) {
         follow_noise(median, level_of(low_step < 0 ? step : low_step));
         if (flatten_) {
-            track_slope();  // What it takes out counts from the next line on
+            learn_noise();
+            apply_step();  // What it takes out counts from the next line on
         }
     }
     const int32_t known = floor_q8_[static_cast<size_t>(source_)];
@@ -333,69 +367,185 @@ void Spectrum::follow_noise(int32_t median, int32_t low) {
     }
 }
 
-// The level that a quarter of a block's bins lie below, without what flatten takes out of them: a carrier and the
-// harmonics of a voice do not move it far
-int32_t Spectrum::quarter_of(size_t block) const {
-    const size_t first = block_start(block), end = block_start(block + 1);
-    std::array<int32_t, 2 * kBlockBins> levels;
-    size_t count = 0;
-    for (size_t k = first; k < end && count < levels.size(); ++k) {
-        levels[count++] = level_[k] + lift_q8_[k] - add_q8_[k];
+// The level that an eighth of the bins in the filter lie below, as they were heard, from every fourth of them. The
+// ends of a filter and the gaps beside its signals make it up, so it goes with the gain and not with what is heard
+int32_t Spectrum::quiet_of_line() const {
+    std::array<uint8_t, kSteps / 2> count{};  // Of 2 dB each
+    int total = 0;
+    for (size_t k = band_first_; k < band_end_; k += 4, ++total) {
+        const int32_t level = level_[k] == 0 ? 0 : level_[k] + lift_q8_[k] - add_q8_[k];
+        ++count[std::clamp<int32_t>(level >> 9, 0, kSteps / 2 - 1)];
     }
-    std::nth_element(levels.begin(), levels.begin() + count / 4, levels.begin() + count);
-    return levels[count / 4];
-}
-
-// One block a line in turn, and on the line after the last one the result is taken over: a few times a second. The
-// noise of a block is followed over seconds, down sooner than up, as what is heard only ever adds to it
-void Spectrum::track_slope() {
-    if (turn_ < blocks_) {
-        const int32_t now = quarter_of(turn_);
-        int32_t &known = slope_q8_[turn_++];
-        const int32_t off = now - known;
-        known = slope_known_ ? known + (off >> (off < 0 ? kFlatDown : kFlatUp)) : now;
-        return;
-    }
-    turn_ = 0;
-    slope_known_ = true;
-    make_flat();
-}
-
-// What to take off each bin: how far its block lies above or below the middle one, straight between the middles of the
-// blocks. Outside the filter nothing, so that nothing there is raised into view
-void Spectrum::make_flat() {
-    const size_t last = blocks_ - 1;
-    // Each block is the middle one of itself and its neighbours, so that a signal that fills one block does not count.
-    // At an end the line through the two inside stands for the neighbour that is not there
-    std::array<int32_t, kMaxBlocks> smooth{};
-    for (size_t i = 0; i <= last; ++i) {
-        const int32_t before = i > 0 ? slope_q8_[i - 1] : 2 * slope_q8_[1] - slope_q8_[2];
-        const int32_t after = i < last ? slope_q8_[i + 1] : 2 * slope_q8_[last - 1] - slope_q8_[last - 2];
-        const int32_t here = slope_q8_[i];
-        smooth[i] = std::max(std::min(before, after), std::min(std::max(before, after), here));
-    }
-    std::array<int32_t, kMaxBlocks> sorted = smooth;
-    std::sort(sorted.begin(), sorted.begin() + blocks_);
-    const int32_t middle = (sorted[last / 2] + sorted[blocks_ / 2]) / 2;
-
-    const auto off = [&](size_t i) { return std::clamp(smooth[i] - middle, -kMostFlatQ8, kMostFlatQ8); };
-    const auto centre = [&](size_t i) { return (block_start(i) + block_start(i + 1)) / 2; };
-    size_t k = band_first_;
-    const auto take_out = [&](int32_t value) { add_q8_[k] = static_cast<int16_t>(lift_q8_[k] - value); };
-    for (const size_t end = centre(0); k < end; ++k) {
-        take_out(off(0));
-    }
-    for (size_t i = 0; i < last; ++i) {
-        const size_t end = centre(i + 1);
-        int32_t value = off(i) * 256;
-        const int32_t rise = (off(i + 1) * 256 - value) / static_cast<int32_t>(end - centre(i));
-        for (; k < end; ++k, value += rise) {
-            take_out(value / 256);
+    int seen = 0, step = 0, low = -1;
+    for (; step < kSteps / 2 - 1; ++step) {
+        seen += count[step];
+        if (low < 0 && seen > total / 8) {
+            low = step;
+        }
+        if (seen > total / 2) {
+            break;
         }
     }
-    for (; k < band_end_; ++k) {
-        take_out(off(last));
+    low = low < 0 ? step : low;
+    // Where much of the filter holds nothing, that is not the quiet of the sound
+    return std::max((low << 9) + 256, (step << 9) + 256 - kMostCutQ8);
+}
+
+// Of a cell, what was heard: without what flatten takes out
+int32_t Spectrum::heard_q8(size_t cell, int32_t quiet) const {
+    int32_t sum = 0, bins = 0;
+    for (size_t k = std::max(cell * kCellBins, band_first_); k < std::min((cell + 1) * kCellBins, band_end_); ++k) {
+        sum += level_[k] == 0 ? quiet - kNothingQ8 : level_[k] + lift_q8_[k] - add_q8_[k];
+        ++bins;
     }
+    return bins == 2 ? sum >> 1 : sum;
+}
+
+// A part of the cells a line. The noise of a cell is the mean of what it shows near the noise, which is a running mean
+// at first, to be there in seconds, and then a very slow one. What lies far above is a signal and hardly moves it, and
+// where the level stays far below for a moment, a signal was taken for it. All against the quiet of the line, so that a
+// change of gain is not one of the noise
+void Spectrum::learn_noise() {
+    const int32_t quiet = quiet_of_line();
+    // Of one line it jumps about, so it is told against its mean lately, which is quicker down than up
+    quiet_q8_ = quiet_q8_ < 0 ? quiet : quiet_q8_ + ((quiet - quiet_q8_) >> (quiet < quiet_q8_ ? 5 : 8));
+    const bool settled = passes_ >= kSettledPasses;
+    if (settled && quiet > quiet_q8_ + kLoudQ8) {
+        return;  // Signals over all of the filter
+    }
+    const int32_t share = (1 << 16) / static_cast<int32_t>(std::min(passes_ + 1, kMostLooks));  // Of a look, in 2^-16
+    const int32_t far = settled ? kSettledFarQ8 : kFarQ8;
+    const int32_t near = settled ? kSettledSignalQ8 : kSignalQ8;
+    const size_t chunk = (end_cell() - first_cell() + kLearnLines - 1) / kLearnLines;
+    const size_t from = first_cell() + learn_at_ * chunk;
+    for (size_t j = from; j < std::min(end_cell(), from + chunk); ++j) {
+        const int32_t now = std::clamp<int32_t>(heard_q8(j, quiet) - quiet, INT16_MIN / 2, INT16_MAX / 2);
+        int32_t smooth = now, noise = now;
+        if (passes_ > 0) {
+            smooth = (smooth_q8_[j] + now) >> 1;
+            noise = noise_q8_[j];
+            // Twice in a row, as one line of noise alone dips far enough now and then
+            const int32_t least_below = std::max<int32_t>(smooth, smooth_q8_[j]);
+            if (least_below - noise < -far) {
+                noise = least_below + far;
+            } else if (passes_ < kSeedPasses || now - noise < near) {
+                // Once settled, what lies as far below counts for little, as much above does not count: else it would
+                // creep down, and away from the cells under signals
+                const int32_t by = settled && now - noise < -near ? share >> 2 : share;
+                noise += ((now - noise) * by + (1 << 15)) >> 16;
+            } else {
+                noise += settled ? (passes_ & 3) == 0 : kLearnLeakQ8;
+            }
+        }
+        smooth_q8_[j] = saturate16(smooth);
+        noise_q8_[j] = saturate16(noise);
+    }
+    if (++learn_at_ == kLearnLines) {
+        learn_at_ = 0;
+        ++passes_;
+    }
+}
+
+size_t Spectrum::apply_chunk() const {
+    return (end_cell() - first_cell() + kApplyLines - 1) / kApplyLines;
+}
+
+void Spectrum::apply_step() {
+    if (passes_ == 0) {
+        return;
+    }
+    if (apply_at_ == kApplyLines) {  // A line of its own, so that none has much to do
+        apply_at_ = 0;
+        find_middle();
+        return;
+    }
+    const size_t from = first_cell() + apply_at_++ * apply_chunk();
+    if (from < end_cell()) {
+        take_out(from, std::min(end_cell(), from + apply_chunk()), true);
+    }
+}
+
+// The noise of the cells from `from` to `to`, at most a chunk of apply_step(), is taken off their bins. A peak that is
+// narrower than a filter's slope or bump is left out, so that a carrier or a tone stays as strong. Then straight from
+// cell to cell. With `sum`, the cells count for the middle
+void Spectrum::take_out(size_t from, size_t to, bool sum) {
+    constexpr size_t kMost = (kCells + kApplyLines - 1) / kApplyLines;
+    constexpr size_t kWindow = 2 * kRadius + 1;
+    static_assert(kWindow == 9);  // What slide() makes
+    const int first = static_cast<int>(first_cell()), last = static_cast<int>(end_cell()) - 1;
+    const size_t cells = to - from;
+    // For the cells from - 2 to to + 1, of which the outer ones are only for the smoothing
+    const int start = static_cast<int>(from) - 2;
+    std::array<int16_t, kMost + 4 + 4 * kRadius> work;
+    size_t count = cells + 4 + 4 * kRadius;
+    // Outside the filter is nothing: the fall of an end stays, and a carrier at an end is a peak like any other
+    for (size_t i = 0; i < count; ++i) {
+        const int j = start - static_cast<int>(2 * kRadius) + static_cast<int>(i);
+        work[i] = j >= first && j <= last ? noise_q8_[j] : INT16_MIN;
+    }
+    // Each becomes the least or the most of the kWindow from it on
+    const auto slide = [&work, &count](auto pick) {
+        for (const size_t by : {1, 2, 4, 1}) {
+            count -= by;
+            for (size_t i = 0; i < count; ++i) {
+                work[i] = pick(work[i], work[i + by]);
+            }
+        }
+    };
+    slide([](int16_t a, int16_t b) { return std::min(a, b); });
+    slide([](int16_t a, int16_t b) { return std::max(a, b); });
+
+    std::array<int32_t, kMost + 4> clipped;
+    for (size_t i = 0; i < cells + 4; ++i) {
+        const int32_t noise = noise_q8_[std::clamp(start + static_cast<int>(i), first, last)];
+        clipped[i] = noise > work[i] + kPeakQ8 ? work[i] : noise;
+    }
+    std::array<int32_t, kMost + 2> shape;  // Of the cells from - 1 to to
+    for (size_t i = 0; i < cells + 2; ++i) {
+        const int j = start + 1 + static_cast<int>(i);
+        // Not at the ends, where a slope would be bent
+        shape[i] = j > first && j < last ? (clipped[i] + 2 * clipped[i + 1] + clipped[i + 2]) >> 2 : clipped[i + 1];
+    }
+
+    const auto take = [this](size_t bin, int32_t noise) {
+        if (bin < band_first_ || bin >= band_end_) {
+            return;
+        }
+        const int32_t value = noise - middle_q8_;
+        int32_t raise = -value;
+        if (raise > kNothingFromQ8) {
+            raise = std::max<int32_t>(kMostRaiseQ8 - 6 * (raise - kNothingFromQ8), 0);
+        }
+        add_q8_[bin] = static_cast<int16_t>(lift_q8_[bin] - std::clamp(value, -std::min(raise, kMostRaiseQ8), kMostCutQ8));
+    };
+    for (size_t j = from, i = 1; j < to; ++j, ++i) {
+        const int at = static_cast<int>(j);
+        const int32_t here = shape[i];
+        // Past the ends the slope goes on
+        const int32_t before = at > first ? shape[i - 1] : 2 * here - shape[i + 1];
+        const int32_t after = at < last ? shape[i + 1] : 2 * here - shape[i - 1];
+        if (sum) {
+            block_sum_[std::min((j - first_cell()) * kCellBins / kBlockBins, blocks_ - 1)] += here;
+        }
+        if (middle_known_) {
+            take(j * kCellBins, (3 * here + before) >> 2);
+            take(j * kCellBins + 1, (3 * here + after) >> 2);
+        }
+    }
+}
+
+// Each block of cells has its mean, and the middle one of those stays as bright as it is
+void Spectrum::find_middle() {
+    constexpr size_t kBlockCells = kBlockBins / kCellBins;
+    std::array<int32_t, kMaxBlocks> means{};
+    for (size_t i = 0; i < blocks_; ++i) {
+        const size_t cells = i + 1 < blocks_ ? kBlockCells : end_cell() - first_cell() - i * kBlockCells;
+        means[i] = block_sum_[i] / static_cast<int32_t>(cells);
+    }
+    block_sum_.fill(0);
+    std::nth_element(means.begin(), means.begin() + blocks_ / 2, means.begin() + blocks_);
+    middle_q8_ = means[blocks_ / 2];
+    middle_known_ = true;
 }
 
 }  // namespace sound_scope

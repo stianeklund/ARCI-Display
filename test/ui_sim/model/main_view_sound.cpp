@@ -13,7 +13,7 @@ using sound_scope::Source;
 using ui::KeyNamesShown;
 
 constexpr int kAfGain = 115;  // As ssb_receive() sets it
-constexpr Look kSsb = {.low_hz = 96, .high_hz = 2904, .filter_low_hz = 200, .filter_high_hz = 2800, .af_gain = kAfGain};
+constexpr Look kSsb = {.low_hz = 200, .high_hz = 2800, .passband_low_hz = 200, .passband_high_hz = 2800, .af_gain = kAfGain};
 
 // ---- The made-up client
 
@@ -63,7 +63,8 @@ sound_scope::Place wanted_place(KeyNamesShown names, ui::Waterfall size = ui::Wa
 std::string text_of(const Look &look) {
     return std::string(look.source == Source::Sent ? "sent" : "radio") + (look.transmit ? " on air" : "") +
            (look.wave ? " with wave " : " ") + std::to_string(look.low_hz) + "-" + std::to_string(look.high_hz) +
-           " lines " + std::to_string(look.filter_low_hz) + " " + std::to_string(look.filter_high_hz) + " pitch " +
+           " passband " + std::to_string(look.passband_low_hz) + " " + std::to_string(look.passband_high_hz) + " lines " +
+           std::to_string(look.line_low_hz) + " " + std::to_string(look.line_high_hz) + " pitch " +
            std::to_string(look.pitch_hz) + " covered " + std::to_string(look.covered_rows) + " gain " +
            std::to_string(look.tuning.gain_db) + " contrast " + std::to_string(look.tuning.contrast) + " averaging " +
            std::to_string(look.tuning.averaging) + (look.tuning.flatten ? " flattened" : "") + " AF " +
@@ -102,6 +103,16 @@ void check_repainted(const std::string &what) {
     check(left == 0, what + ": " + std::to_string(left) + " pixels of the last picture stay");
 }
 
+// Without a line at any moment of the next so many milliseconds
+void check_no_lines_for(int ms, const std::string &what) {
+    std::string seen;
+    for (int done = 0; done < ms; done += 10) {
+        sim_run(10);
+        if (seen.empty() && (scope.look.line_low_hz >= 0 || scope.look.line_high_hz >= 0)) seen = text_of(scope.look);
+    }
+    check(seen.empty(), what + ": a line flashes up, told " + seen);
+}
+
 // ---- The rules of the scale
 
 void test_scale() {
@@ -111,7 +122,7 @@ void test_scale() {
     check(all.low_hz == 0 && all.high_hz == 3600 && all.filter_low_hz == -1 && all.pitch_hz == -1, "all of the voice");
 
     radio::FilterView view = {.kind = FilterKind::Cuts, .low_hz = 200, .high_hz = 2800};
-    check(radio::sound_scale(view) == SoundScale{96, 2904, 200, 2800, -1}, "a little more than the filter passes");
+    check(radio::sound_scale(view) == SoundScale{200, 2800, 200, 2800, -1}, "just what the filter passes");
     view = {.kind = FilterKind::AmCuts, .low_hz = 0, .high_hz = 5000};
     check(radio::sound_scale(view) == SoundScale{0, 5000, 0, 5000, -1}, "not below 0 and not above 5000");
     view = {.kind = FilterKind::Cuts, .low_hz = -1, .high_hz = -1};
@@ -122,7 +133,7 @@ void test_scale() {
     check(radio::sound_scale(view) == all, "edges above all sound");
 
     view = {.kind = FilterKind::Cw, .low_hz = 450, .high_hz = 950, .pitch_hz = 700};
-    check(radio::sound_scale(view) == SoundScale{430, 970, 450, 950, 700}, "CW with its pitch");
+    check(radio::sound_scale(view) == SoundScale{450, 950, 450, 950, 700}, "CW with its pitch");
     for (const int pitch : {-1, 0, 8, 299, 1201, 5000}) {
         view.pitch_hz = pitch;
         check(radio::sound_scale(view) == all, "no CW pitch: " + std::to_string(pitch));
@@ -144,6 +155,25 @@ void test_scale() {
     check(rested.at(second, 2000) == third && rested.at(third, 2400) == third, "back before it counted");
     rested.forget();
     check(rested.at(second, 2500) == second, "at once after it was forgotten");
+}
+
+// The lines say where the edges are going while the scale on screen is still the old one
+void test_filter_lines() {
+    using radio::SoundScale;
+    const auto check_lines = [](const SoundScale &shown, const SoundScale &wanted, int low, int high, const std::string &what) {
+        const radio::FilterLines lines = radio::filter_lines(shown, wanted);
+        check(lines.low_hz == low && lines.high_hz == high,
+              what + ": lines " + std::to_string(lines.low_hz) + " " + std::to_string(lines.high_hz));
+    };
+    const SoundScale shown = {200, 2800, 200, 2800, -1, 1};
+    check_lines(shown, shown, -1, -1, "nothing turned");
+    check_lines(shown, {200, 2400, 200, 2400, -1, 1}, -1, 2400, "the high cut lower");
+    check_lines(shown, {400, 2800, 400, 2800, -1, 1}, 400, -1, "the low cut higher");
+    check_lines(shown, {400, 2400, 400, 2400, -1, 1}, 400, 2400, "both");
+    check_lines(shown, {50, 3000, 50, 3000, -1, 1}, -1, -1, "outside the scale");
+    check_lines(shown, {400, 2400, 400, 2400, -1, 5}, -1, -1, "another filter");
+    check_lines(shown, {0, 3600}, -1, -1, "edges that are lost");
+    check_lines({}, shown, -1, -1, "edges that become known");
 }
 
 // ---- The view
@@ -245,8 +275,8 @@ void cw_receive() {
 
 void test_cw() {
     cw_receive();
-    constexpr Look kCw = {.low_hz = 430, .high_hz = 970, .filter_low_hz = 450, .filter_high_hz = 950, .pitch_hz = 700,
-                          .af_gain = kAfGain};
+    constexpr Look kCw = {.low_hz = 450, .high_hz = 950, .passband_low_hz = 450, .passband_high_hz = 950,
+                          .pitch_hz = 700, .af_gain = kAfGain};
     check_look(kCw, "CW");
     go_on_air();
     check_look(on_air(Source::Radio, false, kCw), "the sidetone on transmit in CW");
@@ -260,16 +290,47 @@ void test_cw() {
 }
 
 void test_scale_rests_while_the_filter_is_turned() {
+    int last = 2800;
     for (const int high : {8, 7, 6}) {
         set(radio_sh_filter_subject, high);
         sim_run(200);
-        check_look(kSsb, "while the filter is turned");
+        const int line = scope.look.line_high_hz;
+        check(line > 0 && line < last, "the line where the edge is going, not " + text_of(scope.look));
+        last = line;
+        Look turned = kSsb;
+        turned.line_high_hz = line;
+        check_look(turned, "while the filter is turned");
     }
     sim_run(300);
-    check(scope.look.filter_high_hz > 0 && scope.look.filter_high_hz < 2800,
-          "the new scale after a rest, not " + text_of(scope.look));
+    check(scope.look.high_hz == last && scope.look.passband_high_hz == last && scope.look.line_high_hz == -1,
+          "the new scale after a rest, without the line, not " + text_of(scope.look));
+    set(radio_sh_filter_subject, 9);
+    check_no_lines_for(200, "wider again, where the edge is outside the scale");
+    check(scope.look.high_hz == last, "the old scale still, not " + text_of(scope.look));
+    sim_run(200);
+    check_look(kSsb, "the wider scale");
     ssb_again();
     check_look(kSsb, "and back");
+}
+
+// From one filter or mode to another nothing is turned
+void test_no_lines_without_turning() {
+    const int filter = lv_subject_get_int(&radio_filter_subject);
+    set(radio_filter_subject, filter == 2 ? 1 : 2);
+    set(radio_sh_filter_subject, 6);
+    check_no_lines_for(800, "filter A or B");
+    check(scope.look.passband_high_hz < 2800, "the other filter's edges, not " + text_of(scope.look));
+    set(radio_filter_subject, filter);
+    set(radio_sh_filter_subject, 9);
+    check_no_lines_for(800, "and the first one");
+    cw_receive();
+    ssb_again();
+    check_no_lines_for(800, "back from CW");
+    go_on_air();
+    check_no_lines_for(400, "on air");
+    go_off_air();
+    check_no_lines_for(400, "off the air");
+    check_look(kSsb, "SSB as before");
 }
 
 void test_another_screen() {
@@ -799,6 +860,7 @@ void test_no_memory() {
 
 int main() {
     test_scale();
+    test_filter_lines();
     lv_subject_init_pointer(&s_remote_subject, &s_remote);
     start_receiving();
     watch_the_area();
@@ -808,6 +870,7 @@ int main() {
     test_transmit();
     test_cw();
     test_scale_rests_while_the_filter_is_turned();
+    test_no_lines_without_turning();
     test_another_screen();
     test_dark_display();
     test_radio_off();

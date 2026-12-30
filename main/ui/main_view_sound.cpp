@@ -84,6 +84,7 @@ void MainViewSound::update(const radio::FilterReadings &filter, bool covered_bel
     transmit_ = radio == ui::RadioState::Transmit;
     source_ = transmit_ && !cw ? sound_scope::Source::Sent : sound_scope::Source::Radio;
     scale_ = radio::sound_scale(radio::filter_view(filter));
+    scale_.filter = radio::filter_in_use(filter);
 
     if (wanted && !asked_) {
         asked_ = true;
@@ -133,6 +134,7 @@ void MainViewSound::tick() {
         return;
     }
     const radio::SoundScale &scale = rested_.at(scale_, lv_tick_get());
+    const radio::FilterLines lines = radio::filter_lines(scale, scale_);
     // The settings are read here, because they change while the main screen is not shown
     const bool wave = transmit_ && lv_subject_get_int(&radio_tx_wave_subject) > 0;
     const sound_scope::Look look = {.source = source_,
@@ -140,8 +142,10 @@ void MainViewSound::tick() {
                                     .wave = wave,
                                     .low_hz = scale.low_hz,
                                     .high_hz = scale.high_hz,
-                                    .filter_low_hz = scale.filter_low_hz,
-                                    .filter_high_hz = scale.filter_high_hz,
+                                    .passband_low_hz = scale.filter_low_hz,
+                                    .passband_high_hz = scale.filter_high_hz,
+                                    .line_low_hz = lines.low_hz,
+                                    .line_high_hz = lines.high_hz,
                                     .pitch_hz = scale.pitch_hz,
                                     .covered_rows = covered_rows_,
                                     .tuning = tuning(),
