@@ -868,36 +868,6 @@ void the_waterfall_gets_30_rows_a_second() {
     TEST_ASSERT_EQUAL(copies, waterfall.front().height);  // One row each, the ring first
 }
 
-// At most at every second tick, where it can in one without new rows, and never left out for long: also while the
-// waterfall's copy is under way for good, and without a waterfall
-void the_curve_is_copied_at_most_every_second_tick() {
-    const Look look = {.line_low_hz = 300, .line_high_hz = 2700};
-    const Place curve_only = {.area = {kBelow.left, kBelow.top, kBelow.width, kCurve}, .curve_height = kCurve};
-    for (const auto &[place, copying] : {std::pair{kSpectrum, false}, std::pair{kSpectrum, true}, std::pair{curve_only, false}}) {
-        Sound sound{.tones = {{900, 3000}}, .noise = 1000};
-        auto rig = std::make_unique<Rig>();
-        rig->check_writes = false;
-        rig->open(place);
-        rig->settle(look);
-        play(*rig, look, sound, 4);
-        int copies = 0, together = 0, last = -2, longest = 0;
-        for (int i = 0; i < 100; ++i) {
-            rig->tick(look, sound.take(kFrameSamples), copying);
-            if (rig->taken[static_cast<size_t>(Pane::kCurve)].empty()) {
-                continue;
-            }
-            TEST_ASSERT_GREATER_OR_EQUAL(2, i - last);
-            longest = std::max(longest, i - std::max(last, 0));
-            last = i;
-            ++copies;
-            together += !copying && !rig->taken[static_cast<size_t>(Pane::kWaterfall)].empty();
-        }
-        TEST_ASSERT_LESS_OR_EQUAL(3, longest);
-        TEST_ASSERT_INT_WITHIN(5, 45, copies);
-        TEST_ASSERT_LESS_OR_EQUAL(8, together);
-    }
-}
-
 // The waveform moves sideways and would jerk
 void the_waveform_in_the_curve_is_copied_at_every_tick() {
     const Look look = {.wave = true};
@@ -1002,8 +972,8 @@ void the_waterfall_is_as_it_was_with_the_curve_at_every_tick() {
     TEST_ASSERT_EQUAL_HEX32(0x50931366, rows_of_a_run(2));
 }
 
-// All of the pictures over a run that changes the settings, at the speed of fast
-uint32_t pictures_at_fast(bool averaged) {
+// The waterfalls over a run that changes the settings, at the speed of fast
+uint32_t waterfalls_at_fast(bool averaged) {
     auto rig = std::make_unique<Rig>();
     rig->check_writes = false;
     rig->open(kLarge);
@@ -1018,7 +988,10 @@ uint32_t pictures_at_fast(bool averaged) {
         look.covered_rows = i >= 220 && i < 250 ? 100 : 0;
         rig->tick(look, sound.take(i % 5 ? kFrameSamples : kTickSamples), i % 7 == 3);
         if (i % 3 == 0) {
-            for (const uint16_t pixel : rig->pixels(kLarge.area)) {
+            Area waterfall = kLarge.area;
+            waterfall.top += kLarge.curve_height;
+            waterfall.height -= kLarge.curve_height;
+            for (const uint16_t pixel : rig->pixels(waterfall)) {
                 hash = (hash ^ pixel) * 16777619u;
             }
         }
@@ -1026,11 +999,11 @@ uint32_t pictures_at_fast(bool averaged) {
     return hash;
 }
 
-// With the speed at fast and without averaging the pictures are those from before there was a speed: this is what
-// they were then. With averaging they are those of the soft averaging
+// With the speed at fast and without averaging the waterfall is that from before there was a speed: this is what it
+// was then. With averaging it is that of the soft averaging
 void fast_is_as_it_was_before_there_was_a_speed() {
-    TEST_ASSERT_EQUAL_HEX32(0x0f30b66b, pictures_at_fast(false));
-    TEST_ASSERT_EQUAL_HEX32(0x183cb158, pictures_at_fast(true));
+    TEST_ASSERT_EQUAL_HEX32(0x2a91be2b, waterfalls_at_fast(false));
+    TEST_ASSERT_EQUAL_HEX32(0x28b67faf, waterfalls_at_fast(true));
 }
 
 // A row is the peak of two lines, so a short tone shows in whichever half of the row's time it comes
@@ -1214,6 +1187,51 @@ void a_finer_waterfall_gets_as_many_rows() {
     TEST_ASSERT_INT_WITHIN(1, 60, slow.rows);
 }
 
+// One curve for each row, fast or slow, in a tick of its own: 30 or 15 a second. While the waterfall runs long 15. Also
+// while the waterfall's copy is under way for good, without a waterfall, and with the finer bins
+void the_curve_goes_with_the_rows() {
+    const Place curve_only = {.area = {kBelow.left, kBelow.top, kBelow.width, kCurve}, .curve_height = kCurve};
+    const std::array<std::pair<Speed, int>, 3> speeds = {{{Speed::Fast, 120}, {Speed::Slow, 60}, {Speed::Long, 60}}};
+    for (const auto &[speed, expected] : speeds) {
+        for (const auto &[place, copying] :
+             {std::pair{kSpectrum, false}, std::pair{kSpectrum, true}, std::pair{curve_only, false}}) {
+            for (const int width : {2400, 500}) {
+                Look look = filter_of(width);
+                look.tuning.speed = speed;
+                Sound sound{.tones = {{900, 3000}}, .noise = 1000};
+                auto rig = std::make_unique<Rig>();
+                rig->check_writes = false;
+                rig->open(place);
+                rig->settle(look);
+                play(*rig, look, sound, 4);
+                int copies = 0, together = 0, rows = 0, last = 0, longest = 0;
+                for (int i = 0; i < static_cast<int>(4 * kInputHz / kFrameSamples); ++i) {
+                    rig->tick(look, sound.take(kFrameSamples), copying);
+                    const bool row = !rig->taken[static_cast<size_t>(Pane::kWaterfall)].empty();
+                    rows += row;
+                    if (rig->taken[static_cast<size_t>(Pane::kCurve)].empty()) {
+                        continue;
+                    }
+                    longest = std::max(longest, i - last);
+                    last = i;
+                    ++copies;
+                    together += !copying && row;
+                }
+                char message[100];
+                std::snprintf(message, sizeof(message), "speed %d, %d Hz, held up %d, height %d: %d curves, %d with",
+                              static_cast<int>(speed), width, copying, place.area.height, copies, together);
+                TEST_ASSERT_INT_WITHIN_MESSAGE(2, expected, copies, message);
+                TEST_ASSERT_LESS_OR_EQUAL_MESSAGE(speed == Speed::Fast ? 3 : 5, longest, message);
+                // Only where two rows come in two ticks running, and a long row does not always have its curve apart
+                TEST_ASSERT_LESS_OR_EQUAL_MESSAGE(speed == Speed::Fast ? 25 : 8, together, message);
+                if (speed != Speed::Long && !copying && place.area.height > kCurve) {
+                    TEST_ASSERT_INT_WITHIN_MESSAGE(2, copies, rows, message);
+                }
+            }
+        }
+    }
+}
+
 void a_slow_waterfall_gets_half_the_rows_and_copies() {
     Look look = {.line_low_hz = 300, .line_high_hz = 2700};
     Sound sound{.tones = {{900, 3000}}, .noise = 1000};
@@ -1235,9 +1253,9 @@ void a_slow_waterfall_gets_half_the_rows_and_copies() {
     }
     TEST_ASSERT_INT_WITHIN(1, 60, slow.rows);
     TEST_ASSERT_EQUAL(slow.rows, slow.copies);
-    // The curve is still drawn at most at every second tick
-    TEST_ASSERT_LESS_OR_EQUAL(static_cast<int>(4 * kInputHz / kFrameSamples) / 2 + 1, slow.curve_copies);
-    TEST_ASSERT_GREATER_OR_EQUAL(fast.curve_copies, slow.curve_copies);
+    // One curve a row
+    TEST_ASSERT_INT_WITHIN(2, 120, fast.curve_copies);
+    TEST_ASSERT_INT_WITHIN(2, 60, slow.curve_copies);
 }
 
 // The sound as the rows of a waterfall are made of it: the level of each line in the bin at the right end of
@@ -1553,7 +1571,8 @@ void a_long_waterfall_of_digital_silence_stays_black() {
 }
 
 // Changed at any point of a row, both ways, also while a copy is under way: the rows that are there stay, each line of
-// the sound goes into one row, and what is learnt of the sound stays. The curve is that of a view that never changes
+// the sound goes into one row, and what is learnt of the sound stays. The curve shows what that of a view that never
+// changes shows
 void a_change_of_speed_leaves_the_waterfall_and_the_noise_as_they_are() {
     Look look = {.low_hz = 0, .high_hz = 3000, .passband_low_hz = 0, .passband_high_hz = 3000};
     look.tuning = {.averaging = 1, .flatten = true};
@@ -1601,6 +1620,9 @@ void a_change_of_speed_leaves_the_waterfall_and_the_noise_as_they_are() {
             before = now;
         }
         if (i % 25 == 24) {
+            // The curve goes at the pace of its own speed: drawn anew, both show all that has come
+            rig->view->show_anew();
+            other->view->show_anew();
             for (int settle = 0; settle < 6; ++settle) {
                 rig->tick(look);
                 other->tick(steady);
@@ -2171,7 +2193,7 @@ void a_listening_edge_outside_the_scale_is_at_its_end() {
 }
 
 // The pictures without a listening filter are what they were before there was one
-constexpr uint32_t kCurveWithoutListening = 0x464bf5c0;
+constexpr uint32_t kCurveWithoutListening = 0xf85984fb;
 
 void without_a_listening_filter_the_curve_is_as_before() {
     Look look = {.low_hz = 100, .high_hz = 2600, .line_low_hz = 300, .line_high_hz = 2400, .pitch_hz = 700};
@@ -2184,6 +2206,7 @@ void without_a_listening_filter_the_curve_is_as_before() {
     for (int i = 0; i < 120; ++i) {
         look.line_high_hz = i >= 40 && i < 80 ? 2400 - 5 * (i - 40) : -1;
         look.transmit = i >= 90 && i < 100;
+        rig->view->show_anew();  // So that the curve is drawn at every tick, however often it would be by itself
         rig->tick(look, sound.take(kFrameSamples));
         for (int y = 0; y < kBelow.height; ++y) {
             for (int x = 0; x < kBelow.width; ++x) {
@@ -2459,7 +2482,7 @@ int main(int argc, char **argv) {
     RUN_TEST(the_tall_picture_is_complete_after_some_ticks);
     RUN_TEST(equal_to_a_complete_redraw);
     RUN_TEST(the_waterfall_gets_30_rows_a_second);
-    RUN_TEST(the_curve_is_copied_at_most_every_second_tick);
+    RUN_TEST(the_curve_goes_with_the_rows);
     RUN_TEST(the_waveform_in_the_curve_is_copied_at_every_tick);
     RUN_TEST(what_must_be_seen_is_in_the_curve_at_once);
     RUN_TEST(the_curve_falls_as_soon_as_before);

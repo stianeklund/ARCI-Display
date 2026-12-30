@@ -56,6 +56,10 @@ public:
     static constexpr size_t kBackgroundPixels = size_t{kMaxWidth} * kMaxHeight;
     static constexpr size_t kCurvePixels = size_t{kMaxWidth} * kMaxCurveHeight;
     static constexpr int kWaveColumnWidth = 3;  // 2 pixels of bar and a gap
+    static constexpr int kRowHz = 30;           // Rows a second of a fast waterfall
+    // Curves a second while the waterfall runs long, whose rows would make it seem to stand
+    static constexpr int kLongCurveHz = 15;
+    static_assert(kRowHz % kLongCurveHz == 0);
     // Of the waterfall, with each line twice. The waveform's black picture and its ring lie at the end: together they
     // are a pixel wider than two lines of the waterfall, so there is one more pixel for each row of the curve
     static constexpr size_t kRingPixels = 2 * size_t{kMaxWidth} * kMaxHeight + kMaxCurveHeight;
@@ -93,8 +97,9 @@ public:
 
     // A tick: begin(), feed() for the new sound, finish(). After that take() is what there is to copy. While a copy
     // of the curve's pane is under way, there is no tick. While one of the waterfall is, finish() is told so: then
-    // nothing is drawn into what it reads, and the new rows wait. The curve is drawn at most at every second tick, the
-    // waveform in its place at every one
+    // nothing is drawn into what it reads, and the new rows wait. The curve is drawn once for each row of the
+    // waterfall, fast or slow, in the tick after it, and kLongCurveHz times a second while it runs long; the waveform
+    // in its place at every tick
     void begin(const Look &look);
     void feed(std::span<const int16_t> sound);
     void finish(bool waterfall_copying = false);
@@ -182,6 +187,7 @@ private:
     void clear_rows();  // The waterfall begins empty
     void add_row(const Spectrum::Line &line, int rise);
     size_t lines_of_row() const;  // At the speed of look_
+    size_t lines_of_curve() const;
     int rise_of(Speed speed) const;
     void write_rows();
     void add_column(uint32_t peak);
@@ -193,7 +199,7 @@ private:
     Side side_at(int x) const;
     Column target(int x) const;
     void draw_column(int x, const Column &next, bool all);
-    bool curve_due(bool new_rows) const;
+    void curve_tick();
     bool draw_curve();  // False when the tick could not take all of it
     size_t wave_blits(std::span<Blit> out) const;
     size_t whole_blits(Pane pane, std::span<Blit, kMaxPaneBlits> out) const;  // As if nothing were covered
@@ -239,6 +245,9 @@ private:
     std::array<Spectrum::Line, kHistory> history_{};
     size_t history_next_ = 0;
     bool heard_ = false;  // A line since the reset
+    size_t curve_lines_ = 0;   // Since the last curve was due
+    bool curve_next_ = false;  // One is due of the lines of this tick: its heights are made now
+    bool curve_due_ = false;   // Its pixels are to be drawn
     bool heights_old_ = false;
     std::array<uint8_t, kMaxWidth> height_{};
     std::array<uint8_t, kMaxWidth> peak_{};  // Scratch of update_heights()
@@ -246,7 +255,6 @@ private:
     int known_ = 0;  // Columns from the left whose picture is drawn_
     int cursor_ = 0;
     int stale_ = 0;  // Columns to draw anew before the curve may be seen, after a new start while it was covered
-    int curve_rest_ = 0;     // Ticks since it was drawn
     bool curve_now_ = true;  // Something of it must be seen at once
 
     // The waveform

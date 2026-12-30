@@ -126,6 +126,7 @@ void View::apply(const Look &look) {
     if ((look.tuning.speed == Speed::Long) != (look_.tuning.speed == Speed::Long)) {
         row_.fill(0);
         row_lines_ = 0;
+        curve_lines_ = 0;
     }
     // Two sorts of colors would stand in one waterfall for a minute
     if (fresh_ || look.tuning.colors != look_.tuning.colors) {
@@ -208,6 +209,7 @@ void View::clear_rows() {
     waiting_count_ = 0;  // Rows of the old scale or colors
     row_.fill(0);
     row_lines_ = 0;
+    curve_lines_ = 0;  // In step with the rows
     changed(Pane::kWaterfall);
 }
 
@@ -220,6 +222,7 @@ void View::restart_sound(Source source) {
     history_next_ = 0;
     row_.fill(0);
     row_lines_ = 0;
+    curve_lines_ = 0;
     height_.fill(0);
     heard_ = false;
     heights_old_ = false;
@@ -334,6 +337,11 @@ int View::rise_of(Speed speed) const {
     return fast_rise_;
 }
 
+// With the rows, fast or slow. Long rows come too seldom for a curve
+size_t View::lines_of_curve() const {
+    return look_.tuning.speed == Speed::Long ? lines_per_row() * (kRowHz / kLongCurveHz) : lines_of_row();
+}
+
 // Into the curve's history, and with every other line a row is due on top of the waterfall, when it is slow with every
 // fourth, and when it is long with every eighth. A line of the finer bins stands for two
 void View::add_line(const Spectrum::Line &line, const Spectrum::Line &shade) {
@@ -341,6 +349,10 @@ void View::add_line(const Spectrum::Line &line, const Spectrum::Line &shade) {
     history_next_ = (history_next_ + 1) % history_lines();
     heard_ = true;
     heights_old_ = true;
+    if (++curve_lines_ >= lines_of_curve()) {
+        curve_lines_ = 0;
+        curve_next_ = true;
+    }
 
     if (waterfall_height() == 0) {
         return;
@@ -532,10 +544,28 @@ void View::draw_column(int x, const Column &next, bool all) {
     drawn_[x] = next;
 }
 
-// At most at every second tick, by choice one without new rows, whose copy is the large one: so the ticks are alike.
-// What must be seen at once does not wait
-bool View::curve_due(bool new_rows) const {
-    return curve_now_ || known_ < place_.area.width || stale_ > 0 || curve_rest_ >= (new_rows ? 2 : 1);
+// Half of the curve's work in a tick: the heights with the lines that complete a row, the pixels in the next, so that
+// its copy does not start with that of the row. What must be seen at once does not wait
+void View::curve_tick() {
+    const bool at_once = curve_now_ || known_ < place_.area.width || stale_ > 0;
+    if (at_once && heights_old_) {
+        update_heights();
+        heights_old_ = false;
+    }
+    if (at_once || curve_due_) {
+        const bool whole = draw_curve();
+        curve_now_ = curve_now_ && !whole;
+        curve_due_ = !whole;
+        curve_next_ = curve_next_ && !at_once;  // Drawn with the rest
+    }
+    if (curve_next_) {
+        if (heights_old_) {
+            update_heights();
+            heights_old_ = false;
+        }
+        curve_next_ = false;
+        curve_due_ = true;
+    }
 }
 
 // As many columns as the tick may still write, going round
@@ -582,34 +612,19 @@ void View::finish(bool waterfall_copying) {
         return;
     }
     const bool background_ready = background_painted_ == kBackgroundPixels;
-    bool new_rows = false;  // Whose copy starts after this tick
     if (!waterfall_copying) {  // Its copy may read the ring, and the background below the rows there are
         if (background_ready) {
             update_overlay();  // Before the rows, so that what it writes counts for them
         }
         // The lines first, so that the new rows have them
         set_filter_columns(marks_, filter_color());
-        const size_t waiting = waiting_count_;
         write_rows();
-        new_rows = waiting_count_ != waiting;
     }
     if (background_ready) {
         // Before the curve, which could take all of every tick
         paint(black(), black_pixels(), black_painted_, kBlack);
         if (place_.curve_height > 0) {
-            const bool due = curve_due(new_rows);
-            // Half of the curve's work in a tick: the heights in one, the pixels in the next. Unless it cannot wait
-            if (heights_old_ && (!due || curve_now_)) {
-                update_heights();
-                heights_old_ = false;
-            }
-            if (due) {
-                const bool whole = draw_curve();
-                curve_now_ = curve_now_ && !whole;
-                curve_rest_ = 0;
-            } else {
-                ++curve_rest_;
-            }
+            curve_tick();
         }
     }
     paint(memory_.background, kBackgroundPixels, background_painted_, kBlack);

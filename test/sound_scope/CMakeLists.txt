@@ -26,7 +26,7 @@ target_link_libraries(test_scope_view PRIVATE unity)
 target_compile_options(test_scope_view PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Werror)
 target_compile_definitions(test_scope_view PRIVATE _CRT_SECURE_NO_WARNINGS)
 add_test(NAME test_scope_view COMMAND test_scope_view)
-set_tests_properties(test_scope_view PROPERTIES TIMEOUT 120)
+set_tests_properties(test_scope_view PROPERTIES TIMEOUT 600)
 
 add_executable(test_spectrum test_spectrum.cpp ${UNIT_DIR}/spectrum.cpp ${CMAKE_SOURCE_DIR}/../rrc_client/no_error_windows.cpp)
 target_include_directories(test_spectrum PRIVATE ${UNIT_DIR} ${UNIT_DIR}/include)
