@@ -59,6 +59,7 @@ void check_default_choices(const user_settings_t &s, const char *what) {
     check(s.second_vfo_shown == ui::SecondVfoShown::InSplit && s.meters_at_top == ui::MetersAtTop::Three &&
               s.antenna_touch == ui::AntennaTouch::ShowOnly &&
               s.key_names_shown == ui::KeyNamesShown::Press && s.waterfall == ui::Waterfall::Off && !s.tx_wave_enabled, what);
+    check(s.deck_size == ui::DeckSize::Slim, what);
     check(s.sound_gain_db == 0 && s.sound_contrast == 5 && s.sound_averaging == ui::SoundAveraging::Off &&
               !s.sound_flatten && s.sound_speed == ui::SoundSpeed::Fast,
           what);
@@ -115,6 +116,20 @@ void test_choices_are_kept() {
         check_older_settings(again);
     }
     for (const auto &[key, value] : s_flash) check(key.size() <= 15, "a key of NVS has at most 15 characters");
+}
+
+void test_deck_size() {
+    store_older_settings();
+    user_settings_t settings = load();
+    for (const auto deck : {ui::DeckSize::Tall, ui::DeckSize::Slim}) {
+        settings.deck_size = deck;
+        check(settings_save(&settings) == ESP_OK, "saving the deck size");
+        const user_settings_t again = load();
+        check(again.deck_size == deck, "the deck size is kept");
+        check_older_settings(again);
+    }
+    store<uint8_t>("deck_size", 2);
+    check(load().deck_size == ui::DeckSize::Slim, "a deck size that is no choice");
 }
 
 // How the picture of the sound is drawn. A number that is not one of the choices counts as none
@@ -270,6 +285,7 @@ int main() {
     test_keys_without_a_use();
     test_saved_waterfall();
     test_listen_sounds();
+    test_deck_size();
     test_sound_choices();
     test_saved_key_names();
     test_damaged_choices();

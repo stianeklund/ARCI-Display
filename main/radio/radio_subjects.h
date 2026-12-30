@@ -224,6 +224,9 @@ extern lv_subject_t radio_key_names_shown_subject;
 /** The received sound as curve and waterfall below the frequencies (ui::Waterfall: 0=OFF, 1=SMALL, 2=LARGE) */
 extern lv_subject_t radio_waterfall_subject;
 
+/** The settings below the small waterfall on one line or two (ui::DeckSize: 0=SLIM, 1=TALL) */
+extern lv_subject_t radio_deck_size_subject;
+
 /** On transmit the waveform of the sent sound in the place of the spectrum's curve (0=OFF, 1=ON) */
 extern lv_subject_t radio_tx_wave_subject;
 

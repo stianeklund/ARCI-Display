@@ -101,7 +101,7 @@ struct Owner {
     static PageSpec page_of(Section section) {
         switch (section) {
             case Section::Meters: return meters_page(false);
-            case Section::Display: return display_page();
+            case Section::Display: return display_page(false);
             case Section::Cw: return cw_page();
             case Section::Audio: return audio_page();
             case Section::Cat: return cat_page();
@@ -359,7 +359,7 @@ static void check_option_keys() {
         return Target{name, {x, kKeyY, widths[option], 56}, row, option};
     };
     for (int option = 0; option < 4; option++) {
-        const Target names = third("names", display_page().rows, place(DisplayRow::KeyNames), option);
+        const Target names = third("names", display_page(false).rows, place(DisplayRow::KeyNames), option);
         check(Section::Display, names, [&] { owner.display.key_names_shown = static_cast<KeyNamesShown>((option + 1) % 4); });
     }
     for (int option = 0; option < 3; option++) {

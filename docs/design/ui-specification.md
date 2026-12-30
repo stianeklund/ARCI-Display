@@ -240,6 +240,8 @@ The filter never changes its size while a knob is turned.
 
 ### 5.8 Bottom row
 
+This is the deck in two lines with headings. With the sound below the frequencies the settings can stand on one line instead, see 5.11.
+
 Name in size 20 above its value in size 28. A value wider than its column less 6 takes 26, 24 or 22, such as the offset `+36.1M`. So two values are never closer than 8.
 
 The texts stand in the middle of their columns, except for small shifts that keep long values apart: BAND 4 to the left, AGC and ANT 4 to the right. The lamp bars and the touch areas stay in the columns.
@@ -262,7 +264,7 @@ The names of the macros stand above the keys of the console, six cells centred a
 
 | Setting | Bottom of the screen |
 |---|---|
-| Off | No names. The bottom row begins at y 390. Nothing on the screen opens the macros |
+| Off | No names. The bottom row begins at y 390, the one line of 5.11 at y 434. Nothing on the screen opens the macros |
 | Press (default) | One line, y 442-480, size 18 or 16 |
 | Press + hold | Two lines from y 414, the pressed key in size 22 to 16, the held one in 16. The bottom row becomes one line, and SPLIT, RIT and XIT move up beside the second frequency. With Waterfall LARGE they stay in its line, see 5.11 |
 | Touch key | No names, and the rest as with Off. With one large meter, a key `F-KEYS` beside the gear opens the macros |
@@ -276,7 +278,7 @@ The names of the macros stand above the keys of the console, six cells centred a
 
 ### 5.11 The sound below the frequencies
 
-Only with the client of a radio unit, whose sound the display has, and only when the setting Waterfall is SMALL or LARGE. The function words, the key names and the strips are as above. So is the bottom row with SMALL; LARGE has a line of its own.
+Only with the client of a radio unit, whose sound the display has, and only when the setting Waterfall is SMALL or LARGE. The function words, the key names and the strips are as above. The settings below the sound stand on one line with LARGE, and with SMALL as the setting **Deck size** says.
 
 #### SMALL: the frequencies in one row
 
@@ -297,6 +299,7 @@ The top panel is as above.
 - The main frequency answers to touch from the function words down to y 249, from x 16 to the end of the square.
 - The sound answers to touch too (below). Where its area begins above y 249, the frequency wins there.
 - With press + hold, SPLIT, RIT and XIT have a row of their own at y 246. Their touch areas are y 228 - 282, and that of the frequency ends at 228.
+- **Deck size** counts only here. **SLIM**, the default, puts the settings on the one line (below), with SPLIT, RIT, XIT and the offset in it, and the sound reaches down to it. **TALL** keeps the bottom row of 5.8, and the sound ends above it. With press + hold both are the same: the one line, and SPLIT, RIT and XIT in their row above the sound.
 
 #### LARGE: the frequency in the top panel
 
@@ -321,13 +324,17 @@ The sound begins right below the function words. What the frequency takes the pl
 - The frequency answers to touch and opens the bands. A tap on the sound opens the filter choice, as FILTER does, which the second frequency can hide; it acts when the finger is lifted. Neither answers while a strip is open.
 - With the radio off, `RADIO OFF` stands where it always does, and with the link lost the frequencies are grey.
 
-**The bottom row of LARGE is one line**, 46 high, with every setting of the key names. It begins at y 434 with Off and Touch key, at 396 with Press (right above the names) and at 368 with Press + hold.
+#### The one line
+
+The bottom row of LARGE, and of SMALL with Deck size SLIM, is one line, 46 high, with every setting of the key names. It begins at y 434 with Off and Touch key, at 396 with Press (right above the names) and at 368 with Press + hold.
 
 - From left to right: mode (with `-D` as in 5.8), band, AGC, antenna, then SPLIT, RIT and XIT as words with a lamp bar.
-- At the right end is the one offset of RIT and XIT, white, only when one of them is on. There is no split offset: the second frequency is in the top panel.
+- At the right end is the one offset of RIT and XIT, white, only when one of them is on. There is no split offset: the second frequency is on the screen in split.
+- With press + hold and SMALL, SPLIT, RIT, XIT and the offset are not in the line.
 - The antenna gives way first: the word `ANT:` goes, then the name is cut.
 - The touch areas are 52 high and begin 8 above the line, over the lowest part of the sound.
 - A strip hides the line.
+- With the radio off, `RADIO OFF` stands in the middle between the top panel and the line.
 
 #### The sound
 
@@ -335,13 +342,15 @@ The sound begins right below the function words. What the frequency takes the pl
 
 | Waterfall | Key names | Area y | Curve of the spectrum at its top, small / wide screen |
 |---|---|---|---|
-| SMALL | Off, press, touch key | 235 - 365 | 41 / 62 px |
+| SMALL, SLIM | Off, touch key | 235 - 431 | 41 / 62 px |
+| SMALL, SLIM | Press | 235 - 393 | 41 / 62 px |
+| SMALL, TALL | Off, press, touch key | 235 - 365 | 41 / 62 px |
 | SMALL | Press + hold | 268 - 365 | 28 / 42 px |
 | LARGE | Off, touch key | 172 - 431 | 59 / 88 px |
 | LARGE | Press | 172 - 393 | 59 / 88 px |
 | LARGE | Press + hold | 172 - 365 | 59 / 88 px |
 
-With SMALL it ends above y 368, so a strip never covers it. With LARGE it ends 3 above the line, at a whole pixel. With Off, Touch key and Press that is below y 368, where a strip lies over it: nothing of the sound is drawn there while the strip is open, and the rest goes on. A finger on the covered part belongs to the strip.
+With SMALL TALL it ends above y 368, so a strip never covers it. Where the one line is, it ends 3 above the line, at a whole pixel. With Off, Touch key and Press that is below y 368, where a strip lies over it: nothing of the sound is drawn there while the strip is open, and the rest goes on. A finger on the covered part belongs to the strip.
 
 | Radio | Shown |
 |---|---|
@@ -553,6 +562,7 @@ Only a build with the client (`CONFIG_RRC_CLIENT`) has what follows. All other b
 |---|---|
 | Menu | An eighth item, `Remote`, with a globe, above CAT & transverter. The line stands above it instead. The items are 47 high |
 | Remote | CONNECTION: Connection, Profile, Radio unit, Connect at start. TIMING: RX jitter delay, Key delay, TX time limit |
+| Display | The right column ends with Deck size (SLIM is `One line, more waterfall`, TALL is `Two lines with headings`), see 5.11. Without Waterfall SMALL it is dim, with the note `Needs Waterfall SMALL`, and keeps its value. It counts when the main screen is shown again |
 | Meters & waterfall | In the place of Meters. METERS: Meter layout, S-meter smoothing, Peak hold, PEP peak, Peak decay, TX waveform (off is `Curve on transmit`, on is `Your audio in the curve's place`). WATERFALL: Waterfall (OFF is `Large frequency`, SMALL is `Small frequency, sound below`, LARGE is `Frequency at the top`), Gain (`Higher shows weaker sounds`), Contrast (`Higher sets signals apart`), Averaging (`Calms the noise`), Flatten (`Levels received noise`) and Speed (FAST is `About 30 rows a second`, SLOW is `Twice as much of the past`), see 5.11. Without Waterfall TX waveform and all rows below Waterfall are dim, with the note `Needs Waterfall`, and keep their values. All count when the main screen is shown again |
 | Audio | TRANSMIT begins with Mic gain and ends with Full duplex and PTT-off mute delay (0 to 500 ms in steps of 50). RECEIVE begins with Speaker volume (0 to 20) and ends with Speaker in LISTEN and, with the USB sound card, USB in LISTEN (6.3) |
 | CW | KEYING & SPLIT: Keyer speed (10 to 40 WPM, of the radio and the display), KEY jack (paddle, reverse, straight: a straight key on the dot contact), Auto filter A/B. SIDETONE: Radio volume, CW pitch, Display volume (0 to 20), Display pitch (Radio: the radio's CW pitch; or 300 to 1000 Hz in steps of 50), and with the USB sound card PC volume (0 to 20) |
@@ -601,6 +611,7 @@ The editor of a radio unit uses the whole screen: NAME (16 characters), ADDRESS 
 | Meter layout | 1 large, **3 small** |
 | F-key labels | Off, **press**, press + hold, touch key |
 | Waterfall | **Off**, small, large. Only with the client of a radio unit |
+| Deck size | **Slim**, tall. Only with the client of a radio unit, and with Waterfall small |
 | TX waveform | **Off**, on. Only with the client of a radio unit, and with Waterfall |
 | Gain, contrast, averaging, flatten, speed of the waterfall | See 5.11. Only with the client of a radio unit, and with Waterfall |
 

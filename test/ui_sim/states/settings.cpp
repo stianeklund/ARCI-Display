@@ -71,10 +71,10 @@ void show_settings(lv_obj_t *screen, const char *state) {
         show_page(screen, Section::Cat, cat_page(), cat_rows(values), chosen);
     };
     const auto display = [&](DisplayValues values, DisplayRow chosen = DisplayRow::Brightness) {
-        static std::array<RowValue, 8> rows;  // The page points into it
+        static std::array<RowValue, kDisplayRows> rows;  // The page points into it
         values.brightness = 78;
         rows = display_rows(values);
-        show_page(screen, Section::Display, display_page(), rows, static_cast<int>(chosen));
+        show_page(screen, Section::Display, display_page(false), rows, static_cast<int>(chosen));
     };
 
     frame.create(screen, {}, {[](void *) {}});

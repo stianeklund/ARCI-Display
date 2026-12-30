@@ -1,5 +1,6 @@
 // The settings below the frequency on one line: the mode, the band, AGC and the antenna in use. It stands above the
-// F-keys with two lines of names, and below the large received sound, where it has SPLIT, RIT, XIT and their offset too.
+// F-keys with two lines of names, and below the received sound, the small one only with a slim deck. Where SPLIT, RIT,
+// XIT and their offset have no place in the field, it has them too.
 #pragma once
 
 #include "main_screen/bottom_values.h"

@@ -42,6 +42,12 @@ enum class Waterfall : uint8_t {
     Large = 2,  // The frequencies in the top panel, so that it is higher
 };
 
+// The settings below the frequencies and the small received sound
+enum class DeckSize : uint8_t {
+    Slim = 0,  // On one line, so that the sound is higher
+    Tall = 1,  // In two lines with headings
+};
+
 // The picture of the sound, curve and waterfall. Gain moves its black level, contrast narrows the range up to white
 inline constexpr int kSoundGainMost = 12;  // dB, to both sides
 inline constexpr int kSoundContrastMost = 10, kSoundContrastDefault = 5;
@@ -65,9 +71,16 @@ enum class ListenSound : uint8_t {
     Wide = 1,  // All of the radio's sound, as without LISTEN
 };
 
-// The settings below the frequency stand on one line, not in columns. With Waterfall::Large SPLIT, RIT and XIT too
-constexpr bool has_bottom_line(KeyNamesShown names, Waterfall waterfall) {
-    return names == KeyNamesShown::PressAndHold || waterfall == Waterfall::Large;
+// The settings below the frequency stand on one line, not in columns. The received sound then reaches down to it.
+// The deck size only counts with Waterfall::Small: the large sound always has the line
+constexpr bool has_bottom_line(KeyNamesShown names, Waterfall waterfall, DeckSize deck) {
+    return names == KeyNamesShown::PressAndHold || waterfall == Waterfall::Large ||
+           (waterfall == Waterfall::Small && deck == DeckSize::Slim);
+}
+
+// SPLIT, RIT, XIT and their offset have a place in the field. Else they stand on the line, or in their columns
+constexpr bool has_shift_words(KeyNamesShown names, Waterfall waterfall) {
+    return names == KeyNamesShown::PressAndHold && waterfall != Waterfall::Large;
 }
 
 }  // namespace ui

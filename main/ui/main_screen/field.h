@@ -1,7 +1,7 @@
 // The black field in the middle of the main screen: the two frequencies, their VFO letters and the message line. SPLIT,
-// RIT and XIT stand in it when the F-keys below have two lines of names, unless the bottom line has them. With the
-// received sound shown below them, the frequencies are small and stand in one row, or in the top panel. The sound itself
-// is not drawn here.
+// RIT and XIT stand in it when the F-keys below have two lines of names, unless the frequency is in the top panel. With
+// the received sound shown below them, the frequencies are small and stand in one row, or in the top panel. The sound
+// itself is not drawn here.
 #pragma once
 
 #include <cstdint>
@@ -44,9 +44,10 @@ public:
         Callback<BottomKey> shift_key;  // SPLIT, RIT or XIT
     };
 
-    // names: what stands below the field decides its height. meters: only for Waterfall::Large, where the field draws
-    // in the top panel too: its parent must reach over it
-    void create(lv_obj_t *parent, KeyNamesShown names, Waterfall waterfall, MetersAtTop meters, const Actions &actions);
+    // names, waterfall and deck: what stands below the field decides its height. meters: only for Waterfall::Large,
+    // where the field draws in the top panel too: its parent must reach over it
+    void create(lv_obj_t *parent, KeyNamesShown names, Waterfall waterfall, MetersAtTop meters, const Actions &actions,
+                DeckSize deck = DeckSize::Slim);
     void show(const FieldData &data);
     // Stands in place of the LOCK sign, else in place of the second frequency, until it is empty. The text is copied
     void show_message(const char *message);

@@ -63,7 +63,9 @@ ui::DisplayValues display_values() {
             .second_vfo_shown = settings_in_use().second_vfo_shown,
             .solid_filter = settings_in_use().solid_filter_graph_enabled,
             .antenna_touch = settings_in_use().antenna_touch,
-            .key_names_shown = settings_in_use().key_names_shown};
+            .key_names_shown = settings_in_use().key_names_shown,
+            .waterfall = settings_in_use().waterfall,
+            .deck_size = settings_in_use().deck_size};
 }
 
 ui::AntennasValues antennas_values() {

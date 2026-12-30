@@ -82,6 +82,7 @@ constexpr Source kSources[] = {
     {&radio_antenna_touch_subject, kBottom},
     {&radio_key_names_shown_subject, kTop | kField | kBottom | kKeyNames},
     {&radio_waterfall_subject, kTop | kField | kBottom | kKeyNames},
+    {&radio_deck_size_subject, kField | kBottom | kKeyNames},
     {&radio_sound_gain_subject, kStrip},
     {&radio_sound_contrast_subject, kStrip},
     {&radio_sound_averaging_subject, kStrip},
@@ -267,7 +268,7 @@ void MainView::changed(Parts parts) {
 }
 
 void MainView::update() {
-    screen_.arrange(key_names_shown(), waterfall_shown(), meters_at_top());
+    screen_.arrange(key_names_shown(), waterfall_shown(), meters_at_top(), deck_size());
     end_touched_split();
     check_strip();
     filter_.update(strip_.key());

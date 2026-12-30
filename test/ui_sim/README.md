@@ -42,9 +42,10 @@ key, `Second_always_` the second frequency also without split, `Names_off_`, `Na
 `Large_Antenna_key_SSB_receive` has two of them.
 
 `Waterfall_` and `Waterfall_top_` stand before all of these: the setting Waterfall at SMALL (the frequencies in one row)
-and at LARGE (the frequency in the top panel), with the received sound below, which only a build with the client has. LARGE
-is not called `Waterfall_large_`, because `Waterfall_Large_` (SMALL with one large meter) would be the same file name on
-Windows. The mockup does not have these layouts.
+and at LARGE (the frequency in the top panel), with the received sound below, which only a build with the client has.
+`Waterfall_` has Deck size at SLIM (the settings on one line), `Waterfall_tall_` at TALL (in two lines with headings).
+LARGE is not called `Waterfall_large_`, because `Waterfall_Large_` (SMALL with one large meter) would be the same file
+name on Windows. The mockup does not have these layouts.
 The sound is drawn past LVGL by
 `components/sound_scope`, so its area is black in these pictures; `model/made_up_sound_scope.cpp` stands in for the
 component.

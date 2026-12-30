@@ -126,6 +126,7 @@ lv_subject_t radio_meters_at_top_subject;
 lv_subject_t radio_antenna_touch_subject;
 lv_subject_t radio_key_names_shown_subject;
 lv_subject_t radio_waterfall_subject;
+lv_subject_t radio_deck_size_subject;
 lv_subject_t radio_tx_wave_subject;
 lv_subject_t radio_sound_gain_subject;
 lv_subject_t radio_sound_contrast_subject;
@@ -223,6 +224,7 @@ esp_err_t radio_subjects_init(void)
     lv_subject_init_int(&radio_antenna_touch_subject, static_cast<int32_t>(ui::AntennaTouch::ShowOnly));
     lv_subject_init_int(&radio_key_names_shown_subject, static_cast<int32_t>(ui::KeyNamesShown::Press));
     lv_subject_init_int(&radio_waterfall_subject, 0);
+    lv_subject_init_int(&radio_deck_size_subject, static_cast<int32_t>(ui::DeckSize::Slim));
     lv_subject_init_int(&radio_tx_wave_subject, 0);
     lv_subject_init_int(&radio_sound_gain_subject, 0);
     lv_subject_init_int(&radio_sound_contrast_subject, ui::kSoundContrastDefault);

@@ -24,7 +24,8 @@ sound_scope::Tuning tuning() {
 }
 
 sound_scope::Place place_in_pixels() {
-    const ui::main_layout::SoundArea sound = ui::main_layout::sound_area(key_names_shown(), waterfall_shown());
+    const ui::main_layout::SoundArea sound =
+        ui::main_layout::sound_area(key_names_shown(), waterfall_shown(), deck_size());
     const lv_area_t area = ui::to_px(sound.area);
     return {.area = {.left = static_cast<int>(area.x1),
                      .top = static_cast<int>(area.y1),

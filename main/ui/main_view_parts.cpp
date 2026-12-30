@@ -252,6 +252,8 @@ ui::Waterfall waterfall_shown() {
 
 ui::MetersAtTop meters_at_top() { return static_cast<ui::MetersAtTop>(value_of(radio_meters_at_top_subject)); }
 
+ui::DeckSize deck_size() { return static_cast<ui::DeckSize>(value_of(radio_deck_size_subject)); }
+
 void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_open) {
     const auto clock = radio::clock_text(std::time(nullptr));
     const radio::FilterView view = filter.view();
@@ -324,8 +326,8 @@ void show_functions(ui::MainScreen &screen, bool strip_open) {
 void show_bottom(ui::MainScreen &screen, std::optional<bool> split) {
     const int mode = cat_mode(), agc = value_of(radio_agc_subject);
     const auto antenna_touch = static_cast<ui::AntennaTouch>(value_of(radio_antenna_touch_subject));
-    const AntennaText antenna =
-        antenna_text(antenna_touch == ui::AntennaTouch::TouchKey && !ui::has_bottom_line(key_names_shown(), waterfall_shown()));
+    const bool line = ui::has_bottom_line(key_names_shown(), waterfall_shown(), deck_size());
+    const AntennaText antenna = antenna_text(antenna_touch == ui::AntennaTouch::TouchKey && !line);
     const Shifts shifts(split);
     // Where the mode has no DATA, the last known value says nothing about it
     const bool data_on = radio::data_available(mode) && on_if_known(radio_data_mode_subject).value_or(false);

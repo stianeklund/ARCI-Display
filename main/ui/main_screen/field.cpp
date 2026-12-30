@@ -34,9 +34,12 @@ constexpr Rect line_around(float x, float y, float width, TextSize size) {
 
 }  // namespace
 
-void Field::create(lv_obj_t *parent, KeyNamesShown names, Waterfall waterfall, MetersAtTop meters, const Actions &actions) {
-    has_words_ = names == KeyNamesShown::PressAndHold && waterfall != Waterfall::Large;
-    bottom_ = waterfall == Waterfall::Large ? line_top(names) : names_at_bottom(names) ? kBottomRowY : kLowBottomRowY;
+void Field::create(lv_obj_t *parent, KeyNamesShown names, Waterfall waterfall, MetersAtTop meters,
+                   const Actions &actions, DeckSize deck) {
+    has_words_ = has_shift_words(names, waterfall);
+    bottom_ = has_bottom_line(names, waterfall, deck) ? line_top(names)
+              : names_at_bottom(names)                ? kBottomRowY
+                                                      : kLowBottomRowY;
     layout_ = field_layout(names, waterfall, meters, bottom_);
     mark_x_ = layout_.mark_x;
     mark_width_ = layout_.mark_size;
@@ -49,7 +52,7 @@ void Field::create(lv_obj_t *parent, KeyNamesShown names, Waterfall waterfall, M
     if (waterfall != Waterfall::Off) {
         // At the top a tap on the sound opens the filter choice. Before touch_, so that the frequency keeps what it has
         // of the small sound
-        sound_touch_.create(parent, top ? layout_.filter_touch : sound_area(names, waterfall).area);
+        sound_touch_.create(parent, top ? layout_.filter_touch : sound_area(names, waterfall, deck).area);
         sound_touch_.set_actions(top ? actions.open_filter : Action{}, actions.open_sound);
     }
     touch_.create(parent, layout_.touch);

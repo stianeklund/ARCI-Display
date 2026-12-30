@@ -112,7 +112,7 @@ Point option(int row, int number, int count = 2) {
 // The keys of the F-key labels are not all equally wide
 Point key_names_option(ui::KeyNamesShown names) {
     const int row = static_cast<int>(ui::DisplayRow::KeyNames);
-    const ui::RowSpec &spec = ui::display_page().rows[static_cast<size_t>(row)];
+    const ui::RowSpec &spec = ui::display_page(false).rows[static_cast<size_t>(row)];
     const ui::OptionWidths widths = ui::option_widths(spec);
     float x = kRight - ui::control_width(spec);
     for (int before = 0; before < static_cast<int>(names); before++) x += widths[static_cast<size_t>(before)] + ui::settings_layout::kKeyGap;

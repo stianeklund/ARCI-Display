@@ -13,6 +13,7 @@ struct MainScreenChoices {
     ui::SecondVfoShown second_vfo_shown = ui::SecondVfoShown::InSplit;  // Second_always_
     ui::KeyNamesShown key_names_shown = ui::KeyNamesShown::Press;  // Names_off_, Names_held_, Touch_key_
     ui::Waterfall waterfall = ui::Waterfall::Off;  // Waterfall_ is SMALL, Waterfall_top_ is LARGE
+    ui::DeckSize deck_size = ui::DeckSize::Slim;   // Waterfall_tall_ is SMALL with TALL
 };
 MainScreenChoices choices_of(const char *state);
 const char *without_choices(const char *state);
@@ -20,6 +21,7 @@ const char *without_choices(const char *state);
 struct MainScreenState {
     ui::KeyNamesShown key_names_shown = ui::KeyNamesShown::Press;
     ui::Waterfall waterfall = ui::Waterfall::Off;
+    ui::DeckSize deck_size = ui::DeckSize::Slim;
     ui::TopPanelData top;
     ui::FieldData field;
     ui::FunctionRowValues functions;

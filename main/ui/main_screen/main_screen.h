@@ -44,7 +44,9 @@ public:
     // Waterfall::Large or without it now the top panel too
     // waterfall: the field keeps room for the received sound, see main_layout::sound_area
     // meters: how the top panel is arranged, which the field with Waterfall::Large has to know
-    void arrange(KeyNamesShown names, Waterfall waterfall = Waterfall::Off, MetersAtTop meters = MetersAtTop::Three);
+    // deck: of the settings below the sound, see has_bottom_line
+    void arrange(KeyNamesShown names, Waterfall waterfall = Waterfall::Off, MetersAtTop meters = MetersAtTop::Three,
+                 DeckSize deck = DeckSize::Slim);
 
     // Texts are copied. Equal data redraws nothing. Every part needs the same RadioState
     void show_top(const TopPanelData &data);
@@ -78,6 +80,7 @@ private:
     KeyNamesShown names_ = KeyNamesShown::Press;
     Waterfall waterfall_ = Waterfall::Off;
     MetersAtTop meters_ = MetersAtTop::Three;
+    DeckSize deck_ = DeckSize::Slim;
     bool value_shown_ = false;  // A turned value in the top panel
     std::optional<Lower> lower_;
     Actions actions_;

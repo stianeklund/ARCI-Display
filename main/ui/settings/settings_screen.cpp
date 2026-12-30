@@ -42,7 +42,7 @@ PageSpec page_of(Section section, bool with_remote, bool usb_sound) {
         if (with_remote && section == Section::Remote) return remote_page();
     }
     switch (section) {
-        case Section::Display: return display_page();
+        case Section::Display: return display_page(with_remote);
         case Section::Audio: return audio_page();
         case Section::Cw: return cw_page();
         case Section::Meters: return meters_page(with_remote);

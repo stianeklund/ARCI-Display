@@ -92,6 +92,7 @@ static void load_main_screen_choices(user_settings_t *settings) {
     settings->antenna_touch = load_choice(KEY_ANTENNA_TOUCH, ui::AntennaTouch::TouchKey, DEFAULT_ANTENNA_TOUCH);
     settings->key_names_shown = load_choice(KEY_KEY_NAMES_SHOWN, ui::KeyNamesShown::TouchKey, DEFAULT_KEY_NAMES_SHOWN);
     settings->waterfall = load_choice(KEY_WATERFALL, ui::Waterfall::Large, DEFAULT_WATERFALL);
+    settings->deck_size = load_choice(KEY_DECK_SIZE, ui::DeckSize::Tall, DEFAULT_DECK_SIZE);
     settings->tx_wave_enabled = load_choice(KEY_TX_WAVE, true, DEFAULT_TX_WAVE);
 }
 
@@ -146,6 +147,7 @@ static esp_err_t save_main_screen_choices(const user_settings_t *settings) {
     if (err == ESP_OK) err = save_choice(KEY_ANTENNA_TOUCH, settings->antenna_touch);
     if (err == ESP_OK) err = save_choice(KEY_KEY_NAMES_SHOWN, settings->key_names_shown);
     if (err == ESP_OK) err = save_choice(KEY_WATERFALL, settings->waterfall);
+    if (err == ESP_OK) err = save_choice(KEY_DECK_SIZE, settings->deck_size);
     if (err == ESP_OK) err = save_choice(KEY_TX_WAVE, settings->tx_wave_enabled);
     return err;
 }
@@ -321,7 +323,7 @@ esp_err_t settings_load(user_settings_t *settings) {
                                         ? (screensaver_timeout_t)value_u8
                                         : DEFAULT_SCREENSAVER_TIMEOUT;
 
-    ESP_LOGI(TAG, "Settings loaded: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, Waterfall=%d, TxWave=%s, SoundGain=%d, SoundContrast=%u, SoundAvg=%d, SoundFlatten=%s, SoundSpeed=%d, ListenSpeaker=%s, ListenUsb=%s, Brightness=%u, Screensaver=%dmin",
+    ESP_LOGI(TAG, "Settings loaded: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, DeckSize=%d, Waterfall=%d, TxWave=%s, SoundGain=%d, SoundContrast=%u, SoundAvg=%d, SoundFlatten=%s, SoundSpeed=%d, ListenSpeaker=%s, ListenUsb=%s, Brightness=%u, Screensaver=%dmin",
              settings->xvtr_offset_mix_enabled ? "ON" : "OFF",
              settings->cat_polling_enabled ? "ON" : "OFF",
              settings->ai_mode,
@@ -337,6 +339,7 @@ esp_err_t settings_load(user_settings_t *settings) {
              (int)settings->meters_at_top,
              (int)settings->antenna_touch,
              (int)settings->key_names_shown,
+             (int)settings->deck_size,
              (int)settings->waterfall,
              settings->tx_wave_enabled ? "ON" : "OFF",
              settings->sound_gain_db,
@@ -485,7 +488,7 @@ esp_err_t settings_save(const user_settings_t *settings) {
         return err;
     }
 
-    ESP_LOGI(TAG, "Settings saved: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, Waterfall=%d, TxWave=%s, SoundGain=%d, SoundContrast=%u, SoundAvg=%d, SoundFlatten=%s, SoundSpeed=%d, ListenSpeaker=%s, ListenUsb=%s, Brightness=%u, Screensaver=%dmin",
+    ESP_LOGI(TAG, "Settings saved: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, DeckSize=%d, Waterfall=%d, TxWave=%s, SoundGain=%d, SoundContrast=%u, SoundAvg=%d, SoundFlatten=%s, SoundSpeed=%d, ListenSpeaker=%s, ListenUsb=%s, Brightness=%u, Screensaver=%dmin",
              settings->xvtr_offset_mix_enabled ? "ON" : "OFF",
              settings->cat_polling_enabled ? "ON" : "OFF",
              settings->ai_mode,
@@ -501,6 +504,7 @@ esp_err_t settings_save(const user_settings_t *settings) {
              (int)settings->meters_at_top,
              (int)settings->antenna_touch,
              (int)settings->key_names_shown,
+             (int)settings->deck_size,
              (int)settings->waterfall,
              settings->tx_wave_enabled ? "ON" : "OFF",
              settings->sound_gain_db,

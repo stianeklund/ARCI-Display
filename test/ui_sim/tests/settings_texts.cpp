@@ -148,6 +148,7 @@ void test_page_labels() {
         for (const bool usb_sound : {false, true}) {
             for (const Page &expected : kWithout) {
                 std::string want = expected.labels;
+                if (client && expected.section == Section::Display) want += ", Deck size";
                 if (client && expected.section == Section::Meters) want = kMetersClient;
                 if (client && expected.section == Section::Audio) {
                     want = std::string(kAudioClient) + (usb_sound ? ", USB in LISTEN" : "");
@@ -192,10 +193,20 @@ void check_antennas(const AntennasValues &antennas) {
 void check_layout_and_meters() {
     for (int option = 0; option < 4; option++) {
         const bool second = option > 0;
-        check_rows(display_page(), display_rows({.second_vfo_shown = static_cast<SecondVfoShown>(second),
-                                                 .solid_filter = second,
-                                                 .antenna_touch = static_cast<AntennaTouch>(second),
-                                                 .key_names_shown = static_cast<KeyNamesShown>(option)}));
+        for (const bool client : {false, true}) {
+            const auto values = display_rows({.second_vfo_shown = static_cast<SecondVfoShown>(second),
+                                              .solid_filter = second,
+                                              .antenna_touch = static_cast<AntennaTouch>(second),
+                                              .key_names_shown = static_cast<KeyNamesShown>(option)});
+            const PageSpec page = display_page(client);
+            check_rows(page, std::span(values).first(page.rows.size()));
+        }
+    }
+    // The deck size has a note of its own without the small waterfall
+    for (const Waterfall waterfall : {Waterfall::Off, Waterfall::Small, Waterfall::Large}) {
+        for (const DeckSize deck : {DeckSize::Slim, DeckSize::Tall}) {
+            check_rows(display_page(true), display_rows({.waterfall = waterfall, .deck_size = deck}));
+        }
     }
     // TX waveform has notes of its own without Waterfall, and with it on and off
     for (const bool client : {false, true}) {
@@ -249,7 +260,9 @@ int main(int count, char **) {
         }
     }
     check_rows(remote_page(), remote_rows({}));
-    for (const ScreenOff time : {ScreenOff::After5, ScreenOff::Never}) check_rows(display_page(), display_rows({.screen_off = time}));
+    for (const ScreenOff time : {ScreenOff::After5, ScreenOff::Never}) {
+        check_rows(display_page(true), display_rows({.screen_off = time}));
+    }
     test_page_labels();
     for (const bool use : {false, true}) {
         for (const bool answers : {false, true}) {

@@ -48,10 +48,11 @@ void MainScreen::make_lower() {
     Lower &lower = lower_.emplace();
     lower.field.create(waterfall_ == Waterfall::Large ? field_area_ : lower_area_, names_, waterfall_, meters_,
                        {.open_bands = actions_.open_bands, .open_filter = actions_.open_filter,
-                        .open_sound = actions_.open_waterfall, .shift_key = actions_.bottom_key});
+                        .open_sound = actions_.open_waterfall, .shift_key = actions_.bottom_key},
+                       deck_);
     lower.field.set_value_shown(value_shown_);
-    if (has_bottom_line(names_, waterfall_)) {
-        const bool shifts = waterfall_ == Waterfall::Large;  // Else they stand in the field
+    if (has_bottom_line(names_, waterfall_, deck_)) {
+        const bool shifts = !has_shift_words(names_, waterfall_);
         lower.bottom.emplace<BottomLine>().create(lower_area_, main_layout::line_top(names_), shifts, actions_.bottom_key);
     } else {
         lower.bottom.emplace<BottomRow>().create(lower_area_, names_at_bottom(names_), actions_.bottom_key);
@@ -62,12 +63,13 @@ void MainScreen::make_lower() {
     show_key_names({});
 }
 
-void MainScreen::arrange(KeyNamesShown names, Waterfall waterfall, MetersAtTop meters) {
+void MainScreen::arrange(KeyNamesShown names, Waterfall waterfall, MetersAtTop meters, DeckSize deck) {
     const bool moves = waterfall == Waterfall::Large && meters != meters_;
     meters_ = meters;
-    if (names == names_ && waterfall == waterfall_ && !moves) return;
+    if (names == names_ && waterfall == waterfall_ && deck == deck_ && !moves) return;
     names_ = names;
     waterfall_ = waterfall;
+    deck_ = deck;
     top_.set_frequency_at_top(waterfall == Waterfall::Large);
     make_lower();
 }

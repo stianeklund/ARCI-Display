@@ -21,6 +21,7 @@
 #include "remote/remote_cw.h"
 #include "screen.h"
 #include "settings/remote_keyboard.h"
+#include "settings/section_display.h"
 #include "settings/section_meters.h"
 #include "settings/section_remote.h"
 #include "settings/section_remote_levels.h"
@@ -637,6 +638,52 @@ void test_waterfall_row() {
     CHECK(!scope.open && scope.ticks == large_ticks, "switched off");
 }
 
+// The deck below the small waterfall: dim without it, saved, counting on the main screen, and on the knob too
+void test_deck_size_row() {
+    show_main_screen();
+    const int row = static_cast<int>(ui::DisplayRow::DeckSize);
+    open_page(Section::Display);
+    tap(option(row, 1));
+    run(420);
+    CHECK(shows("Deck size") && shows("Needs Waterfall SMALL"), "%s", letters().c_str());
+    CHECK(device.saved.deck_size == ui::DeckSize::Slim, "a dim row changes");
+
+    open_page(Section::Meters);
+    tap(third(static_cast<int>(ui::MeterRow::Waterfall), 1));
+    run(420);
+    tap(kSettingsClose);
+    run(1000);
+    const int slim = scope.place.area.height;
+
+    open_page(Section::Display);
+    choose(row);
+    run(420);
+    CHECK(shows("One line, more waterfall"), "%s", letters().c_str());
+    tap(option(row, 1));
+    run(420);
+    CHECK(lv_subject_get_int(&radio_deck_size_subject) == 1 && device.saved.deck_size == ui::DeckSize::Tall,
+          "TALL is saved");
+    CHECK(shows("Two lines with headings"), "%s", letters().c_str());
+    tap(kSettingsClose);
+    run(1000);
+    CHECK(scope.open && scope.place.area.height < slim, "no lower area above the tall deck");
+
+    open_page(Section::Display);
+    enter_page();
+    choose(row);
+    knob(radio::KnobEvent::Kind::Shift, -1);
+    CHECK(device.saved.deck_size == ui::DeckSize::Slim, "the knob");
+    leave_page();
+    tap(kSettingsClose);
+    run(1000);
+    CHECK(scope.open && scope.place.area.height == slim, "no higher area again");
+
+    open_page(Section::Meters);
+    tap(third(static_cast<int>(ui::MeterRow::Waterfall), 0));
+    run(420);
+    show_main_screen();
+}
+
 // The waveform of the sent sound, the other row for the client: dead without Waterfall, saved, and counting on transmit
 void test_tx_wave_row() {
     show_main_screen();
@@ -1157,6 +1204,7 @@ int main() {
     test_arci_is_followed();
     test_sidetone_to_pc();
     test_waterfall_row();
+    test_deck_size_row();
     test_tx_wave_row();
     test_waterfall_tuning_rows();
     test_listen_sound_rows();

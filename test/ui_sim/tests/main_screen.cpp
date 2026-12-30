@@ -177,8 +177,32 @@ void check_touch(MainScreen &shown, const char *state) {
                   {1, 30, 52, 57, 94, 99, 120, 138, 143, 149, 154, 200, 270, 275, 300, 340, 363, 369, 400, 440, 445, 470});
 }
 
+// The touch areas of the bottom line below the received sound, where it has SPLIT, RIT and XIT too
+std::vector<Hit> line_hits(const MainScreenChoices &choices) {
+    constexpr float kEnd = kWidth - main_layout::kMargin, kSplit = kEnd - 229, kRit = kSplit + 72, kXit = kRit + 52;
+    constexpr float kAntenna = kWide ? 388 : 368;
+    const float touch = main_layout::line_top(choices.key_names_shown) - main_layout::kLineTouchBefore;
+    // Where each begins and how wide it answers
+    struct Word {
+        BottomKey key;
+        float x, width;
+    };
+    const Word words[] = {
+        {BottomKey::Mode, 8, 108},           {BottomKey::Band, 116, 102},
+        {BottomKey::Agc, 218, kAntenna - 226}, {BottomKey::Split, kSplit - 9, 72}, {BottomKey::Rit, kRit - 9, 52},
+        {BottomKey::Xit, kXit - 9, 52},      {BottomKey::Antenna, kAntenna - 8, kSplit - 1 - kAntenna}};
+    std::vector<Hit> hits;
+    for (const Word &word : words) {
+        if (word.key == BottomKey::Antenna && choices.antenna_touch != AntennaTouch::TouchKey) continue;
+        const std::string name = "field " + std::to_string(int(word.key));
+        hits.push_back({name, word.x, touch, word.width, main_layout::kLineTouchHeight});
+    }
+    return hits;
+}
+
 // The field with one row of frequencies, which the design does not have. The main frequency answers in its row, from the
-// function words to its square. Nothing answers on the second frequency or where the sound is
+// function words to its square. Nothing answers on the second frequency or where the sound is. Below the sound the line
+// of the slim deck or the columns of the tall one answer
 void check_row_touch(MainScreen &shown) {
     constexpr float kMarkEnd = main_layout::kMargin + frequency_width(DigitFont::Second) + 9 + 36;
     constexpr float kTop = main_layout::kWordsTouchY + main_layout::kWordsTouchHeight;
@@ -189,10 +213,63 @@ void check_row_touch(MainScreen &shown) {
         return Hit{"field " + std::to_string(int(key)), x, 228, width, main_layout::kWordsTouchHeight};
     };
     const auto lines = {182.0f, 225.0f, 232.0f, 246.0f, 252.0f, 265.0f, 279.0f, 285.0f, 300.0f, 340.0f};
-    check_answers(shown, "Waterfall_SSB_receive", {bands(249)}, lines);
     check_answers(shown, "Waterfall_Names_held_SSB_receive",
                   {bands(228), word(BottomKey::Split, 6, 124), word(BottomKey::Rit, 132, 52), word(BottomKey::Xit, 184, 52)},
                   lines);
+
+    const auto down = {182.0f, 225.0f, 246.0f, 252.0f, 300.0f, 362.0f, 376.0f, 386.0f, 390.0f, 400.0f,
+                       424.0f, 428.0f, 434.0f, 440.0f, 447.0f, 470.0f, 476.0f};
+    for (const char *state :
+         {"Waterfall_SSB_receive", "Waterfall_Names_off_SSB_receive", "Waterfall_Antenna_key_SSB_receive"}) {
+        std::vector<Hit> hits = line_hits(choices_of(state));
+        hits.push_back(bands(249));
+        check_answers(shown, state, hits, down);
+    }
+    std::vector<Hit> tall = hits_of_design("SSB_receive");
+    std::erase_if(tall, [](const Hit &hit) { return hit.y < main_layout::kBottomRowY - 8; });
+    tall.push_back(bands(249));
+    check_answers(shown, "Waterfall_tall_SSB_receive", tall, down);
+}
+
+// Which settings stand below the frequencies with each choice: the line or the columns, told by what answers above the
+// line. A hold on the received sound answers right above the line, so it reaches down to it
+void check_decks(MainScreen &shown) {
+    constexpr KeyNamesShown kNames[] = {KeyNamesShown::Off, KeyNamesShown::Press, KeyNamesShown::PressAndHold,
+                                        KeyNamesShown::TouchKey};
+    const auto touch = [](float y, uint32_t ms) {
+        pressed.clear();
+        sim_touch(true, px(30), px(y));
+        sim_run(ms);
+        sim_touch(false, px(30), px(y));
+        sim_run(35);
+        return pressed;
+    };
+    for (const KeyNamesShown names : kNames) {
+        for (const Waterfall waterfall : {Waterfall::Off, Waterfall::Small, Waterfall::Large}) {
+            for (const DeckSize deck : {DeckSize::Slim, DeckSize::Tall}) {
+                const bool held = names == KeyNamesShown::PressAndHold;
+                const bool line = held || waterfall == Waterfall::Large ||
+                                  (waterfall == Waterfall::Small && deck == DeckSize::Slim);
+                const std::string what = "names " + std::to_string(int(names)) + ", waterfall " +
+                                         std::to_string(int(waterfall)) + ", deck " + std::to_string(int(deck));
+                MainScreenState state = main_screen_state("SSB_receive");
+                state.key_names_shown = names;
+                state.waterfall = waterfall;
+                state.deck_size = deck;
+                show_main_screen(shown, state);
+                const std::string mode = "field " + std::to_string(int(BottomKey::Mode));
+                // Above the line but in the columns, which are higher
+                if (!held) {
+                    const float y = names == KeyNamesShown::Press ? main_layout::kBottomRowY + 8
+                                                                  : main_layout::kLowBottomRowY + 10;
+                    check((touch(y, 35) == mode) != line, "Decks", what + (line ? ": columns" : ": a line"));
+                }
+                const float above = main_layout::line_top(names) - 20;
+                check((touch(above, 700) == "waterfall") == (line && waterfall != Waterfall::Off), "Decks",
+                      what + ": the sound above the line, \"" + pressed + "\"");
+            }
+        }
+    }
 }
 
 // The design has no frequency at the top and no line below the sound: its touch areas above the bottom of the screen,
@@ -212,24 +289,10 @@ void check_top(MainScreen &shown, const std::string &name, bool filter_shown) {
     }
     const Rect bands = field_layout(choices.key_names_shown, Waterfall::Large, choices.meters_at_top, 0).touch;
     const Rect sound = main_layout::sound_area(choices.key_names_shown, Waterfall::Large).area;
-    const float line = main_layout::line_top(choices.key_names_shown), touch = line - main_layout::kLineTouchBefore;
+    const float touch = main_layout::line_top(choices.key_names_shown) - main_layout::kLineTouchBefore;
     hits.push_back({"bands", bands.x, bands.y, bands.w, bands.h});
     hits.push_back({"filter", sound.x, sound.y, sound.w, touch - sound.y});
-    // Where each begins and how wide it answers. The antenna only as a touch key
-    constexpr float kEnd = kWidth - main_layout::kMargin, kSplit = kEnd - 229, kRit = kSplit + 72, kXit = kRit + 52;
-    constexpr float kAntenna = kWide ? 388 : 368;
-    struct Word {
-        BottomKey key;
-        float x, width;
-    };
-    const Word words[] = {
-        {BottomKey::Mode, 8, 108},           {BottomKey::Band, 116, 102},
-        {BottomKey::Agc, 218, kAntenna - 226}, {BottomKey::Split, kSplit - 9, 72}, {BottomKey::Rit, kRit - 9, 52},
-        {BottomKey::Xit, kXit - 9, 52},      {BottomKey::Antenna, kAntenna - 8, kSplit - 1 - kAntenna}};
-    for (const Word &word : words) {
-        if (word.key == BottomKey::Antenna && choices.antenna_touch != AntennaTouch::TouchKey) continue;
-        hits.push_back({"field " + std::to_string(int(word.key)), word.x, touch, word.width, main_layout::kLineTouchHeight});
-    }
+    for (const Hit &hit : line_hits(choices)) hits.push_back(hit);
     const auto lines = {1.0f,   30.0f,  47.0f,  57.0f,  62.0f,  70.0f,  100.0f, 120.0f, 128.0f, 150.0f, 170.0f, 174.0f,
                         180.0f, 205.0f, 214.0f, 228.0f, 240.0f, 280.0f, 340.0f, 358.0f, 362.0f, 386.0f, 390.0f, 409.0f,
                         416.0f, 424.0f, 428.0f, 434.0f, 440.0f, 447.0f, 470.0f, 476.0f};
@@ -325,6 +388,7 @@ int main() {
             check_touch(shown, state);
         }
         check_row_touch(shown);
+        check_decks(shown);
         check_top_touch(shown);
         check_messages_fit();
         check_values_fit();

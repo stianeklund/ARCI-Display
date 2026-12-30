@@ -28,6 +28,7 @@ extern "C" {
 #define KEY_ANTENNA_TOUCH "antenna_touch"
 #define KEY_KEY_NAMES_SHOWN "key_names"
 #define KEY_WATERFALL "waterfall"
+#define KEY_DECK_SIZE "deck_size"
 #define KEY_TX_WAVE "tx_wave"
 #define KEY_SOUND_GAIN "sound_gain"  // Saved with 12 added, so that it is not below 0
 #define KEY_SOUND_CONTRAST "sound_contrast"
@@ -57,6 +58,7 @@ typedef struct {
     ui::MetersAtTop meters_at_top;
     ui::AntennaTouch antenna_touch;
     ui::KeyNamesShown key_names_shown;
+    ui::DeckSize deck_size;   // Only counts with Waterfall SMALL, so only in a build with the client
     ui::Waterfall waterfall;  // Only a build with the client shows it
     bool tx_wave_enabled;    // The same
     int8_t sound_gain_db;    // Of the picture of the sound, these five
@@ -88,6 +90,7 @@ typedef struct {
 #define DEFAULT_ANTENNA_TOUCH ui::AntennaTouch::ShowOnly
 #define DEFAULT_KEY_NAMES_SHOWN ui::KeyNamesShown::Press
 #define DEFAULT_WATERFALL ui::Waterfall::Off
+#define DEFAULT_DECK_SIZE ui::DeckSize::Slim
 #define DEFAULT_TX_WAVE false
 #define DEFAULT_SOUND_GAIN 0
 #define DEFAULT_SOUND_CONTRAST ui::kSoundContrastDefault

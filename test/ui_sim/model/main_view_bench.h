@@ -206,7 +206,9 @@ bool large_meter() { return chosen(radio_meters_at_top_subject, ui::MetersAtTop:
 std::string with_choices(const char *state) {
     std::string name;
     if (waterfall_shown() == ui::Waterfall::Large) name += "Waterfall_top_";
-    if (waterfall_shown() == ui::Waterfall::Small) name += "Waterfall_";
+    if (waterfall_shown() == ui::Waterfall::Small) {
+        name += chosen(radio_deck_size_subject, ui::DeckSize::Tall) ? "Waterfall_tall_" : "Waterfall_";
+    }
     if (large_meter()) name += "Large_";
     if (chosen(radio_antenna_touch_subject, ui::AntennaTouch::TouchKey)) name += "Antenna_key_";
     if (chosen(radio_second_vfo_shown_subject, ui::SecondVfoShown::Always)) name += "Second_always_";
@@ -274,7 +276,8 @@ inline ui::Point place_of(BottomKey key) {
     const int number = static_cast<int>(key);
     const auto names = static_cast<ui::KeyNamesShown>(lv_subject_get_int(&radio_key_names_shown_subject));
     const float line = ui::main_layout::line_top(names) + ui::main_layout::kLineHeight / 2;
-    if (waterfall_shown() == ui::Waterfall::Large) {  // All on the line, SPLIT, RIT and XIT at its right end
+    // All on the line, SPLIT, RIT and XIT at its right end
+    if (ui::has_bottom_line(names, waterfall_shown(), deck_size()) && !ui::has_shift_words(names, waterfall_shown())) {
         constexpr float kEnd = ui::kWidth - 16;
         constexpr float kPlaces[] = {30, 135, 240, kEnd - 215, kEnd - 147, kEnd - 100, ui::kWide ? 460 : 440};
         return {kPlaces[number], line};

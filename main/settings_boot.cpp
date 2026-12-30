@@ -31,6 +31,7 @@ static user_settings_t s_settings = {
     .meters_at_top = DEFAULT_METERS_AT_TOP,
     .antenna_touch = DEFAULT_ANTENNA_TOUCH,
     .key_names_shown = DEFAULT_KEY_NAMES_SHOWN,
+    .deck_size = DEFAULT_DECK_SIZE,
     .waterfall = DEFAULT_WATERFALL,
     .tx_wave_enabled = DEFAULT_TX_WAVE,
     .sound_gain_db = DEFAULT_SOUND_GAIN,
@@ -77,6 +78,7 @@ void settings_boot(void)
     lv_subject_set_int(&radio_antenna_touch_subject, static_cast<int32_t>(s_settings.antenna_touch));
     lv_subject_set_int(&radio_key_names_shown_subject, static_cast<int32_t>(s_settings.key_names_shown));
     lv_subject_set_int(&radio_waterfall_subject, static_cast<int>(s_settings.waterfall));
+    lv_subject_set_int(&radio_deck_size_subject, static_cast<int>(s_settings.deck_size));
     lv_subject_set_int(&radio_tx_wave_subject, s_settings.tx_wave_enabled ? 1 : 0);
     lv_subject_set_int(&radio_sound_gain_subject, s_settings.sound_gain_db);
     lv_subject_set_int(&radio_sound_contrast_subject, s_settings.sound_contrast);

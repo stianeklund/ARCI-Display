@@ -133,6 +133,10 @@ void change_display(ui::DisplayRow row, int value) {
             settings.key_names_shown = static_cast<ui::KeyNamesShown>(value);
             lv_subject_set_int(&radio_key_names_shown_subject, value);
             break;
+        case ui::DisplayRow::DeckSize:
+            settings.deck_size = static_cast<ui::DeckSize>(value);
+            lv_subject_set_int(&radio_deck_size_subject, value);
+            break;
     }
     settings_in_use_save();
 }

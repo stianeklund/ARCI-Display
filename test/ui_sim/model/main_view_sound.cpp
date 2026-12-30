@@ -48,11 +48,14 @@ void watch_the_area() {
         LV_EVENT_FLUSH_START, nullptr);
 }
 
-sound_scope::Place wanted_place(KeyNamesShown names, ui::Waterfall size = ui::Waterfall::Small) {
+sound_scope::Place wanted_place(KeyNamesShown names, ui::Waterfall size = ui::Waterfall::Small,
+                                ui::DeckSize deck = ui::DeckSize::Slim) {
     const bool held = names == KeyNamesShown::PressAndHold, large = size == ui::Waterfall::Large;
     const float top = large ? 172 : held ? 268 : 235;
-    // The large one ends above the bottom line, which the names have under them
-    const float bottom = !large || held ? 365 : names == KeyNamesShown::Press ? 393 : 431;
+    // The large one ends above the bottom line, which the names have under them, and so does the small one unless the
+    // deck is tall
+    const bool line = large || deck == ui::DeckSize::Slim;
+    const float bottom = !line || held ? 365 : names == KeyNamesShown::Press ? 393 : 431;
     return {.area = {.left = px(16),
                      .top = px(top),
                      .width = px(ui::kWidth - 16) - px(16),
@@ -69,6 +72,17 @@ std::string text_of(const Look &look) {
            std::to_string(look.tuning.gain_db) + " contrast " + std::to_string(look.tuning.contrast) + " averaging " +
            std::to_string(look.tuning.averaging) + (look.tuning.flatten ? " flattened" : "") + " AF " +
            std::to_string(look.af_gain);
+}
+
+// Every strip begins at the bottom row
+int rows_under_a_strip() {
+    return std::max(scope.place.area.top + scope.place.area.height - px(ui::main_layout::kBottomRowY), 0);
+}
+
+// What it is told while a strip, or the filter that the knob opens, lies over its lowest rows
+Look covered(Look look = kSsb) {
+    look.covered_rows = rows_under_a_strip();
+    return look;
 }
 
 void check_look(const Look &wanted, const std::string &what) {
@@ -238,18 +252,19 @@ void test_the_field_draws_beside_it() {
     set(radio_lock_subject, 0);
     frequencies(14'195'000, 14'200'000);
     goes_on("and back");
+    // A strip lies over the lowest rows: the picture waits for what LVGL draws there, and goes on
     tap(BottomKey::Mode);
-    goes_on("a strip");
+    run_with_messages(200);
     check_ticking("with a strip open");
     tap(kClose.x, kClose.y);
-    goes_on("the strip closed");
     run_with_messages(500);
-    run_with_messages(500);
+    check_ticking("the strip closed");
     tap_filter();
-    goes_on("the large filter");
     run_with_messages(500);
+    check_ticking("with the large filter open");
     tap(kClose.x, kClose.y);
-    goes_on("the large filter closed");
+    run_with_messages(500);
+    check_ticking("the large filter closed");
     ssb_again();
     check(scope.opens == 1 && scope.closes == 0, "opened once");
 }
@@ -297,7 +312,7 @@ void test_scale_rests_while_the_filter_is_turned() {
         const int line = scope.look.line_high_hz;
         check(line > 0 && line < last, "the line where the edge is going, not " + text_of(scope.look));
         last = line;
-        Look turned = kSsb;
+        Look turned = covered();
         turned.line_high_hz = line;
         check_look(turned, "while the filter is turned");
     }
@@ -308,7 +323,7 @@ void test_scale_rests_while_the_filter_is_turned() {
     check_no_lines_for(200, "wider again, where the edge is outside the scale");
     check(scope.look.high_hz == last, "the old scale still, not " + text_of(scope.look));
     sim_run(200);
-    check_look(kSsb, "the wider scale");
+    check_look(covered(), "the wider scale");
     ssb_again();
     check_look(kSsb, "and back");
 }
@@ -424,8 +439,8 @@ void test_key_names() {
     int opens = scope.opens, closes = scope.closes;
     choose(radio_key_names_shown_subject, KeyNamesShown::Off);
     run_with_messages(200);
-    check(scope.opens == opens && scope.closes == closes, "without names the area is the same");
-    check_ticking("names off");
+    check(scope.closes == ++closes && scope.place == wanted_place(KeyNamesShown::Off), "without names a higher area");
+    check_open_again("names off", ++opens);
     check_picture("SSB_receive", "names off");
 
     choose(radio_key_names_shown_subject, KeyNamesShown::PressAndHold);
@@ -446,6 +461,72 @@ void test_key_names() {
     check_picture("SSB_receive", "one large meter");
     choose(radio_meters_at_top_subject, ui::MetersAtTop::Three);
     run_with_messages(200);
+}
+
+// What lies over the lowest rows of a picture, which goes on above it
+void test_under_a_strip() {
+    const std::string what = "names " + std::to_string(lv_subject_get_int(&radio_key_names_shown_subject));
+    check(scope.look.covered_rows == 0, what + ": covered without a strip");
+    tap(BottomKey::Agc);
+    run_with_messages(500);
+    check(large_filter_open() || scope.look.covered_rows == rows_under_a_strip(),
+          what + ": told " + std::to_string(scope.look.covered_rows) + " covered rows");
+    check_ticking(what + ", a strip open");
+    const int pauses = scope.pauses, agc = lv_subject_get_int(&radio_agc_subject);
+    set(radio_agc_subject, agc == 1 ? 2 : 1);
+    run_with_messages(200);
+    check(scope.pauses == pauses, what + ": a strip that draws stops the picture");
+    set(radio_agc_subject, agc);
+    run_with_messages(200);
+    check_picture("Choose_AGC", what + ": a strip over the picture");
+    tap(kClose.x, kClose.y);
+    run_with_messages(500);
+    check(scope.look.covered_rows == 0, what + ": covered after the strip");
+    check_ticking(what + ", the strip closed");
+    ssb_again();
+
+    // The knob puts the large filter there without a strip
+    turn(radio_sh_filter_subject, 9);
+    run_with_messages(200);
+    check(large_filter_open() && scope.look.covered_rows == rows_under_a_strip(), what + ": the filter covers nothing");
+    check_ticking(what + ", the filter turned");
+    run_with_messages(2500);
+    ssb_again();
+    check(!large_filter_open() && scope.look.covered_rows == 0, what + ": covered after the filter");
+}
+
+// Slim or tall settings below the small sound. With press + hold they are on the line with both
+void test_deck_size() {
+    int opens = scope.opens, closes = scope.closes;
+    choose(radio_deck_size_subject, ui::DeckSize::Tall);
+    run_with_messages(200);
+    check(scope.closes == ++closes &&
+              scope.place == wanted_place(KeyNamesShown::Press, ui::Waterfall::Small, ui::DeckSize::Tall),
+          "a lower area above the tall deck");
+    check_open_again("tall deck", ++opens);
+    check_picture("SSB_receive", "tall deck");
+    test_under_a_strip();  // Covers none of it
+
+    choose(radio_key_names_shown_subject, KeyNamesShown::Off);
+    run_with_messages(200);
+    check(scope.opens == opens && scope.closes == closes, "without names the tall deck leaves the area");
+    check_picture("SSB_receive", "tall deck, names off");
+
+    choose(radio_key_names_shown_subject, KeyNamesShown::PressAndHold);
+    run_with_messages(200);
+    opens = scope.opens, closes = scope.closes;
+    check_picture("SSB_receive", "tall deck, names held");
+    choose(radio_deck_size_subject, ui::DeckSize::Slim);
+    run_with_messages(200);
+    check(scope.opens == opens && scope.closes == closes, "names held: the deck size moves the area");
+    check_picture("SSB_receive", "slim deck, names held");
+
+    for (const KeyNamesShown names : {KeyNamesShown::Off, KeyNamesShown::Press}) {
+        choose(radio_key_names_shown_subject, names);
+        run_with_messages(300);
+        check(scope.place == wanted_place(names), "the higher area of the slim deck");
+        test_under_a_strip();  // Over its lowest rows
+    }
 }
 
 // The waveform of the sent sound takes the place of the curve: PTT and the setting only change what is told
@@ -472,7 +553,7 @@ void test_tx_wave() {
         turn(radio_sh_filter_subject, 9);
         run_with_messages(200);
         check(large_filter_open(), what + ": the filter is turned on the air");
-        check_look(on_air(Source::Sent, true), what + ": the waveform stays while the filter is turned");
+        check_look(covered(on_air(Source::Sent, true)), what + ": the waveform stays while the filter is turned");
         run_with_messages(2500);
         go_off_air();
         ssb_again();
@@ -491,11 +572,6 @@ void test_tx_wave() {
     go_off_air();
     ssb_again();
     check(scope.opens == opens && scope.closes == closes, "the waveform opens the picture again");
-}
-
-// Every strip begins at the bottom row
-int rows_under_a_strip() {
-    return std::max(scope.place.area.top + scope.place.area.height - px(ui::main_layout::kBottomRowY), 0);
 }
 
 // ---- The strip of the picture, opened by holding it
@@ -754,38 +830,6 @@ void test_switched_off() {
     check_picture("SSB_receive", "the large frequency again");
 }
 
-// What lies over the lowest rows of the large picture, which goes on above it
-void test_under_a_strip() {
-    const std::string what = "names " + std::to_string(lv_subject_get_int(&radio_key_names_shown_subject));
-    check(scope.look.covered_rows == 0, what + ": covered without a strip");
-    tap(BottomKey::Agc);
-    run_with_messages(500);
-    check(large_filter_open() || scope.look.covered_rows == rows_under_a_strip(),
-          what + ": told " + std::to_string(scope.look.covered_rows) + " covered rows");
-    check_ticking(what + ", a strip open");
-    const int pauses = scope.pauses, agc = lv_subject_get_int(&radio_agc_subject);
-    set(radio_agc_subject, agc == 1 ? 2 : 1);
-    run_with_messages(200);
-    check(scope.pauses == pauses, what + ": a strip that draws stops the picture");
-    set(radio_agc_subject, agc);
-    run_with_messages(200);
-    check_picture("Choose_AGC", what + ": a strip over the picture");
-    tap(kClose.x, kClose.y);
-    run_with_messages(500);
-    check(scope.look.covered_rows == 0, what + ": covered after the strip");
-    check_ticking(what + ", the strip closed");
-    ssb_again();
-
-    // The knob puts the large filter there without a strip
-    turn(radio_sh_filter_subject, 9);
-    run_with_messages(200);
-    check(large_filter_open() && scope.look.covered_rows == rows_under_a_strip(), what + ": the filter covers nothing");
-    check_ticking(what + ", the filter turned");
-    run_with_messages(2500);
-    ssb_again();
-    check(!large_filter_open() && scope.look.covered_rows == 0, what + ": covered after the filter");
-}
-
 // The frequencies in the top panel: a higher picture, which a tap on it answers with the filter choice
 void test_large() {
     const int opens = scope.opens, closes = scope.closes;
@@ -895,6 +939,7 @@ int main() {
     test_link_lost();
     test_call_lost();
     test_key_names();
+    test_deck_size();
     test_tx_wave();
     test_strip_of_the_picture();
     test_switched_off();
