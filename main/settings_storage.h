@@ -67,7 +67,7 @@ typedef struct {
     int8_t sound_gain_db;    // Of the picture of the sound, these six
     uint8_t sound_contrast;
     ui::SoundAveraging sound_averaging;
-    bool sound_flatten;
+    ui::SoundFlatten sound_flatten;
     ui::SoundSpeed sound_speed;
     ui::SoundColors sound_colors;
     ui::SoundCleaning sound_cleaning;
@@ -101,7 +101,7 @@ typedef struct {
 #define DEFAULT_SOUND_GAIN 0
 #define DEFAULT_SOUND_CONTRAST ui::kSoundContrastDefault
 #define DEFAULT_SOUND_AVERAGING ui::SoundAveraging::Off
-#define DEFAULT_SOUND_FLATTEN false
+#define DEFAULT_SOUND_FLATTEN ui::SoundFlatten::Auto
 #define DEFAULT_SOUND_SPEED ui::SoundSpeed::Fast
 #define DEFAULT_SOUND_CLEANING ui::SoundCleaning::Off
 #define DEFAULT_SOUND_COLORS ui::SoundColors::Blue

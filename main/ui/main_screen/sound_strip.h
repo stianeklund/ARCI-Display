@@ -20,7 +20,7 @@ struct SoundStripData {
     int gain_db = 0;
     int contrast = kSoundContrastDefault;
     SoundAveraging averaging = SoundAveraging::Off;
-    bool flatten = false;
+    SoundFlatten flatten = SoundFlatten::Auto;
     SoundSpeed speed = SoundSpeed::Fast;
     int marked = -1;  // A SoundKey, by the knob. -1: none
 

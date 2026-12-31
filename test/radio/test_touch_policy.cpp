@@ -296,6 +296,16 @@ void test_only_tune_starts_the_tuner() {
     }
 }
 
+// 11 and 12 are LSB-DATA and USB-DATA by themselves. CW, FSK and an unknown mode have no DATA, whatever was known last
+void test_which_modes_are_data() {
+    for (int mode = 0; mode <= 12; ++mode) {
+        const bool can = mode == 1 || mode == 2 || mode == 4 || mode == 5;
+        if (mode == 8 || mode == 10) continue;  // Not modes of these radios
+        TEST_ASSERT_EQUAL(mode >= 11, radio::in_data_mode(mode, false));
+        TEST_ASSERT_EQUAL(mode >= 11 || can, radio::in_data_mode(mode, true));
+    }
+}
+
 void test_refusals_have_a_text() {
     TEST_ASSERT_EQUAL_STRING("LOCKED", refusal_text(Kind::Locked));
     TEST_ASSERT_EQUAL_STRING("ON AIR", refusal_text(Kind::OnAir));
@@ -334,6 +344,7 @@ int main() {
     RUN_TEST(test_everything_is_refused_while_remote_is_lost);
     RUN_TEST(test_refused_on_air);
     RUN_TEST(test_only_tune_starts_the_tuner);
+    RUN_TEST(test_which_modes_are_data);
     RUN_TEST(test_refusals_have_a_text);
     return UNITY_END();
 }

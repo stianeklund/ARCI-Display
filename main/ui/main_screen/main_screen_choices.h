@@ -59,6 +59,23 @@ enum class SoundAveraging : uint8_t {
     High = 3,
 };
 
+// Whether the noise is evened out over the filter. Auto does it in the DATA modes, where nobody judges a voice by the
+// picture. It came last: the settings store the number
+enum class SoundFlatten : uint8_t {
+    Off = 0,
+    On = 1,
+    Auto = 2,
+};
+
+// As every screen offers them
+inline constexpr SoundFlatten kSoundFlattens[] = {SoundFlatten::Off, SoundFlatten::Auto, SoundFlatten::On};
+
+constexpr int sound_flatten_place(SoundFlatten flatten) {
+    int place = 0;
+    while (kSoundFlattens[place] != flatten) place++;
+    return place;
+}
+
 // Of the waterfall: how much of the noise is darkened. The numbers are those of sound_scope::Tuning::cleaning
 enum class SoundCleaning : uint8_t {
     Off = 0,

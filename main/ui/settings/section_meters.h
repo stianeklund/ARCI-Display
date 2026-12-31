@@ -35,7 +35,7 @@ struct MeterValues {
     int sound_gain_db = 0;
     int sound_contrast = kSoundContrastDefault;
     ui::SoundAveraging sound_averaging = ui::SoundAveraging::Off;
-    bool sound_flatten = false;
+    ui::SoundFlatten sound_flatten = ui::SoundFlatten::Auto;
     ui::SoundSpeed sound_speed = ui::SoundSpeed::Fast;
     ui::SoundCleaning sound_cleaning = ui::SoundCleaning::Off;
 };

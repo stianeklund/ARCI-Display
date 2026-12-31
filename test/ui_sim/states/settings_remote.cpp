@@ -149,10 +149,11 @@ bool show_remote(lv_obj_t *screen, const char *state) {
                              .sound_gain_db = 6,
                              .sound_contrast = 8,
                              .sound_averaging = SoundAveraging::Medium,
-                             .sound_flatten = true,
+                             .sound_flatten = is("Settings_remote_sound_flatten") ? SoundFlatten::Auto : SoundFlatten::On,
                              .sound_speed = SoundSpeed::Slow,
                              .sound_cleaning = SoundCleaning::Low});
         const MeterRow chosen = is("Settings_remote_sound_averaging")  ? MeterRow::SoundAveraging
+                                : is("Settings_remote_sound_flatten")  ? MeterRow::SoundFlatten
                                 : is("Settings_remote_sound_cleaning") ? MeterRow::SoundCleaning
                                                                        : MeterRow::SoundGain;
         show_page(screen, Section::Meters, meters_page(true), values, static_cast<int>(chosen));

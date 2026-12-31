@@ -305,6 +305,29 @@ void test_cw() {
     check_look(kSsb, "SSB again");
 }
 
+// AUTO flattens while DATA is on, in the modes that have it, and OFF and ON ask for nothing else
+void test_flatten_follows_data() {
+    ssb_again();
+    const int before = lv_subject_get_int(&radio_sound_flatten_subject);
+    for (const ui::SoundFlatten choice : ui::kSoundFlattens) {
+        lv_subject_set_int(&radio_sound_flatten_subject, static_cast<int>(choice));
+        for (const int mode : {1, 2, 3, 4, 5, 6, 7, 9, 11, 12}) {
+            set(radio_mode_subject, mode);
+            for (const int data : {-1, 0, 1, 0}) {
+                set(radio_data_mode_subject, data);
+                run_with_messages(200);
+                const bool has_data = mode == 1 || mode == 2 || mode == 4 || mode == 5;
+                const bool in_data = mode >= 11 || (has_data && data == 1);
+                const bool wanted = choice == ui::SoundFlatten::On || (choice == ui::SoundFlatten::Auto && in_data);
+                check(scope.look.tuning.flatten == wanted, "flatten " + std::to_string(static_cast<int>(choice)) + " in mode " +
+                                                               std::to_string(mode) + " with DATA " + std::to_string(data));
+            }
+        }
+    }
+    lv_subject_set_int(&radio_sound_flatten_subject, before);
+    ssb_again();
+}
+
 // In LSB, FSK, CW-R and LSB-DATA the picture runs the other way
 void test_the_lower_sideband() {
     for (const int mode : {1, 2, 3, 4, 5, 6, 7, 9, 11, 12}) {
@@ -660,7 +683,9 @@ void open_sound_strip(const std::string &what) {
     check(strip_open() && !large_filter_open(), what + ": the release after a hold is taken for a tap");
 }
 
-void check_tuning(const sound_scope::Tuning &wanted, const std::string &what) {
+// Without DATA, where AUTO is as OFF
+void check_tuning(const sound_scope::Tuning &wanted, const std::string &what, ui::SoundFlatten not_flat = ui::SoundFlatten::Auto) {
+    const ui::SoundFlatten flatten = wanted.flatten ? ui::SoundFlatten::On : not_flat;
     Look look = kSsb;
     look.tuning = wanted;
     look.covered_rows = rows_under_a_strip();
@@ -668,12 +693,12 @@ void check_tuning(const sound_scope::Tuning &wanted, const std::string &what) {
     check(lv_subject_get_int(&radio_sound_gain_subject) == wanted.gain_db &&
               lv_subject_get_int(&radio_sound_contrast_subject) == wanted.contrast &&
               lv_subject_get_int(&radio_sound_averaging_subject) == wanted.averaging &&
-              (lv_subject_get_int(&radio_sound_flatten_subject) != 0) == wanted.flatten &&
+              lv_subject_get_int(&radio_sound_flatten_subject) == static_cast<int>(flatten) &&
               lv_subject_get_int(&radio_sound_speed_subject) == static_cast<int>(wanted.speed),
           what + ": the values of the screen");
     check(s_settings.sound_gain_db == wanted.gain_db && s_settings.sound_contrast == wanted.contrast &&
               static_cast<int>(s_settings.sound_averaging) == wanted.averaging &&
-              s_settings.sound_flatten == wanted.flatten &&
+              s_settings.sound_flatten == flatten &&
               static_cast<int>(s_settings.sound_speed) == static_cast<int>(wanted.speed),
           what + ": the values that are saved");
 }
@@ -683,7 +708,7 @@ Change strip_shows(const sound_scope::Tuning &tuning) {
         state.sound.gain_db = tuning.gain_db;
         state.sound.contrast = tuning.contrast;
         state.sound.averaging = static_cast<ui::SoundAveraging>(tuning.averaging);
-        state.sound.flatten = tuning.flatten;
+        state.sound.flatten = tuning.flatten ? ui::SoundFlatten::On : ui::SoundFlatten::Auto;
         state.sound.speed = static_cast<ui::SoundSpeed>(tuning.speed);
     };
 }
@@ -772,7 +797,9 @@ void test_the_keys_of_the_picture() {
     press(kSpeedKey);
     check_tuning({.gain_db = -12, .contrast = 0, .averaging = 2, .flatten = true}, "speed fast again");
     press(kFlattenKey);
-    check_tuning({.gain_db = -12, .contrast = 0, .averaging = 2}, "flatten off");
+    check_tuning({.gain_db = -12, .contrast = 0, .averaging = 2}, "flatten off", ui::SoundFlatten::Off);
+    press(kFlattenKey);
+    check_tuning({.gain_db = -12, .contrast = 0, .averaging = 2}, "flatten auto");
     press(kFlattenKey);
     press(kSpeedKey);
     // The colors are chosen in the settings, and DEFAULTS sets them back too
@@ -886,6 +913,7 @@ void test_the_strip_of_the_picture_closes() {
 
 void test_strip_of_the_picture() {
     s_settings.sound_contrast = ui::kSoundContrastDefault;  // As the firmware loads it
+    s_settings.sound_flatten = ui::SoundFlatten::Auto;
     for (const int size : {1, 2}) test_tap_and_hold(size);
     for (const ui::MetersAtTop meters : {ui::MetersAtTop::OneLarge, ui::MetersAtTop::Three}) {
         choose(radio_meters_at_top_subject, meters);
@@ -1007,6 +1035,7 @@ int main() {
     test_transmit();
     test_cw();
     test_the_lower_sideband();
+    test_flatten_follows_data();
     test_scale_rests_while_the_filter_is_turned();
     test_no_lines_without_turning();
     test_another_screen();

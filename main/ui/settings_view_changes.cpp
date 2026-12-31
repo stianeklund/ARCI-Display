@@ -90,8 +90,8 @@ void change_meters(ui::MeterRow row, int value) {
             lv_subject_set_int(&radio_sound_averaging_subject, value);
             break;
         case ui::MeterRow::SoundFlatten:
-            settings.sound_flatten = value != 0;
-            lv_subject_set_int(&radio_sound_flatten_subject, value);
+            settings.sound_flatten = ui::kSoundFlattens[value];
+            lv_subject_set_int(&radio_sound_flatten_subject, static_cast<int>(settings.sound_flatten));
             break;
         case ui::MeterRow::SoundCleaning:
             settings.sound_cleaning = static_cast<ui::SoundCleaning>(value);

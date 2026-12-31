@@ -239,7 +239,7 @@ extern lv_subject_t radio_sound_contrast_subject;
 /** How long the lines are averaged (ui::SoundAveraging: 0=OFF, 3=HIGH) */
 extern lv_subject_t radio_sound_averaging_subject;
 
-/** The slope of the received noise taken out (0=OFF, 1=ON) */
+/** The slope of the received noise taken out (ui::SoundFlatten: 0=OFF, 1=ON, 2=AUTO, in the DATA modes) */
 extern lv_subject_t radio_sound_flatten_subject;
 
 /** How fast the waterfall runs (ui::SoundSpeed: 0=FAST, 1=SLOW, 2=LONG, 3=RAPID) */

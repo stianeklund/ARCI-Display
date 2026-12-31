@@ -104,6 +104,10 @@ bool is_cw(int cat_mode) { return cat_mode == 3 || cat_mode == 7; }
 
 bool data_available(int cat_mode) { return cat_mode > 0 && !is_cw(cat_mode) && !is_fsk(cat_mode); }
 
+bool in_data_mode(int cat_mode, bool data) {
+    return cat_mode == 11 || cat_mode == 12 || (data_available(cat_mode) && data);
+}
+
 bool processor_available(int cat_mode, bool data) {
     return is_cw(cat_mode) || (data_available(cat_mode) && !data);
 }

@@ -86,7 +86,7 @@ void settings_boot(void)
     lv_subject_set_int(&radio_sound_gain_subject, s_settings.sound_gain_db);
     lv_subject_set_int(&radio_sound_contrast_subject, s_settings.sound_contrast);
     lv_subject_set_int(&radio_sound_averaging_subject, static_cast<int>(s_settings.sound_averaging));
-    lv_subject_set_int(&radio_sound_flatten_subject, s_settings.sound_flatten ? 1 : 0);
+    lv_subject_set_int(&radio_sound_flatten_subject, static_cast<int>(s_settings.sound_flatten));
     lv_subject_set_int(&radio_sound_speed_subject, static_cast<int>(s_settings.sound_speed));
     lv_subject_set_int(&radio_sound_colors_subject, static_cast<int>(s_settings.sound_colors));
     lv_subject_set_int(&radio_sound_cleaning_subject, static_cast<int>(s_settings.sound_cleaning));

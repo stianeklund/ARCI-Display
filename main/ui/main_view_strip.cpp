@@ -188,7 +188,9 @@ Pick MainViewStrip::press_sound_key(int option, const ChoiceState &state) {
         case SoundKey::Averaging:
             now.averaging = static_cast<ui::SoundAveraging>((static_cast<int>(now.averaging) + 1) % 4);
             break;
-        case SoundKey::Flatten: now.flatten = !now.flatten; break;
+        case SoundKey::Flatten:
+            now.flatten = ui::kSoundFlattens[(ui::sound_flatten_place(now.flatten) + 1) % std::size(ui::kSoundFlattens)];
+            break;
         case SoundKey::Speed:
             now.speed = ui::kSoundSpeeds[(ui::sound_speed_place(now.speed) + 1) % std::size(ui::kSoundSpeeds)];
             break;
@@ -210,7 +212,7 @@ Pick MainViewStrip::press_sound_key(int option, const ChoiceState &state) {
     lv_subject_set_int(&radio_sound_gain_subject, now.gain_db);
     lv_subject_set_int(&radio_sound_contrast_subject, now.contrast);
     lv_subject_set_int(&radio_sound_averaging_subject, static_cast<int>(now.averaging));
-    lv_subject_set_int(&radio_sound_flatten_subject, now.flatten ? 1 : 0);
+    lv_subject_set_int(&radio_sound_flatten_subject, static_cast<int>(now.flatten));
     lv_subject_set_int(&radio_sound_speed_subject, static_cast<int>(now.speed));
     settings_in_use_save();  // Written after a second of rest, so a held key does not wear the flash
     return no_change(state);
@@ -222,7 +224,7 @@ ui::SoundStripData MainViewStrip::sound_data() const {
             .gain_db = lv_subject_get_int(&radio_sound_gain_subject),
             .contrast = lv_subject_get_int(&radio_sound_contrast_subject),
             .averaging = static_cast<ui::SoundAveraging>(lv_subject_get_int(&radio_sound_averaging_subject)),
-            .flatten = lv_subject_get_int(&radio_sound_flatten_subject) > 0,
+            .flatten = static_cast<ui::SoundFlatten>(lv_subject_get_int(&radio_sound_flatten_subject)),
             .speed = static_cast<ui::SoundSpeed>(lv_subject_get_int(&radio_sound_speed_subject)),
             .marked = marked_.value_or(-1)};
 }

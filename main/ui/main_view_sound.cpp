@@ -15,11 +15,18 @@ namespace {
 
 static_assert(sound_scope::Tuning{}.contrast == ui::kSoundContrastDefault);
 
+// AUTO follows DATA, which can change without a new scale
+bool flattened() {
+    const auto choice = static_cast<ui::SoundFlatten>(lv_subject_get_int(&radio_sound_flatten_subject));
+    if (choice != ui::SoundFlatten::Auto) return choice == ui::SoundFlatten::On;
+    return radio::in_data_mode(lv_subject_get_int(&radio_mode_subject), lv_subject_get_int(&radio_data_mode_subject) > 0);
+}
+
 sound_scope::Tuning tuning() {
     return {.gain_db = static_cast<int8_t>(lv_subject_get_int(&radio_sound_gain_subject)),
             .contrast = static_cast<uint8_t>(lv_subject_get_int(&radio_sound_contrast_subject)),
             .averaging = static_cast<uint8_t>(lv_subject_get_int(&radio_sound_averaging_subject)),
-            .flatten = lv_subject_get_int(&radio_sound_flatten_subject) > 0,
+            .flatten = flattened(),
             .speed = static_cast<sound_scope::Speed>(lv_subject_get_int(&radio_sound_speed_subject)),
             .colors = static_cast<sound_scope::Colors>(lv_subject_get_int(&radio_sound_colors_subject)),
             .cleaning = static_cast<uint8_t>(lv_subject_get_int(&radio_sound_cleaning_subject))};

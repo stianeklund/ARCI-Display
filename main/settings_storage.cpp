@@ -102,7 +102,7 @@ static void load_sound_choices(user_settings_t *settings) {
     settings->sound_gain_db = static_cast<int8_t>(gain - kMost);
     settings->sound_contrast = load_choice<uint8_t>(KEY_SOUND_CONTRAST, ui::kSoundContrastMost, DEFAULT_SOUND_CONTRAST);
     settings->sound_averaging = load_choice(KEY_SOUND_AVERAGING, ui::SoundAveraging::High, DEFAULT_SOUND_AVERAGING);
-    settings->sound_flatten = load_choice(KEY_SOUND_FLATTEN, true, DEFAULT_SOUND_FLATTEN);
+    settings->sound_flatten = load_choice(KEY_SOUND_FLATTEN, ui::SoundFlatten::Auto, DEFAULT_SOUND_FLATTEN);
     settings->sound_speed = load_choice(KEY_SOUND_SPEED, ui::SoundSpeed::Rapid, DEFAULT_SOUND_SPEED);
     settings->sound_colors = load_choice(KEY_SOUND_COLORS, ui::SoundColors::Classic, DEFAULT_SOUND_COLORS);
     settings->sound_cleaning = load_choice(KEY_SOUND_CLEANING, ui::SoundCleaning::High, DEFAULT_SOUND_CLEANING);
@@ -330,7 +330,7 @@ esp_err_t settings_load(user_settings_t *settings) {
                                         ? (screensaver_timeout_t)value_u8
                                         : DEFAULT_SCREENSAVER_TIMEOUT;
 
-    ESP_LOGI(TAG, "Settings loaded: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, DeckSize=%d, Waterfall=%d, TxWave=%s, SoundGain=%d, SoundContrast=%u, SoundAvg=%d, SoundFlatten=%s, SoundSpeed=%d, SoundColors=%d, SoundClean=%d, ListenSpeaker=%s, ListenUsb=%s, ListenView=%s, Brightness=%u, Screensaver=%dmin",
+    ESP_LOGI(TAG, "Settings loaded: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, DeckSize=%d, Waterfall=%d, TxWave=%s, SoundGain=%d, SoundContrast=%u, SoundAvg=%d, SoundFlatten=%d, SoundSpeed=%d, SoundColors=%d, SoundClean=%d, ListenSpeaker=%s, ListenUsb=%s, ListenView=%s, Brightness=%u, Screensaver=%dmin",
              settings->xvtr_offset_mix_enabled ? "ON" : "OFF",
              settings->cat_polling_enabled ? "ON" : "OFF",
              settings->ai_mode,
@@ -352,7 +352,7 @@ esp_err_t settings_load(user_settings_t *settings) {
              settings->sound_gain_db,
              settings->sound_contrast,
              (int)settings->sound_averaging,
-             settings->sound_flatten ? "ON" : "OFF",
+             static_cast<int>(settings->sound_flatten),
              static_cast<int>(settings->sound_speed),
              static_cast<int>(settings->sound_colors),
              static_cast<int>(settings->sound_cleaning),
@@ -498,7 +498,7 @@ esp_err_t settings_save(const user_settings_t *settings) {
         return err;
     }
 
-    ESP_LOGI(TAG, "Settings saved: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, DeckSize=%d, Waterfall=%d, TxWave=%s, SoundGain=%d, SoundContrast=%u, SoundAvg=%d, SoundFlatten=%s, SoundSpeed=%d, SoundColors=%d, SoundClean=%d, ListenSpeaker=%s, ListenUsb=%s, ListenView=%s, Brightness=%u, Screensaver=%dmin",
+    ESP_LOGI(TAG, "Settings saved: XVTR=%s, CAT=%s, AI=%d, Peak=%s, Duration=%lums, PEP=%s, SMeter_Avg=%s, AntSwitch=%s, WakeOnTx=%s, AutoFiltB=%s, SolidFilter=%s, SecondVfo=%d, MetersAtTop=%d, AntennaTouch=%d, KeyNames=%d, DeckSize=%d, Waterfall=%d, TxWave=%s, SoundGain=%d, SoundContrast=%u, SoundAvg=%d, SoundFlatten=%d, SoundSpeed=%d, SoundColors=%d, SoundClean=%d, ListenSpeaker=%s, ListenUsb=%s, ListenView=%s, Brightness=%u, Screensaver=%dmin",
              settings->xvtr_offset_mix_enabled ? "ON" : "OFF",
              settings->cat_polling_enabled ? "ON" : "OFF",
              settings->ai_mode,
@@ -520,7 +520,7 @@ esp_err_t settings_save(const user_settings_t *settings) {
              settings->sound_gain_db,
              settings->sound_contrast,
              (int)settings->sound_averaging,
-             settings->sound_flatten ? "ON" : "OFF",
+             static_cast<int>(settings->sound_flatten),
              static_cast<int>(settings->sound_speed),
              static_cast<int>(settings->sound_colors),
              static_cast<int>(settings->sound_cleaning),

@@ -213,6 +213,10 @@ void check_layout_and_meters() {
             check_rows(display_page(true), display_rows({.waterfall = waterfall, .deck_size = deck}));
         }
     }
+    // Flatten has a note of its own for AUTO
+    for (const SoundFlatten flatten : kSoundFlattens) {
+        check_rows(meters_page(true), meter_rows({.waterfall = Waterfall::Large, .sound_flatten = flatten}));
+    }
     // TX waveform has notes of its own without Waterfall, and with it on and off
     for (const bool client : {false, true}) {
         for (const Waterfall waterfall : {Waterfall::Off, Waterfall::Small, Waterfall::Large}) {
@@ -222,7 +226,7 @@ void check_layout_and_meters() {
                                                 .sound_gain_db = on ? -kSoundGainMost : kSoundGainMost,
                                                 .sound_contrast = on ? kSoundContrastMost : 0,
                                                 .sound_averaging = on ? SoundAveraging::Medium : SoundAveraging::Off,
-                                                .sound_flatten = on,
+                                                .sound_flatten = on ? SoundFlatten::On : SoundFlatten::Off,
                                                 .sound_speed = on ? SoundSpeed::Slow : SoundSpeed::Fast});
                 const PageSpec page = meters_page(client);
                 check_rows(page, std::span(values).first(page.rows.size()));

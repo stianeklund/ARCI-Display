@@ -231,7 +231,7 @@ esp_err_t radio_subjects_init(void)
     lv_subject_init_int(&radio_sound_gain_subject, 0);
     lv_subject_init_int(&radio_sound_contrast_subject, ui::kSoundContrastDefault);
     lv_subject_init_int(&radio_sound_averaging_subject, 0);
-    lv_subject_init_int(&radio_sound_flatten_subject, 0);
+    lv_subject_init_int(&radio_sound_flatten_subject, 2);
     lv_subject_init_int(&radio_sound_speed_subject, 0);
     lv_subject_init_int(&radio_sound_colors_subject, 0);
     lv_subject_init_int(&radio_sound_cleaning_subject, 0);

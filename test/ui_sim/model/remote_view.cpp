@@ -768,10 +768,10 @@ void test_waterfall_tuning_rows() {
                           lv_subject_get_int(&radio_sound_speed_subject),
                           lv_subject_get_int(&radio_sound_cleaning_subject)};
     };
-    const std::array defaults = {0, 5, 0, 0, 0, 0};
+    const std::array defaults = {0, 5, 0, 2, 0, 0};
     CHECK(values() == defaults, "not the defaults to begin with");
 
-    for (const Point &at : {plus(gain), plus(contrast), averaging_key(averaging, 2), option(flatten, 1),
+    for (const Point &at : {plus(gain), plus(contrast), averaging_key(averaging, 2), third(flatten, 2),
                              averaging_key(speed, 2), averaging_key(cleaning, 2)}) {
         tap(at);
         run(420);
@@ -795,9 +795,15 @@ void test_waterfall_tuning_rows() {
     tap(averaging_key(averaging, 2));
     run(420);
     CHECK(values()[2] == 2 && device.saved.sound_averaging == ui::SoundAveraging::Medium, "averaging: %d", values()[2]);
-    tap(option(flatten, 1));
+    tap(third(flatten, 1));
     run(420);
-    CHECK(values()[3] == 1 && device.saved.sound_flatten, "flatten: %d", values()[3]);
+    CHECK(values()[3] == 2 && shows("On in DATA modes"), "flatten: %d, %s", values()[3], letters().c_str());
+    tap(third(flatten, 0));
+    run(420);
+    CHECK(values()[3] == 0 && device.saved.sound_flatten == ui::SoundFlatten::Off, "flatten: %d", values()[3]);
+    tap(third(flatten, 2));
+    run(420);
+    CHECK(values()[3] == 1 && device.saved.sound_flatten == ui::SoundFlatten::On, "flatten: %d", values()[3]);
     tap(averaging_key(cleaning, 2));
     run(420);
     CHECK(values()[5] == 2 && device.saved.sound_cleaning == ui::SoundCleaning::High, "cleaning: %d", values()[5]);
@@ -843,7 +849,7 @@ void test_waterfall_tuning_rows() {
     while (values()[0] != 0) tap(values()[0] > 0 ? minus(gain) : plus(gain));
     while (values()[1] != 5) tap(values()[1] > 5 ? minus(contrast) : plus(contrast));
     tap(averaging_key(averaging, 0));
-    tap(option(flatten, 0));
+    tap(third(flatten, 1));
     tap(averaging_key(speed, 1));
     tap(averaging_key(cleaning, 0));
     run(420);
@@ -1241,6 +1247,7 @@ int main() {
     device.saved = {.ai_mode = AI_MODE_ON, .meters_at_top = ui::MetersAtTop::Three, .brightness = 200,
                     .screensaver_timeout = SCREENSAVER_5_MIN};
     device.saved.sound_contrast = ui::kSoundContrastDefault;  // As settings_load gives it without a stored one
+    device.saved.sound_flatten = ui::SoundFlatten::Auto;
     device.saved.listen_usb = ui::ListenSound::Wide;           // The same
     device.saved.listen_view = ui::ListenView::Wide;           // The same
     client.data.settings = {0, 8, 5, 80, 0, 12, 300, 80, ui::kRemotePitchOfRadio, 0, 0, 0, 100};

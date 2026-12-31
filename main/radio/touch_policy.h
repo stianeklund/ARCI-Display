@@ -104,6 +104,7 @@ const char *refusal_text(TouchResult::Kind kind);  // The message for the screen
 
 // The same rules for the lamps. All false while the mode is not known
 bool data_available(int cat_mode);
+bool in_data_mode(int cat_mode, bool data);  // data: the last known DATA. 11 and 12 of IF are DATA by themselves
 bool processor_available(int cat_mode, bool data);  // Its key is the carrier level in CW, and works there
 bool is_cw(int cat_mode);
 

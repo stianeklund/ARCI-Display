@@ -12,6 +12,8 @@ constexpr const char *kMeters[] = {"1 LARGE", "3 SMALL"};
 constexpr const char *kOffOn[] = {"OFF", "ON"};
 constexpr const char *kWaterfall[] = {"OFF", "SMALL", "LARGE"};
 constexpr const char *kAveraging[] = {"OFF", "LOW", "MEDIUM", "HIGH"};  // In the order of SoundAveraging
+constexpr const char *kFlatten[] = {"OFF", "AUTO", "ON"};              // In the order of kSoundFlattens
+constexpr const char *kFlattenNotes[] = {"Levels received noise", "On in DATA modes", "Levels received noise"};
 constexpr const char *kCleaning[] = {"OFF", "LOW", "HIGH"};             // In the order of SoundCleaning
 
 void format_contrast(int value, char *out, size_t size) { std::snprintf(out, size, "%d", value); }
@@ -44,7 +46,7 @@ constexpr RowSpec kRows[kMeterRows] = {
     {.label = "Contrast", .note = "Higher sets signals apart", .type = RowType::Step,
      .range = {0, kSoundContrastMost, 1}, .format = format_contrast},
     {.label = "Averaging", .note = "Calms the noise", .options = kAveraging, .first_is_off = true},
-    {.label = "Flatten", .note = "Levels received noise", .options = kOffOn, .first_is_off = true},
+    {.label = "Flatten", .options = kFlatten, .first_is_off = true},
     {.label = "Noise cleaning", .note = "Darkens received noise", .options = kCleaning, .first_is_off = true},
     {.label = "Speed", .options = kSpeed},
 };
@@ -76,6 +78,7 @@ std::array<RowValue, kMeterRows> meter_rows(const MeterValues &values) {
     };
     // The waveform stands in the place of the curve above the waterfall
     const int wave = values.tx_wave;
+    const int flatten = sound_flatten_place(values.sound_flatten);
     const int speed = sound_speed_place(values.sound_speed);
     return {{
         with_note(values.meters_at_top, kMetersNotes),
@@ -88,7 +91,7 @@ std::array<RowValue, kMeterRows> meter_rows(const MeterValues &values) {
         with_waterfall(values.sound_gain_db),
         with_waterfall(values.sound_contrast),
         with_waterfall(static_cast<int>(values.sound_averaging)),
-        with_waterfall(values.sound_flatten),
+        with_waterfall(flatten, kFlattenNotes[flatten]),
         with_waterfall(static_cast<int>(values.sound_cleaning)),
         with_waterfall(speed, kSpeedNotes[speed]),
     }};
