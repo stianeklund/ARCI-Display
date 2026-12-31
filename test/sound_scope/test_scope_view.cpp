@@ -2178,6 +2178,52 @@ void the_curve_after_the_wave_shows_nothing_old() {
     }
 }
 
+// No work goes into the curve under the waveform of what is sent. It is all there with what is sent now when the
+// waveform goes. In CW the sound stays that of the radio, and the curve goes on under the waveform
+void the_curve_under_the_sent_wave_rests() {
+    Look sent = {.line_low_hz = 300, .line_high_hz = 2700};
+    sent.source = Source::Sent;
+    sent.transmit = true;
+    Look covered = sent;
+    covered.wave = true;
+    Sound voice{.tones = {{900, 3000}}, .noise = 100};
+    auto rig = std::make_unique<Rig>();
+    auto plain = std::make_unique<Rig>();  // As it is without the wave
+    rig->open(kSpectrum);
+    plain->open(kSpectrum);
+    rig->settle(sent);
+    plain->settle(sent);
+    const auto both = [&](const Look &look, const Look &without, int ticks) {
+        for (int i = 0; i < ticks; ++i) {
+            const std::vector<int16_t> piece = voice.take(kTickSamples);
+            rig->tick(look, piece);
+            plain->tick(without, piece);
+        }
+    };
+    both(sent, sent, 30);
+    both(covered, sent, 10);  // The waveform comes, and its black
+    const std::vector<uint16_t> resting = rig->curve.all;
+    voice.tones[0].hz = 1900;
+    both(covered, sent, 20);
+    TEST_ASSERT_TRUE(rig->curve.all == resting);
+
+    Look after = sent;
+    after.pitch_hz = 700;  // A change for both, so that both draw at once
+    both(after, after, 1);
+    TEST_ASSERT_GREATER_THAN(30, curve_height_at(*rig, static_cast<int>(column_of(kBelow, after, 1900))));
+    check_whole_curve(*rig);
+    TEST_ASSERT_TRUE(rows_of(*rig, 0, kCurve) == rows_of(*plain, 0, kCurve));
+
+    Look keying = after;
+    keying.source = Source::Radio;
+    keying.wave = true;
+    play(*rig, keying, voice, 10);
+    const std::vector<uint16_t> under = rig->curve.all;
+    voice.tones[0].hz = 900;
+    play(*rig, keying, voice, 10);
+    TEST_ASSERT_FALSE(rig->curve.all == under);
+}
+
 void switching_the_wave_at_every_tick() {
     for (const Place &place : {place_of(1232, 196, 42), kSpectrum, kTall}) {
         const int curve = place.curve_height;
@@ -2766,6 +2812,7 @@ int main(int argc, char **argv) {
     RUN_TEST(the_wave_in_the_curve_scrolls_above_the_waterfall);
     RUN_TEST(the_curve_is_back_as_soon_as_the_wave_ends);
     RUN_TEST(the_curve_after_the_wave_shows_nothing_old);
+    RUN_TEST(the_curve_under_the_sent_wave_rests);
     RUN_TEST(switching_the_wave_at_every_tick);
     RUN_TEST(places_that_do_not_fit_are_refused);
     RUN_TEST(the_curve_is_blue_inside_the_listening_filter_and_gray_beside_it);

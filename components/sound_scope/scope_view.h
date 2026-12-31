@@ -280,7 +280,7 @@ private:
     std::array<Column, kMaxWidth> drawn_{};
     int known_ = 0;  // Columns from the left whose picture is drawn_
     int cursor_ = 0;
-    int stale_ = 0;  // Columns to draw anew before the curve may be seen, after a new start while it was covered
+    int stale_ = 0;  // Columns to draw anew before the curve may be seen, after it was covered
     bool curve_now_ = true;  // Something of it must be seen at once
 
     // The waveform

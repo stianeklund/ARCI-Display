@@ -676,7 +676,11 @@ void View::finish(bool waterfall_copying) {
     if (background_ready) {
         // Before the curve, which could take all of every tick
         paint(black(), black_pixels(), black_painted_, kBlack);
-        if (place_.curve_height > 0) {
+        // Under the waveform of what is sent the curve rests, and is drawn anew after it. In CW the sound stays that
+        // of the radio, and the curve goes on under the waveform
+        if (wave_covers() && look_.source == Source::Sent) {
+            stale_ = place_.area.width;
+        } else if (place_.curve_height > 0) {
             curve_tick();
         }
     }
