@@ -648,7 +648,7 @@ The editor of a radio unit uses the whole screen: NAME (16 characters), ADDRESS 
 These rules keep the smallest board fast. A full screen takes 135 to 240 ms there.
 
 1. What moves all the time stays under 20,000 pixels in 33 ms on the small screen and 55,000 on the wide one.
-2. Only changed digits, segments and edges are drawn again. Compare before setting a value.
+2. Only changed digits, segments and edges are drawn again. Compare before setting a value. When only the time changes, only the clock is set anew.
 3. A part that changes gives fewer than 10 changed areas. When the graphics library runs out of places for them, it draws the whole screen.
 4. Bars that have a long way to go share the steps: 40 segments in one step at most, or 8 while something else moves.
 5. Settings pages never scroll. They fit, or they have page keys.

@@ -38,7 +38,7 @@ Mode, AGC, NR, NB, the antenna tuner and the antennas work the same way. What mu
 
 ## Make it yours
 
-Settings > Display, and Waterfall with the client of a radio unit, change what the main screen shows.
+Settings > Display changes what the main screen shows. With the [client of a radio unit](#in-place-of-an-rrc-control-unit), so does Settings > Waterfall.
 
 | One large meter | Macros by touch |
 |---|---|
@@ -72,6 +72,21 @@ The knob does the same in the choices that open at the bottom of the main screen
 | MODE, BAND, TUNER, ANTENNA, F-KEYS, FREQ | Moves the bar | | Chooses the option with the bar | Closes them |
 
 So nothing transmits, runs a macro or changes the band by turning alone. With FILTER open the knob is the filter, as always. The console needs a version of ARCI that knows `UISN2`.
+
+## In place of an RRC control unit
+
+On the ESP32-P4 boards the display can also do the job of an RRC-1258 control unit. It calls the radio unit over WiFi and carries the sound, CAT, PTT and CW. The radio unit must run [OpenRRC](https://github.com/stianeklund/OpenRRC) in program mode 20, "Kenwood CAT controller". The client is off in a normal build, see [Build with the client](#build-with-the-client).
+
+| Waterfall | Audio |
+|---|---|
+| ![Settings of the waterfall](assets/ui/Settings_waterfall.png) | ![Audio settings with the client](assets/ui/Settings_audio_client.png) |
+| How the sound is shown: size, colors, speed, contrast and noise | The left column is kept in the display, the right one in the radio |
+
+- **Spectrum and waterfall** of the received and sent audio, not of the band. SMALL puts it below the frequencies, LARGE moves the frequency to the top. It is off at first.
+- **LISTEN**, in the FILTER choices, opens the radio's filter wide for the waterfall, while you hear only a part of it through a filter in the display. The speaker and the PC can each get the filtered or the wide sound. FM has no LISTEN.
+- **CW with a local sidetone:** paddle, reversed paddle or straight key on the KEY jack, with its own volume and pitch. A contact that is closed at start keys nothing until it has opened.
+- **PC sound card over USB** (a build option): the PC gets the radio's sound at its own level, for FT8 and other digital modes. The other direction is not made yet: what the PC plays does not reach the radio.
+- **Remote** has the connection, five profiles for radio units, and the delays. While connected it says how much of the sound is lost.
 
 The pictures are drawn by the firmware's own UI code in the [PC simulator](test/ui_sim/README.md), with example values. Both boards have the same layout. The [design specification](docs/design/ui-specification.md) describes every part: places, colors, and what each touch does.
 
@@ -115,6 +130,20 @@ Target-specific configuration is handled automatically via `sdkconfig.defaults.e
 
 If an `sdkconfig` from before LVGL 9.6 fails to build with "LV_ASSERT_HANDLER_INCLUDE is deprecated", set `CONFIG_LV_ASSERT_HANDLER_INCLUDE=""` in it.
 
+### Build with the client
+
+Only for the ESP32-P4. Set these in `idf.py menuconfig`, under "OpenRRC client":
+
+| Option | At first | Effect |
+|---|---|---|
+| `RRC_CLIENT` | off | The client, and the settings pages Remote and Waterfall |
+| `RRC_TRANSMIT` | off | Allows transmitting. Without it the display only receives |
+| `RRC_USB_AUDIO` | off | The PC sound card over USB |
+
+The pins for the paddle, the straight key, PTT and the CAT port to ARCI's radio side are there too. Enter the address, user and password of the radio unit on the display, under Settings > Remote. A password set in `menuconfig` is stored as text in the `sdkconfig` and in the firmware, so never commit or share those.
+
+The [plan of the client](docs/openrrc-client/plan.md) has the pins of each board, the USB socket to use, and what is still open.
+
 ## Display stability (ESP32-S3)
 
 The panel is refreshed continuously from external PSRAM. If the PSRAM falls behind, the panel receives late data and the picture jumps sideways. Two settings in the project deal with this:
@@ -140,15 +169,19 @@ main/
   radio/                          # The rules, without LVGL: meters, transmit state, filter, macros
   ui/theme/, ui/widgets/          # Colors, scale and fonts, and the parts that are drawn
   ui/main_screen/, ui/settings/   # The two screens
+components/
+  rrc_client/, openrrc_core/      # The client of a radio unit, and OpenRRC's protocol code
+  board_audio/, usb_audio/        # Speaker and microphone, and the PC sound card
+  sound_scope/                    # Spectrum and waterfall
 assets/fonts/                     # The font Vernier
 test/radio/                       # Tests of the rules, on the PC
 test/ui_sim/                      # Draws and tests the real screens on the PC
-tools/                            # Font files, and CAT over USB
+tools/                            # Font files, CAT over USB, and pictures of the real screen
 ```
 
 ## Tests
 
-Both run on the PC and need clang, CMake and Ninja. The first also needs `IDF_PATH`, for Unity. The second needs LVGL in `managed_components`, so build the firmware once before it.
+All run on the PC and need clang, CMake and Ninja. The first also needs `IDF_PATH`, for Unity. The second needs LVGL in `managed_components`, so build the firmware once before it.
 
 ```bash
 # The rules
@@ -161,6 +194,8 @@ ninja -C <other build folder> && ctest --test-dir <other build folder>
 ```
 
 [test/ui_sim/README.md](test/ui_sim/README.md) tells how the screens are compared with the pictures of the design.
+
+`test/rrc_client`, `test/sound_scope` and `test/usb_audio` test the client, the waterfall and the PC sound card. They are built like the first. The ones of the waterfall take about six minutes.
 
 ## License
 
