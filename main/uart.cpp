@@ -483,19 +483,15 @@ void read_uart(void *pvParameters) {
         // Sample RX ring occupancy for backlog diagnostics (see s_rx_ring_hwm).
         update_max(s_rx_ring_hwm, static_cast<uint64_t>(uart_buffered_len));
 
-        if (uart_buffered_len == 0) {
-            // No data available, add small delay to prevent tight loop and excessive watchdog feeds
-            vTaskDelay(pdMS_TO_TICKS(1));
-            continue;
-        }
-        
-        // Attempt UART read with timeout and watchdog protection before potentially blocking call
-        feed_watchdog();
-
         // Take only what is already buffered. Asking for more makes uart_read_bytes() wait out
         // its timeout for the missing bytes, which delays complete commands by that long.
-        const size_t read_len = std::min<size_t>(uart_buffered_len, READ_BUFFER_SIZE - 1);
-        int len = uart_read_bytes(s_uart_port, data, read_len, 0);
+        // With nothing there, wait for the first byte. The timeout only bounds the watchdog feed interval
+        const bool waiting = uart_buffered_len == 0;
+        const size_t read_len = waiting ? 1 : std::min<size_t>(uart_buffered_len, READ_BUFFER_SIZE - 1);
+        int len = uart_read_bytes(s_uart_port, data, read_len, waiting ? pdMS_TO_TICKS(100) : 0);
+        if (waiting && len == 0) {
+            continue;
+        }
 
         if (len > 0) {
             retry_count = 0;  // Reset retry count on successful read
