@@ -91,6 +91,9 @@ bool set_value(CommonSettings &settings, Setting setting, int value) {
     case Setting::kPttOffMuteMs:
         settings.ptt_off_mute_ms = static_cast<uint16_t>(value);
         break;
+    case Setting::kPcVolume:
+        settings.pc_volume = static_cast<uint8_t>(value);
+        break;
     }
     return true;
 }

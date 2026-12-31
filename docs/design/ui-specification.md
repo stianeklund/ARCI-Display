@@ -465,7 +465,7 @@ It opens when FILTER or NOTCH is tapped, and also when a filter knob is turned. 
 
 Only with the client of a radio unit. The radio's own filter stands wide, so that the waterfall shows much, and the operator hears a part of it through a filter in the sound of the display. It changes what the speaker plays and, where that is set, what the PC records over USB.
 
-**Who hears it** is set on its own for the speaker and for the sound of the USB sound card (Settings, Audio): FILTERED or WIDE, the radio's sound as it is. As they come, the speaker is FILTERED and USB is WIDE, because programs for digital modes need all of it. There is one filter with one width, and both settings do nothing while LISTEN is off. The picture of the sound always gets the wide sound, and the sidetones are never filtered. The filter runs before the speaker volume, which does not change the sound for the PC. A change fades over in 10 ms; after a time with WIDE for both, it takes 30 ms. With WIDE for both, LISTEN, the strip and the knob work as ever.
+**Who hears it** is set on its own for the speaker and for the sound of the USB sound card (Settings, Audio): FILTERED or WIDE, the radio's sound as it is. As they come, the speaker is FILTERED and PC USB is WIDE, because programs for digital modes need all of it. There is one filter with one width, and both settings do nothing while LISTEN is off. The picture of the sound always gets the wide sound, and the sidetones are never filtered. The filter runs before the speaker volume, which does not change the sound for the PC; that has its own level, PC USB volume. A change fades over in 10 ms; after a time with WIDE for both, it takes 30 ms. With WIDE for both, LISTEN, the strip and the knob work as ever.
 
 **The key LISTEN** stands in the strip FILTER, x 154-246, apart from A and B and as high as they are. Amber is on. The ruler then starts at x 262. It is there while the call to the radio unit is up, in SSB, SSB-DATA, CW, FSK and AM. FM has no listening filter.
 
@@ -558,7 +558,7 @@ Meter segments mean "this is a reading" and are never a control.
 | Page | Left column | Right column |
 |---|---|---|
 | Display | SCREEN: Brightness (5 to 100 %), Screen off after (5, 10, 15, 30 min, Never), Wake on transmit, VFO B, Filter style, ANT button, F-key labels | METERS: Meter layout, S-meter smoothing, Peak hold, PEP peak, Peak decay (0.3 to 30 s for the whole bar) |
-| Audio | TRANSMIT: FM mic gain (1 to 3), USB TX audio, ACC2 TX audio (0 to 9) | RECEIVE: USB RX audio, ACC2 RX audio (0 to 9) |
+| Audio | TRANSMIT: FM mic gain (1 to 3), Radio USB TX, ACC2 TX audio (0 to 9) | RECEIVE: Radio USB RX, ACC2 RX audio (0 to 9). Radio USB is the radio's own USB jack |
 | CW | KEYING & SPLIT: Auto filter A/B (in CW split: filter A on VFO A, B on VFO B). The display keeps this choice, and gives it to the console again when the console has started again | SIDETONE: Sidetone volume (0 to 20), CW pitch (300 to 1000 Hz, steps of 50) |
 | Antennas | The antennas, Use antenna switch, on a page of its own | |
 | Macros | See section 9 | |
@@ -575,8 +575,8 @@ Only a build with the client (`CONFIG_RRC_CLIENT`) has what follows. All other b
 | Menu | Two more items: `Waterfall` after CW, with a small waterfall display drawn in white, and `Remote` above CAT & system, with a globe. The lines stand above these two instead. The items are 53 high |
 | Remote | CONNECTION: Connection, Profile, Radio unit, Connect at start. TIMING: RX jitter delay, Key delay, TX time limit |
 | Waterfall | VIEW: Waterfall (OFF is `Large frequency`, SMALL is `Small frequency, sound below`, LARGE is `Frequency at the top`), Deck size (SLIM is `One line, more waterfall`, TALL is `Two lines with headings`, see 5.11), Colors (BLUE is `Noise black, signals blue and white`, CLASSIC is `Noise dark blue, signals to red`), Speed (RAPID is `About 60 rows a second`, FAST is `About 30 rows a second`, SLOW is `Twice as far back`, LONG is `Over a minute, for FT8`), TX waveform (off is `Curve on transmit`, on is `Your audio in the curve's place`), SSB view in LISTEN (6.3). SIGNAL: Gain (`Higher shows weaker sounds`), Contrast (`Higher sets signals apart`), Averaging (`Calms the noise`), Flatten (OFF and ON are `Levels received noise`, AUTO is `On in DATA modes`), Noise cleaning (OFF, LOW, HIGH: `Darkens received noise`), see 5.11. Without Waterfall SMALL Deck size is dim, with the note `Needs Waterfall SMALL`. Without Waterfall the other rows are dim too, with the note `Needs Waterfall`, all but SSB view in LISTEN, which also says how far the radio is opened for listening. A dim row keeps its value. All count when the main screen is shown again |
-| Audio | LEVELS: Speaker volume (0 to 20), Mic gain, FM mic gain, USB RX audio, USB TX audio, ACC2 RX audio, ACC2 TX audio. LISTEN & TRANSMIT: Full duplex, PTT-off mute delay (0 to 500 ms in steps of 50), Speaker in LISTEN and, with the USB sound card, USB in LISTEN (6.3) |
-| CW | KEYING & SPLIT: Keyer speed (10 to 40 WPM, of the radio and the display), KEY jack (paddle, reverse, straight: a straight key on the dot contact), Auto filter A/B. SIDETONE: Radio volume, CW pitch, Display volume (0 to 20), Display pitch (Radio: the radio's CW pitch; or 300 to 1000 Hz in steps of 50), and with the USB sound card PC volume (0 to 20) |
+| Audio | THIS DISPLAY: Speaker volume (0 to 20), PC USB volume (0 to 20), Mic gain, Speaker in LISTEN, PC USB in LISTEN (6.3), Full duplex, PTT-off mute delay (0 to 500 ms in steps of 50). RADIO: FM mic gain, Radio USB RX, Radio USB TX, ACC2 RX audio, ACC2 TX audio. The left column has only what the display keeps, the right one only menus of the radio, so that the two are not taken for each other. `PC USB` is the display's own USB sound card, `Radio USB` the radio's own USB jack. PC USB volume and PC USB in LISTEN are only there with the USB sound card |
+| CW | KEYING & SPLIT: Keyer speed (10 to 40 WPM, of the radio and the display), KEY jack (paddle, reverse, straight: a straight key on the dot contact), Auto filter A/B. SIDETONE: Radio volume, Radio CW pitch, Display volume (0 to 20), Display pitch (Radio: the radio's CW pitch; or 300 to 1000 Hz in steps of 50), and with the USB sound card PC USB sidetone (0 to 20) |
 
 None of these settings exists in a build without the client. Connection, Profile and Radio unit answer SHIFT and push with `TOUCH ONLY`, so that a turn by accident cannot drop the call.
 
@@ -593,9 +593,12 @@ The rows of the display work without the radio and without the console, and the 
 | TX time limit | 1 to 10 min | Releases PTT |
 | Full duplex | Off, on | Hear on TX. RTP Tx mode: Continuous |
 | PTT-off mute delay | 0 to 500 ms | Speaker silent after transmit. Dim while Full duplex is on |
-| SSB view in LISTEN | 3.4 kHz, 5 kHz | How far the waterfall shows in SSB |
+| SSB view in LISTEN | 3.4 kHz, 5 kHz | How wide the radio opens in SSB |
 | Speaker in LISTEN | FILTERED, WIDE | WIDE plays all of the radio's sound |
-| USB in LISTEN | FILTERED, WIDE | WIDE suits FT8 and other digital modes |
+| PC USB in LISTEN | FILTERED, WIDE | WIDE suits FT8 and other digital modes |
+| PC USB volume | 0 (off) to 20, 2.5 dB each; 20 at first, the sound as it comes | Radio's sound, from this display to the PC |
+| Radio USB RX, Radio USB TX | 0 to 9 | `Menu 72: out of the radio's own USB jack`, `Menu 71: into the radio's own USB jack` |
+| PC USB sidetone | 0 (off) to 20 | Level of the CW sidetone to the PC |
 
 | Connection | Note |
 |---|---|

@@ -36,6 +36,7 @@ RemoteData set_up() {
     set_up.profiles[0] = {.name = "Home", .host = "radio.example.net", .user = "operator", .password_set = true};
     set_up.value(RemoteSetting::ConnectAtStart) = 1;
     set_up.value(RemoteSetting::SpeakerVolume) = 12;
+    set_up.value(RemoteSetting::PcVolume) = 20;
     set_up.value(RemoteSetting::SidetoneVolume) = 8;
     set_up.value(RemoteSetting::SidetonePitchHz) = 600;
     set_up.value(RemoteSetting::SidetoneToPc) = 14;
@@ -148,9 +149,10 @@ bool show_remote(lv_obj_t *screen, const char *state) {
         const CwValues cw = {.sidetone = 5, .pitch_hz = 700, .filter_follows = true, .speed_wpm = 22, .radio = radio};
         data = set_up();
         data.usb_sound = !is("Settings_remote_CW");  // The firmware has the USB sound card
-        const CwClientRow chosen = is("Settings_remote_CW_KEY_jack")         ? CwClientRow::KeyJack
-                                   : is("Settings_remote_CW_display_volume") ? CwClientRow::DisplaySidetone
-                                                                             : CwClientRow::KeyerSpeed;
+        const CwClientRow chosen = is("Settings_remote_CW_KEY_jack")          ? CwClientRow::KeyJack
+                                   : is("Settings_remote_CW_display_volume")  ? CwClientRow::DisplaySidetone
+                                   : is("Settings_remote_CW_PC_USB_sidetone") ? CwClientRow::SidetoneToPc
+                                                                              : CwClientRow::KeyerSpeed;
         static CwClientRows values;  // The rows point into it
         values = cw_client_rows(cw, data);
         show_page(screen, Section::Cw, cw_client_page(data.usb_sound), values, static_cast<int>(chosen));
@@ -159,13 +161,18 @@ bool show_remote(lv_obj_t *screen, const char *state) {
         data = set_up();
         data.usb_sound = true;
         data.value(RemoteSetting::FullDuplex) = is("Settings_remote_audio_full_duplex");
-        const AudioClientRow chosen = is("Settings_remote_audio_full_duplex")     ? AudioClientRow::FullDuplex
-                                      : is("Settings_remote_audio_mute_delay")    ? AudioClientRow::PttOffMute
-                                      : is("Settings_remote_audio_listen_speaker") ? AudioClientRow::ListenSpeaker
-                                      : is("Settings_remote_audio_listen_usb")     ? AudioClientRow::ListenUsb
-                                                                                  : AudioClientRow::MicGain;
-        show_page(screen, Section::Audio, audio_client_page(data.usb_sound), audio_client_rows(audio, data),
-                  static_cast<int>(chosen));
+        const AudioClientRow chosen =
+            is("Settings_remote_audio_full_duplex")      ? AudioClientRow::FullDuplex
+            : is("Settings_remote_audio_mute_delay")     ? AudioClientRow::PttOffMute
+            : is("Settings_remote_audio_listen_speaker") ? AudioClientRow::ListenSpeaker
+            : is("Settings_remote_audio_listen_usb")     ? AudioClientRow::ListenPcUsb
+            : is("Settings_remote_audio_PC_USB_volume")  ? AudioClientRow::PcUsbVolume
+            : is("Settings_remote_audio_Radio_USB_RX")   ? AudioClientRow::RadioUsbOutput
+                                                         : AudioClientRow::MicGain;
+        static AudioClientRows values;  // The rows point into it
+        values = audio_client_rows(audio, data);
+        show_page(screen, Section::Audio, audio_client_page(data.usb_sound), values,
+                  static_cast<int>(audio_client_list(data.usb_sound).place(chosen)));
     } else if (is("Settings_remote_display")) {
         static std::array<RowValue, kDisplayRows> values;
         values = display_rows({.brightness = 78});

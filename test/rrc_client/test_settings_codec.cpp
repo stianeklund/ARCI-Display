@@ -25,7 +25,8 @@ rrc::CommonSettings changed_common() {
             .sidetone_to_pc = 14,
             .straight_key = true,
             .full_duplex = true,
-            .ptt_off_mute_ms = 450};
+            .ptt_off_mute_ms = 450,
+            .pc_volume = 7};
 }
 
 rrc::StoredProfile full_profile() {
@@ -111,7 +112,8 @@ static void cut_off_data_gives_the_whole_items_before_the_cut() {
     TEST_ASSERT_EQUAL_UINT8(17, read.speaker_volume);  // An early item
     TEST_ASSERT_EQUAL_UINT8(14, read.sidetone_to_pc);
     TEST_ASSERT_TRUE(read.full_duplex);
-    TEST_ASSERT_EQUAL_UINT16(0, read.ptt_off_mute_ms);  // The last one is cut
+    TEST_ASSERT_EQUAL_UINT16(450, read.ptt_off_mute_ms);
+    TEST_ASSERT_EQUAL_UINT8(20, read.pc_volume);  // The last one is cut
 }
 
 // As firmware before the sidetone pitch wrote it: tags 1 to 9
@@ -231,6 +233,23 @@ static void a_text_that_is_not_taken_falls_back_alone() {
     TEST_ASSERT_EQUAL_UINT16(10000, read.profile.audio_port);
 }
 
+// As firmware before the PC's volume wrote it: no tag 15
+static void data_from_before_the_pc_volume_has_it_as_it_comes() {
+    std::vector<uint8_t> blob = {rrc::kSettingsVersion};
+    add(blob, 3, {7});
+    add(blob, 14, {0x2c, 1});
+    rrc::CommonSettings read;
+    rrc::decode_common(blob, read);
+    TEST_ASSERT_EQUAL_UINT16(300, read.ptt_off_mute_ms);
+    TEST_ASSERT_EQUAL_UINT8(20, read.pc_volume);
+    add(blob, 15, {21});  // Refused
+    rrc::decode_common(blob, read);
+    TEST_ASSERT_EQUAL_UINT8(20, read.pc_volume);
+    add(blob, 15, {0});
+    rrc::decode_common(blob, read);
+    TEST_ASSERT_EQUAL_UINT8(0, read.pc_volume);
+}
+
 static void a_newer_version_still_gives_what_is_known() {
     std::vector<uint8_t> blob = {rrc::kSettingsVersion + 1};
     add(blob, 200, {1, 2, 3, 4});
@@ -272,6 +291,7 @@ int main() {
     RUN_TEST(data_from_before_the_sidetone_to_pc_has_it_off);
     RUN_TEST(data_from_before_the_key_jack_has_a_paddle);
     RUN_TEST(data_from_before_full_duplex_mutes_with_ptt_only);
+    RUN_TEST(data_from_before_the_pc_volume_has_it_as_it_comes);
     RUN_TEST(a_value_out_of_range_falls_back_alone);
     RUN_TEST(a_text_that_is_not_taken_falls_back_alone);
     RUN_TEST(a_newer_version_still_gives_what_is_known);

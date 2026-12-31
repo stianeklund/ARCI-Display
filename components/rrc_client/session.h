@@ -48,6 +48,7 @@ public:
     // The time limit holds at once, also in a call. The jitter buffer holds from the next call
     void set_call_options(uint16_t tx_limit_s, JitterPackets jitter, uint32_t now_ms);
     void set_speaker_volume(uint8_t step);  // 0 (off) to 20, in steps of 2.5 dB
+    void set_pc_volume(uint8_t step);       // The radio's sound to the PC, in the same steps
     // The speaker while we transmit and after it. Holds at once, also in a call
     void set_speaker_mute(bool full_duplex, uint16_t ptt_off_mute_ms);
 

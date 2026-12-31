@@ -479,6 +479,10 @@ void Session::set_speaker_volume(uint8_t step) {
     state_->voice.set_speaker_volume(step);
 }
 
+void Session::set_pc_volume(uint8_t step) {
+    state_->voice.set_pc_volume(step);
+}
+
 void Session::set_speaker_mute(bool full_duplex, uint16_t ptt_off_mute_ms) {
     state_->voice.set_mute_options(full_duplex, ptt_off_mute_ms);
 }

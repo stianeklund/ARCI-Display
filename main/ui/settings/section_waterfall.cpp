@@ -36,7 +36,7 @@ constexpr RowSpec kRows[kWaterfallRows] = {
     {.label = "Colors", .options = kColors},
     {.label = "Speed", .options = kSpeed},
     {.label = "TX waveform", .options = kOffOn, .first_is_off = true},
-    {.label = "SSB view in LISTEN", .note = "How far the waterfall shows in SSB", .options = kListenView},
+    {.label = "SSB view in LISTEN", .note = "How wide the radio opens in SSB", .options = kListenView},
     {.label = "Gain", .note = "Higher shows weaker sounds", .type = RowType::Step,
      .range = {-kSoundGainMost, kSoundGainMost, 1}, .format = format_sound_gain},
     {.label = "Contrast", .note = "Higher sets signals apart", .type = RowType::Step,

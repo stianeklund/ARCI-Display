@@ -179,6 +179,27 @@ void the_speaker_volume_is_the_radios_sound_in_steps_of_2_5_db() {
     TEST_ASSERT_DOUBLE_WITHIN(full * 0.01, full, rig.speaker_tone().rms);
 }
 
+void the_pc_volume_is_the_radios_sound_to_the_pc_in_steps_of_2_5_db() {
+    Rig rig;
+    TEST_ASSERT_TRUE(rig.connect_and_wait());
+    radio_unit_set_tone(rig.unit, 700, kAmplitude);
+    rig.run(1000);
+    const double full = rig.pc_tone().rms;
+    const double speaker = rig.speaker_tone().rms;
+    TEST_ASSERT_TRUE(full > 1000);
+    rig.session.set_pc_volume(12);  // 20 dB down
+    rig.run(600);
+    TEST_ASSERT_DOUBLE_WITHIN(full * 0.01, full * 0.1, rig.pc_tone().rms);
+    TEST_ASSERT_DOUBLE_WITHIN(speaker * 0.01, speaker, rig.speaker_tone().rms);
+    rig.session.set_pc_volume(0);
+    rig.run(600);
+    TEST_ASSERT_EQUAL_DOUBLE(0.0, rig.pc_tone().rms);
+    TEST_ASSERT_DOUBLE_WITHIN(speaker * 0.01, speaker, rig.speaker_tone().rms);
+    rig.session.set_pc_volume(20);
+    rig.run(600);
+    TEST_ASSERT_DOUBLE_WITHIN(full * 0.01, full, rig.pc_tone().rms);
+}
+
 void the_status_tells_the_coding_and_keeps_the_last_error() {
     Rig rig;
     TEST_ASSERT_EQUAL_UINT32(0, rig.session.status().coding_rate_hz);
@@ -265,6 +286,7 @@ int main() {
     RUN_TEST(keying_goes_on_through_a_change_of_radio_unit);
     RUN_TEST(settings_that_change_while_keying);
     RUN_TEST(the_speaker_volume_is_the_radios_sound_in_steps_of_2_5_db);
+    RUN_TEST(the_pc_volume_is_the_radios_sound_to_the_pc_in_steps_of_2_5_db);
     RUN_TEST(the_status_tells_the_coding_and_keeps_the_last_error);
     RUN_TEST(a_new_connection_starts_without_the_last_error);
     RUN_TEST(a_shorter_time_limit_holds_at_once);

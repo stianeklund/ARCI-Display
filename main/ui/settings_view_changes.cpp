@@ -10,6 +10,7 @@
 #include "radio/radio_subjects.h"
 #include "radio_settings.h"
 #include "remote/remote_client.h"
+#include "remote/remote_view.h"
 #include "remote_built.h"
 #include "settings/section_antennas.h"
 #include "settings/section_audio.h"
@@ -274,15 +275,16 @@ Reason change_cat(ui::CatRow row, int value) {
     switch (row) {
         case ui::AudioClientRow::MicGain: remote_set(ui::RemoteSetting::MicGainDb, value); break;
         case ui::AudioClientRow::FmMicGain: return change_audio(ui::AudioRow::FmMicGain, value);
-        case ui::AudioClientRow::UsbInput: return change_audio(ui::AudioRow::UsbInput, value);
+        case ui::AudioClientRow::RadioUsbInput: return change_audio(ui::AudioRow::UsbInput, value);
         case ui::AudioClientRow::Acc2Input: return change_audio(ui::AudioRow::Acc2Input, value);
         case ui::AudioClientRow::SpeakerVolume: remote_set(ui::RemoteSetting::SpeakerVolume, value); break;
-        case ui::AudioClientRow::UsbOutput: return change_audio(ui::AudioRow::UsbOutput, value);
+        case ui::AudioClientRow::PcUsbVolume: remote_set(ui::RemoteSetting::PcVolume, value); break;
+        case ui::AudioClientRow::RadioUsbOutput: return change_audio(ui::AudioRow::UsbOutput, value);
         case ui::AudioClientRow::Acc2Output: return change_audio(ui::AudioRow::Acc2Output, value);
         case ui::AudioClientRow::FullDuplex: remote_set(ui::RemoteSetting::FullDuplex, value); break;
         case ui::AudioClientRow::PttOffMute: remote_set(ui::RemoteSetting::PttOffMuteMs, value); break;
         case ui::AudioClientRow::ListenSpeaker:
-        case ui::AudioClientRow::ListenUsb: change_listen_sound(row, value); break;
+        case ui::AudioClientRow::ListenPcUsb: change_listen_sound(row, value); break;
     }
     return Reason::None;
 }
@@ -292,7 +294,10 @@ ui::Reason change_setting(ui::Section section, int row, int value) {
     using ui::Section;
     if constexpr (kRemoteBuilt) {
         if (section == Section::Cw) return change_cw_client(static_cast<ui::CwClientRow>(row), value);
-        if (section == Section::Audio) return change_audio_client(static_cast<ui::AudioClientRow>(row), value);
+        if (section == Section::Audio) {
+            const ui::AudioClientList list = ui::audio_client_list(remote_now().usb_sound);
+            return change_audio_client(list.rows[static_cast<size_t>(row)], value);
+        }
     }
     switch (section) {
         case Section::Display: change_display(static_cast<ui::DisplayRow>(row), value); break;

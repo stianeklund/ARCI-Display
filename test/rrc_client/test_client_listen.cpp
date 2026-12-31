@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "client_test.h"
+#include "gain_ramp.h"
 
 using rig::Rig;
 
@@ -102,6 +103,26 @@ void each_output_hears_what_is_chosen_for_it() {
     }
 }
 
+// The PC's volume holds for what the filter lets through, and for nothing else
+void the_pc_volume_holds_for_the_filtered_sound_too() {
+    Pair rigs;
+    TEST_ASSERT_TRUE(rigs.filtered.listen.set(500, 800));
+    TEST_ASSERT_TRUE(rigs.plain.listen.set(500, 800));
+    rigs.filtered.listen.set_outputs(true, true);
+    rigs.plain.listen.set_outputs(true, true);
+    rigs.filtered.session.set_pc_volume(12);  // 20 dB down
+    rigs.connect(650);
+    const std::vector<int16_t> filtered = rigs.plain.pc_sound(500);
+    std::vector<int16_t> scaled = filtered;
+    for (int16_t &sample : scaled) {
+        sample = static_cast<int16_t>(sample * rrc::volume_gain(12) >> 15);
+    }
+    same_sound(scaled, rigs.filtered.pc_sound(500));
+    TEST_ASSERT_DOUBLE_WITHIN(kRms * 0.1, kRms, rigs.plain.pc_tone().rms);
+    same_sound(rigs.plain.speaker_sound(500), rigs.filtered.speaker_sound(500));
+    same_sound(rigs.plain.radio_sound(500), rigs.filtered.radio_sound(500));
+}
+
 // A tone in the passband and one outside it, while the outputs go from one choice to the other
 void changing_who_hears_it_makes_no_click() {
     for (const int hz : {650, 1500}) {
@@ -185,6 +206,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(as_at_start_the_speaker_is_filtered_and_the_pc_is_not);
     RUN_TEST(each_output_hears_what_is_chosen_for_it);
+    RUN_TEST(the_pc_volume_holds_for_the_filtered_sound_too);
     RUN_TEST(changing_who_hears_it_makes_no_click);
     RUN_TEST(the_sidetone_is_neither_filtered_nor_delayed);
     RUN_TEST(the_filter_holds_over_calls_and_another_radio_unit);

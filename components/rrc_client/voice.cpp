@@ -55,6 +55,16 @@ void add(ReceiveStats &stats, const rtp_stats &call) {
     stats.queue_max = std::max<uint32_t>(stats.queue_max, call.queue_max);
 }
 
+// At unity the samples are left alone
+void apply_volume(std::span<int16_t> sound, GainRamp volume) {
+    if (volume.unity()) {
+        return;
+    }
+    for (int16_t &sample : sound) {
+        sample = static_cast<int16_t>(sample * volume.next() >> 15);
+    }
+}
+
 }  // namespace
 
 // The filters' taps must be 16-byte aligned. The compiler takes that for granted in all that `new` returns, but the heap
@@ -82,7 +92,8 @@ struct alignas(2 * kTapAlignment) Voice::State {
     Upsampler to_codec{filters, RateFilters::kMaxFactor};
     Downsampler from_codec{filters, RateFilters::kMaxFactor};
     unsigned factor{RateFilters::kMaxFactor};  // Codec rate / rate of the coding
-    GainRamp volume;                            // Of the radio's sound. Under the lock.
+    GainRamp volume;                            // Of the radio's sound in the speaker. Under the lock.
+    GainRamp pc_volume;                         // Of the radio's sound to the PC. Under the lock.
     std::array<ToneSample, board_audio::kBlockSamples> tone;  // Audio task only
 
     // What the frames that arrive carry, and the jitter buffer as configured, in packets of coding.packet_ms
@@ -395,6 +406,11 @@ void Voice::set_speaker_volume(uint8_t step) {
     state_->volume.aim(volume_gain(step));
 }
 
+void Voice::set_pc_volume(uint8_t step) {
+    const AudioGuard guard(*state_->lock);
+    state_->pc_volume.aim(volume_gain(step));
+}
+
 uint32_t Voice::rate_hz() const {
     return state_->heard_rate_hz;
 }
@@ -482,7 +498,7 @@ bool Voice::block(std::span<const int16_t> microphone, std::span<int16_t> speake
         const size_t count = std::min(samples - done, state.tone.size()) / kChunk * kChunk;
         // The sidetone has its own lock: render it before taking ours
         const bool tone = state.tones->render_tone(std::span(state.tone).first(count));
-        GainRamp volume;
+        GainRamp volume, pc_volume;
         {
             const AudioGuard guard(*state.lock);
             // OpenRRC fills a missing frame with silence, which keeps the delay, and skips it only while the queue is
@@ -500,10 +516,14 @@ bool Voice::block(std::span<const int16_t> microphone, std::span<int16_t> speake
             std::ranges::copy(speaker.subspan(done, count), radio.begin() + done);
             volume = state.volume;  // Applied below, after the filter
             state.volume.skip(count);
+            pc_volume = state.pc_volume;
+            state.pc_volume.skip(count);
             ready = state.rtp.tx_ready != 0xff;
         }
         // Outside the lock, for which the engine task waits: the filter shares nothing that it guards
         state.listen->play(speaker.subspan(done, count), pc.subspan(done, count), volume);
+        // Before the sidetone, which has its own level on the PC
+        apply_volume(pc.subspan(done, count), pc_volume);
         // It takes the place of the call's sound, unfiltered and without the filter's delay
         for (size_t i = 0; tone && i < count; ++i) {
             state.tone[i].speaker.replace(speaker[done + i]);

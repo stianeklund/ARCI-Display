@@ -59,6 +59,8 @@ struct CommonSettings {
     bool full_duplex = false;
     // The speaker stays muted this long after PTT. Without meaning with full duplex
     uint16_t ptt_off_mute_ms = 0;
+    // With the USB sound card: the level of the radio's sound to the PC, in the steps of the speaker. 20 is as it comes
+    uint8_t pc_volume = 20;
 
     bool operator==(const CommonSettings &) const = default;
 };
@@ -79,8 +81,9 @@ enum class Setting : uint8_t {
     kStraightKey,
     kFullDuplex,
     kPttOffMuteMs,
+    kPcVolume,
 };
-inline constexpr size_t kSettings = 13;
+inline constexpr size_t kSettings = 14;
 
 // The values a setting takes: min, min + step and so on up to max. Booleans are 0 and 1
 struct SettingRange {
@@ -101,6 +104,7 @@ constexpr SettingRange setting_range(Setting setting) {
     case Setting::kSpeakerVolume:
     case Setting::kSidetoneVolume:
     case Setting::kSidetoneToPc:
+    case Setting::kPcVolume:
         return {0, 20, 1};
     case Setting::kKeyDelayMs:
         return {0, 250, 10};
@@ -146,6 +150,8 @@ constexpr int setting_value(const CommonSettings &settings, Setting setting) {
         return settings.full_duplex;
     case Setting::kPttOffMuteMs:
         return settings.ptt_off_mute_ms;
+    case Setting::kPcVolume:
+        return settings.pc_volume;
     }
     return 0;
 }

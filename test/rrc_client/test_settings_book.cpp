@@ -70,6 +70,7 @@ static void what_was_written_is_read_at_the_next_start() {
     TEST_ASSERT_TRUE(book.set(Setting::kSidetoneToPc, 9) == SettingsResult::kOk);
     TEST_ASSERT_TRUE(book.set(Setting::kFullDuplex, 1) == SettingsResult::kOk);
     TEST_ASSERT_TRUE(book.set(Setting::kPttOffMuteMs, 350) == SettingsResult::kOk);
+    TEST_ASSERT_TRUE(book.set(Setting::kPcVolume, 11) == SettingsResult::kOk);
     TEST_ASSERT_TRUE(book.write_profile(4, profile("main.example", "secret-x"), ClientState::kIdle) ==
                      SettingsResult::kOk);
     TEST_ASSERT_TRUE(book.select_profile(4, ClientState::kIdle) == SettingsResult::kOk);
@@ -84,6 +85,7 @@ static void what_was_written_is_read_at_the_next_start() {
     TEST_ASSERT_EQUAL_UINT8(9, next.data().common.sidetone_to_pc);
     TEST_ASSERT_TRUE(next.data().common.full_duplex);
     TEST_ASSERT_EQUAL_UINT16(350, next.data().common.ptt_off_mute_ms);
+    TEST_ASSERT_EQUAL_UINT8(11, next.data().common.pc_volume);
     TEST_ASSERT_EQUAL_UINT8(4, next.data().common.selected_profile);
     TEST_ASSERT_EQUAL_STRING("main.example", next.data().profiles[4].profile.host.data());
     TEST_ASSERT_EQUAL_STRING("secret-x", next.data().profiles[4].password.data());

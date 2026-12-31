@@ -160,6 +160,7 @@ void Connection::connect(uint32_t now) {
 void Connection::apply(const CommonSettings &settings) {
     const uint32_t now = now_ms();
     session_.set_speaker_volume(settings.speaker_volume);
+    session_.set_pc_volume(settings.pc_volume);
     session_.set_speaker_mute(settings.full_duplex || base_.full_duplex, settings.ptt_off_mute_ms);
     session_.set_call_options(settings.tx_limit_s, jitter_packets(settings.jitter_ms, base_.packet_ms), now);
     set_protocol_timer(session_.needs_timer());

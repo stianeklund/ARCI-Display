@@ -34,6 +34,7 @@ static void every_default_is_a_value_of_its_range() {
     TEST_ASSERT_EQUAL_UINT8(0, settings.sidetone_to_pc);
     TEST_ASSERT_FALSE(settings.full_duplex);
     TEST_ASSERT_EQUAL_UINT16(0, settings.ptt_off_mute_ms);
+    TEST_ASSERT_EQUAL_UINT8(20, settings.pc_volume);
 }
 
 static void the_options_are_the_defaults_and_profile_1() {
@@ -124,6 +125,16 @@ static void the_sidetone_to_the_pc_has_the_steps_of_the_displays() {
     TEST_ASSERT_EQUAL_UINT8(0, settings.sidetone_to_pc);
 }
 
+static void the_volume_to_the_pc_has_the_steps_of_the_speakers() {
+    rrc::CommonSettings settings;
+    TEST_ASSERT_TRUE(rrc::set_value(settings, Setting::kPcVolume, 0));
+    TEST_ASSERT_EQUAL_INT(0, rrc::setting_value(settings, Setting::kPcVolume));
+    TEST_ASSERT_TRUE(rrc::set_value(settings, Setting::kPcVolume, 13));
+    TEST_ASSERT_FALSE(rrc::set_value(settings, Setting::kPcVolume, 21));
+    TEST_ASSERT_EQUAL_UINT8(13, settings.pc_volume);
+    TEST_ASSERT_EQUAL_UINT8(12, settings.speaker_volume);
+}
+
 static void the_radio_tells_speed_and_pitch_each_by_itself() {
     rrc::Cw cw = {.speed_wpm = 20, .pitch_hz = 600};
     TEST_ASSERT_TRUE(rrc::take_radio_cw(cw, 25, 0));  // No pitch told
@@ -207,6 +218,7 @@ int main() {
     RUN_TEST(every_setting_takes_every_value_of_its_range_and_gives_it_back);
     RUN_TEST(the_sidetone_pitch_is_the_radios_or_a_fixed_one_from_300_to_1000);
     RUN_TEST(the_sidetone_to_the_pc_has_the_steps_of_the_displays);
+    RUN_TEST(the_volume_to_the_pc_has_the_steps_of_the_speakers);
     RUN_TEST(the_radio_tells_speed_and_pitch_each_by_itself);
     RUN_TEST(the_keyer_takes_the_radios_pitch_or_the_set_one);
     RUN_TEST(profile_texts);

@@ -692,11 +692,12 @@ static void check_redraw() {
     });
     owner.audio = kAudio;
     check_cost("audio levels opened", pixels(kWidth * kHeight), [] { owner.open(Section::Audio, 1); });
-    check_cost("USB TX audio 5 to 6", pixels(kWideRow + 4000), [] { owner.audio.usb_input = 6; owner.show(); });
-    check_cost("USB RX audio, not chosen", pixels(kWideRow), [] { owner.audio.usb_output = 6; owner.show(); }, 1);
+    check_cost("Radio USB TX 5 to 6", pixels(kWideRow + 4000), [] { owner.audio.usb_input = 6; owner.show(); });
+    check_cost("Radio USB RX, not chosen", pixels(kWideRow), [] { owner.audio.usb_output = 6; owner.show(); }, 1);
     check_cost("locked", pixels(120000), [] { owner.audio.radio.locked = true; owner.show(); });
     check_cost("unlocked", pixels(120000), [] { owner.audio.radio.locked = false; owner.show(); });
-    check_cost("USB TX audio 6 to 9, + gets dim", pixels(kWideRow + 8000), [] { owner.audio.usb_input = 9; owner.show(); });
+    check_cost("Radio USB TX 6 to 9, + gets dim", pixels(kWideRow + 8000),
+               [] { owner.audio.usb_input = 9; owner.show(); });
     check_cost("link lost", pixels(290000), [] {
         owner.audio.radio.link = false;
         owner.show();

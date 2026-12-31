@@ -83,11 +83,11 @@ All can be changed while the radio is in use. The volumes are kept in NVS.
 
 | Setting | Effect |
 |---|---|
-| Speaker volume | The radio's sound in the speaker, down to off. Does not change the sidetone or USB |
+| Speaker volume | The radio's sound in the speaker, down to off. Does not change the sidetone or PC USB |
 | Sidetone volume | The sidetone in the speaker, down to off. Does not change the radio's sound |
-| Sidetone to PC | The sidetone in the PC's sound, down to off. Does not change the sidetone in the speaker |
+| PC USB sidetone | The sidetone in the PC's sound, down to off. Does not change the sidetone in the speaker |
 | Sidetone pitch | The tone in Hz: the radio's CW pitch, or a fixed one of the display, for a radio whose menu 040 is not the pitch |
-| USB volume | The level of the radio's sound to the PC. Does not follow the speaker volume |
+| PC USB volume | The level of the radio's sound to the PC, down to off. Does not follow the speaker volume and does not change the sidetone |
 
 The mixer sets the levels, because the volume of the codec chip works on everything in the speaker. The chip stays at one fixed volume. Level changes are ramped, so they do not click. A volume is a step from 0 (off) to 20, 2.5 dB each.
 
@@ -163,7 +163,8 @@ Common to all profiles, each a minus, a value and a plus on the screen. The `RRC
 |---|---|---|
 | Speaker volume | 0 (off) to 20 | at once |
 | Sidetone volume | 0 (off) to 20 | at once |
-| Sidetone to PC | 0 (off, as at first) to 20, only with the USB sound card | at once |
+| PC USB sidetone | 0 (off, as at first) to 20, only with the USB sound card | at once |
+| PC USB volume | 0 (off) to 20 (as at first), only with the USB sound card | at once |
 | Sidetone pitch | the radio's (as at first), or 300 to 1000 Hz in steps of 50 | at once, from the next element |
 | Key delay | 0 to 250 ms in steps of 10, 50 at first | at once, the paddle keyer from its next rest |
 | KEY jack | paddle (as at first), paddle reversed, straight key | at once; what is keyed ends |
@@ -309,8 +310,8 @@ If step 5 or 8 fails and cannot be repaired, the client moves to an ESP32-S3 of 
     - Core 0 is about 16 % busy without USB, 17 % when the PC records and 19 % when it plays too (`CONFIG_RRC_LOAD_TEST`). Two runs of the same firmware can differ by 3 points. At least 132 KB of internal RAM stays free
     - Keying and PTT while the PC listened over USB: passed by hand, 29 December 2026
     - Open: sidetone still below 10 ms with USB on, by measurement, and the USB cable pulled during a call
-  - [x] c. Sound from the PC to the radio: tested by the user, 29 December 2026, no log
-  - [ ] d. USB volume and choice of microphone in the settings
+  - [ ] c. Sound from the PC to the radio. **Not made:** the firmware reads what the PC plays and throws it away (`UsbSound::block()`)
+  - [ ] d. In the settings: the volume to the PC is made (PC USB volume). Open: the choice of microphone
 
 Steps 5 and 7 decide whether the approach holds. Steps 4 and 5 do not depend on 6 and 7.
 

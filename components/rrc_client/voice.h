@@ -52,6 +52,7 @@ public:
     // Another radio unit: as after init(), with these settings. No call may be up
     void configure(const ClientSettings &settings);
     void set_speaker_volume(uint8_t step);  // 0 (off) to kVolumeSteps, the radio's sound only
+    void set_pc_volume(uint8_t step);       // The same for what a PC records
     uint32_t rate_hz() const;               // Of the latest audio frame of this call, 0 before the first
     void load_configured();
     void load_nano();  // For a peer that only does 40 ms packets of coding 0
@@ -70,7 +71,7 @@ public:
     // blocks of its size, and returns true if a frame is ready to send: the engine task then has to run. The sidetone
     // is put in at the codec's rate, past the converter and its delay.
     // `radio` gets the radio's sound alone, before the speaker volume and the listening filter: for the sound tap. `pc`
-    // gets what a PC records: the same, or through the listening filter where that is set.
+    // gets what a PC records: the same, or through the listening filter where that is set, at the PC's volume.
     bool block(std::span<const int16_t> microphone, std::span<int16_t> speaker, std::span<int16_t> radio,
                std::span<int16_t> pc);
 

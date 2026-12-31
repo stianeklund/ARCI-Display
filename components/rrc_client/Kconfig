@@ -135,9 +135,10 @@ menu "OpenRRC client"
         default n
         help
             The display shows up on a PC, over the chip's own USB, as a speaker and a microphone. The
-            microphone gets the radio's sound, whatever the speaker volume, without the sidetone unless
-            "Sidetone to PC" has a level in the CW settings. What the PC plays is read and thrown away: none of it
-            reaches the radio. Log line every 10 s while a stream is open, tag RRC_USB.
+            microphone gets the radio's sound, at the level of "PC USB volume" in the audio settings whatever the
+            speaker volume, without the sidetone unless "PC USB sidetone" has a level in the CW settings. What the PC
+            plays is read and thrown away: none of it reaches the radio. Log line every 10 s while a stream is
+            open, tag RRC_USB.
 
     config RRC_LOAD_TEST
         bool "Measure the load of the cores"

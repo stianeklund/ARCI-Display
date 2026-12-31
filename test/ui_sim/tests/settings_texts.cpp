@@ -128,7 +128,7 @@ void test_page_labels() {
         "CAT: Radio link, AI mode, CAT polling, ARCI updates | SYSTEM: Transverter offset, Restart display";
     constexpr Page kWithout[] = {
         {Section::Display, kDisplay},
-        {Section::Audio, "TRANSMIT: FM mic gain, USB TX audio, ACC2 TX audio | RECEIVE: USB RX audio, ACC2 RX audio"},
+        {Section::Audio, "TRANSMIT: FM mic gain, Radio USB TX, ACC2 TX audio | RECEIVE: Radio USB RX, ACC2 RX audio"},
         {Section::Cw, "KEYING & SPLIT: Auto filter A/B | SIDETONE: Sidetone volume, CW pitch"},
         {Section::Waterfall, ""},
         {Section::Antennas, ""},
@@ -137,11 +137,14 @@ void test_page_labels() {
         {Section::Cat, kCat},
     };
     constexpr const char *kAudioClient =
-        "LEVELS: Speaker volume, Mic gain, FM mic gain, USB RX audio, USB TX audio, ACC2 RX audio, ACC2 TX audio | "
-        "LISTEN & TRANSMIT: Full duplex, PTT-off mute delay, Speaker in LISTEN";
+        "THIS DISPLAY: Speaker volume, Mic gain, Speaker in LISTEN, Full duplex, PTT-off mute delay | "
+        "RADIO: FM mic gain, Radio USB RX, Radio USB TX, ACC2 RX audio, ACC2 TX audio";
+    constexpr const char *kAudioClientUsb =
+        "THIS DISPLAY: Speaker volume, PC USB volume, Mic gain, Speaker in LISTEN, PC USB in LISTEN, Full duplex, "
+        "PTT-off mute delay | RADIO: FM mic gain, Radio USB RX, Radio USB TX, ACC2 RX audio, ACC2 TX audio";
     constexpr const char *kCwClient =
-        "KEYING & SPLIT: Keyer speed, KEY jack, Auto filter A/B | SIDETONE: Radio volume, CW pitch, Display volume, "
-        "Display pitch";
+        "KEYING & SPLIT: Keyer speed, KEY jack, Auto filter A/B | SIDETONE: Radio volume, Radio CW pitch, "
+        "Display volume, Display pitch";
     constexpr const char *kWaterfallClient =
         "VIEW: Waterfall, Deck size, Colors, Speed, TX waveform, SSB view in LISTEN | "
         "SIGNAL: Gain, Contrast, Averaging, Flatten, Noise cleaning";
@@ -153,11 +156,9 @@ void test_page_labels() {
             for (const Page &expected : kWithout) {
                 std::string want = expected.labels;
                 if (client && expected.section == Section::Waterfall) want = kWaterfallClient;
-                if (client && expected.section == Section::Audio) {
-                    want = std::string(kAudioClient) + (usb_sound ? ", USB in LISTEN" : "");
-                }
+                if (client && expected.section == Section::Audio) want = usb_sound ? kAudioClientUsb : kAudioClient;
                 if (client && expected.section == Section::Cw) {
-                    want = std::string(kCwClient) + (usb_sound ? ", PC volume" : "");
+                    want = std::string(kCwClient) + (usb_sound ? ", PC USB sidetone" : "");
                 }
                 if (client && expected.section == Section::Remote) want = kRemote;
                 const PageSpec page = page_of(expected.section, client, usb_sound);
@@ -264,7 +265,7 @@ int main(int count, char **) {
         const PageSpec audio = audio_client_page(usb_sound);
         for (const ListenSound where : {ListenSound::Filtered, ListenSound::Wide}) {
             const auto values = audio_client_rows({.listen_speaker = where, .listen_usb = where}, client);
-            check_rows(audio, std::span(values).first(audio.rows.size()));
+            check_rows(audio, values);
         }
     }
     check_rows(remote_page(), remote_rows({}));

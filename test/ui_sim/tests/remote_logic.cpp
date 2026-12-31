@@ -174,8 +174,8 @@ void test_client_rows() {
     const std::span<const RowSpec> specs = cw_client_page(false).rows;
     const auto at = [](CwClientRow row) { return static_cast<size_t>(row); };
     CHECK(specs.size() == 7 && cw_client_rows({}, data).size() == 7 && audio_client_page(false).rows.size() == 10 &&
-              audio_client_page(true).rows.size() == 11,
-          "seven rows, and ten and eleven");
+              audio_client_page(true).rows.size() == 12 && audio_client_rows({}, data).size() == 10,
+          "seven rows, and ten and twelve");
     const RowSpec &speed_row = specs[at(CwClientRow::KeyerSpeed)];
     CHECK(std::strcmp(speed_row.label, "Keyer speed") == 0, "%s", speed_row.label);
     CHECK(cw[at(CwClientRow::KeyerSpeed)].value == 50, "a speed above the range is shown as it is");
@@ -218,7 +218,7 @@ void test_client_rows() {
     const std::span<const RowSpec> usb = cw_client_page(true).rows;
     CHECK(usb.size() == 8 && with_pc.size() == 8, "one row more with the USB sound card");
     const RowSpec &to_pc = usb[at(CwClientRow::SidetoneToPc)];
-    CHECK(std::strcmp(to_pc.label, "PC volume") == 0 && to_pc.type == RowType::Step && to_pc.range.min == 0 &&
+    CHECK(std::strcmp(to_pc.label, "PC USB sidetone") == 0 && to_pc.type == RowType::Step && to_pc.range.min == 0 &&
               to_pc.range.max == 20 && to_pc.range.step == 1, "a level at the end: %s", to_pc.label);
     char level[16];
     to_pc.format(0, level, sizeof level);
@@ -230,18 +230,26 @@ void test_client_rows() {
           "no speed without the radio");
     data.value(RemoteSetting::PttOffMuteMs) = 150;
     data.value(RemoteSetting::FullDuplex) = 0;
+    data.value(RemoteSetting::PcVolume) = 17;
+    data.usb_sound = true;
     auto audio = audio_client_rows({.usb_input = 3, .radio = {.power = false}}, data);
-    const auto of = [](AudioClientRow row) { return static_cast<size_t>(row); };
+    const auto of = [](AudioClientRow row) { return audio_client_list(true).place(row); };
+    CHECK(audio[of(AudioClientRow::PcUsbVolume)].value == 17 && !audio[of(AudioClientRow::PcUsbVolume)].dead,
+          "the PC's volume is live without the radio");
+    const RowSpec &pc_volume = audio_client_page(true).rows[of(AudioClientRow::PcUsbVolume)];
+    CHECK(std::strcmp(pc_volume.label, "PC USB volume") == 0 && pc_volume.type == RowType::Step &&
+              pc_volume.range.min == 0 && pc_volume.range.max == 20 && pc_volume.range.step == 1, "%s",
+          pc_volume.label);
     CHECK(audio[of(AudioClientRow::SpeakerVolume)].value == 7 && !audio[of(AudioClientRow::SpeakerVolume)].dead,
           "the speaker is live without the radio");
-    CHECK(audio[of(AudioClientRow::UsbInput)].value == 3 && audio[of(AudioClientRow::PttOffMute)].value == 150 &&
+    CHECK(audio[of(AudioClientRow::RadioUsbInput)].value == 3 && audio[of(AudioClientRow::PttOffMute)].value == 150 &&
               !audio[of(AudioClientRow::PttOffMute)].dead, "the delay while full duplex is off");
     data.value(RemoteSetting::FullDuplex) = 1;
     audio = audio_client_rows({}, data);
     CHECK(audio[of(AudioClientRow::FullDuplex)].value == 1 && audio[of(AudioClientRow::PttOffMute)].dead,
           "no delay with full duplex");
     // Where the listening filter is heard is the display's own, live without the radio
-    CHECK(audio[of(AudioClientRow::ListenSpeaker)].value == 0 && audio[of(AudioClientRow::ListenUsb)].value == 1,
+    CHECK(audio[of(AudioClientRow::ListenSpeaker)].value == 0 && audio[of(AudioClientRow::ListenPcUsb)].value == 1,
           "FILTERED in the speaker and WIDE over USB as they come");
     // The view of SSB stands on the page Waterfall, and also works with the waterfall off
     const auto view_at = static_cast<size_t>(WaterfallRow::ListenView);
@@ -254,14 +262,34 @@ void test_client_rows() {
     audio = audio_client_rows({.radio = {.link = false}, .listen_speaker = ListenSound::Wide,
                                .listen_usb = ListenSound::Filtered}, data);
     CHECK(audio[of(AudioClientRow::ListenSpeaker)].value == 1 && !audio[of(AudioClientRow::ListenSpeaker)].dead &&
-              audio[of(AudioClientRow::ListenUsb)].value == 0 && !audio[of(AudioClientRow::ListenUsb)].dead,
+              audio[of(AudioClientRow::ListenPcUsb)].value == 0 && !audio[of(AudioClientRow::ListenPcUsb)].dead,
           "as they are set, without a link too");
     const std::span<const RowSpec> heard = audio_client_page(true).rows;
-    for (const AudioClientRow row : {AudioClientRow::ListenSpeaker, AudioClientRow::ListenUsb}) {
+    for (const AudioClientRow row : {AudioClientRow::ListenSpeaker, AudioClientRow::ListenPcUsb}) {
         const RowSpec &spec = heard[of(row)];
         CHECK(spec.type == RowType::Keys && spec.options.size() == 2 && std::strcmp(spec.options[0], "FILTERED") == 0 &&
                   std::strcmp(spec.options[1], "WIDE") == 0, "%s", spec.label);
     }
+    // Without the USB sound card the PC's rows are not there, and the others move up
+    const AudioClientList without = audio_client_list(false);
+    CHECK(without.place(AudioClientRow::PcUsbVolume) == without.count &&
+              without.place(AudioClientRow::ListenPcUsb) == without.count, "rows of the PC without the sound card");
+    CHECK(audio_client_page(false).left == 5 && audio_client_page(true).left == 7, "rows in the left column");
+    // Without the link the radio's rows cannot be changed and the display's own can: so each column has only the one kind
+    data.value(RemoteSetting::FullDuplex) = 0;
+    for (const bool usb_sound : {false, true}) {
+        data.usb_sound = usb_sound;
+        const auto rows = audio_client_rows({.radio = {.link = false}}, data);
+        for (size_t i = 0; i < rows.size(); i++) {
+            const bool of_radio = rows[i].dead || rows[i].reason != Reason::None;
+            CHECK(of_radio == (i >= audio_client_page(usb_sound).left), "%s stands in the wrong column",
+                  audio_client_page(usb_sound).rows[i].label);
+        }
+    }
+    data.usb_sound = false;
+    const auto less = audio_client_rows({.fm_mic_gain = 2}, data);
+    CHECK(less[without.place(AudioClientRow::MicGain)].value == data.value(RemoteSetting::MicGainDb) &&
+              less[without.place(AudioClientRow::FmMicGain)].value == 2, "each value in its row");
 }
 
 void type_all(RemoteDraft &draft, const char *letters) {

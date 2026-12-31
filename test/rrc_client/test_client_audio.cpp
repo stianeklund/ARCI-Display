@@ -138,6 +138,47 @@ void the_speaker_volume_does_not_reach_the_tap() {
     }
 }
 
+// At every step the PC gets the tap times its volume, to the bit, and the speaker and the tap stay as they are. At 20
+// the PC has the tap itself
+void the_pc_volume_reaches_the_pc_alone() {
+    Rig rig;
+    TEST_ASSERT_TRUE(rig.connect_and_wait());
+    radio_unit_set_tone(rig.unit, 700, kAmplitude);
+    rig.session.set_speaker_volume(12);
+    for (const uint8_t step : {rrc::kVolumeSteps, uint8_t{8}, uint8_t{0}, rrc::kVolumeSteps}) {
+        rig.session.set_pc_volume(step);
+        rig.run(2000);
+        TEST_ASSERT_DOUBLE_WITHIN(kRms * 0.1, kRms, rig.radio_tone().rms);
+        const std::vector<int16_t> tap = rig.radio_sound(500);
+        std::vector<int16_t> pc = tap, speaker = tap;
+        for (size_t i = 0; i < tap.size(); ++i) {
+            pc[i] = static_cast<int16_t>(tap[i] * rrc::volume_gain(step) >> 15);
+            speaker[i] = static_cast<int16_t>(tap[i] * rrc::volume_gain(12) >> 15);
+        }
+        TEST_ASSERT_EQUAL_INT16_ARRAY(pc.data(), rig.pc_sound(500).data(), pc.size());
+        TEST_ASSERT_EQUAL_INT16_ARRAY(speaker.data(), rig.speaker_sound(500).data(), speaker.size());
+    }
+}
+
+// The PC's sidetone has its own level: the same sample for sample with the radio's sound to the PC off
+void the_pc_volume_leaves_the_sidetone_of_the_pc() {
+    Rig changed;
+    Rig same;
+    changed.session.set_pc_volume(0);
+    for (Rig *rig : {&changed, &same}) {
+        TEST_ASSERT_TRUE(rig->connect_and_wait());
+        radio_unit_set_tone(rig->unit, 1500, kAmplitude);
+        rig->sidetone.set_pc(16);
+        rig->run(1500);
+        rig->contacts.straight = true;
+        rig->run(600);
+    }
+    const std::vector<int16_t> expected = same.pc_sound(400);
+    TEST_ASSERT_EQUAL_INT16_ARRAY(expected.data(), changed.pc_sound(400).data(), expected.size());
+    TEST_ASSERT_DOUBLE_WITHIN(20.0, 600.0, changed.pc_tone(250).hz);
+    TEST_ASSERT_GREATER_THAN(200.0, changed.pc_tone(250).rms);
+}
+
 void the_tap_holds_no_sidetone() {
     Rig rig;
     TEST_ASSERT_TRUE(rig.connect_and_wait());
@@ -246,6 +287,8 @@ int main() {
     RUN_TEST(the_straight_key_and_the_paddle_sound_at_the_set_pitch);
     RUN_TEST(the_tap_has_the_radio_with_the_speaker_off);
     RUN_TEST(the_speaker_volume_does_not_reach_the_tap);
+    RUN_TEST(the_pc_volume_reaches_the_pc_alone);
+    RUN_TEST(the_pc_volume_leaves_the_sidetone_of_the_pc);
     RUN_TEST(the_tap_holds_no_sidetone);
     RUN_TEST(the_tap_is_silent_without_a_call);
     RUN_TEST(the_speaker_and_the_pc_have_the_sidetone_each_by_itself);

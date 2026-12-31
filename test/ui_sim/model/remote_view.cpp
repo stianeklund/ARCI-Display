@@ -159,7 +159,8 @@ using ui::RemoteRow;
 using ui::WaterfallRow;
 constexpr int at(RemoteRow row) { return static_cast<int>(row); }
 constexpr int at(CwClientRow row) { return static_cast<int>(row); }
-constexpr int at(AudioClientRow row) { return static_cast<int>(row); }
+// Its place on the page, which depends on the USB sound card
+int at(AudioClientRow row) { return static_cast<int>(ui::audio_client_list(client.data.usb_sound).place(row)); }
 constexpr int at(WaterfallRow row) { return static_cast<int>(row); }
 
 // Of the Remote page
@@ -411,11 +412,11 @@ void test_rows_reach_the_client() {
     run(4000);
     open_page(Section::Audio);
     run(1000);
-    choose(at(AudioClientRow::UsbInput));
+    choose(at(AudioClientRow::RadioUsbInput));
     device.sent.clear();
-    tap(plus(at(AudioClientRow::UsbInput)));
+    tap(plus(at(AudioClientRow::RadioUsbInput)));
     run(500);
-    CHECK(device.sent.find("EX07100006;") != std::string::npos, "USB TX audio is the radio's: %s", device.sent.c_str());
+    CHECK(device.sent.find("EX07100006;") != std::string::npos, "Radio USB TX is the radio's: %s", device.sent.c_str());
 }
 
 // ---- The SHIFT/WIDTH knob
@@ -939,18 +940,80 @@ void test_sidetone_to_pc() {
     client.data.usb_sound = false;
 }
 
-// Where the listening filter is heard: the display's own two settings, saved and told to the client. The one for USB is
-// only there with the USB sound card
+// With and without the USB sound card, each row of the audio page changes what it names and nothing else: a setting of
+// the client, or a menu of the radio
+void test_each_audio_row_changes_its_own() {
+    const ui::RemoteData before = client.data;
+    const struct {
+        AudioClientRow row;
+        RemoteSetting setting;
+    } kOfClient[] = {
+        {AudioClientRow::SpeakerVolume, RemoteSetting::SpeakerVolume},
+        {AudioClientRow::PcUsbVolume, RemoteSetting::PcVolume},
+        {AudioClientRow::MicGain, RemoteSetting::MicGainDb},
+        {AudioClientRow::PttOffMute, RemoteSetting::PttOffMuteMs},
+    };
+    const struct {
+        AudioClientRow row;
+        const char *command;
+    } kOfRadio[] = {
+        {AudioClientRow::RadioUsbOutput, "EX072"}, {AudioClientRow::RadioUsbInput, "EX071"},
+        {AudioClientRow::Acc2Output, "EX074"},     {AudioClientRow::Acc2Input, "EX073"},
+        {AudioClientRow::FmMicGain, "EX053"},
+    };
+    for (const bool usb_sound : {false, true}) {
+        show_main_screen();
+        client.data.usb_sound = usb_sound;
+        client.data.value(RemoteSetting::FullDuplex) = 0;
+        open_page(Section::Audio);
+        run(1000);
+        for (const auto &[row, setting] : kOfClient) {
+            if (row == AudioClientRow::PcUsbVolume && !usb_sound) continue;
+            auto expected = client.data.settings;
+            const int step = ui::remote_range(setting).step;
+            int &value = expected[static_cast<size_t>(setting)];
+            const bool at_top = value >= ui::remote_range(setting).max;
+            value += at_top ? -step : step;
+            tap(at_top ? minus(at(row)) : plus(at(row)));
+            CHECK(client.data.settings == expected, "USB sound %d, row %d: not setting %d alone", usb_sound, at(row),
+                  static_cast<int>(setting));
+        }
+        const auto settings = client.data.settings;
+        for (const auto &[row, command] : kOfRadio) {
+            choose(at(row));
+            device.sent.clear();
+            tap(plus(at(row)));
+            run(500);
+            CHECK(device.sent.find(command) != std::string::npos, "USB sound %d, row %d: %s", usb_sound, at(row),
+                  device.sent.c_str());
+            tap(minus(at(row)));
+            run(500);
+        }
+        CHECK(client.data.settings == settings, "a row of the radio changed a setting of the client");
+    }
+    // The knob takes the row at the same place
+    const int volume = setting(RemoteSetting::PcVolume);
+    enter_page();
+    choose(at(AudioClientRow::PcUsbVolume));
+    knob(radio::KnobEvent::Kind::Shift, -1);
+    CHECK(setting(RemoteSetting::PcVolume) == volume - 1, "the knob: %d", setting(RemoteSetting::PcVolume));
+    leave_page();
+    show_main_screen();
+    client.data = before;
+}
+
+// Where the listening filter is heard: the display's own two settings, saved and told to the client. The one for PC USB
+// is only there with the USB sound card
 void test_listen_sound_rows() {
     using Kind = radio::KnobEvent::Kind;
     show_main_screen();
     open_page(Section::Audio);
-    CHECK(shows("Speaker in LISTEN") && !shows("USB in LISTEN"), "%s", letters().c_str());
+    CHECK(shows("Speaker in LISTEN") && !shows("PC USB in LISTEN"), "%s", letters().c_str());
     show_main_screen();
     client.data.usb_sound = true;
     open_page(Section::Audio);
-    CHECK(shows("Speaker in LISTEN") && shows("USB in LISTEN"), "%s", letters().c_str());
-    const int speaker = at(AudioClientRow::ListenSpeaker), usb = at(AudioClientRow::ListenUsb);
+    CHECK(shows("Speaker in LISTEN") && shows("PC USB in LISTEN"), "%s", letters().c_str());
+    const int speaker = at(AudioClientRow::ListenSpeaker), usb = at(AudioClientRow::ListenPcUsb);
     const auto now = [] {
         return std::array<int, 6>{lv_subject_get_int(&radio_listen_speaker_subject),
                                   lv_subject_get_int(&radio_listen_usb_subject),
@@ -964,7 +1027,7 @@ void test_listen_sound_rows() {
     CHECK((now() == std::array{1, 1, 1, 1, 0, 0}), "both WIDE");
     tap(option(usb, 0));
     run(420);
-    CHECK((now() == std::array{1, 0, 1, 0, 0, 1}), "USB FILTERED, the speaker WIDE");
+    CHECK((now() == std::array{1, 0, 1, 0, 0, 1}), "PC USB FILTERED, the speaker WIDE");
 
     // The knob too, back to what they were
     enter_page();
@@ -1162,7 +1225,7 @@ void test_settings_while_lost() {
     tell(failed(RemoteReason::NoAnswer));
     run(500);
     device.sent.clear();
-    tap(plus(at(AudioClientRow::UsbInput)));  // Of the radio
+    tap(plus(at(AudioClientRow::RadioUsbInput)));  // Of the radio
     CHECK(shows("Remote lost: dim keys cannot be changed"), "the page says why: %s", letters().c_str());
     CHECK(device.sent.empty(), "a row of the radio sends %s", device.sent.c_str());
     const int volume = setting(RemoteSetting::SpeakerVolume);
@@ -1286,7 +1349,7 @@ int main() {
     device.saved.sound_flatten = ui::SoundFlatten::Auto;
     device.saved.listen_usb = ui::ListenSound::Wide;           // The same
     device.saved.listen_view = ui::ListenView::Wide;           // The same
-    client.data.settings = {0, 8, 5, 80, 0, 12, 300, 80, ui::kRemotePitchOfRadio, 0, 0, 0, 100};
+    client.data.settings = {0, 8, 5, 80, 0, 12, 300, 80, ui::kRemotePitchOfRadio, 0, 0, 0, 100, 20};
     ui_init();
     s_main = lv_screen_active();
     remote_cw_follow();
@@ -1308,6 +1371,7 @@ int main() {
     test_settings_while_lost();
     test_arci_is_followed();
     test_sidetone_to_pc();
+    test_each_audio_row_changes_its_own();
     test_waterfall_row();
     test_deck_size_row();
     test_tx_wave_row();

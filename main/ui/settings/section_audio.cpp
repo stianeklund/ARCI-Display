@@ -13,10 +13,10 @@ constexpr RowSpec level(const char *label, const char *note, int min, int max) {
 
 // In the order of AudioRow
 constexpr RowSpec kRows[] = {
-    level("FM mic gain", "Menu 53", 1, 3),
-    level("USB TX audio", "Menu 71: level from the PC", 0, 9),
+    level("FM mic gain", "Menu 53: the radio's own setting", 1, 3),
+    level("Radio USB TX", "Menu 71: into the radio's own USB jack", 0, 9),
     level("ACC2 TX audio", "Menu 73: level into the radio", 0, 9),
-    level("USB RX audio", "Menu 72: level to the PC", 0, 9),
+    level("Radio USB RX", "Menu 72: out of the radio's own USB jack", 0, 9),
     level("ACC2 RX audio", "Menu 74: level out of the radio", 0, 9),
 };
 
