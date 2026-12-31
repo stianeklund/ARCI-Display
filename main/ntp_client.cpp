@@ -6,16 +6,9 @@
 #include <sys/time.h>
 #include <time.h>
 
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
-
 static const char *TAG = "NTP_CLIENT";
 
-static volatile bool s_ntp_synced = false; // Set true in sync callback
-
 #define NTP_SERVER "pool.ntp.org"
-#define RETRY_COUNT 5
-#define RETRY_DELAY_MS 1500
 
 esp_err_t init_ntp_client(void) {
     ESP_LOGI(TAG, "Initializing NTP client");
@@ -45,29 +38,7 @@ esp_err_t init_ntp_client(void) {
         return ret;
     }
 
-    // Observe initial sync briefly but treat service start as success
-    s_ntp_synced = false;
-    int retry = 0;
-    while (++retry <= RETRY_COUNT) {
-        // If callback already fired, exit early
-        if (s_ntp_synced) {
-            ESP_LOGI(TAG, "Initial SNTP sync observed via callback");
-            return ESP_OK;
-        }
-        // Alternatively, consider time valid if year is sane
-        time_t now; struct tm ti;
-        time(&now);
-        localtime_r(&now, &ti);
-        if (ti.tm_year >= (2016 - 1900)) {
-            ESP_LOGI(TAG, "System time appears valid (year=%d)", ti.tm_year + 1900);
-            return ESP_OK;
-        }
-        ESP_LOGI(TAG, "SNTP syncing... (%d/%d)", retry, RETRY_COUNT);
-        vTaskDelay(pdMS_TO_TICKS(RETRY_DELAY_MS));
-    }
-
-    // No sync observed yet; keep SNTP running in background for later update
-    ESP_LOGW(TAG, "SNTP started; initial sync not yet observed");
+    ESP_LOGI(TAG, "SNTP started; syncing asynchronously in background");
     return ESP_OK;
 }
 
@@ -94,6 +65,5 @@ esp_err_t ntp_get_time(struct tm *timeinfo) {
 
 void ntp_sync_callback(struct timeval *tv) {
     (void) tv;  // SNTP has set the clock of the system already
-    s_ntp_synced = true;
     ESP_LOGI(TAG, "Time synchronized");
 }
