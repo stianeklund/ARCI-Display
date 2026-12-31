@@ -84,7 +84,7 @@ void Decimator::init() {
         h[i] = std::sin(2 * kPi * kCorner * t) / (kPi * t) * window;
         sum += h[i];
     }
-    for (size_t i = 0; i < taps_.size(); ++i) {
+    for (size_t i = 0; i < kTaps; ++i) {
         taps_[i] = static_cast<int16_t>(std::lround(h[i] / sum * 32768.0f));
     }
     restart();
@@ -101,15 +101,8 @@ size_t Decimator::process(std::span<const int16_t> in, int16_t *out) {
     size_t made = 0;
     size_t i = phase_;
     for (; i < in.size(); i += kDecimation) {
-        // The filter is the same from both ends, so one multiplication does for two samples. Four at a time, because
-        // this is a large part of the sound's work
-        const int16_t *up = work_.data() + i;
-        const int16_t *down = up + kTaps - 1;
-        int32_t sum = 1 << 14;
-        for (size_t k = 0; k < taps_.size(); k += 4, up += 4, down -= 4) {
-            sum += taps_[k] * (up[0] + down[0]) + taps_[k + 1] * (up[1] + down[-1]) +
-                   taps_[k + 2] * (up[2] + down[-2]) + taps_[k + 3] * (up[3] + down[-3]);
-        }
+        // The magnitudes of the taps add up to less than 2: this cannot overflow
+        const int32_t sum = rrc::dot(taps_.data(), &work_[i], kTaps) + (1 << 14);
         out[made++] = saturate16(sum >> 15);
     }
     phase_ = i - in.size();

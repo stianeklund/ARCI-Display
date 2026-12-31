@@ -187,7 +187,7 @@ private:
             return pixels != nullptr;
         };
         if (state_ == nullptr) {
-            void *memory = heap_caps_malloc(sizeof(State), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+            void *memory = heap_caps_aligned_alloc(alignof(State), sizeof(State), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
             state_ = memory != nullptr ? new (memory) State : nullptr;
         }
         if (memory_.fft == nullptr) {  // The vector instructions take 16-byte aligned data in internal RAM

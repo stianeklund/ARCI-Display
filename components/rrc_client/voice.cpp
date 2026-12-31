@@ -57,7 +57,9 @@ void add(ReceiveStats &stats, const rtp_stats &call) {
 
 }  // namespace
 
-struct Voice::State {
+// The filters' taps must be 16-byte aligned. The compiler takes that for granted in all that `new` returns, but the heap
+// of ESP-IDF gives 4. Only for more than 16 does `new` pass the alignment on
+struct alignas(2 * kTapAlignment) Voice::State {
     Network *network;
     AudioLock *lock;
     ToneSource *tones;

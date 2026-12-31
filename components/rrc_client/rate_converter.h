@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <span>
 
+#include "dot_product.h"
+
 // Sound between the codec's rate and the rate of a coding, which is the codec's divided by a factor: a low-pass FIR
 // filter in polyphase form. No ESP-IDF headers, no allocation.
 //
@@ -29,8 +31,9 @@ public:
 
 private:
     static constexpr size_t kCoefficients = (2 + 3 + 4 + kMaxFactor) * kTapsPerPhase;
+    static_assert(kTapsPerPhase * sizeof(int16_t) % kTapAlignment == 0);  // So each filter and phase starts aligned
 
-    std::array<int16_t, kCoefficients> coefficients_{};
+    alignas(kTapAlignment) std::array<int16_t, kCoefficients> coefficients_{};
 };
 
 // To the higher rate
@@ -47,7 +50,7 @@ private:
     const RateFilters &filters_;
     unsigned factor_ = 1;
     // The coefficients phase after phase, in the order in which process() takes them
-    std::array<int16_t, RateFilters::kMaxFactor * RateFilters::kTapsPerPhase> phases_{};
+    alignas(kTapAlignment) std::array<int16_t, RateFilters::kMaxFactor * RateFilters::kTapsPerPhase> phases_{};
     // Each sample twice, so that the latest kTapsPerPhase of them are always in one piece
     std::array<int16_t, 2 * RateFilters::kTapsPerPhase> history_{};
     size_t next_ = 0;

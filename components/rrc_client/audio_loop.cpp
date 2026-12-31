@@ -1,5 +1,6 @@
 #include "audio_loop.h"
 
+#include "dot_check.h"
 #include "esp_timer.h"
 
 namespace rrc {
@@ -29,6 +30,7 @@ void AudioLoop::task_entry(void *loop) {
 
 void AudioLoop::run() {
     board_audio::Block microphone;
+    dot_check_run();
     codec_.start();
     TickType_t last_block = xTaskGetTickCount();
     while (true) {

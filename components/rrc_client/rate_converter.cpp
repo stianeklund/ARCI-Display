@@ -45,16 +45,6 @@ int16_t from_q15(int64_t value) {
     return static_cast<int16_t>(std::clamp<int64_t>((value + (1 << 14)) >> 15, INT16_MIN, INT16_MAX));
 }
 
-// Four products a round: most of the audio task's time goes here. The count is a multiple of 4
-int32_t dot(const int16_t *a, const int16_t *b, size_t count) {
-    static_assert(RateFilters::kTapsPerPhase % 4 == 0);
-    int32_t sum = 0;
-    for (const int16_t *end = a + count; a != end; a += 4, b += 4) {
-        sum += a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
-    }
-    return sum;
-}
-
 size_t offset_of(unsigned factor) {
     size_t offset = 0;
     for (const unsigned before : kFactors) {

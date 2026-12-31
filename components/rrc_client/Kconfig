@@ -148,6 +148,15 @@ menu "OpenRRC client"
             longer is load, interrupts too. Logs mean and maximum in percent x10 every 10 s, tag RRC_LOAD.
             It takes about 2 % of each core itself, which it does not count.
 
+    config RRC_DOT_CHECK
+        bool "Check the vector unit's dot product"
+        depends on RRC_CLIENT
+        default n
+        help
+            Once at start, before any call, the dot product of the sound filters on the vector unit is
+            compared with the one in C, over all window alignments and the lengths in use. Logs for each
+            length whether the results are the same and the cycles of both, tag RRC_DOT.
+
     config RRC_CALL_TEST
         bool "Call test"
         depends on RRC_CLIENT && !RRC_TRANSMIT

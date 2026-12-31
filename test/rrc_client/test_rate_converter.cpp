@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 #include "rate_converter.h"
@@ -205,6 +206,23 @@ void full_scale_is_limited() {
     }
 }
 
+// So the sums of products fit in 32 bits: the magnitudes of a phase add up to less than 1, of a filter to less than 2
+void a_sum_of_products_cannot_overflow() {
+    for (const unsigned factor : kFactors) {
+        const std::span<const int16_t> coefficients = filters.coefficients(factor);
+        int32_t whole = 0;
+        for (unsigned phase = 0; phase < factor; ++phase) {
+            int32_t sum = 0;
+            for (size_t i = phase; i < coefficients.size(); i += factor) {
+                sum += std::abs(coefficients[i]);
+            }
+            TEST_ASSERT_LESS_THAN_INT32(32768, sum);
+            whole += sum;
+        }
+        TEST_ASSERT_LESS_THAN_INT32(65535, whole);
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -216,5 +234,6 @@ int main() {
     RUN_TEST(a_change_of_the_factor_makes_no_step);
     RUN_TEST(a_reset_forgets_the_sound_before);
     RUN_TEST(full_scale_is_limited);
+    RUN_TEST(a_sum_of_products_cannot_overflow);
     return UNITY_END();
 }
