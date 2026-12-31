@@ -38,7 +38,7 @@ Mode, AGC, NR, NB, the antenna tuner and the antennas work the same way. What mu
 
 ## Make it yours
 
-Settings > Display, and Meters & waterfall (Meters without the client of a radio unit), change what the main screen shows.
+Settings > Display, and Waterfall with the client of a radio unit, change what the main screen shows.
 
 | One large meter | Macros by touch |
 |---|---|
@@ -48,7 +48,7 @@ Settings > Display, and Meters & waterfall (Meters without the client of a radio
 | Settings | Antennas |
 |---|---|
 | ![Settings of the display](assets/ui/Settings_display.png) | ![Antennas of the switch](assets/ui/Settings_antennas.png) |
-| Seven sections, and one more with the client of a radio unit. Tap a setting and change it at the bottom. No page scrolls | The antennas of a network antenna switch. Without one: ANT 1 and ANT 2 of the radio |
+| Six sections, and two more with the client of a radio unit. Tap a setting and change it at the bottom. No page scrolls | The antennas of a network antenna switch. Without one: ANT 1 and ANT 2 of the radio |
 
 | Macros | Macro editor |
 |---|---|

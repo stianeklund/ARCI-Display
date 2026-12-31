@@ -20,8 +20,8 @@
 #include "screen.h"
 #include "screensaver.h"
 #include "settings/macro_keyboard.h"
+#include "settings/section_cat.h"
 #include "settings/section_display.h"
-#include "settings/section_meters.h"
 #include "settings/layout.h"
 #include "settings/settings_frame.h"
 #include "settings/settings_screen.h"
@@ -73,11 +73,11 @@ void later_tap(Point at) {
 }
 
 constexpr float kRight = kWidth - 16, kUnit = 127;
-constexpr int kSections = static_cast<int>(ui::kSectionCount);
 // In the order of the menu of a build without the client
-constexpr Section kMenu[] = {Section::Display,  Section::Audio,  Section::Cw, Section::Meters,
+constexpr Section kMenu[] = {Section::Display,  Section::Audio,  Section::Cw,
                              Section::Antennas, Section::Macros, Section::Cat};
-static_assert(std::size(kMenu) == ui::kSectionCount);
+constexpr int kSections = static_cast<int>(std::size(kMenu));
+static_assert(kSections == ui::kSectionCount - ui::kClientSections);
 constexpr float kMenuItem = (480.0f - 56) / kSections;
 constexpr float kEditorMiddle = ui::settings_layout::kEditorY + ui::settings_layout::kEditorHeight / 2;
 constexpr Point kClose = {150, 28};
@@ -99,8 +99,9 @@ Point row_at(int row) {
     using namespace ui::settings_layout;
     const int left = static_cast<int>(page().left);
     const float column = row < left ? 0 : 1, place = static_cast<float>(row < left ? row : row - left);
+    const float pitch = row_pitch(std::max(left, row_count() - left));
     return {kContentX + column * (kColumnWidth + kColumnGap) + kColumnWidth / 2,
-            kFirstRowY + place * kRowPitch + kColumnRowHeight / 2};
+            kFirstRowY + place * pitch + row_height(pitch) / 2};
 }
 // Gives a row the editor, by a finger. The points below do that first, and are then in the editor
 void choose(int row) { tap(row_at(row)); }
@@ -112,16 +113,16 @@ Point option(int row, int number, int count = 2) {
 // The keys of the F-key labels are not all equally wide
 Point key_names_option(ui::KeyNamesShown names) {
     const int row = static_cast<int>(ui::DisplayRow::KeyNames);
-    const ui::RowSpec &spec = ui::display_page(false).rows[static_cast<size_t>(row)];
+    const ui::RowSpec &spec = ui::display_page().rows[static_cast<size_t>(row)];
     const ui::OptionWidths widths = ui::option_widths(spec);
     float x = kRight - ui::control_width(spec);
     for (int before = 0; before < static_cast<int>(names); before++) x += widths[static_cast<size_t>(before)] + ui::settings_layout::kKeyGap;
     choose(row);
     return {x + widths[static_cast<size_t>(names)] / 2, kEditorMiddle};
 }
-// Where a row stands on its page. The two of the waterfall, which a build without the client leaves out, are at the end
+// Where a row stands on its page
 constexpr int place(ui::DisplayRow row) { return static_cast<int>(row); }
-constexpr int place(ui::MeterRow row) { return static_cast<int>(row); }
+constexpr int place(ui::CatRow row) { return static_cast<int>(row); }
 template <typename Row, typename Choice>
 Point row_option(Row row, Choice choice, int count = 2) {
     return option(place(row), static_cast<int>(choice), count);
@@ -143,11 +144,11 @@ Point short_option(int row, int number) {
 // The rows of the pages that the tests name by number
 constexpr int kFmMicRow = 0, kUsbInputRow = 1, kUsbOutputRow = 3;
 constexpr int kFilterFollowsRow = 0, kSidetoneRow = 1, kPitchRow = 2;
-constexpr int kSmoothingRow = place(ui::MeterRow::Smoothing);
-constexpr int kPeakHoldRow = place(ui::MeterRow::PeakHold);
-constexpr int kPepRow = place(ui::MeterRow::Pep);
-constexpr int kPeakFallRow = place(ui::MeterRow::PeakFallTime);
-constexpr int kRestartRow = place(ui::DisplayRow::Restart);
+constexpr int kSmoothingRow = place(ui::DisplayRow::Smoothing);
+constexpr int kPeakHoldRow = place(ui::DisplayRow::PeakHold);
+constexpr int kPepRow = place(ui::DisplayRow::Pep);
+constexpr int kPeakFallRow = place(ui::DisplayRow::PeakFallTime);
+constexpr int kRestartRow = place(ui::CatRow::Restart);
 Point antenna_key(int number, float height) {
     const float width = (kRight - 232 - 8) / 2;
     return {232 + (number % 2) * (width + 8) + width / 2, 56 + (number / 2) * (height + 8) + height / 2};
@@ -188,7 +189,7 @@ void test_opening_asks_the_radio() {
         {Section::Cw, radio::kCwQuestions}, {Section::Audio, radio::kAudioQuestions}, {Section::Cat, radio::kCatQuestions},
         {Section::Antennas, radio::kAntennaQuestions}, {Section::Macros, "MXA;"}};
     for (const auto &[section, questions] : kQuestions) {
-        open_settings(Section::Meters);
+        open_settings(Section::Display);
         take_sent();
         tap_menu(section);
         run(500);
@@ -203,7 +204,7 @@ void test_opening_asks_the_radio() {
     close_settings();
 }
 
-// What the main screen shows, on the page Display, and the page of the meters
+// What the main screen shows and how its meters work, both on the page Display
 void test_layout_and_meters() {
     const user_settings_t &saved = device.saved;
     open_settings(Section::Display);
@@ -229,9 +230,8 @@ void test_layout_and_meters() {
         CHECK(saved.key_names_shown == names && lv_subject_get_int(&radio_key_names_shown_subject) == static_cast<int>(names),
               "key names %d", static_cast<int>(names));
     }
-    tap_menu(Section::Meters);
     for (const auto meters : {ui::MetersAtTop::OneLarge, ui::MetersAtTop::Three}) {
-        tap(row_option(ui::MeterRow::MetersAtTop, meters));
+        tap(row_option(ui::DisplayRow::MetersAtTop, meters));
         CHECK(saved.meters_at_top == meters && lv_subject_get_int(&radio_meters_at_top_subject) == static_cast<int>(meters),
               "meters %d", static_cast<int>(meters));
     }
@@ -293,17 +293,17 @@ void test_display() {
 }
 
 void test_restart() {
-    open_settings(Section::Display);
+    open_settings(Section::Cat);
     device.event(Kind::Tx);
-    tap(option(3, 1));
+    tap(option(kRestartRow, 1));
     tap(kYes);
     CHECK(device.restarts == 0, "no restart on air");
     device.event(Kind::Rx);
     run(100);
-    tap(option(3, 1));
+    tap(option(kRestartRow, 1));
     tap(kKeepIt);
     CHECK(device.restarts == 0 && settings_open(), "CANCEL does nothing");
-    tap(option(3, 1));
+    tap(option(kRestartRow, 1));
     device.save_pending = true;
     tap(kYes);
     run(2000);
@@ -312,7 +312,7 @@ void test_restart() {
     device.save_pending = false;
     run(500);
     CHECK(device.restarts == 0, "CANCEL also works while it waits");
-    tap(option(3, 1));
+    tap(option(kRestartRow, 1));
     device.save_pending = true;
     tap(kYes);
     device.event(Kind::Tx);
@@ -325,6 +325,34 @@ void test_restart() {
     run(100);
     CHECK(device.restarts > 0, "then it restarts");
     tap(kKeepIt);  // The display would be gone by now. Here it goes on
+    close_settings();
+}
+
+// The restart is the display's own: the lock, a radio that is off and a lost ARCI do not stop it
+void test_restart_without_the_radio() {
+    struct Without {
+        const char *what;
+        void (*set)(bool);
+    };
+    constexpr Without kWithout[] = {
+        {"with the console locked", [](bool on) { lv_subject_set_int(&radio_lock_subject, on); }},
+        {"with the radio off", [](bool on) { device.power = !on; }},
+        {"without ARCI", [](bool on) { device.link = !on; }},
+    };
+    open_settings(Section::Cat);
+    for (const Without &without : kWithout) {
+        without.set(true);
+        sim_run(40'000);
+        const int restarts = device.restarts;
+        later_tap(option(kRestartRow, 1));
+        CHECK(device.restarts == restarts, "it asks first, %s", without.what);
+        later_tap(kYes);
+        run(2000);
+        CHECK(device.restarts > restarts, "no restart %s", without.what);
+        tap(kKeepIt);
+        without.set(false);
+        run(15'000);
+    }
     close_settings();
 }
 
@@ -570,7 +598,7 @@ void test_locked() {
     tap(short_option(4, 1));
     run(500);
     CHECK(!device.offset_by_display && device.offset_by_arci == 0, "locked: no offset");
-    tap_menu(Section::Meters);
+    tap_menu(Section::Display);
     const bool smoothing = device.saved.smeter_averaging_enabled;
     tap(option(kSmoothingRow, !smoothing));
     CHECK(device.saved.smeter_averaging_enabled != smoothing, "locked: the settings of the display work");
@@ -792,7 +820,7 @@ void test_macro_refresh() {
 
     // Nothing is said in another section, or after coming back
     later_tap(kRefresh);
-    tap_menu(Section::Meters);
+    tap_menu(Section::Display);
     run(5000);
     CHECK(message_width() == 0, "the message comes in another section");
     open_macros();
@@ -885,9 +913,9 @@ void test_waking_touch() {
         tap(at);
         CHECK(device.backlight != 0, "a touch wakes the display");
     };
-    open_settings(Section::Display);
+    open_settings(Section::Cat);
     const int restarts = device.restarts;
-    const Point restart = option(3, 1);
+    const Point restart = option(kRestartRow, 1);
     run(100);
     const auto section = picture();
     go_dark();
@@ -1003,14 +1031,14 @@ void test_meters_on_the_main_screen() {
     };
     // Without the clock
     const auto three = columns(200, 500);
-    open_settings(Section::Meters);
-    tap(row_option(ui::MeterRow::MetersAtTop, ui::MetersAtTop::OneLarge));
+    open_settings(Section::Display);
+    tap(row_option(ui::DisplayRow::MetersAtTop, ui::MetersAtTop::OneLarge));
     close_settings();
     CHECK(three != columns(200, 500), "one large meter is seen after CLOSE");
     sim_save_png(ui::kWide ? "settings_view_large_1280x720.png" : "settings_view_large_800x480.png");
     tap({ui::top_layout::half::kGearX + 10, 20});
     CHECK(settings_open(), "the gear works in its other place");
-    tap(row_option(ui::MeterRow::MetersAtTop, ui::MetersAtTop::Three));
+    tap(row_option(ui::DisplayRow::MetersAtTop, ui::MetersAtTop::Three));
     close_settings();
     CHECK(three == columns(200, 500), "three meters are back");
 }
@@ -1145,13 +1173,13 @@ void test_knob_in_the_menu() {
     // Only the page where it rests is opened, but the bar moves at once
     tap_menu(Section::Audio);
     choose(kUsbInputRow);
-    tap_menu(Section::Meters);
+    tap_menu(Section::Cw);
     run(3000);
     take_sent();
     for (int i = 1; i <= 5; i++) {
         device.knob.push_back({Knob::Width, 1, lv_tick_get()});
         run(60);
-        const int place = (place_in_menu(Section::Meters) + i) % kSections;
+        const int place = (place_in_menu(Section::Cw) + i) % kSections;
         CHECK(amber_item() == place, "the bar follows, %d", amber_item());
     }
     CHECK(take_sent().find("EX") == std::string::npos, "nothing is asked for a page that is passed");
@@ -1224,8 +1252,8 @@ void test_knob_through_all_rows() {
     }
 }
 
-// The right column of Display holds what the main screen shows: the knob changes it like any other row
-void test_knob_in_the_layout_rows() {
+// A row of Display that says what the main screen shows: the knob changes it like any other row
+void test_knob_in_the_screen_rows() {
     const user_settings_t &saved = device.saved;
     open_settings(Section::Display);
     constexpr int kFilterRow = place(ui::DisplayRow::Filter);
@@ -1244,7 +1272,7 @@ void test_knob_in_the_layout_rows() {
 void test_knob_in_the_rows() {
     const user_settings_t &saved = device.saved;
     const bool smoothing = saved.smeter_averaging_enabled, peak = saved.peak_hold_enabled;
-    open_settings(Section::Meters);
+    open_settings(Section::Display);
     choose(kSmoothingRow);
     push_knob();
     expect_knob(kSmoothingRow, "the chosen row");
@@ -1308,9 +1336,11 @@ void test_knob_in_the_rows() {
     width(-2);
     if (!peak) shift(1);
     if (saved.peak_hold_enabled != peak) tap(option(kPeakHoldRow, peak));
+    tap_menu(Section::Audio);
+    run(300);
+    expect_knob(Section::Audio, "a touch in the menu takes the bar there");
     tap_menu(Section::Display);
     run(300);
-    expect_knob(Section::Display, "a touch in the menu takes the bar there");
 
     push_knob();
     choose(1);
@@ -1369,7 +1399,7 @@ void test_knob_changes_the_radio() {
     expect_knob(kSidetoneRow, "a finger on the plus key");
 
     hold_knob();
-    width(4);
+    width(3);
     run(1000);
     s_page = Section::Cat;
     push_knob();
@@ -1381,7 +1411,9 @@ void test_knob_changes_the_radio() {
     push_knob();
     CHECK(device.ai_mode == mode, "which nothing changes");
     width(-1);
-    expect_knob(4, "and on to the other column");
+    expect_knob(kRestartRow, "round to the other column");
+    width(-1);
+    expect_knob(4, "and on to the row above");
     for (const auto &[by_arci, by_display] : {std::pair(1, false), std::pair(0, true), std::pair(0, false)}) {
         shift(-1);
         run(1000);
@@ -1400,7 +1432,7 @@ void test_knob_changes_the_radio() {
 }
 
 void test_knob_and_the_restart() {
-    open_settings(Section::Display);
+    open_settings(Section::Cat);
     const int restarts = device.restarts;
     push_knob();
     choose(0);
@@ -1423,7 +1455,7 @@ void test_knob_and_the_restart() {
     hold_knob();
     CHECK(section == picture() && device.restarts == restarts, "holding it is CANCEL too");
 
-    tap(option(3, 1));  // Asked by a finger: nothing is marked yet
+    tap(option(kRestartRow, 1));  // Asked by a finger: nothing is marked yet
     push_knob();
     CHECK(question == picture() && device.restarts == restarts, "the first push only marks CANCEL");
     width(1);
@@ -1486,8 +1518,8 @@ void test_no_growth() {
         tap_gear();
         for (int i = 0; i < kSections; i++) tap_menu(kMenu[(i + round) % kSections]);
         if (round % 3 == 0) {
-            tap_menu(Section::Display);
-            tap(option(3, 1));  // The question
+            tap_menu(Section::Cat);
+            tap(option(kRestartRow, 1));  // The question
             tap(kKeepIt);
         }
         lv_subject_set_int(&radio_lock_subject, round % 2);
@@ -1546,6 +1578,7 @@ int main() {
     test_layout_and_meters();
     test_display();
     test_restart();
+    test_restart_without_the_radio();
     test_radio_values();
     test_cat();
     test_arci_starts_again();
@@ -1568,7 +1601,7 @@ int main() {
     test_memory();
     test_knob_through_all_rows();
     test_knob_in_the_rows();
-    test_knob_in_the_layout_rows();
+    test_knob_in_the_screen_rows();
     test_knob_changes_the_radio();
     test_knob_and_the_restart();
     test_knob_wakes_the_display();

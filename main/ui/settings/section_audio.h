@@ -21,7 +21,6 @@ struct AudioValues {
     // Of the display, not the radio: only the page of a build with the client has rows for them
     ListenSound listen_speaker = ListenSound::Filtered;
     ListenSound listen_usb = ListenSound::Wide;
-    ListenView listen_view = ListenView::Wide;
 };
 
 PageSpec audio_page();

@@ -21,10 +21,9 @@
 #include "remote/remote_cw.h"
 #include "screen.h"
 #include "settings/remote_keyboard.h"
-#include "settings/section_display.h"
-#include "settings/section_meters.h"
 #include "settings/section_remote.h"
 #include "settings/section_remote_levels.h"
+#include "settings/section_waterfall.h"
 #include "settings/layout.h"
 #include "settings/settings_frame.h"
 #include "settings/settings_screen.h"
@@ -104,7 +103,7 @@ void tap(Point at) {
 }
 
 constexpr float kRight = kWidth - 16, kUnit = 127;
-constexpr int kItems = static_cast<int>(ui::kSectionCount) + 1;  // With Remote
+constexpr int kItems = static_cast<int>(ui::kSectionCount);  // Every section is in the menu with the client
 
 constexpr float kEditorMiddle = ui::settings_layout::kEditorY + ui::settings_layout::kEditorHeight / 2;
 
@@ -157,9 +156,11 @@ Point minus(int row) {
 using ui::AudioClientRow;
 using ui::CwClientRow;
 using ui::RemoteRow;
+using ui::WaterfallRow;
 constexpr int at(RemoteRow row) { return static_cast<int>(row); }
 constexpr int at(CwClientRow row) { return static_cast<int>(row); }
 constexpr int at(AudioClientRow row) { return static_cast<int>(row); }
+constexpr int at(WaterfallRow row) { return static_cast<int>(row); }
 
 // Of the Remote page
 Point off() { return option(at(RemoteRow::Connection), 0); }
@@ -215,7 +216,7 @@ bool shows(std::string text) {
 // ---- Tests
 
 void test_page_asks_once() {
-    open_page(Section::Meters);
+    open_page(Section::Waterfall);
     const int before = client.refreshes;
     tap_menu(Section::Remote);
     run(3000);
@@ -453,7 +454,7 @@ void test_knob_on_the_client_rows() {
                   "row %d: the knob changed something", at(row));
         }
     }
-    // Every other row, reached by WIDTH from the one before
+    // Every other row, reached by WIDTH from its neighbor
     const struct {
         Section section;
         int row;
@@ -475,10 +476,9 @@ void test_knob_on_the_client_rows() {
         leave_page();
         open_page(row.section);
         enter_page();
-        if (row.row > 0) {
-            choose(row.row - 1);
-            knob(Kind::Width, 1);
-        }
+        const int from = row.row > 0 ? row.row - 1 : row.row + 1;
+        choose(from);
+        knob(Kind::Width, row.row - from);
         if (row.setting == RemoteSetting::PttOffMuteMs) client.data.value(RemoteSetting::FullDuplex) = 0;
         run(500);
         // "KEY jack" stands over two settings
@@ -522,7 +522,7 @@ void test_cw_to_the_client() {
 
 void test_keyer_speed() {
     device.keyer_wpm = 50;  // Faster than the keyer of the display
-    open_page(Section::Meters);
+    open_page(Section::Waterfall);
     device.sent.clear();
     open_page(Section::Cw);
     run(1000);
@@ -598,12 +598,44 @@ void show_main_screen() {
     CHECK(lv_screen_active() == s_main && !shows("REMOTE LOST") && !shows("NO ARCI"), "no mark to begin with");
 }
 
+// Eight items in this order, to a finger and to the knob
+void test_menu() {
+    struct Item {
+        Section section;
+        const char *only_there;  // A text of its page
+    };
+    constexpr Item kMenu[] = {
+        {Section::Display, "F-key labels"},     {Section::Audio, "Speaker volume"},
+        {Section::Cw, "Keyer speed"},           {Section::Waterfall, "Noise cleaning"},
+        {Section::Antennas, "Use antenna switch"}, {Section::Macros, "ALL MACROS"},
+        {Section::Remote, "Connect at start"},  {Section::Cat, "CAT polling"},
+    };
+    static_assert(std::size(kMenu) == ui::kSectionCount);
+    show_main_screen();
+    open_page(Section::Display);
+    for (int i = 1; i <= kItems; i++) {
+        knob(radio::KnobEvent::Kind::Width, 1);
+        run(400);
+        const Item &item = kMenu[i % kItems];
+        CHECK(shows(item.only_there), "the knob, item %d: %s", i % kItems, letters().c_str());
+    }
+    knob(radio::KnobEvent::Kind::Width, -1);
+    run(400);
+    CHECK(shows(kMenu[kItems - 1].only_there), "to the left from the first one: %s", letters().c_str());
+    for (const Item &item : kMenu) {
+        open_page(item.section);
+        CHECK(shows(item.only_there), "a finger, section %d: %s", static_cast<int>(item.section), letters().c_str());
+    }
+    tap(kSettingsClose);
+    run(400);
+}
+
 // The received sound below small frequencies, which only this firmware offers: the choice is saved and counts at once
 void test_waterfall_row() {
     show_main_screen();
     CHECK(scope.opens == 0, "off at first");
-    open_page(Section::Meters);
-    const int row = static_cast<int>(ui::MeterRow::Waterfall);
+    open_page(Section::Waterfall);
+    const int row = static_cast<int>(ui::WaterfallRow::Waterfall);
     choose(row);
     run(420);
     CHECK(shows("Waterfall") && shows("Large frequency"), "%s", letters().c_str());
@@ -616,7 +648,7 @@ void test_waterfall_row() {
     run(1000);
     CHECK(lv_screen_active() == s_main && scope.open && scope.ticks > 20, "%d pictures on the main screen", scope.ticks);
 
-    open_page(Section::Meters);
+    open_page(Section::Waterfall);
     const int ticks = scope.ticks;
     run(1000);
     CHECK(scope.ticks == ticks && !scope.drawing, "it goes on behind the settings");
@@ -628,7 +660,7 @@ void test_waterfall_row() {
     run(1000);
     CHECK(lv_screen_active() == s_main && scope.open && scope.ticks > ticks, "no picture in the higher area");
 
-    open_page(Section::Meters);
+    open_page(Section::Waterfall);
     const int large_ticks = scope.ticks;
     tap(third(row, 0));
     run(420);
@@ -641,21 +673,21 @@ void test_waterfall_row() {
 // The deck below the small waterfall: dim without it, saved, counting on the main screen, and on the knob too
 void test_deck_size_row() {
     show_main_screen();
-    const int row = static_cast<int>(ui::DisplayRow::DeckSize);
-    open_page(Section::Display);
+    const int row = static_cast<int>(ui::WaterfallRow::DeckSize);
+    open_page(Section::Waterfall);
     tap(option(row, 1));
     run(420);
     CHECK(shows("Deck size") && shows("Needs Waterfall SMALL"), "%s", letters().c_str());
     CHECK(device.saved.deck_size == ui::DeckSize::Slim, "a dim row changes");
 
-    open_page(Section::Meters);
-    tap(third(static_cast<int>(ui::MeterRow::Waterfall), 1));
+    open_page(Section::Waterfall);
+    tap(third(static_cast<int>(ui::WaterfallRow::Waterfall), 1));
     run(420);
     tap(kSettingsClose);
     run(1000);
     const int slim = scope.place.area.height;
 
-    open_page(Section::Display);
+    open_page(Section::Waterfall);
     choose(row);
     run(420);
     CHECK(shows("One line, more waterfall"), "%s", letters().c_str());
@@ -668,7 +700,7 @@ void test_deck_size_row() {
     run(1000);
     CHECK(scope.open && scope.place.area.height < slim, "no lower area above the tall deck");
 
-    open_page(Section::Display);
+    open_page(Section::Waterfall);
     enter_page();
     choose(row);
     knob(radio::KnobEvent::Kind::Shift, -1);
@@ -678,8 +710,8 @@ void test_deck_size_row() {
     run(1000);
     CHECK(scope.open && scope.place.area.height == slim, "no higher area again");
 
-    open_page(Section::Meters);
-    tap(third(static_cast<int>(ui::MeterRow::Waterfall), 0));
+    open_page(Section::Waterfall);
+    tap(third(static_cast<int>(ui::WaterfallRow::Waterfall), 0));
     run(420);
     show_main_screen();
 }
@@ -687,9 +719,9 @@ void test_deck_size_row() {
 // The waveform of the sent sound, the other row for the client: dead without Waterfall, saved, and counting on transmit
 void test_tx_wave_row() {
     show_main_screen();
-    open_page(Section::Meters);
-    const int row = static_cast<int>(ui::MeterRow::TxWave);
-    const int waterfall = static_cast<int>(ui::MeterRow::Waterfall);
+    open_page(Section::Waterfall);
+    const int row = static_cast<int>(ui::WaterfallRow::TxWave);
+    const int waterfall = static_cast<int>(ui::WaterfallRow::Waterfall);
     choose(row);
     run(420);
     CHECK(shows("TX waveform") && shows("Needs Waterfall"), "%s", letters().c_str());
@@ -728,7 +760,7 @@ void test_tx_wave_row() {
     run(1000);
     CHECK(!scope.look.wave, "the waveform stays on receive");
 
-    open_page(Section::Meters);
+    open_page(Section::Waterfall);
     tap(option(row, 0));
     run(420);
     CHECK(lv_subject_get_int(&radio_tx_wave_subject) == 0 && !device.saved.tx_wave_enabled, "off is saved");
@@ -753,14 +785,14 @@ Point averaging_key(int row, int number) {
 // How the waterfall is drawn: dead without it, saved, told to the picture, and on the knob as the other rows
 void test_waterfall_tuning_rows() {
     show_main_screen();
-    open_page(Section::Meters);
-    const int waterfall = static_cast<int>(ui::MeterRow::Waterfall);
-    const int gain = static_cast<int>(ui::MeterRow::SoundGain);
-    const int contrast = static_cast<int>(ui::MeterRow::SoundContrast);
-    const int averaging = static_cast<int>(ui::MeterRow::SoundAveraging);
-    const int flatten = static_cast<int>(ui::MeterRow::SoundFlatten);
-    const int speed = static_cast<int>(ui::MeterRow::SoundSpeed);
-    const int cleaning = static_cast<int>(ui::MeterRow::SoundCleaning);
+    open_page(Section::Waterfall);
+    const int waterfall = static_cast<int>(ui::WaterfallRow::Waterfall);
+    const int gain = static_cast<int>(ui::WaterfallRow::SoundGain);
+    const int contrast = static_cast<int>(ui::WaterfallRow::SoundContrast);
+    const int averaging = static_cast<int>(ui::WaterfallRow::SoundAveraging);
+    const int flatten = static_cast<int>(ui::WaterfallRow::SoundFlatten);
+    const int speed = static_cast<int>(ui::WaterfallRow::SoundSpeed);
+    const int cleaning = static_cast<int>(ui::WaterfallRow::SoundCleaning);
     const auto values = [] {
         return std::array{lv_subject_get_int(&radio_sound_gain_subject), lv_subject_get_int(&radio_sound_contrast_subject),
                           lv_subject_get_int(&radio_sound_averaging_subject),
@@ -832,7 +864,7 @@ void test_waterfall_tuning_rows() {
 
     // SHIFT changes each of them, reached by WIDTH from the row before
     using Kind = radio::KnobEvent::Kind;
-    open_page(Section::Meters);
+    open_page(Section::Waterfall);
     enter_page();
     for (const int row : {gain, contrast, averaging, flatten, cleaning, speed}) {
         choose(row - 1);
@@ -861,19 +893,18 @@ void test_waterfall_tuning_rows() {
     CHECK(!scope.open, "switched off");
 }
 
-// The colors of the waterfall are on the page Display: dead without the waterfall, saved and told to the picture
+// The colors of the waterfall: dead without it, saved and told to the picture
 void test_waterfall_colors() {
     show_main_screen();
-    open_page(Section::Display);
-    const int colors = static_cast<int>(ui::DisplayRow::WaterfallColors);
+    open_page(Section::Waterfall);
+    const int colors = static_cast<int>(ui::WaterfallRow::SoundColors);
+    const int waterfall = static_cast<int>(ui::WaterfallRow::Waterfall);
     tap(option(colors, 1));
     run(420);
     CHECK(shows("Needs Waterfall") && lv_subject_get_int(&radio_sound_colors_subject) == 0, "a dead row: %s",
           letters().c_str());
-    open_page(Section::Meters);
-    tap(third(static_cast<int>(ui::MeterRow::Waterfall), 1));
+    tap(third(waterfall, 1));
     run(420);
-    open_page(Section::Display);
     tap(option(colors, 1));
     run(420);
     CHECK(lv_subject_get_int(&radio_sound_colors_subject) == 1 && device.saved.sound_colors == ui::SoundColors::Classic,
@@ -881,13 +912,12 @@ void test_waterfall_colors() {
     tap(kSettingsClose);
     run(1000);
     CHECK(scope.look.tuning.colors == sound_scope::Colors::Classic, "the picture is not told the colors");
-    open_page(Section::Display);
+    open_page(Section::Waterfall);
     tap(option(colors, 0));
     run(420);
     CHECK(lv_subject_get_int(&radio_sound_colors_subject) == 0 && device.saved.sound_colors == ui::SoundColors::Blue,
           "colors back");
-    open_page(Section::Meters);
-    tap(third(static_cast<int>(ui::MeterRow::Waterfall), 0));
+    tap(third(waterfall, 0));
     run(420);
     tap(kSettingsClose);
     run(1000);
@@ -944,8 +974,15 @@ void test_listen_sound_rows() {
     knob(Kind::Shift, 1);
     CHECK((now() == std::array{0, 1, 0, 1, 1, 0}), "the knob");
 
-    // The view of SSB, which the display alone uses
-    const int view = at(AudioClientRow::ListenView);
+    leave_page();
+
+    // The view of SSB, on the page Waterfall. It also sets how far the radio is opened for listening, so it is never
+    // dim: it works with the waterfall off
+    open_page(Section::Waterfall);
+    const int view = at(WaterfallRow::ListenView);
+    choose(view);
+    run(420);
+    CHECK(lv_subject_get_int(&radio_waterfall_subject) == 0 && !shows("Needs Waterfall"), "%s", letters().c_str());
     CHECK(shows("SSB view in LISTEN") && device.saved.listen_view == ui::ListenView::Wide, "%s", letters().c_str());
     tap(option(view, 0));
     run(420);
@@ -953,7 +990,6 @@ void test_listen_sound_rows() {
     tap(option(view, 1));
     run(420);
     CHECK(device.saved.listen_view == ui::ListenView::Wide, "5 kHz again");
-    leave_page();
     show_main_screen();
     client.data.usb_sound = false;
 }
@@ -1278,6 +1314,7 @@ int main() {
     test_waterfall_tuning_rows();
     test_listen_sound_rows();
     test_waterfall_colors();
+    test_menu();
 
     if (s_failures == 0) std::printf("ok\n");
     return s_failures == 0 ? 0 : 1;

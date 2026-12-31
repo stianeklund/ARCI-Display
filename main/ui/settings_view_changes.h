@@ -7,7 +7,7 @@
 #include "settings/settings_frame.h"
 
 // Puts the new value of a row to work and saves it. Or tells why that cannot be done now.
-// Not for Macros, and not for DisplayRow::Restart
+// Not for Macros, and not for CatRow::Restart
 ui::Reason change_setting(ui::Section section, int row, int value);
 
 // In the order of ui::ScreenOff

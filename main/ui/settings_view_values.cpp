@@ -18,8 +18,8 @@
 #include "settings/section_cat.h"
 #include "settings/section_cw.h"
 #include "settings/section_display.h"
-#include "settings/section_meters.h"
 #include "settings/section_remote_levels.h"
+#include "settings/section_waterfall.h"
 #include "settings_boot.h"
 #include "settings_view_changes.h"
 #include "websocket_client.h"
@@ -36,20 +36,18 @@ static_assert(ui::kNotKnown == -1);  // As RadioSettings::value()
 
 int value_of(RadioSetting setting) { return radio_settings().value(setting); }
 
-ui::MeterValues meter_values() {
+ui::WaterfallValues waterfall_values() {
     const user_settings_t &settings = settings_in_use();
-    return {.meters_at_top = settings.meters_at_top,
-            .smoothing = settings.smeter_averaging_enabled,
-            .peak_hold = settings.peak_hold_enabled,
-            .pep = settings.pep_enabled,
-            .peak_fall_ms = static_cast<int>(settings.peak_hold_duration_ms),
-            .waterfall = settings.waterfall,
+    return {.waterfall = settings.waterfall,
+            .deck_size = settings.deck_size,
+            .sound_colors = settings.sound_colors,
+            .sound_speed = settings.sound_speed,
             .tx_wave = settings.tx_wave_enabled,
+            .listen_view = settings.listen_view,
             .sound_gain_db = settings.sound_gain_db,
             .sound_contrast = settings.sound_contrast,
             .sound_averaging = settings.sound_averaging,
             .sound_flatten = settings.sound_flatten,
-            .sound_speed = settings.sound_speed,
             .sound_cleaning = settings.sound_cleaning};
 }
 
@@ -60,14 +58,15 @@ ui::DisplayValues display_values() {
     return {.brightness = brightness_percent(now > 0 ? now : settings_in_use().brightness),
             .screen_off = static_cast<ui::ScreenOff>(time - std::begin(kScreenOffTimes)),
             .wake_on_transmit = settings_in_use().wake_on_tx_enabled,
-            .on_air = radio_access().transmitting,
             .second_vfo_shown = settings_in_use().second_vfo_shown,
             .solid_filter = settings_in_use().solid_filter_graph_enabled,
             .antenna_touch = settings_in_use().antenna_touch,
             .key_names_shown = settings_in_use().key_names_shown,
-            .waterfall = settings_in_use().waterfall,
-            .deck_size = settings_in_use().deck_size,
-            .sound_colors = settings_in_use().sound_colors};
+            .meters_at_top = settings_in_use().meters_at_top,
+            .smoothing = settings_in_use().smeter_averaging_enabled,
+            .peak_hold = settings_in_use().peak_hold_enabled,
+            .pep = settings_in_use().pep_enabled,
+            .peak_fall_ms = static_cast<int>(settings_in_use().peak_hold_duration_ms)};
 }
 
 ui::AntennasValues antennas_values() {
@@ -101,8 +100,7 @@ ui::AudioValues audio_values() {
             .fm_mic_gain = value_of(RadioSetting::FmMicGain),
             .radio = radio_access(),
             .listen_speaker = settings_in_use().listen_speaker,
-            .listen_usb = settings_in_use().listen_usb,
-            .listen_view = settings_in_use().listen_view};
+            .listen_usb = settings_in_use().listen_usb};
 }
 
 std::optional<ui::AutoInformation> auto_information() {
@@ -177,7 +175,7 @@ ui::StateMark state_mark() {
 void show_section(ui::SettingsScreen &screen, ui::Section section) {
     using ui::Section;
     switch (section) {
-        case Section::Meters: screen.show(meter_rows(meter_values())); break;
+        case Section::Waterfall: screen.show(waterfall_rows(waterfall_values())); break;
         case Section::Display: screen.show(display_rows(display_values())); break;
         case Section::Antennas: screen.show(antennas_values()); break;
         case Section::Cw:

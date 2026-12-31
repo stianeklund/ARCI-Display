@@ -9,9 +9,12 @@
 
 namespace ui {
 
-// The pages in the order of the menu. Only a build with the client of a radio unit has Remote
-enum class Section : uint8_t { Display, Audio, Cw, Meters, Antennas, Macros, Remote, Cat };
-inline constexpr size_t kSectionCount = 7;  // Without Remote
+// The pages in the order of the menu. Waterfall and Remote are about the client of a radio unit
+enum class Section : uint8_t { Display, Audio, Cw, Waterfall, Antennas, Macros, Remote, Cat };
+inline constexpr size_t kSectionCount = 8;
+inline constexpr size_t kClientSections = 2;  // Those that only a menu with the client has
+
+constexpr bool of_client(Section section) { return section == Section::Waterfall || section == Section::Remote; }
 
 // Replaces the word "Settings" above the menu
 enum class StateMark : uint8_t { None, Transmit, LinkLost };
@@ -55,8 +58,7 @@ private:
     class MenuItem final : public Part {
     public:
         // place: from the top of the menu, which shares its height among the items
-        void create(lv_obj_t *screen, Section section, const char *name, size_t place, size_t items,
-                    const Callback<Section> &open);
+        void create(lv_obj_t *screen, Section section, size_t place, size_t items, const Callback<Section> &open);
         void set_lines(bool above, bool below);  // Of the menu, before it is drawn
         Section section() const { return section_; }
         void show(bool open, bool bar);
@@ -66,7 +68,6 @@ private:
         static void on_press(void *item);
 
         Section section_ = Section::Display;
-        const char *name_ = "";
         Rect area_ = {};
         bool line_above_ = false;
         bool line_below_ = false;
@@ -74,12 +75,6 @@ private:
         bool bar_ = false;
         const Callback<Section> *action_ = nullptr;
     };
-
-    bool has_remote() const { return item_count_ > kSectionCount; }
-    Section section_at(size_t place) const;
-    size_t place_of(Section section) const;
-    bool line_above(Section section) const;
-    const char *name_of(Section section) const;
 
     class Header final : public Part {
     public:
@@ -101,8 +96,8 @@ private:
     Callback<Section> open_;
     MenuHead menu_head_;
     Key close_;
-    std::array<MenuItem, kSectionCount + 1> items_;
-    uint8_t item_count_ = kSectionCount;
+    std::array<MenuItem, kSectionCount> items_;  // Those of this menu, from the top
+    uint8_t item_count_ = 0;
     Header header_;
 };
 

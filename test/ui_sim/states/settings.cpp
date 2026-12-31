@@ -5,7 +5,6 @@
 #include "settings/section_cat.h"
 #include "settings/section_cw.h"
 #include "settings/section_display.h"
-#include "settings/section_meters.h"
 #include "settings/setting_columns.h"
 #include "settings/settings_frame.h"
 #include "states.h"
@@ -56,11 +55,6 @@ AudioValues audio_values(const RadioAccess &radio) {
 
 void show_settings(lv_obj_t *screen, const char *state) {
     const auto is = [state](const char *name) { return std::strcmp(state, name) == 0; };
-    const auto meters = [&](const MeterValues &values, MeterRow chosen = MeterRow::MetersAtTop) {
-        static std::array<RowValue, kMeterRows> rows;  // The page points into it
-        rows = meter_rows(values);
-        show_page(screen, Section::Meters, meters_page(false), rows, static_cast<int>(chosen));
-    };
     const auto cw = [&](const CwValues &values, int chosen = 0) {
         show_page(screen, Section::Cw, cw_page(), cw_rows(values), chosen);
     };
@@ -74,13 +68,11 @@ void show_settings(lv_obj_t *screen, const char *state) {
         static std::array<RowValue, kDisplayRows> rows;  // The page points into it
         values.brightness = 78;
         rows = display_rows(values);
-        const PageSpec page = display_page(false);
-        show_page(screen, Section::Display, page, std::span(rows).first(page.rows.size()), static_cast<int>(chosen));
+        show_page(screen, Section::Display, display_page(), rows, static_cast<int>(chosen));
     };
 
     frame.create(screen, {}, {[](void *) {}});
     if (is("Settings_display")) display({});
-    if (is("Settings_display_restart")) display({}, DisplayRow::Restart);
     if (is("Settings_display_other_choices")) {
         display({.second_vfo_shown = SecondVfoShown::Always,
                  .antenna_touch = AntennaTouch::TouchKey,
@@ -92,11 +84,13 @@ void show_settings(lv_obj_t *screen, const char *state) {
     }
     if (is("Settings_display_touch_key")) display({.key_names_shown = KeyNamesShown::TouchKey}, DisplayRow::KeyNames);
 
-    if (is("Settings_meters")) meters({});
-    if (is("Settings_meters_one_large")) meters({.meters_at_top = MetersAtTop::OneLarge});
-    if (is("Settings_meters_peak_decay_off")) meters({}, MeterRow::PeakFallTime);
-    if (is("Settings_meters_peak_hold")) {
-        meters({.smoothing = false, .peak_hold = true, .peak_fall_ms = 500}, MeterRow::PeakFallTime);
+    if (is("Settings_display_meters")) display({}, DisplayRow::MetersAtTop);
+    if (is("Settings_display_meters_one_large")) {
+        display({.meters_at_top = MetersAtTop::OneLarge}, DisplayRow::MetersAtTop);
+    }
+    if (is("Settings_display_meters_peak_decay_off")) display({}, DisplayRow::PeakFallTime);
+    if (is("Settings_display_meters_peak_hold")) {
+        display({.smoothing = false, .peak_hold = true, .peak_fall_ms = 500}, DisplayRow::PeakFallTime);
     }
 
     if (is("Settings_antennas")) show_antennas(screen, antennas_of_switch({}));
@@ -137,9 +131,10 @@ void show_settings(lv_obj_t *screen, const char *state) {
         audio(audio_values(kNoLink));
     }
 
-    if (is("Settings_CAT_and_transverter")) {
-        cat({.auto_information = AutoInformation::On, .arci_updates = true, .transverter = TransverterOffset::Off});
-    }
+    constexpr CatValues kCat = {
+        .auto_information = AutoInformation::On, .arci_updates = true, .transverter = TransverterOffset::Off};
+    if (is("Settings_CAT_and_system")) cat(kCat);
+    if (is("Settings_CAT_restart")) cat(kCat, static_cast<int>(CatRow::Restart));
     if (is("Settings_CAT_all_changed")) {
         cat({.auto_information = AutoInformation::Off,
              .polling = true,
@@ -154,8 +149,5 @@ void show_settings(lv_obj_t *screen, const char *state) {
              .radio = kNoLink});
     }
     if (is("Settings_CAT_not_known")) cat({});  // Not in the design
-    if (is("Settings_CAT_transverter")) {
-        cat({.auto_information = AutoInformation::On, .arci_updates = true, .transverter = TransverterOffset::Off},
-            static_cast<int>(CatRow::Transverter));
-    }
+    if (is("Settings_CAT_transverter")) cat(kCat, static_cast<int>(CatRow::Transverter));
 }

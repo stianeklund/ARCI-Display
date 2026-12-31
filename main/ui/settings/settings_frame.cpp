@@ -18,7 +18,6 @@ struct SectionInfo {
     const char *name;
     Symbol symbol;
     lv_color_t symbol_color;
-    bool line_above = false;
 };
 
 // In the order of Section
@@ -26,13 +25,13 @@ constexpr SectionInfo kSections[] = {
     {"Display", Symbol::Display, color::kMeasure},
     {"Audio", Symbol::Audio, color::kReceive},
     {"CW", Symbol::Cw, color::kReceive},
-    {"Meters & waterfall", Symbol::Meters, color::kValue, true},  // Without the client there is no waterfall
+    {"Waterfall", Symbol::Meters, color::kValue},  // A waterfall is drawn instead of the symbol
     {"Antennas", Symbol::Antennas, color::kFilter},
     {"Macros", Symbol::Macros, color::kOn},
-    {"Remote", Symbol::Cat, color::kMeasure, true},  // A globe is drawn instead of the symbol
-    {"CAT & transverter", Symbol::Cat, color::kReceive},
+    {"Remote", Symbol::Cat, color::kMeasure},  // A globe is drawn instead of the symbol
+    {"CAT & system", Symbol::Cat, color::kReceive},
 };
-static_assert(std::size(kSections) == kSectionCount + 1);
+static_assert(std::size(kSections) == kSectionCount);
 
 constexpr const SectionInfo &info(Section section) { return kSections[static_cast<size_t>(section)]; }
 
@@ -70,6 +69,23 @@ void draw_globe(Painter &painter, float cx, float cy, lv_color_t color) {
     }
     painter.mask(globe, color);
     painter.rect({cx - kGlobeRadius + 1, cy - 0.9f, 2 * kGlobeRadius - 2, 1.8f}, color);
+}
+
+// Signal tracks running down: short dashes under each other, with uneven gaps. In cells of two units, which are
+// whole pixels on both boards
+void draw_waterfall(Painter &painter, float cx, float cy, lv_color_t color) {
+    constexpr struct {
+        uint8_t column, row, width, height;
+    } kDashes[] = {
+        {0, 1, 1, 3},  {0, 6, 1, 1},  {0, 8, 1, 2},                 // A weak signal
+        {3, 0, 2, 2},  {3, 3, 2, 4},  {3, 8, 2, 3},                 // A strong one
+        {7, 0, 1, 1},  {7, 2, 1, 2},  {7, 7, 1, 4},  {10, 3, 1, 3}, {10, 9, 1, 1},
+    };
+    constexpr float kCell = 2, kHalf = 11;
+    const float left = std::round(cx) - kHalf, top = std::round(cy) - kHalf;
+    for (const auto &dash : kDashes) {
+        painter.rect({left + kCell * dash.column, top + kCell * dash.row, kCell * dash.width, kCell * dash.height}, color);
+    }
 }
 
 constexpr Weight message_weight(MessageKind kind) { return kind == MessageKind::Toast ? Weight::Wide : Weight::Medium; }
@@ -115,37 +131,25 @@ void SettingsFrame::create(lv_obj_t *screen, Callback<Section> open, Action clos
     close_.create(screen, kCloseKey, kCloseTouch);
     close_.set_text("CLOSE");
     close_.set_action(Trigger::Press, close);
-    const size_t items = kSectionCount + (kRemoteBuilt && with_remote ? 1 : 0);
-    item_count_ = static_cast<uint8_t>(items);
-    for (size_t i = 0; i < items; i++) {
-        items_[i].create(screen, section_at(i), name_of(section_at(i)), i, items, open_);
-        items_[i].set_lines(line_above(section_at(i)), i + 1 < items && line_above(section_at(i + 1)));
+    const bool client = kRemoteBuilt && with_remote;
+    const size_t items = kSectionCount - (client ? 0 : kClientSections);
+    item_count_ = 0;
+    bool line[kSectionCount + 1] = {};  // Above each item of this menu
+    for (size_t i = 0; i < kSectionCount; i++) {
+        const auto section = static_cast<Section>(i);
+        // A line stands above each page of the client. Without the client it stays, above the page that follows
+        if (of_client(section)) line[item_count_] = true;
+        if (!client && of_client(section)) continue;
+        items_[item_count_].create(screen, section, item_count_, items, open_);
+        item_count_++;
     }
+    for (size_t i = 0; i < item_count_; i++) items_[i].set_lines(line[i], line[i + 1]);
     header_.create(screen);
-}
-
-Section SettingsFrame::section_at(size_t place) const {
-    const bool behind_gap = !has_remote() && place >= static_cast<size_t>(Section::Remote);
-    return static_cast<Section>(place + (behind_gap ? 1 : 0));
-}
-
-size_t SettingsFrame::place_of(Section section) const {
-    const bool behind_gap = !has_remote() && section > Section::Remote;
-    return static_cast<size_t>(section) - (behind_gap ? 1 : 0);
-}
-
-// Without the client its page is gone, and the line moves to the page after it
-bool SettingsFrame::line_above(Section section) const {
-    return info(section).line_above || (!has_remote() && section == Section::Cat);
-}
-
-const char *SettingsFrame::name_of(Section section) const {
-    return section == Section::Meters && !has_remote() ? "Meters" : info(section).name;
 }
 
 void SettingsFrame::show_section(Section section) {
     show_knob(section, true);
-    header_.show_title(name_of(section));
+    header_.show_title(info(section).name);
 }
 
 void SettingsFrame::show_knob(Section section, bool here) {
@@ -156,7 +160,9 @@ void SettingsFrame::show_knob(Section section, bool here) {
 }
 
 Section SettingsFrame::next(Section section, int clicks) const {
-    return section_at(static_cast<size_t>(wrapped(static_cast<int>(place_of(section)) + clicks, item_count_)));
+    int place = 0;
+    while (place + 1 < item_count_ && items_[place].section() != section) place++;
+    return items_[wrapped(place + clicks, item_count_)].section();
 }
 
 void SettingsFrame::MenuHead::create(lv_obj_t *screen) { create_part(screen, kMenuHead); }
@@ -176,10 +182,9 @@ void SettingsFrame::MenuHead::draw(Painter &painter) const {
     draw_state_mark(painter, mark_);
 }
 
-void SettingsFrame::MenuItem::create(lv_obj_t *screen, Section section, const char *name, size_t place, size_t items,
+void SettingsFrame::MenuItem::create(lv_obj_t *screen, Section section, size_t place, size_t items,
                                      const Callback<Section> &open) {
     section_ = section;
-    name_ = name;
     const float height = (kHeight - kHeaderHeight) / static_cast<float>(items);
     area_ = {0, kHeaderHeight + static_cast<float>(place) * height, kMenuWidth, height};
     action_ = &open;
@@ -215,11 +220,14 @@ void SettingsFrame::MenuItem::draw(Painter &painter) const {
     if (line_below_) painter.rect({16, y + height - 1, kMenuWidth - 32, kLineHeight}, color::kLine);
     if (kRemoteBuilt && section_ == Section::Remote) {
         draw_globe(painter, kSymbolX, y + height / 2, info(section_).symbol_color);
+    } else if (kRemoteBuilt && section_ == Section::Waterfall) {
+        draw_waterfall(painter, kSymbolX, y + height / 2, info(section_).symbol_color);
     } else {
         painter.symbol(info(section_).symbol, kSymbolX, y + height / 2, SymbolSize::k24, info(section_).symbol_color);
     }
-    const Letters letters = fitting_letters(name_, kNameRoom, kNameSizes);
-    painter.text(name_, kNameX, y + height / 2,
+    const char *name = info(section_).name;
+    const Letters letters = fitting_letters(name, kNameRoom, kNameSizes);
+    painter.text(name, kNameX, y + height / 2,
                  {.size = letters.size, .color = open_ ? color::kValue : color::kIdle, .weight = letters.weight});
 }
 

@@ -1,4 +1,4 @@
-// Settings > Display: the screen itself, and what the main screen shows
+// Settings > Display: the screen itself, what the main screen shows, and how its meters work
 #pragma once
 
 #include <array>
@@ -12,13 +12,15 @@ enum class DisplayRow : uint8_t {
     Brightness,
     ScreenOff,
     WakeOnTransmit,
-    Restart,
-    SecondVfo,  // From here the right column
+    SecondVfo,
     Filter,
     Antenna,
     KeyNames,
-    DeckSize,  // From here on only with the client of a radio unit, whose sound the waterfall shows
-    WaterfallColors,
+    MetersAtTop,  // From here the right column
+    Smoothing,
+    PeakHold,
+    Pep,
+    PeakFallTime,
 };
 
 // The options of DisplayRow::ScreenOff
@@ -28,20 +30,20 @@ struct DisplayValues {
     int brightness = 100;  // 5 to 100 %
     ScreenOff screen_off = ScreenOff::After15;
     bool wake_on_transmit = true;
-    bool on_air = false;
     SecondVfoShown second_vfo_shown = SecondVfoShown::InSplit;
     bool solid_filter = true;
     AntennaTouch antenna_touch = AntennaTouch::ShowOnly;
     KeyNamesShown key_names_shown = KeyNamesShown::Press;
-    Waterfall waterfall = Waterfall::Off;  // The deck size only counts with Waterfall::Small, the colors not without it
-    DeckSize deck_size = DeckSize::Slim;
-    SoundColors sound_colors = SoundColors::Blue;
+    MetersAtTop meters_at_top = MetersAtTop::Three;
+    bool smoothing = true;
+    bool peak_hold = false;
+    bool pep = true;
+    int peak_fall_ms = 100;  // For one of the 30 steps, 10 to 1000
 };
 
-inline constexpr size_t kDisplayRows = static_cast<size_t>(DisplayRow::WaterfallColors) + 1;
+inline constexpr size_t kDisplayRows = static_cast<size_t>(DisplayRow::PeakFallTime) + 1;
 
-// Without the client the page takes only the rows before DeckSize
-PageSpec display_page(bool client);
+PageSpec display_page();
 std::array<RowValue, kDisplayRows> display_rows(const DisplayValues &values);
 
 }  // namespace ui

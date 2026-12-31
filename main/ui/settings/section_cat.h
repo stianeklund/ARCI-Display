@@ -1,4 +1,4 @@
-// Settings > CAT & transverter
+// Settings > CAT & system
 #pragma once
 
 #include <array>
@@ -8,7 +8,7 @@
 
 namespace ui {
 
-enum class CatRow : uint8_t { RadioLink, AutoInformation, Polling, ArciUpdates, Transverter };
+enum class CatRow : uint8_t { RadioLink, AutoInformation, Polling, ArciUpdates, Transverter, Restart };
 
 // The options of CatRow::AutoInformation: AI0, AI2 and AI4
 enum class AutoInformation : uint8_t { Off, On, OnWithBackup };
@@ -28,7 +28,9 @@ struct CatValues {
     RadioAccess radio = {};
 };
 
+inline constexpr size_t kCatRows = static_cast<size_t>(CatRow::Restart) + 1;
+
 PageSpec cat_page();
-std::array<RowValue, 5> cat_rows(const CatValues &values);
+std::array<RowValue, kCatRows> cat_rows(const CatValues &values);
 
 }  // namespace ui

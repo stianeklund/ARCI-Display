@@ -4,10 +4,11 @@
 #include <cstring>
 
 #include "settings/remote_editor.h"
+#include "settings/section_cat.h"
 #include "settings/section_display.h"
-#include "settings/section_meters.h"
 #include "settings/section_remote.h"
 #include "settings/section_remote_levels.h"
+#include "settings/section_waterfall.h"
 #include "settings/setting_columns.h"
 #include "settings/settings_frame.h"
 #include "states.h"
@@ -49,6 +50,60 @@ RemoteData set_up() {
     return set_up;
 }
 
+// Other values than the ones it comes with, so that each row about the signal shows what it changes
+constexpr WaterfallValues kTuned = {.waterfall = Waterfall::Large,
+                                    .sound_speed = SoundSpeed::Slow,
+                                    .sound_gain_db = 6,
+                                    .sound_contrast = 8,
+                                    .sound_averaging = SoundAveraging::Medium,
+                                    .sound_flatten = SoundFlatten::On,
+                                    .sound_cleaning = SoundCleaning::Low};
+
+constexpr WaterfallValues tuned(Waterfall waterfall, SoundFlatten flatten = SoundFlatten::On) {
+    WaterfallValues values = kTuned;
+    values.waterfall = waterfall;
+    values.sound_flatten = flatten;
+    return values;
+}
+
+// The page Waterfall: what follows "Settings_remote_waterfall" in the name, the chosen row and the values
+constexpr struct {
+    const char *name;
+    WaterfallRow chosen;
+    WaterfallValues values;
+} kWaterfallStates[] = {
+    {"", WaterfallRow::Waterfall, {}},
+    {"_small", WaterfallRow::Waterfall, {.waterfall = Waterfall::Small}},
+    {"_large", WaterfallRow::Waterfall, {.waterfall = Waterfall::Large}},
+    {"_deck_size", WaterfallRow::DeckSize, {.waterfall = Waterfall::Small}},
+    {"_deck_size_without_small_waterfall", WaterfallRow::DeckSize,
+     {.waterfall = Waterfall::Large, .deck_size = DeckSize::Tall}},
+    {"_colors", WaterfallRow::SoundColors, {.waterfall = Waterfall::Large, .sound_colors = SoundColors::Classic}},
+    {"_colors_without_waterfall", WaterfallRow::SoundColors, {.sound_colors = SoundColors::Classic}},
+    {"_tx_wave", WaterfallRow::TxWave, {.waterfall = Waterfall::Small, .tx_wave = true}},
+    {"_tx_wave_off", WaterfallRow::TxWave, {.waterfall = Waterfall::Small}},
+    {"_tx_wave_without_waterfall", WaterfallRow::TxWave, {.tx_wave = true}},  // It is on, and kept
+    {"_listen_view", WaterfallRow::ListenView, {}},  // Never dim
+    {"_gain", WaterfallRow::SoundGain, kTuned},
+    {"_gain_without_waterfall", WaterfallRow::SoundGain, tuned(Waterfall::Off)},
+    {"_averaging", WaterfallRow::SoundAveraging, kTuned},
+    {"_flatten", WaterfallRow::SoundFlatten, tuned(Waterfall::Large, SoundFlatten::Auto)},
+    {"_cleaning", WaterfallRow::SoundCleaning, kTuned},
+};
+
+bool show_waterfall(lv_obj_t *screen, const char *state) {
+    constexpr const char kPrefix[] = "Settings_remote_waterfall";
+    if (std::strncmp(state, kPrefix, sizeof kPrefix - 1) != 0) return false;
+    for (const auto &picture : kWaterfallStates) {
+        if (std::strcmp(state + sizeof kPrefix - 1, picture.name) != 0) continue;
+        static std::array<RowValue, kWaterfallRows> values;  // The rows point into it
+        values = waterfall_rows(picture.values);
+        show_page(screen, Section::Waterfall, waterfall_page(), values, static_cast<int>(picture.chosen));
+        return true;
+    }
+    return false;
+}
+
 }  // namespace
 
 bool show_remote(lv_obj_t *screen, const char *state) {
@@ -68,7 +123,9 @@ bool show_remote(lv_obj_t *screen, const char *state) {
     };
     const RadioAccess radio;
 
-    if (is("Settings_remote_connected")) {
+    if (show_waterfall(screen, state)) {
+        return true;
+    } else if (is("Settings_remote_connected")) {
         page({.state = RemoteState::Connected, .coding_rate_hz = 16000});
     } else if (is("Settings_remote_loss")) {
         data = set_up();
@@ -106,57 +163,17 @@ bool show_remote(lv_obj_t *screen, const char *state) {
                                       : is("Settings_remote_audio_mute_delay")    ? AudioClientRow::PttOffMute
                                       : is("Settings_remote_audio_listen_speaker") ? AudioClientRow::ListenSpeaker
                                       : is("Settings_remote_audio_listen_usb")     ? AudioClientRow::ListenUsb
-                                      : is("Settings_remote_audio_listen_view")    ? AudioClientRow::ListenView
                                                                                   : AudioClientRow::MicGain;
         show_page(screen, Section::Audio, audio_client_page(data.usb_sound), audio_client_rows(audio, data),
                   static_cast<int>(chosen));
-    } else if (std::strncmp(state, "Settings_remote_display_deck_size", 33) == 0) {
-        // The deck size: with the small waterfall, and dim with the large one, its value kept
+    } else if (is("Settings_remote_display")) {
         static std::array<RowValue, kDisplayRows> values;
-        const bool dead = is("Settings_remote_display_deck_size_without_small_waterfall");
-        values = display_rows({.brightness = 78,
-                               .waterfall = dead ? Waterfall::Large : Waterfall::Small,
-                               .deck_size = dead ? DeckSize::Tall : DeckSize::Slim});
-        show_page(screen, Section::Display, display_page(true), values, static_cast<int>(DisplayRow::DeckSize));
-    } else if (std::strncmp(state, "Settings_remote_display", 23) == 0) {
-        // The colors of the waterfall, which only this build has: chosen, and dead without Waterfall
-        static std::array<RowValue, kDisplayRows> values;
-        const bool dead = is("Settings_remote_display_without_waterfall");
-        values = display_rows({.brightness = 78,
-                               .waterfall = dead ? Waterfall::Off : Waterfall::Large,
-                               .sound_colors = SoundColors::Classic});
-        show_page(screen, Section::Display, display_page(true), values, static_cast<int>(DisplayRow::WaterfallColors));
-    } else if (std::strncmp(state, "Settings_remote_meters", 22) == 0) {
-        const bool waterfall = is("Settings_remote_meters_waterfall");
-        const bool large = is("Settings_remote_meters_waterfall_large");
-        const bool on = is("Settings_remote_meters_tx_wave");
-        const bool off = is("Settings_remote_meters_tx_wave_off");
-        const bool dead = is("Settings_remote_meters_tx_wave_without_waterfall");  // It is on, and kept
-        static std::array<RowValue, kMeterRows> values;  // The rows point into it
-        const Waterfall shown = large                      ? Waterfall::Large
-                                : waterfall || on || off ? Waterfall::Small
-                                                         : Waterfall::Off;
-        values = meter_rows({.waterfall = shown, .tx_wave = on || dead});
-        const MeterRow chosen = waterfall || large  ? MeterRow::Waterfall
-                                : on || off || dead ? MeterRow::TxWave
-                                                    : MeterRow::MetersAtTop;
-        show_page(screen, Section::Meters, meters_page(true), values, static_cast<int>(chosen));
-    } else if (std::strncmp(state, "Settings_remote_sound", 21) == 0) {
-        // How the picture of the sound is drawn: other values than the ones it comes with, and dead without Waterfall
-        static std::array<RowValue, kMeterRows> values;
-        const bool dead = is("Settings_remote_sound_without_waterfall");
-        values = meter_rows({.waterfall = dead ? Waterfall::Off : Waterfall::Large,
-                             .sound_gain_db = 6,
-                             .sound_contrast = 8,
-                             .sound_averaging = SoundAveraging::Medium,
-                             .sound_flatten = is("Settings_remote_sound_flatten") ? SoundFlatten::Auto : SoundFlatten::On,
-                             .sound_speed = SoundSpeed::Slow,
-                             .sound_cleaning = SoundCleaning::Low});
-        const MeterRow chosen = is("Settings_remote_sound_averaging")  ? MeterRow::SoundAveraging
-                                : is("Settings_remote_sound_flatten")  ? MeterRow::SoundFlatten
-                                : is("Settings_remote_sound_cleaning") ? MeterRow::SoundCleaning
-                                                                       : MeterRow::SoundGain;
-        show_page(screen, Section::Meters, meters_page(true), values, static_cast<int>(chosen));
+        values = display_rows({.brightness = 78});
+        show_page(screen, Section::Display, display_page(), values, static_cast<int>(DisplayRow::MetersAtTop));
+    } else if (is("Settings_remote_CAT")) {
+        const auto values = cat_rows(
+            {.auto_information = AutoInformation::On, .arci_updates = true, .transverter = TransverterOffset::Off});
+        show_page(screen, Section::Cat, cat_page(), values);
     } else if (is("Settings_radio_unit_address")) {
         edit(RemoteField::Address, KeyboardLayer::Lower, "");
     } else if (is("Settings_radio_unit_password")) {

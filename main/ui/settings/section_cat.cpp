@@ -6,6 +6,7 @@ namespace {
 constexpr const char *kOffOn[] = {"OFF", "ON"};
 constexpr const char *kAutoInformation[] = {"OFF", "AI2", "AI4"};
 constexpr const char *kTransverter[] = {"OFF", "DISPLAY", "ARCI"};
+constexpr const char *kRestart[] = {"RESTART"};
 constexpr const char *kNoAnswerYet = "Not known yet";
 
 // In the order of CatRow
@@ -15,6 +16,7 @@ constexpr RowSpec kRows[] = {
     {.label = "CAT polling", .note = "Only needed if values stop updating", .options = kOffOn, .first_is_off = true},
     {.label = "ARCI updates", .options = kOffOn, .first_is_off = true},
     {.label = "Transverter offset", .options = kTransverter, .first_is_off = true},
+    {.label = "Restart display", .note = "ARCI and the radio keep running", .type = RowType::Button, .options = kRestart},
 };
 
 template <typename T>
@@ -46,9 +48,9 @@ const char *transverter_note(const std::optional<TransverterOffset> &now) {
 
 }  // namespace
 
-PageSpec cat_page() { return {kRows, {"CAT", "TRANSVERTER"}, 4}; }
+PageSpec cat_page() { return {kRows, {"CAT", "SYSTEM"}, static_cast<size_t>(CatRow::Transverter)}; }
 
-std::array<RowValue, 5> cat_rows(const CatValues &values) {
+std::array<RowValue, kCatRows> cat_rows(const CatValues &values) {
     const RadioAccess &radio = values.radio;
     return {{
         {.text = !radio.power ? "Radio off" : radio.link ? "Connected" : "No ARCI", .alarm = radio.power && !radio.link},
@@ -64,6 +66,8 @@ std::array<RowValue, 5> cat_rows(const CatValues &values) {
         {.value = option(values.transverter),
          .note = transverter_note(values.transverter),
          .reason = why_no_change(of_arci(radio))},
+        // The display's own: neither the link nor the lock stops it
+        {.reason = radio.transmitting ? Reason::OnAir : Reason::None},
     }};
 }
 

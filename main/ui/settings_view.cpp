@@ -17,7 +17,7 @@
 #include "remote/remote_view.h"
 #include "remote_built.h"
 #include "screensaver.h"
-#include "settings/section_display.h"
+#include "settings/section_cat.h"
 #include "settings_storage.h"
 #include "settings_view_changes.h"
 #include "settings_view_values.h"
@@ -167,7 +167,7 @@ void SettingsView::show() {
 }
 
 void SettingsView::change(int row, int value) {
-    if (section_ == Section::Display && row == static_cast<int>(ui::DisplayRow::Restart)) {
+    if (section_ == Section::Cat && row == static_cast<int>(ui::CatRow::Restart)) {
         if (radio_access().transmitting) screen_.show_refusal(Reason::OnAir);
         else screen_.ask_restart();
         return;

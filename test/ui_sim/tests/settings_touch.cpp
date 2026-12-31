@@ -14,7 +14,6 @@
 #include "settings/section_cat.h"
 #include "settings/section_cw.h"
 #include "settings/section_display.h"
-#include "settings/section_meters.h"
 #include "settings/setting_columns.h"
 #include "settings/settings_frame.h"
 #include "screen.h"
@@ -40,9 +39,11 @@ static constexpr float kArrowWidth = (2 * kUnit + 4) * 0.26f;
 // The editor: its keys, and their middle
 static constexpr float kKeyY = 398, kKeyMiddle = 426;
 
-// In the order of the menu of a build without the client
-static constexpr Section kMenu[] = {Section::Display,  Section::Audio,  Section::Cw, Section::Meters,
+// In the order of the menu of a build without the client, and with it
+static constexpr Section kMenu[] = {Section::Display, Section::Audio,  Section::Cw,
                                     Section::Antennas, Section::Macros, Section::Cat};
+static constexpr Section kClientMenu[] = {Section::Display,  Section::Audio,  Section::Cw,     Section::Waterfall,
+                                          Section::Antennas, Section::Macros, Section::Remote, Section::Cat};
 
 struct Report {
     int row, value;
@@ -54,9 +55,9 @@ constexpr CwValues kCw = {.sidetone = 5, .pitch_hz = 700, .filter_follows = true
 constexpr CatValues kCat = {
     .auto_information = AutoInformation::On, .arci_updates = true, .transverter = TransverterOffset::Off};
 
-// Where a row stands on its page. This menu is that of a build without the client, whose rows are at the end
+// Where a row stands on its page
 static constexpr int place(DisplayRow row) { return static_cast<int>(row); }
-static constexpr int place(MeterRow row) { return static_cast<int>(row); }
+static constexpr int place(CatRow row) { return static_cast<int>(row); }
 
 // Stands in for the logic that owns the settings
 
@@ -67,7 +68,6 @@ struct Owner {
     std::vector<int> chosen;
     Section section = Section::Display;
     DisplayValues display;
-    MeterValues meters;
     AntennasValues antennas;
     CwValues cw = kCw;
     AudioValues audio = kAudio;
@@ -84,10 +84,7 @@ struct Owner {
 
     void show() {
         switch (section) {
-            case Section::Meters: show_rows(std::span<const RowValue>(meter_rows(meters)).first(meters_page(false).rows.size())); break;
-            case Section::Display:
-                show_rows(std::span<const RowValue>(display_rows(display)).first(display_page(false).rows.size()));
-                break;
+            case Section::Display: show_rows(display_rows(display)); break;
             case Section::Cw: show_rows(cw_rows(cw)); break;
             case Section::Audio: show_rows(audio_rows(audio)); break;
             case Section::Cat: show_rows(cat_rows(cat)); break;
@@ -96,14 +93,14 @@ struct Owner {
                 frame.show_message(antennas_message(antennas));
                 break;
             case Section::Macros: show_rows({}); break;
+            case Section::Waterfall:
             case Section::Remote: break;  // Not in this menu
         }
     }
 
     static PageSpec page_of(Section section) {
         switch (section) {
-            case Section::Meters: return meters_page(false);
-            case Section::Display: return display_page(false);
+            case Section::Display: return display_page();
             case Section::Cw: return cw_page();
             case Section::Audio: return audio_page();
             case Section::Cat: return cat_page();
@@ -132,34 +129,20 @@ struct Owner {
         Owner &owner = *static_cast<Owner *>(context);
         owner.reports.push_back({row, value, lv_tick_get()});
         if (owner.section == Section::Display) {
-            if (row == 0) owner.display.brightness = value;
-            if (row == 1) owner.display.screen_off = static_cast<ScreenOff>(value);
-            if (row == 2) owner.display.wake_on_transmit = value != 0;
-            if (row == 3 && owner.display.on_air) {
-                owner.frame.show_message({"ON AIR", MessageKind::Toast});
-                return;
-            }
-            if (row == place(DisplayRow::SecondVfo)) owner.display.second_vfo_shown = static_cast<SecondVfoShown>(value);
-            if (row == place(DisplayRow::Filter)) owner.display.solid_filter = value != 0;
-            if (row == place(DisplayRow::Antenna)) owner.display.antenna_touch = static_cast<AntennaTouch>(value);
-            if (row == place(DisplayRow::KeyNames)) owner.display.key_names_shown = static_cast<KeyNamesShown>(value);
-        }
-        if (owner.section == Section::Meters) {
-            MeterValues &values = owner.meters;
-            switch (static_cast<MeterRow>(row)) {
-                case MeterRow::MetersAtTop: values.meters_at_top = static_cast<MetersAtTop>(value); break;
-                case MeterRow::Smoothing: values.smoothing = value != 0; break;
-                case MeterRow::PeakHold: values.peak_hold = value != 0; break;
-                case MeterRow::Pep: values.pep = value != 0; break;
-                case MeterRow::PeakFallTime: values.peak_fall_ms = value; break;
-                case MeterRow::Waterfall:
-                case MeterRow::TxWave:
-                case MeterRow::SoundGain:
-                case MeterRow::SoundContrast:
-                case MeterRow::SoundAveraging:
-                case MeterRow::SoundFlatten:
-                case MeterRow::SoundCleaning:
-                case MeterRow::SoundSpeed: break;  // Not without the client
+            DisplayValues &values = owner.display;
+            switch (static_cast<DisplayRow>(row)) {
+                case DisplayRow::Brightness: values.brightness = value; break;
+                case DisplayRow::ScreenOff: values.screen_off = static_cast<ScreenOff>(value); break;
+                case DisplayRow::WakeOnTransmit: values.wake_on_transmit = value != 0; break;
+                case DisplayRow::SecondVfo: values.second_vfo_shown = static_cast<SecondVfoShown>(value); break;
+                case DisplayRow::Filter: values.solid_filter = value != 0; break;
+                case DisplayRow::Antenna: values.antenna_touch = static_cast<AntennaTouch>(value); break;
+                case DisplayRow::KeyNames: values.key_names_shown = static_cast<KeyNamesShown>(value); break;
+                case DisplayRow::MetersAtTop: values.meters_at_top = static_cast<MetersAtTop>(value); break;
+                case DisplayRow::Smoothing: values.smoothing = value != 0; break;
+                case DisplayRow::PeakHold: values.peak_hold = value != 0; break;
+                case DisplayRow::Pep: values.pep = value != 0; break;
+                case DisplayRow::PeakFallTime: values.peak_fall_ms = value; break;
             }
         }
         if (owner.section == Section::Antennas) {
@@ -178,6 +161,11 @@ struct Owner {
             *levels[row] = value;
         }
         if (owner.section == Section::Cat) {
+            // As the logic that owns the settings does it
+            if (row == place(CatRow::Restart) && owner.cat.radio.transmitting) {
+                owner.frame.show_message({"ON AIR", MessageKind::Toast});
+                return;
+            }
             if (row == 1) owner.cat.auto_information = static_cast<AutoInformation>(value);
             if (row == 2) owner.cat.polling = value != 0;
             if (row == 3) owner.cat.arci_updates = value != 0;
@@ -220,14 +208,21 @@ static int object_count() {
     return count;
 }
 
-// The middle of a row in the columns
-static Point place_of(Section section, int row) {
+// The longer column sets how far apart the rows of a page stand
+static float pitch_of(Section section) {
     const PageSpec page = Owner::page_of(section);
     const int left = static_cast<int>(page.left);
+    return settings_layout::row_pitch(std::max(left, static_cast<int>(page.rows.size()) - left));
+}
+
+// The middle of a row in the columns
+static Point place_of(Section section, int row) {
+    const int left = static_cast<int>(Owner::page_of(section).left);
     const float column = row < left ? 0 : 1, place = static_cast<float>(row < left ? row : row - left);
+    const float pitch = pitch_of(section);
     return {settings_layout::kContentX + column * (settings_layout::kColumnWidth + settings_layout::kColumnGap) +
                 settings_layout::kColumnWidth / 2,
-            settings_layout::kFirstRowY + place * settings_layout::kRowPitch + settings_layout::kColumnRowHeight / 2};
+            settings_layout::kFirstRowY + place * pitch + settings_layout::row_height(pitch) / 2};
 }
 
 // Gives a row the editor, by a finger on it
@@ -280,7 +275,6 @@ static void check_display_keys() {
         {"screen off >", {kRight - kArrowWidth, kKeyY, kArrowWidth, 56}, 1, 3},
         {"wake OFF", {two, kKeyY, kUnit, 56}, 2, 0},
         {"wake ON", {kRight - kUnit, kKeyY, kUnit, 56}, 2, 1},
-        {"restart", {two, kKeyY, 2 * kUnit + 4, 56}, 3, 0},
     };
     owner.open(Section::Display);
     for (const Target &target : targets) {
@@ -299,6 +293,14 @@ static void check_display_keys() {
     choose_row(1);
     tap(two + 20, kKeyMiddle);
     CHECK(owner.reports.empty(), "keys that change nothing reported %zu times", owner.reports.size());
+
+    const Target restart = {"restart", {two, kKeyY, 2 * kUnit + 4, 56}, place(CatRow::Restart), 0};
+    owner.open(Section::Cat);
+    check_targets({&restart, 1}, [&] {
+        choose_row(restart.row);
+        owner.cat = kCat;
+        owner.show();
+    });
 }
 
 static void check_audio_keys() {
@@ -337,16 +339,15 @@ static void check_option_keys() {
         const float x = on ? kRight - kUnit : two;
         const auto key = [&](int row) { return Target{on ? "ON" : "OFF", {x, kKeyY, kUnit, 56}, row, on}; };
         const auto display = [&](DisplayRow row, auto choose) { check(Section::Display, key(place(row)), choose); };
-        const auto meters = [&](MeterRow row, auto choose) { check(Section::Meters, key(place(row)), choose); };
         display(DisplayRow::SecondVfo, [&] { owner.display.second_vfo_shown = static_cast<SecondVfoShown>(!on); });
         display(DisplayRow::Filter, [&] { owner.display.solid_filter = !on; });
         display(DisplayRow::Antenna, [&] { owner.display.antenna_touch = static_cast<AntennaTouch>(!on); });
-        meters(MeterRow::MetersAtTop, [&] { owner.meters.meters_at_top = static_cast<MetersAtTop>(!on); });
-        meters(MeterRow::Smoothing, [&] { owner.meters.smoothing = !on; });
-        meters(MeterRow::PeakHold, [&] { owner.meters.peak_hold = !on; });
-        meters(MeterRow::Pep, [&] {
-            owner.meters.peak_hold = true;
-            owner.meters.pep = !on;
+        display(DisplayRow::MetersAtTop, [&] { owner.display.meters_at_top = static_cast<MetersAtTop>(!on); });
+        display(DisplayRow::Smoothing, [&] { owner.display.smoothing = !on; });
+        display(DisplayRow::PeakHold, [&] { owner.display.peak_hold = !on; });
+        display(DisplayRow::Pep, [&] {
+            owner.display.peak_hold = true;
+            owner.display.pep = !on;
         });
         check(Section::Cw, key(0), [&] { owner.cw.filter_follows = !on; });
         check(Section::Cat, key(2), [&] { owner.cat.polling = !on; });
@@ -362,7 +363,7 @@ static void check_option_keys() {
         return Target{name, {x, kKeyY, widths[option], 56}, row, option};
     };
     for (int option = 0; option < 4; option++) {
-        const Target names = third("names", display_page(false).rows, place(DisplayRow::KeyNames), option);
+        const Target names = third("names", display_page().rows, place(DisplayRow::KeyNames), option);
         check(Section::Display, names, [&] { owner.display.key_names_shown = static_cast<KeyNamesShown>((option + 1) % 4); });
     }
     for (int option = 0; option < 3; option++) {
@@ -373,7 +374,6 @@ static void check_option_keys() {
     }
     sim_run(kReadMs);  // The touch panel forgets the last key
     owner.display = {};
-    owner.meters = {};
     owner.cat = kCat;
     owner.cw = kCw;
     owner.antennas = {};
@@ -389,7 +389,7 @@ static void check_choosing() {
         owner.reports.clear();
         for (int row = 0; row < count; row++) {
             const Point at = place_of(section, row);
-            const float half = kColumnWidth / 2 - 1, edge = kRowPitch / 2 - 1;
+            const float half = kColumnWidth / 2 - 1, edge = pitch_of(section) / 2 - 1;
             for (const Point &point : {at, Point{at.x - half, at.y - edge}, Point{at.x + half, at.y + edge}}) {
                 choose_row(row == 0 ? count - 1 : 0);
                 owner.chosen.clear();
@@ -448,15 +448,15 @@ static void check_limits() {
     owner.cw = kCw;
     owner.audio = kAudio;
 
-    owner.open(Section::Meters, place(MeterRow::PeakFallTime));
-    owner.meters = {.peak_hold = true};
+    owner.open(Section::Display, place(DisplayRow::PeakFallTime));
+    owner.display = {.peak_hold = true};
     owner.show();
     const float track = 3 * kUnit + 8 - std::ceil(text_width("30.0 s", TextSize::k24, Weight::Wide)) - 18;
     tap(kRight - 3 * kUnit - 6, kKeyMiddle);
-    CHECK(owner.meters.peak_fall_ms == 10, "the shortest fall time is %d", owner.meters.peak_fall_ms);
+    CHECK(owner.display.peak_fall_ms == 10, "the shortest fall time is %d", owner.display.peak_fall_ms);
     tap(kRight - 3 * kUnit - 8 + track - 2, kKeyMiddle);
-    CHECK(owner.meters.peak_fall_ms == 1000, "the longest fall time is %d", owner.meters.peak_fall_ms);
-    owner.meters = {};
+    CHECK(owner.display.peak_fall_ms == 1000, "the longest fall time is %d", owner.display.peak_fall_ms);
+    owner.display = {};
 }
 
 static AntennasValues switch_values() {
@@ -575,7 +575,7 @@ static void check_repeat() {
     owner.audio = kAudio;
     owner.show();
     finger(true, plus, y);
-    owner.open(Section::Meters);
+    owner.open(Section::Display, place(DisplayRow::MetersAtTop));
     owner.reports.clear();
     sim_run(1000);
     finger(false, plus, y);
@@ -654,7 +654,9 @@ static void check_cost(const char *what, uint64_t most_pixels, Change change, ui
 static void check_redraw() {
     const auto pixels = [](float logical) { return static_cast<uint64_t>(logical * kScale * kScale); };
     // A row of the columns that changes its value
-    constexpr float kRow = settings_layout::kColumnWidth * settings_layout::kRowPitch + 600;  // Rounded out to whole pixels
+    // Rounded out to whole pixels. The rows of Display stand closer than those of the other pages
+    const float kRow = settings_layout::kColumnWidth * pitch_of(Section::Display) + 600;
+    constexpr float kWideRow = settings_layout::kColumnWidth * settings_layout::kRowPitch + 600;
     owner.open(Section::Display);
     owner.display = {.brightness = 78};
     owner.show();
@@ -674,24 +676,27 @@ static void check_redraw() {
     check_cost("wake OFF to ON", pixels(kRow + 2 * kUnit * 56), [] { owner.display.wake_on_transmit = true; owner.show(); });
     choose_row(1);
     check_cost("screen off 30 to 15 min", pixels(kRow + 4000), [] { owner.display.screen_off = ScreenOff::After15; owner.show(); });
-    check_cost("on the air", pixels(35000), [] {
-        owner.display.on_air = true;
+    owner.cat = kCat;
+    check_cost("CAT & system opened", pixels(kWidth * kHeight), [] { owner.open(Section::Cat, 1); });
+    // Two rows go dead: the transverter offset and the restart
+    check_cost("on the air", pixels(35000 + kWideRow), [] {
+        owner.cat.radio.transmitting = true;
         owner.show();
         owner.frame.show_mark(StateMark::Transmit);
     });
     check_cost("refused, with a message", pixels(16000), [] { owner.frame.show_message({"ON AIR", MessageKind::Toast}); });
-    check_cost("back to receive", pixels(35000), [] {
-        owner.display.on_air = false;
+    check_cost("back to receive", pixels(35000 + kWideRow), [] {
+        owner.cat.radio.transmitting = false;
         owner.show();
         owner.frame.show_mark(StateMark::None);
     });
     owner.audio = kAudio;
     check_cost("audio levels opened", pixels(kWidth * kHeight), [] { owner.open(Section::Audio, 1); });
-    check_cost("USB TX audio 5 to 6", pixels(kRow + 4000), [] { owner.audio.usb_input = 6; owner.show(); });
-    check_cost("USB RX audio, not chosen", pixels(kRow), [] { owner.audio.usb_output = 6; owner.show(); }, 1);
+    check_cost("USB TX audio 5 to 6", pixels(kWideRow + 4000), [] { owner.audio.usb_input = 6; owner.show(); });
+    check_cost("USB RX audio, not chosen", pixels(kWideRow), [] { owner.audio.usb_output = 6; owner.show(); }, 1);
     check_cost("locked", pixels(120000), [] { owner.audio.radio.locked = true; owner.show(); });
     check_cost("unlocked", pixels(120000), [] { owner.audio.radio.locked = false; owner.show(); });
-    check_cost("USB TX audio 6 to 9, + gets dim", pixels(kRow + 8000), [] { owner.audio.usb_input = 9; owner.show(); });
+    check_cost("USB TX audio 6 to 9, + gets dim", pixels(kWideRow + 8000), [] { owner.audio.usb_input = 9; owner.show(); });
     check_cost("link lost", pixels(290000), [] {
         owner.audio.radio.link = false;
         owner.show();
@@ -711,7 +716,7 @@ static void check_redraw() {
     check_cost("ANT 2", pixels(2 * 96 * 312), [] { owner.antennas.radio_antenna = 1; owner.show(); });
     owner.antennas = {};
     owner.open(Section::Cat, 1);
-    check_cost("AI2 to AI4, with another note", pixels(kRow + 36000), [] {
+    check_cost("AI2 to AI4, with another note", pixels(kWideRow + 36000), [] {
         owner.cat.auto_information = AutoInformation::OnWithBackup;
         owner.show();
     });
@@ -723,13 +728,14 @@ static void check_redraw() {
 
 static void check_refused_and_dead() {
     const float restart = kRight - kUnit, on = kRight - kUnit / 2, off = on - kUnit - 4;
-    owner.open(Section::Display, 3);
-    owner.display = {.on_air = true};
+    owner.open(Section::Cat, place(CatRow::Restart));
+    owner.cat.radio.transmitting = true;
     owner.show();
     sim_run(kReadMs);  // The touch panel forgets the page before
     owner.reports.clear();
     tap(restart, kKeyMiddle);
-    CHECK(owner.reports.size() == 1 && owner.reports[0].row == 3, "the dim RESTART key must answer");
+    CHECK(owner.reports.size() == 1 && owner.reports[0].row == place(CatRow::Restart), "the dim RESTART key must answer");
+    owner.cat = kCat;
 
     owner.cw.radio.locked = true;
     owner.open(Section::Cw, 0);
@@ -741,19 +747,19 @@ static void check_refused_and_dead() {
     CHECK(owner.reports.size() == 2 && owner.reports[1].row == 1, "a refused plus key must answer");
 
     // PEP and peak fall time have no meaning without peak hold. The design gives them no touch
-    owner.open(Section::Meters, place(MeterRow::Pep));
+    owner.open(Section::Display, place(DisplayRow::Pep));
     owner.reports.clear();
     tap(off, kKeyMiddle);
-    choose_row(place(MeterRow::PeakFallTime));
+    choose_row(place(DisplayRow::PeakFallTime));
     tap(kRight - 200, kKeyMiddle);
     CHECK(owner.reports.empty(), "a row without meaning reported %zu times", owner.reports.size());
-    owner.meters.peak_hold = true;
+    owner.display.peak_hold = true;
     owner.show();
     tap(kRight - 200, kKeyMiddle);
-    choose_row(place(MeterRow::Pep));
+    choose_row(place(DisplayRow::Pep));
     tap(off, kKeyMiddle);
     CHECK(owner.reports.size() == 2, "rows with a meaning again reported %zu times", owner.reports.size());
-    owner.meters = {};
+    owner.display = {};
 }
 
 // A key that can transmit: no settings page has one yet
@@ -790,13 +796,13 @@ static bool menu_is_clear() {
 }
 
 static void check_menu_margin() {
-    owner.open(Section::Meters);
+    owner.open(Section::Display);
     CHECK(menu_is_clear(), "a name in the menu comes too near to the edge");
     // The menu with the client has longer names, and one item more
     lv_obj_t *screen = create_screen();
     SettingsFrame frame;
     frame.create(screen, {}, {}, true);
-    frame.show_section(Section::Meters);
+    frame.show_section(Section::Waterfall);
     lv_screen_load(screen);
     CHECK(menu_is_clear(), "a name in the menu with the client comes too near to the edge");
     lv_screen_load(owner.screen);
@@ -805,7 +811,7 @@ static void check_menu_margin() {
 
 static void check_sections() {
     constexpr int kCount = static_cast<int>(std::size(kMenu));
-    static_assert(kCount == kSectionCount);
+    static_assert(kCount == kSectionCount - kClientSections);
     const float height = (kHeight - 56) / kCount;
     int objects[kCount];
     for (int round = 0; round < 2; round++) {
@@ -827,10 +833,48 @@ static void check_sections() {
     CHECK(owner.closed == 3, "CLOSE answers outside its area");
 }
 
+// The knob goes through a menu in its order, round at both ends
+static void check_menu_knob(const SettingsFrame &frame, std::span<const Section> menu) {
+    const int count = static_cast<int>(menu.size());
+    for (int i = 0; i < count; i++) {
+        const Section right = frame.next(menu[i], 1), left = frame.next(menu[i], -1);
+        CHECK(right == menu[(i + 1) % count] && left == menu[(i + count - 1) % count],
+              "menu of %d items, item %d: the knob goes to section %d and %d", count, i, static_cast<int>(right),
+              static_cast<int>(left));
+    }
+}
+
+// With the client the menu has two items more
+static void check_client_menu() {
+    static_assert(std::size(kClientMenu) == kSectionCount);
+    check_menu_knob(owner.frame, kMenu);
+    std::vector<Section> opened;
+    lv_obj_t *screen = create_screen();
+    SettingsFrame frame;
+    frame.create(screen, {[](void *list, Section section) { static_cast<std::vector<Section> *>(list)->push_back(section); },
+                          &opened},
+                 {}, true);
+    lv_screen_load(screen);
+    sim_run(kReadMs);
+    const float height = (kHeight - 56) / kSectionCount;
+    for (size_t i = 0; i < kSectionCount; i++) {
+        const float top = 56 + height * static_cast<float>(i);
+        for (const float y : {top + 1, top + height / 2, top + height - 1}) {
+            opened.clear();
+            tap(106, y);
+            CHECK(opened.size() == 1 && opened[0] == kClientMenu[i], "menu item %zu with the client, at %.1f", i, y);
+        }
+    }
+    check_menu_knob(frame, kClientMenu);
+    lv_screen_load(owner.screen);
+    lv_obj_delete(screen);
+    sim_run(kReadMs);
+}
+
 static void check_heap() {
     static constexpr struct { Section section; const char *name; } kPages[] = {
-        {Section::Meters, "Meters"}, {Section::Display, "Display"},
-        {Section::Antennas, "Antennas"}, {Section::Cw, "CW"}, {Section::Audio, "Audio"}, {Section::Cat, "CAT & transverter"}};
+        {Section::Display, "Display"}, {Section::Antennas, "Antennas"}, {Section::Cw, "CW"},
+        {Section::Audio, "Audio"},     {Section::Cat, "CAT & system"}};
     owner.antennas = switch_values();
     owner.columns.close();
     const size_t empty = heap_used();
@@ -866,6 +910,7 @@ int main() {
     check_release_key();
     check_menu_margin();
     check_sections();
+    check_client_menu();
     owner.cw = kCw;
     check_redraw();
     check_heap();

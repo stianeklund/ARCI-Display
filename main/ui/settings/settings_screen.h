@@ -16,11 +16,12 @@ namespace ui {
 // Which page was open, and on each page which row was chosen. The owner keeps it as long as they are to be remembered
 struct SettingsMemory {
     Section page = Section::Display;
-    std::array<uint8_t, kSectionCount + 1> rows = {};  // In the order of Section
+    std::array<uint8_t, kSectionCount> rows = {};  // In the order of Section
 };
 
-// The rows of a page. with_remote: the build has the client of a radio unit, and only then there is a page of its own
-// and rows of the display itself. usb_sound: with the USB sound card. Antennas and Macros have no rows here
+// The rows of a page. with_remote: the build has the client of a radio unit, and only then there are the pages
+// Waterfall and Remote, and rows of the display itself on others. usb_sound: with the USB sound card. Antennas and
+// Macros have no rows here
 PageSpec page_of(Section section, bool with_remote, bool usb_sound);
 
 class SettingsScreen {

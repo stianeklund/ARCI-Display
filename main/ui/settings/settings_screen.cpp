@@ -6,9 +6,9 @@
 #include "settings/section_cat.h"
 #include "settings/section_cw.h"
 #include "settings/section_display.h"
-#include "settings/section_meters.h"
 #include "settings/section_remote.h"
 #include "settings/section_remote_levels.h"
+#include "settings/section_waterfall.h"
 
 namespace ui {
 namespace {
@@ -39,16 +39,17 @@ PageSpec page_of(Section section, bool with_remote, bool usb_sound) {
     if constexpr (kRemoteBuilt) {
         if (with_remote && section == Section::Cw) return cw_client_page(usb_sound);
         if (with_remote && section == Section::Audio) return audio_client_page(usb_sound);
+        if (with_remote && section == Section::Waterfall) return waterfall_page();
         if (with_remote && section == Section::Remote) return remote_page();
     }
     switch (section) {
-        case Section::Display: return display_page(with_remote);
+        case Section::Display: return display_page();
         case Section::Audio: return audio_page();
         case Section::Cw: return cw_page();
-        case Section::Meters: return meters_page(with_remote);
         case Section::Cat: return cat_page();
         case Section::Antennas:  // These two have pages of their own
         case Section::Macros:
+        case Section::Waterfall:
         case Section::Remote: break;  // Above
     }
     return {};

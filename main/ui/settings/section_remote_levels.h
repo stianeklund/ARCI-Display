@@ -27,20 +27,19 @@ enum class KeyJack : uint8_t { Paddle, Reverse, Straight };
 
 // ListenUsb is the last one, and only there if the firmware has the USB sound card
 enum class AudioClientRow : uint8_t {
+    SpeakerVolume,
     MicGain,
     FmMicGain,
-    UsbInput,
-    Acc2Input,
-    FullDuplex,
-    PttOffMute,
-    SpeakerVolume,  // From here the right column
     UsbOutput,
+    UsbInput,
     Acc2Output,
-    ListenView,
+    Acc2Input,
+    FullDuplex,  // From here the right column
+    PttOffMute,
     ListenSpeaker,
     ListenUsb,
 };
-inline constexpr size_t kAudioClientRows = 12;  // At most
+inline constexpr size_t kAudioClientRows = 11;  // At most
 
 // The values of the rows that are there
 struct CwClientRows {

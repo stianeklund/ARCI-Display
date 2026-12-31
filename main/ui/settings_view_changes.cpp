@@ -16,8 +16,8 @@
 #include "settings/section_cat.h"
 #include "settings/section_cw.h"
 #include "settings/section_display.h"
-#include "settings/section_meters.h"
 #include "settings/section_remote_levels.h"
+#include "settings/section_waterfall.h"
 #include "settings_boot.h"
 #include "settings_view_values.h"
 
@@ -46,65 +46,6 @@ Reason change(RadioSetting setting, int value) {
     return Reason::None;
 }
 
-void change_meters(ui::MeterRow row, int value) {
-    user_settings_t &settings = settings_in_use();
-    switch (row) {
-        case ui::MeterRow::MetersAtTop:
-            settings.meters_at_top = static_cast<ui::MetersAtTop>(value);
-            lv_subject_set_int(&radio_meters_at_top_subject, value);
-            break;
-        case ui::MeterRow::Smoothing:
-            settings.smeter_averaging_enabled = value != 0;
-            lv_subject_set_int(&radio_smeter_averaging_subject, value);
-            break;
-        case ui::MeterRow::PeakHold:
-            settings.peak_hold_enabled = value != 0;
-            lv_subject_set_int(&radio_peak_hold_enabled_subject, value);
-            break;
-        case ui::MeterRow::Pep:
-            settings.pep_enabled = value != 0;
-            lv_subject_set_int(&radio_pep_enabled_subject, value);
-            break;
-        case ui::MeterRow::PeakFallTime:
-            settings.peak_hold_duration_ms = static_cast<uint32_t>(value);
-            lv_subject_set_int(&radio_peak_hold_duration_subject, value);
-            break;
-        case ui::MeterRow::Waterfall:
-            settings.waterfall = static_cast<ui::Waterfall>(value);
-            lv_subject_set_int(&radio_waterfall_subject, value);
-            break;
-        case ui::MeterRow::TxWave:
-            settings.tx_wave_enabled = value != 0;
-            lv_subject_set_int(&radio_tx_wave_subject, value);
-            break;
-        case ui::MeterRow::SoundGain:
-            settings.sound_gain_db = static_cast<int8_t>(value);
-            lv_subject_set_int(&radio_sound_gain_subject, value);
-            break;
-        case ui::MeterRow::SoundContrast:
-            settings.sound_contrast = static_cast<uint8_t>(value);
-            lv_subject_set_int(&radio_sound_contrast_subject, value);
-            break;
-        case ui::MeterRow::SoundAveraging:
-            settings.sound_averaging = static_cast<ui::SoundAveraging>(value);
-            lv_subject_set_int(&radio_sound_averaging_subject, value);
-            break;
-        case ui::MeterRow::SoundFlatten:
-            settings.sound_flatten = ui::kSoundFlattens[value];
-            lv_subject_set_int(&radio_sound_flatten_subject, static_cast<int>(settings.sound_flatten));
-            break;
-        case ui::MeterRow::SoundCleaning:
-            settings.sound_cleaning = static_cast<ui::SoundCleaning>(value);
-            lv_subject_set_int(&radio_sound_cleaning_subject, value);
-            break;
-        case ui::MeterRow::SoundSpeed:
-            settings.sound_speed = ui::kSoundSpeeds[value];
-            lv_subject_set_int(&radio_sound_speed_subject, static_cast<int>(settings.sound_speed));
-            break;
-    }
-    settings_in_use_save();
-}
-
 void change_display(ui::DisplayRow row, int value) {
     user_settings_t &settings = settings_in_use();
     switch (row) {
@@ -120,7 +61,6 @@ void change_display(ui::DisplayRow row, int value) {
             settings.wake_on_tx_enabled = value != 0;
             screensaver_set_wake_on_tx(settings.wake_on_tx_enabled);
             break;
-        case ui::DisplayRow::Restart: return;
         case ui::DisplayRow::SecondVfo:
             settings.second_vfo_shown = static_cast<ui::SecondVfoShown>(value);
             lv_subject_set_int(&radio_second_vfo_shown_subject, value);
@@ -137,13 +77,75 @@ void change_display(ui::DisplayRow row, int value) {
             settings.key_names_shown = static_cast<ui::KeyNamesShown>(value);
             lv_subject_set_int(&radio_key_names_shown_subject, value);
             break;
-        case ui::DisplayRow::DeckSize:
+        case ui::DisplayRow::MetersAtTop:
+            settings.meters_at_top = static_cast<ui::MetersAtTop>(value);
+            lv_subject_set_int(&radio_meters_at_top_subject, value);
+            break;
+        case ui::DisplayRow::Smoothing:
+            settings.smeter_averaging_enabled = value != 0;
+            lv_subject_set_int(&radio_smeter_averaging_subject, value);
+            break;
+        case ui::DisplayRow::PeakHold:
+            settings.peak_hold_enabled = value != 0;
+            lv_subject_set_int(&radio_peak_hold_enabled_subject, value);
+            break;
+        case ui::DisplayRow::Pep:
+            settings.pep_enabled = value != 0;
+            lv_subject_set_int(&radio_pep_enabled_subject, value);
+            break;
+        case ui::DisplayRow::PeakFallTime:
+            settings.peak_hold_duration_ms = static_cast<uint32_t>(value);
+            lv_subject_set_int(&radio_peak_hold_duration_subject, value);
+            break;
+    }
+    settings_in_use_save();
+}
+
+void change_waterfall(ui::WaterfallRow row, int value) {
+    user_settings_t &settings = settings_in_use();
+    switch (row) {
+        case ui::WaterfallRow::Waterfall:
+            settings.waterfall = static_cast<ui::Waterfall>(value);
+            lv_subject_set_int(&radio_waterfall_subject, value);
+            break;
+        case ui::WaterfallRow::DeckSize:
             settings.deck_size = static_cast<ui::DeckSize>(value);
             lv_subject_set_int(&radio_deck_size_subject, value);
             break;
-        case ui::DisplayRow::WaterfallColors:
+        case ui::WaterfallRow::SoundColors:
             settings.sound_colors = static_cast<ui::SoundColors>(value);
             lv_subject_set_int(&radio_sound_colors_subject, value);
+            break;
+        case ui::WaterfallRow::SoundSpeed:
+            settings.sound_speed = ui::kSoundSpeeds[value];
+            lv_subject_set_int(&radio_sound_speed_subject, static_cast<int>(settings.sound_speed));
+            break;
+        case ui::WaterfallRow::TxWave:
+            settings.tx_wave_enabled = value != 0;
+            lv_subject_set_int(&radio_tx_wave_subject, value);
+            break;
+        case ui::WaterfallRow::ListenView:  // The main screen opens the radio anew when it draws again
+            settings.listen_view = static_cast<ui::ListenView>(value);
+            break;
+        case ui::WaterfallRow::SoundGain:
+            settings.sound_gain_db = static_cast<int8_t>(value);
+            lv_subject_set_int(&radio_sound_gain_subject, value);
+            break;
+        case ui::WaterfallRow::SoundContrast:
+            settings.sound_contrast = static_cast<uint8_t>(value);
+            lv_subject_set_int(&radio_sound_contrast_subject, value);
+            break;
+        case ui::WaterfallRow::SoundAveraging:
+            settings.sound_averaging = static_cast<ui::SoundAveraging>(value);
+            lv_subject_set_int(&radio_sound_averaging_subject, value);
+            break;
+        case ui::WaterfallRow::SoundFlatten:
+            settings.sound_flatten = ui::kSoundFlattens[value];
+            lv_subject_set_int(&radio_sound_flatten_subject, static_cast<int>(settings.sound_flatten));
+            break;
+        case ui::WaterfallRow::SoundCleaning:
+            settings.sound_cleaning = static_cast<ui::SoundCleaning>(value);
+            lv_subject_set_int(&radio_sound_cleaning_subject, value);
             break;
     }
     settings_in_use_save();
@@ -214,7 +216,8 @@ Reason change_transverter(ui::TransverterOffset wanted) {
 
 Reason change_cat(ui::CatRow row, int value) {
     switch (row) {
-        case ui::CatRow::RadioLink: break;
+        case ui::CatRow::RadioLink:
+        case ui::CatRow::Restart: break;  // The view asks before it restarts
         case ui::CatRow::AutoInformation:
             if (radio_access().remote_lost) return Reason::RemoteLost;
             change_auto_information(static_cast<ui::AutoInformation>(value));
@@ -278,10 +281,6 @@ Reason change_cat(ui::CatRow row, int value) {
         case ui::AudioClientRow::Acc2Output: return change_audio(ui::AudioRow::Acc2Output, value);
         case ui::AudioClientRow::FullDuplex: remote_set(ui::RemoteSetting::FullDuplex, value); break;
         case ui::AudioClientRow::PttOffMute: remote_set(ui::RemoteSetting::PttOffMuteMs, value); break;
-        case ui::AudioClientRow::ListenView:  // The main screen opens the radio anew when it draws again
-            settings_in_use().listen_view = static_cast<ui::ListenView>(value);
-            settings_in_use_save();
-            break;
         case ui::AudioClientRow::ListenSpeaker:
         case ui::AudioClientRow::ListenUsb: change_listen_sound(row, value); break;
     }
@@ -299,7 +298,7 @@ ui::Reason change_setting(ui::Section section, int row, int value) {
         case Section::Display: change_display(static_cast<ui::DisplayRow>(row), value); break;
         case Section::Audio: return change_audio(static_cast<ui::AudioRow>(row), value);
         case Section::Cw: return change_cw(static_cast<ui::CwRow>(row), value);
-        case Section::Meters: change_meters(static_cast<ui::MeterRow>(row), value); break;
+        case Section::Waterfall: change_waterfall(static_cast<ui::WaterfallRow>(row), value); break;
         case Section::Antennas: return change_antennas(static_cast<ui::AntennasRow>(row), value);
         case Section::Cat: return change_cat(static_cast<ui::CatRow>(row), value);
         case Section::Macros:
