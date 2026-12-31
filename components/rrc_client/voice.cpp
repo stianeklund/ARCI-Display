@@ -481,7 +481,7 @@ bool Voice::block(std::span<const int16_t> microphone, std::span<int16_t> speake
     for (size_t done = 0; done + kChunk <= samples;) {
         const size_t count = std::min(samples - done, state.tone.size()) / kChunk * kChunk;
         // The sidetone has its own lock: render it before taking ours
-        state.tones->render_tone(std::span(state.tone).first(count));
+        const bool tone = state.tones->render_tone(std::span(state.tone).first(count));
         GainRamp volume;
         {
             const AudioGuard guard(*state.lock);
@@ -505,7 +505,7 @@ bool Voice::block(std::span<const int16_t> microphone, std::span<int16_t> speake
         // Outside the lock, for which the engine task waits: the filter shares nothing that it guards
         state.listen->play(speaker.subspan(done, count), pc.subspan(done, count), volume);
         // It takes the place of the call's sound, unfiltered and without the filter's delay
-        for (size_t i = 0; i < count; ++i) {
+        for (size_t i = 0; tone && i < count; ++i) {
             state.tone[i].speaker.replace(speaker[done + i]);
             state.tone[i].pc.replace(radio[done + i]);
             state.tone[i].pc.replace(pc[done + i]);

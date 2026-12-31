@@ -36,7 +36,7 @@ struct Around final : rrc::Network, rrc::AudioLock, rrc::ToneSource, rrc::Client
     void resolve(const char *) override {}
     void lock() override {}
     void unlock() override {}
-    void render_tone(std::span<rrc::ToneSample>) override {}
+    bool render_tone(std::span<rrc::ToneSample>) override { return false; }
     void status(const rrc::ConnectionStatus &) override {}
     void ptt(rrc::PttState) override {}
     void log(const char *) override {}

@@ -19,11 +19,21 @@ float dbfs(uint32_t steps) {
 }  // namespace
 
 void LevelMeter::add(std::span<const int16_t> samples) {
-    for (const int16_t sample : samples) {
-        const int32_t value = sample;
-        peak_ = std::max(peak_, static_cast<uint32_t>(std::abs(value)));
-        squares_ += static_cast<uint32_t>(value * value);
-        if (++count_ == kWindowSamples) {
+    while (!samples.empty()) {
+        // As far as the window goes. Here and not in the members, which the compiler would write with each sample
+        const std::span<const int16_t> piece = samples.first(std::min<size_t>(samples.size(), kWindowSamples - count_));
+        uint32_t peak = peak_;
+        uint64_t squares = squares_;
+        for (const int16_t sample : piece) {
+            const int32_t value = sample;
+            peak = std::max(peak, static_cast<uint32_t>(std::abs(value)));
+            squares += static_cast<uint32_t>(value * value);
+        }
+        peak_ = peak;
+        squares_ = squares;
+        count_ += piece.size();
+        samples = samples.subspan(piece.size());
+        if (count_ == kWindowSamples) {
             const float mean = static_cast<float>(squares_) / static_cast<float>(kWindowSamples);
             const auto rms = static_cast<uint32_t>(std::sqrt(mean) + 0.5f);
             latest_.store(peak_ << 16 | rms, std::memory_order_relaxed);

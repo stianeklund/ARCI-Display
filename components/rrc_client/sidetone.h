@@ -27,7 +27,7 @@ public:
     void release(uint16_t release_ms);
     // Puts the tone in place of what the blocks hold
     void render(board_audio::Block &speaker, board_audio::Block &pc);
-    void render_tone(std::span<ToneSample> samples) override;
+    bool render_tone(std::span<ToneSample> samples) override;
 
 private:
     struct State;  // Holds OpenRRC's voices, whose C header stays in the .cpp file

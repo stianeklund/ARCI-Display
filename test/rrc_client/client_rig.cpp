@@ -308,12 +308,13 @@ void Rig::unlock() {
     }
 }
 
-void Rig::render_tone(std::span<rrc::ToneSample> samples) {
+bool Rig::render_tone(std::span<rrc::ToneSample> samples) {
     for (rrc::ToneSample &sample : samples) {
         audio_tone_mix mix = {};
         tone_voices_step(voices_.get(), &mix);
         sample = sidetone.next(mix.local_active, mix.local);
     }
+    return true;
 }
 
 void Rig::status(const rrc::ConnectionStatus &status) {

@@ -1,6 +1,5 @@
 #include "sidetone.h"
 
-#include <algorithm>
 #include <new>
 
 #include "freertos/FreeRTOS.h"
@@ -97,15 +96,15 @@ void Sidetone::render(board_audio::Block &speaker, board_audio::Block &pc) {
     }
 }
 
-void Sidetone::render_tone(std::span<ToneSample> samples) {
+bool Sidetone::render_tone(std::span<ToneSample> samples) {
     const Lock lock(state_->mutex);
     if (state_->quiet()) {
-        std::ranges::fill(samples, ToneSample{});
-        return;
+        return false;
     }
     for (ToneSample &sample : samples) {
         sample = state_->next();
     }
+    return true;
 }
 
 }  // namespace rrc

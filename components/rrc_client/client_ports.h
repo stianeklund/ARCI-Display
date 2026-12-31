@@ -78,7 +78,8 @@ struct ToneSample {
 // The sidetone, called from the audio task
 class ToneSource {
 public:
-    virtual void render_tone(std::span<ToneSample> samples) = 0;
+    // False: there is no tone, nothing was written, and the sound stays as it is
+    [[nodiscard]] virtual bool render_tone(std::span<ToneSample> samples) = 0;
 
 protected:
     ~ToneSource() = default;

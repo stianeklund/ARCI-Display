@@ -116,7 +116,7 @@ public:
     void lock() override { ++lock_depth_; }
     void unlock() override;
     // rrc::ToneSource
-    void render_tone(std::span<rrc::ToneSample> samples) override;
+    bool render_tone(std::span<rrc::ToneSample> samples) override;
     // rrc::ClientListener
     void status(const rrc::ConnectionStatus &status) override;
     void ptt(rrc::PttState state) override;
