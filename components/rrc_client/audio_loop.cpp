@@ -2,6 +2,7 @@
 
 #include "dot_check.h"
 #include "esp_timer.h"
+#include "sdkconfig.h"
 
 namespace rrc {
 namespace {
@@ -43,8 +44,12 @@ void AudioLoop::run() {
             last_block = xTaskGetTickCount();
         }
         while (codec_.read(microphone)) {
+#if CONFIG_RRC_KEYING_TEST
             probe_.mic_block(esp_timer_get_time(), microphone);
+#endif
+#if CONFIG_RRC_TRANSMIT_TEST
             level_.add(microphone);
+#endif
             if (connection_ != nullptr) {
                 keep_microphone(microphone);
             }
@@ -53,25 +58,30 @@ void AudioLoop::run() {
 }
 
 void AudioLoop::fill_speaker(uint32_t blocks) {
+    static constexpr board_audio::Block kSilence{};
     for (uint32_t i = 0; i < blocks; ++i) {
-        board_audio::Block speaker{};  // Silence without a connection
-        board_audio::Block radio{};
-        board_audio::Block pc{};  // With a connection: the radio's sound, or through the listening filter
-        board_audio::Block microphone{};
+        board_audio::Block speaker;
+        board_audio::Block radio;
+        board_audio::Block pc;  // With a connection: the radio's sound, or through the listening filter
+        const board_audio::Block *microphone = &kSilence;
         if (connection_ != nullptr) {
-            microphone = next_microphone();
-            connection_->audio_block(microphone, speaker, radio, pc);
+            microphone = &next_microphone();
+            connection_->audio_block(*microphone, speaker, radio, pc);
         } else {
+            speaker.fill(0);
+            radio.fill(0);
             sidetone_.render(speaker, radio);
         }
         if (codec_.write(speaker) != ESP_OK) {
             errors_.fetch_add(1, std::memory_order_relaxed);
             return;
         }
+#if CONFIG_RRC_KEYING_TEST
         probe_.speaker_block(esp_timer_get_time(), speaker);
+#endif
         // After the speaker has its block, so that USB cannot delay the sidetone
         usb_.block(connection_ != nullptr ? pc : radio);
-        tap_.write(radio, microphone, connection_ != nullptr && connection_->sends_microphone());
+        tap_.write(radio, *microphone, connection_ != nullptr && connection_->sends_microphone());
         if (!amplifier_on_ && ++written_ >= kBlocksBeforeAmplifier) {
             amplifier_on_ = codec_.set_amplifier(true) == ESP_OK;
             codec_.clear_counters();  // The start-up is over
@@ -89,11 +99,12 @@ void AudioLoop::keep_microphone(const board_audio::Block &block) {
     }
 }
 
-board_audio::Block AudioLoop::next_microphone() {
+const board_audio::Block &AudioLoop::next_microphone() {
+    static constexpr board_audio::Block kSilence{};
     if (microphone_count_ == 0) {
-        return {};
+        return kSilence;
     }
-    const board_audio::Block block = microphone_[microphone_first_];
+    const board_audio::Block &block = microphone_[microphone_first_];
     microphone_first_ = (microphone_first_ + 1) % microphone_.size();
     --microphone_count_;
     return block;

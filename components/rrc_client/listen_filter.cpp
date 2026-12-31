@@ -121,7 +121,6 @@ void ListenFilter::publish(const Design &design) {
 void ListenFilter::Filter::Section::derive() {
     a1 = 1.0f / (1.0f + now.g * (now.g + now.k));
     a2 = now.g * a1;
-    a3 = now.g * a2;
 }
 
 inline float ListenFilter::Filter::Section::step(float sample) {
@@ -130,7 +129,7 @@ inline float ListenFilter::Filter::Section::step(float sample) {
     const float v0 = now.gain * sample;
     const float v3 = v0 - s2;
     const float v1 = a1 * s1 + a2 * v3;
-    const float v2 = s2 + a2 * s1 + a3 * v3;
+    const float v2 = s2 + now.g * v1;
     s1 = 2.0f * v1 - s1;
     s2 = 2.0f * v2 - s2;
     return now.mix[0] * v0 + now.mix[1] * v1 + now.mix[2] * v2;

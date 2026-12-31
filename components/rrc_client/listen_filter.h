@@ -85,7 +85,7 @@ private:
     private:
         struct Section {
             Shape now, ratio;          // ratio: from one step of the glide to the next
-            float a1 = 0, a2 = 0, a3 = 0;  // Of now.g and now.k
+            float a1 = 0, a2 = 0;      // Of now.g and now.k
             float s1 = 0, s2 = 0;      // The state
 
             void derive();

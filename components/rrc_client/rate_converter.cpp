@@ -87,7 +87,9 @@ void Upsampler::process(std::span<const int16_t> in, std::span<int16_t> out) {
     size_t at = 0;
     for (const int16_t sample : in) {
         history_[next_] = history_[next_ + kTaps] = sample;
-        next_ = (next_ + 1) % kTaps;
+        if (++next_ == kTaps) {
+            next_ = 0;
+        }
         const int16_t *oldest = &history_[next_];
         // Each output sample is between two input samples at its own place: one phase of the filter
         for (unsigned phase = 0; phase < factor_; ++phase) {
@@ -115,7 +117,9 @@ void Downsampler::process(std::span<const int16_t> in, std::span<int16_t> out) {
     for (int16_t &result : out) {
         for (unsigned i = 0; i < factor_; ++i) {
             history_[next_] = history_[next_ + kHistory] = in[at++];
-            next_ = (next_ + 1) % kHistory;
+            if (++next_ == kHistory) {
+                next_ = 0;
+            }
         }
         // The filter is symmetric, so it does not matter which end it starts at
         const int16_t *oldest = &history_[next_ + kHistory - coefficients_.size()];

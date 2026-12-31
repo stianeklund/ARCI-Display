@@ -123,7 +123,7 @@ void UsbAudio::to_pc(const board_audio::Block &block) {
         in_seen_ = opened;
         in_over_ = 0;
         // Silence first: the driver alone would take seconds to reach the target, close to empty all the while
-        const std::array<uint8_t, kInPrefillBytes> silence{};
+        static constexpr std::array<uint8_t, kInPrefillBytes> silence{};
         tud_audio_write(silence.data(), silence.size());
     }
     const size_t fill = tu_fifo_count(fifo);

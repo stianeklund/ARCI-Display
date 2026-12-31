@@ -206,6 +206,29 @@ void full_scale_is_limited() {
     }
 }
 
+// The most that can come in: full scale, each sample with the sign of the tap it meets in one phase. The output must
+// stop at that rail, not wrap around to the other
+void the_worst_input_saturates_at_its_own_rail() {
+    constexpr size_t kTaps = RateFilters::kTapsPerPhase;
+    for (const unsigned factor : kFactors) {
+        const std::span<const int16_t> coefficients = filters.coefficients(factor);
+        for (unsigned phase = 0; phase < factor; ++phase) {
+            for (const bool positive : {true, false}) {
+                std::vector<int16_t> in(kTaps);  // From the oldest sample on
+                for (size_t k = 0; k < kTaps; ++k) {
+                    const bool above = coefficients[(kTaps - 1 - k) * factor + phase] >= 0;
+                    in[k] = above == positive ? INT16_MAX : INT16_MIN;
+                }
+                const int16_t sample = up(factor, in)[(kTaps - 1) * factor + phase];
+                char message[64];
+                std::snprintf(message, sizeof message, "factor %u, phase %u, %s", factor, phase,
+                              positive ? "positive" : "negative");
+                TEST_ASSERT_EQUAL_INT16_MESSAGE(positive ? INT16_MAX : INT16_MIN, sample, message);
+            }
+        }
+    }
+}
+
 // So the sums of products fit in 32 bits: the magnitudes of a phase add up to less than 1, of a filter to less than 2
 void a_sum_of_products_cannot_overflow() {
     for (const unsigned factor : kFactors) {
@@ -234,6 +257,7 @@ int main() {
     RUN_TEST(a_change_of_the_factor_makes_no_step);
     RUN_TEST(a_reset_forgets_the_sound_before);
     RUN_TEST(full_scale_is_limited);
+    RUN_TEST(the_worst_input_saturates_at_its_own_rail);
     RUN_TEST(a_sum_of_products_cannot_overflow);
     return UNITY_END();
 }

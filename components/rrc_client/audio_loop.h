@@ -42,7 +42,7 @@ private:
     void run();
     void fill_speaker(uint32_t blocks);
     void keep_microphone(const board_audio::Block &block);
-    board_audio::Block next_microphone();
+    const board_audio::Block &next_microphone();
 
     board_audio::Codec &codec_;
     Sidetone &sidetone_;

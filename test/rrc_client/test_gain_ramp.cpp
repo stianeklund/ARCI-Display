@@ -2,6 +2,7 @@
 #include <cmath>
 
 #include "gain_ramp.h"
+#include "tone_outputs.h"
 #include "unity.h"
 
 void setUp() {}
@@ -58,10 +59,24 @@ static void skipping_is_as_taking_the_gains_one_by_one() {
     }
 }
 
+// The sample that ends a ramp down to 0 has no level left: it does not replace the sound, though there is a tone
+static void the_last_sample_of_a_ramp_down_leaves_the_sound() {
+    rrc::ToneOutputs outputs;
+    outputs.set_speaker(0);
+    for (int i = 1; i < rrc::kUnityGain / rrc::GainRamp::kStep; ++i) {
+        TEST_ASSERT_TRUE(outputs.next(true, INT32_MAX).speaker.active);
+    }
+    const rrc::ToneSample last = outputs.next(true, INT32_MAX);
+    TEST_ASSERT_FALSE(last.speaker.active);
+    TEST_ASSERT_EQUAL_INT16(0, last.speaker.level);
+    TEST_ASSERT_TRUE(outputs.settled());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(skipping_is_as_taking_the_gains_one_by_one);
     RUN_TEST(steps_of_2_5_db_from_off_to_unity);
     RUN_TEST(a_change_goes_sample_by_sample);
+    RUN_TEST(the_last_sample_of_a_ramp_down_leaves_the_sound);
     return UNITY_END();
 }
