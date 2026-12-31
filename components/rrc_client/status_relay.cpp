@@ -6,6 +6,7 @@
 
 #include "esp_check.h"
 #include "esp_event.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "rrc_client.h"
 #include "settings_store.h"
@@ -29,7 +30,10 @@ uint32_t packed(const ConnectionStatus &status) {
 }  // namespace
 
 esp_err_t StatusRelay::start() {
-    queue_ = xRingbufferCreateStatic(queue_bytes_.size(), RINGBUF_TYPE_NOSPLIT, queue_bytes_.data(), &queue_memory_);
+    queue_bytes_ = static_cast<uint8_t *>(heap_caps_malloc(kQueueBytes, MALLOC_CAP_SPIRAM));
+    stack_ = static_cast<StackType_t *>(heap_caps_malloc(kStackBytes, MALLOC_CAP_SPIRAM));
+    ESP_RETURN_ON_FALSE(queue_bytes_ != nullptr && stack_ != nullptr, ESP_ERR_NO_MEM, TAG, "No memory for the log");
+    queue_ = xRingbufferCreateStatic(kQueueBytes, RINGBUF_TYPE_NOSPLIT, queue_bytes_, &queue_memory_);
     task_ = xTaskCreateStaticPinnedToCore(task_entry, "rrc_log", kStackBytes, this, kPriority, stack_, &task_memory_,
                                           kCore);
     return ESP_OK;

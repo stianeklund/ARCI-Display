@@ -5,6 +5,7 @@
 #include "driver/gpio.h"
 #include "engine_events.h"
 #include "esp_check.h"
+#include "esp_heap_caps.h"
 
 namespace rrc {
 namespace {
@@ -21,7 +22,9 @@ esp_err_t CatPort::start(const Config &config, TaskHandle_t engine) {
     uart_ = static_cast<uart_port_t>(config.uart);
     ESP_RETURN_ON_FALSE(!uart_is_driver_installed(uart_), ESP_ERR_INVALID_STATE, TAG, "UART%d is in use",
                         config.uart);
-    queue_ = xRingbufferCreateStatic(queue_bytes_.size(), RINGBUF_TYPE_NOSPLIT, queue_bytes_.data(), &queue_memory_);
+    queue_bytes_ = static_cast<uint8_t *>(heap_caps_malloc(kQueueBytes, MALLOC_CAP_SPIRAM));
+    ESP_RETURN_ON_FALSE(queue_bytes_ != nullptr, ESP_ERR_NO_MEM, TAG, "No memory for the queue");
+    queue_ = xRingbufferCreateStatic(kQueueBytes, RINGBUF_TYPE_NOSPLIT, queue_bytes_, &queue_memory_);
 
     uart_config_t uart = {};
     uart.baud_rate = config.baud;

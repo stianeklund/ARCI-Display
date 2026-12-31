@@ -102,23 +102,33 @@ static void record_item_age(int64_t queued_at_us)
            !s_max_age_us.compare_exchange_weak(previous, age_us, std::memory_order_relaxed)) {}
 }
 
-// Lazy initialization of queue
-static bool ensure_queue_initialized(void)
+// The items take 6 KB, so they are in PSRAM, as those of the CAT queues. Only tasks use this queue, and no task runs
+// while a flash write has the cache off.
+static bool create_queue(void)
 {
-    if (s_update_queue != NULL) {
-        return true;
+    constexpr int kDepth = 64;
+    static StaticQueue_t queue_buffer;
+    uint8_t *storage = static_cast<uint8_t *>(
+        heap_caps_malloc(kDepth * sizeof(subject_update_item_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    if (storage != NULL) {
+        s_update_queue = xQueueCreateStatic(kDepth, sizeof(subject_update_item_t), storage, &queue_buffer);
     }
-
-    // Create queue with depth 64
-    s_update_queue = xQueueCreate(64, sizeof(subject_update_item_t));
     if (s_update_queue == NULL) {
         ESP_LOGE(TAG, "Failed to create subject update queue");
+        heap_caps_free(storage);
         return false;
     }
 
     s_initialized = true;
-    ESP_LOGI(TAG, "Subject update queue initialized (depth=64)");
+    ESP_LOGI(TAG, "Subject update queue initialized (depth=%d)", kDepth);
     return true;
+}
+
+// Lazy initialization of queue. Once: tasks can post for the first time at the same moment
+static bool ensure_queue_initialized(void)
+{
+    static const bool created = create_queue();
+    return created;
 }
 
 // ============================================================================
@@ -131,12 +141,11 @@ bool radio_subject_set_int_async(lv_subject_t* subject, int32_t value)
         return false;
     }
 
-    subject_update_item_t item;
+    subject_update_item_t item = {0};
     item.subject = subject;
     item.type = SUBJECT_UPDATE_INT;
     item.flags = 0;
     item.payload.int_value = value;
-    item.payload_len = 0;
     item.queued_at_us = esp_timer_get_time();
 
     if (xQueueSendToBack(s_update_queue, &item, 0) != pdPASS) {
@@ -164,7 +173,7 @@ bool radio_subject_set_pointer_async_wait(lv_subject_t* subject, const void* dat
         return radio_subject_notify_async(subject);
     }
 
-    subject_update_item_t item;
+    subject_update_item_t item = {0};
     item.subject = subject;
     item.type = SUBJECT_UPDATE_POINTER;
     item.payload_len = (uint16_t)len;
@@ -209,11 +218,10 @@ bool radio_subject_notify_async(lv_subject_t* subject)
         return false;
     }
 
-    subject_update_item_t item;
+    subject_update_item_t item = {0};
     item.subject = subject;
     item.type = SUBJECT_UPDATE_NOTIFY;
     item.flags = 0;
-    item.payload_len = 0;
     item.queued_at_us = esp_timer_get_time();
 
     if (xQueueSendToBack(s_update_queue, &item, 0) != pdPASS) {

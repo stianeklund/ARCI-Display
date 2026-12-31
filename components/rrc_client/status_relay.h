@@ -57,9 +57,9 @@ private:
     TaskHandle_t task_ = nullptr;
     RingbufHandle_t queue_ = nullptr;
     StaticRingbuffer_t queue_memory_{};
-    alignas(4) std::array<uint8_t, kQueueBytes> queue_bytes_{};
+    uint8_t *queue_bytes_ = nullptr;  // In PSRAM
     StaticTask_t task_memory_{};
-    StackType_t stack_[kStackBytes]{};
+    StackType_t *stack_ = nullptr;  // In PSRAM: the task only writes the log
 };
 
 }  // namespace rrc

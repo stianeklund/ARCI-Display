@@ -68,7 +68,7 @@ private:
     std::atomic<uint32_t> tx_drops_{0};
     RingbufHandle_t queue_ = nullptr;
     StaticRingbuffer_t queue_memory_{};
-    alignas(4) std::array<uint8_t, kQueueBytes> queue_bytes_{};
+    uint8_t *queue_bytes_ = nullptr;  // In PSRAM
     StaticTask_t task_memory_{};
     StackType_t stack_[kStackBytes]{};
 };

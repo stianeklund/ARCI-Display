@@ -87,14 +87,13 @@ struct Client {
     AudioLoop audio{codec, sidetone, probe, usb, sound};
     Connection connection{sidetone, settings, listen};
     StaticTask_t report_task_memory{};
-    StackType_t report_stack[kReportStackBytes]{};
     std::atomic<bool> ready{false};   // The settings are read
     std::atomic<bool> online{false};  // The connection runs
     bool started = false;
 };
 
 Client &instance() {
-    static Client client;  // Holds the tasks' stacks, in internal RAM
+    static Client client;  // In internal RAM, with the tasks' control blocks and most of their stacks
     return client;
 }
 
@@ -214,8 +213,14 @@ esp_err_t start(Client &client, i2c_master_bus_handle_t i2c_bus) {
     Connection *connection = client.online ? &client.connection : nullptr;
     client.engine.run_with(connection);
     client.audio.start(connection);
-    xTaskCreateStaticPinnedToCore(report_task, "rrc_report", kReportStackBytes, &client, kReportPriority,
-                                  client.report_stack, &client.report_task_memory, kCore);
+    // Its stack is in PSRAM: it only reads counts and writes the log
+    auto *report_stack = static_cast<StackType_t *>(heap_caps_malloc(kReportStackBytes, MALLOC_CAP_SPIRAM));
+    if (report_stack != nullptr) {
+        xTaskCreateStaticPinnedToCore(report_task, "rrc_report", kReportStackBytes, &client, kReportPriority,
+                                      report_stack, &client.report_task_memory, kCore);
+    } else {
+        ESP_LOGE(TAG, "No memory for the reports");
+    }
     keying_self_test_start(client.engine);
     load_test_start();
     if (connection != nullptr) {

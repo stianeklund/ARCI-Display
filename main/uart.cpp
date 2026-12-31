@@ -16,7 +16,6 @@
 #include <algorithm>
 #include <atomic>
 
-#define BUF_SIZE (4096)  // Increased from 1024 to prevent interrupt watchdog timeouts
 static const char *TAG = "UART";
 
 // Resolve UART port from Kconfig choice
@@ -51,6 +50,15 @@ static const uart_port_t s_uart_port = UART_NUM_1; // Fallback
 // Nobody waits for a free place: the LVGL task would draw nothing in that time
 #define UART_TX_QUEUE_SIZE 40
 #define CAT_CMD_QUEUE_SIZE 50  // Room for bursts, such as the answers for ten macros
+
+// The driver's rings. RX holds a third of a second at 57600 baud, and a message to send has at most 63 bytes. A log on
+// the same port writes up to 384 bytes at once, in bursts, and its tasks wait when there is no room
+#define UART_RX_RING_SIZE 2048
+#if CONFIG_CAT_SHARES_LOG_PORT
+#define UART_TX_RING_SIZE 8192
+#else
+#define UART_TX_RING_SIZE 1024
+#endif
 
 static QueueHandle_t uart_tx_queue = NULL;
 static TaskHandle_t uart_tx_task_handle = NULL; // Handle for the UART TX task
@@ -163,9 +171,7 @@ esp_err_t init_uart() {
         .source_clk = UART_SCLK_DEFAULT,
         .flags = {0},
     };
-    // Use large buffers (8KB RX, 8KB TX) to handle high-frequency CAT polling
-    // Previous 2KB buffers caused interrupt watchdog timeouts during burst traffic
-    esp_err_t ret = uart_driver_install(s_uart_port, BUF_SIZE * 2, BUF_SIZE * 2, 0, NULL, 0);
+    esp_err_t ret = uart_driver_install(s_uart_port, UART_RX_RING_SIZE, UART_TX_RING_SIZE, 0, NULL, 0);
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "uart_driver_install error");
         return ret;
@@ -311,7 +317,7 @@ void cat_parser_task(void *pvParameters) {
                 batch_count++;
             }
         }
-        // If no command received within 100ms, loop continues and feeds watchdog
+        // With no command for a second the loop goes on and feeds the watchdog
     }
 }
 

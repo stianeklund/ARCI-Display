@@ -6,6 +6,9 @@
 #include <new>
 #include <string_view>
 
+#ifdef ESP_PLATFORM
+#include "esp_heap_caps.h"
+#endif
 #include "radio_link.h"
 #include "voice.h"
 
@@ -60,6 +63,14 @@ int response_status(std::string_view text) {
 }  // namespace
 
 struct Call::State {
+#ifdef ESP_PLATFORM
+    // Large, and only the engine task's: in PSRAM
+    static void *operator new(size_t size, const std::nothrow_t &) noexcept {
+        return heap_caps_malloc(size, MALLOC_CAP_SPIRAM);
+    }
+    static void operator delete(void *memory) noexcept { heap_caps_free(memory); }
+#endif
+
     Network *network;
     Voice *voice;
     RadioLink *radio;
