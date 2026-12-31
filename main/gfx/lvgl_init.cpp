@@ -51,6 +51,8 @@ esp_err_t lvgl_init(esp_lcd_panel_handle_t panel_handle, esp_lcd_touch_handle_t 
         .timer_period_ms = LVGL_TICK_PERIOD_MS,
     };
     ESP_ERROR_CHECK(lvgl_port_init(&lvgl_cfg));
+    // Not counted up by a timer of its own, which woke esp_timer and took a lock 500 times a second
+    lv_tick_set_cb([] { return static_cast<uint32_t>(pdTICKS_TO_MS(xTaskGetTickCount())); });
 
 #if CONFIG_IDF_TARGET_ESP32S3
     // ============================================================

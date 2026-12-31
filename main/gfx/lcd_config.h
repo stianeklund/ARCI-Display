@@ -10,7 +10,7 @@
 #define HW_ROTATE_180 false
 
 // LVGL task timing (shared across targets)
-#define LVGL_TICK_PERIOD_MS 2
+#define LVGL_TICK_PERIOD_MS 60000  // Of the port's timer, which LVGL does not ask: see lvgl_init()
 #define LVGL_TASK_MAX_DELAY_MS 500
 #define LVGL_TASK_MIN_DELAY_MS 1
 #define LVGL_TASK_STACK_SIZE (8 * 1024)
