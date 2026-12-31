@@ -124,6 +124,24 @@ void ListenFilter::Filter::Section::derive() {
     a3 = now.g * a2;
 }
 
+inline float ListenFilter::Filter::Section::step(float sample) {
+    // The gain goes in before the state, not after it: then the state is at the level of what comes out, and a new gain
+    // cannot blow up what a narrow filter has stored
+    const float v0 = now.gain * sample;
+    const float v3 = v0 - s2;
+    const float v1 = a1 * s1 + a2 * v3;
+    const float v2 = s2 + a2 * s1 + a3 * v3;
+    s1 = 2.0f * v1 - s1;
+    s2 = 2.0f * v2 - s2;
+    return now.mix[0] * v0 + now.mix[1] * v1 + now.mix[2] * v2;
+}
+
+inline void ListenFilter::Filter::Section::keep(const Section &played) {
+    const bool silent = std::fabs(played.s1) + std::fabs(played.s2) < kSilent;
+    s1 = silent ? 0.0f : played.s1;
+    s2 = silent ? 0.0f : played.s2;
+}
+
 void ListenFilter::Filter::start(const Design &design) {
     target_ = design;
     steps_ = 0;
@@ -165,25 +183,27 @@ void ListenFilter::Filter::run(std::span<float> sound) {
             section.derive();
         }
     }
-    // Section by section, so that each stays in registers. The gain goes in before the state, not after it: then the
-    // state is at the level of what comes out, and a new gain cannot blow up what a narrow filter has stored
-    for (size_t i = 0; i < target_.sections; ++i) {
-        Section &section = sections_[i];
-        const float a1 = section.a1, a2 = section.a2, a3 = section.a3, gain = section.now.gain;
-        const auto [m0, m1, m2] = section.now.mix;
-        float s1 = section.s1, s2 = section.s2;
-        for (float &sample : sound) {
-            const float v0 = gain * sample;
-            const float v3 = v0 - s2;
-            const float v1 = a1 * s1 + a2 * v3;
-            const float v2 = s2 + a2 * s1 + a3 * v3;
-            s1 = 2.0f * v1 - s1;
-            s2 = 2.0f * v2 - s2;
-            sample = m0 * v0 + m1 * v1 + m2 * v2;
+    // As copies on the stack, so that they stay in registers. Two at a time, the second a sample behind the first:
+    // each step is a chain of results that wait for one another, and the chip works on the other one meanwhile
+    size_t i = 0;
+    for (; i + 1 < target_.sections; i += 2) {
+        Section first = sections_[i], second = sections_[i + 1];
+        float between = first.step(sound.front());
+        for (size_t at = 1; at < sound.size(); ++at) {
+            const float next = first.step(sound[at]);
+            sound[at - 1] = second.step(between);
+            between = next;
         }
-        const bool silent = std::fabs(s1) + std::fabs(s2) < kSilent;
-        section.s1 = silent ? 0.0f : s1;
-        section.s2 = silent ? 0.0f : s2;
+        sound.back() = second.step(between);
+        sections_[i].keep(first);
+        sections_[i + 1].keep(second);
+    }
+    if (i < target_.sections) {
+        Section last = sections_[i];
+        for (float &sample : sound) {
+            sample = last.step(sample);
+        }
+        sections_[i].keep(last);
     }
 }
 
@@ -253,6 +273,15 @@ void ListenFilter::end_fade() {
     }
 }
 
+bool ListenFilter::steady(uint8_t heard) const {
+    for (size_t output = 0; output < kOutputs; ++output) {
+        if (share_[output] != ((heard >> output & 1) != 0 ? static_cast<int32_t>(kFadeSamples) : 0)) {
+            return false;
+        }
+    }
+    return warm_ >= kSettleSamples;
+}
+
 void ListenFilter::process(std::span<int16_t> sound) {
     take();
     if (changed_) {
@@ -297,15 +326,21 @@ void ListenFilter::play(std::span<int16_t> speaker, std::span<int16_t> pc, GainR
     } else if (changed_) {
         apply();
     }
+    const bool steady = this->steady(heard);
     std::array<float, kPiece> filtered;
     for (size_t done = 0; done < speaker.size(); done += kPiece) {
         const std::span<int16_t> piece = speaker.subspan(done, std::min(kPiece, speaker.size() - done));
         run(piece, filtered);
         for (size_t i = 0; i < piece.size(); ++i) {
-            const bool warm = warm_ >= kSettleSamples;
-            warm_ += warm ? 0 : 1;
             const int32_t wide = piece[i];
             const int32_t narrow = rounded(filtered[i], -kMostFiltered, kMostFiltered);
+            if (steady) {  // As below with shares of all or nothing
+                pc[done + i] = clipped(share_[kPc] != 0 ? narrow : wide);
+                piece[i] = clipped((share_[kSpeaker] != 0 ? narrow : wide) * volume.next() >> 15);
+                continue;
+            }
+            const bool warm = warm_ >= kSettleSamples;
+            warm_ += warm ? 0 : 1;
             std::array<int32_t, kOutputs> mixed;
             for (size_t output = 0; output < kOutputs; ++output) {
                 int32_t &share = share_[output];

@@ -89,6 +89,8 @@ private:
             float s1 = 0, s2 = 0;      // The state
 
             void derive();
+            float step(float sample);  // Changes the state alone
+            void keep(const Section &played);  // Its state
         };
 
         std::array<Section, kMaxSections> sections_{};
@@ -104,6 +106,7 @@ private:
     void restart();  // From silence, with the newest design
     void run(std::span<const int16_t> sound, std::span<float> filtered);  // At most kPiece samples
     void end_fade();
+    bool steady(uint8_t heard) const;  // Each output has what it wants, so no share changes
 
     // The hand-over: of three designs one is being written, one is being read, and the third changes hands
     static constexpr uint32_t kFresh = 4;  // In shared_: not yet taken
