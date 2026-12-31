@@ -363,43 +363,6 @@ static void websocket_event_handler(void *handler_args, esp_event_base_t base, i
     }
 }
 
-// Fast-path parser for simple relay state events to avoid cJSON overhead
-static bool try_parse_relay_event_fast(const char *message, size_t len, uint8_t *relay_id, bool *state)
-{
-    // Look for pattern: {"type":"event","event":"relay_state_changed","data":{"relay":N,"state":true/false}}
-    // This is a performance optimization for the most common message type
-
-    const char *relay_pos = strstr(message, "\"relay\":");
-    const char *state_pos = strstr(message, "\"state\":");
-    const char *event_pos = strstr(message, "\"relay_state_changed\"");
-
-    if (!relay_pos || !state_pos || !event_pos) {
-        return false; // Not a simple relay state event
-    }
-
-    // Parse relay number (single digit expected: 1-8)
-    relay_pos += 8; // Skip "\"relay\":"
-    while (*relay_pos == ' ') relay_pos++; // Skip whitespace
-    if (*relay_pos >= '1' && *relay_pos <= '8') {
-        *relay_id = *relay_pos - '0';
-    } else {
-        return false; // Invalid format
-    }
-
-    // Parse state (true/false)
-    state_pos += 8; // Skip "\"state\":"
-    while (*state_pos == ' ') state_pos++; // Skip whitespace
-    if (strncmp(state_pos, "true", 4) == 0) {
-        *state = true;
-    } else if (strncmp(state_pos, "false", 5) == 0) {
-        *state = false;
-    } else {
-        return false; // Invalid format
-    }
-
-    return true; // Successfully parsed
-}
-
 static void process_websocket_message(const char *message, size_t len)
 {
     if (len == 0 || !message) {
@@ -407,19 +370,6 @@ static void process_websocket_message(const char *message, size_t len)
         return;
     }
 
-    // Fast-path optimization: Try to parse common relay events without cJSON
-    uint8_t relay_id;
-    bool state;
-    if (try_parse_relay_event_fast(message, len, &relay_id, &state)) {
-        ESP_LOGI(TAG, "Relay %d state changed to %s via WebSocket event (fast path)",
-                 relay_id, state ? "ON" : "OFF");
-
-        // Update antenna state via antenna_control (emits observer notification)
-        antenna_update_relay_from_server(relay_id, state);
-        return; // Skip expensive cJSON parsing
-    }
-
-    // Fall back to full JSON parsing for complex messages
     cJSON *json = cJSON_ParseWithLength(message, len);
     if (!json) {
         ESP_LOGW(TAG, "Failed to parse WebSocket JSON message (%zu bytes): %.*s",

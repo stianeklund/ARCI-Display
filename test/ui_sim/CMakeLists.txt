@@ -73,6 +73,18 @@ endforeach()
 # The log of the parser is left out, and with it what only the log reads
 target_compile_options(cat_parser PRIVATE -Wno-unused-variable -Wno-unused-parameter -Wno-return-type-c-linkage)
 
+# The messages of the antenna server, through the client of the firmware and its JSON library
+set(CJSON ${CMAKE_SOURCE_DIR}/../../managed_components/espressif__cjson/cJSON)
+add_executable(websocket_client model/websocket_client.cpp ${MAIN}/websocket_client.cpp ${CJSON}/cJSON.c)
+target_include_directories(websocket_client PRIVATE model/esp ${MAIN} ${CJSON})
+target_compile_definitions(websocket_client PRIVATE _CRT_SECURE_NO_WARNINGS CONFIG_ANTENNA_SERVER_HOSTNAME="server"
+  CONFIG_ANTENNA_SERVER_PORT=80 CONFIG_ANTENNA_WS_URI="/ws" CONFIG_ANTENNA_RECONNECT_INTERVAL=5
+  CONFIG_ANTENNA_ENABLE_MDNS_LOOKUP)
+target_link_libraries(websocket_client PRIVATE lvgl)
+# The firmware's own code is checked by its build
+target_compile_options(websocket_client PRIVATE -w)
+add_test(NAME websocket_client COMMAND websocket_client)
+
 # The main screen on top of that state
 set(MAIN_VIEW ${UI}/main_view.cpp ${UI}/main_view_parts.cpp ${UI}/main_view_values.cpp ${UI}/main_view_strip.cpp
   ${UI}/main_view_filter.cpp ${UI}/main_view_keys.cpp ${UI}/main_view_sound.cpp ${UI}/large_filter_data.cpp ${UI}/link_fault.cpp
