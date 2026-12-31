@@ -29,6 +29,7 @@ void TextPart::create(lv_obj_t *parent, float x, float y, float max_width, const
     max_width_ = max_width;
     style_ = style;
     strncpy(text_.data(), text, text_.size() - 1);
+    width_ = text_width(text_.data(), style_.size, style_.weight);
     create_part(parent, area());
 }
 
@@ -48,7 +49,7 @@ void TextPart::set(const char *text) {
     std::array<char, 24> next = {};
     strncpy(next.data(), text, next.size() - 1);
     if (next == text_) return;
-    const float old_width = text_width(text_.data(), style_.size, style_.weight);
+    const float old_width = width_;
     const float new_width = text_width(next.data(), style_.size, style_.weight);
     float left = std::min(left_edge(old_width), left_edge(new_width));
     const float right = std::max(left_edge(old_width) + old_width, left_edge(new_width) + new_width);
@@ -60,6 +61,7 @@ void TextPart::set(const char *text) {
         left += text_width(start.data(), style_.size, style_.weight);
     }
     text_ = next;
+    width_ = new_width;
     const float height = static_cast<float>(style_.size) * kLineHeight;
     redraw({left - kMargin, y_ - height / 2, right - left + 2 * kMargin, height});
 }

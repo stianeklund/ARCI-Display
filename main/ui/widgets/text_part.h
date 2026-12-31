@@ -21,7 +21,7 @@ private:
     Rect area() const;
 
     std::array<char, 24> text_ = {};
-    float x_ = 0, y_ = 0, max_width_ = 0;
+    float x_ = 0, y_ = 0, max_width_ = 0, width_ = 0;
     TextStyle style_;
 };
 

@@ -38,7 +38,10 @@ const T &data_of(lv_subject_t &subject) {
 
 int value_of(lv_subject_t &subject) { return lv_subject_get_int(&subject); }
 // Of the subjects that are 0 until the radio has told the value
-int known(lv_subject_t &subject) { return value_of(subject) > 0 ? value_of(subject) : -1; }
+int known(lv_subject_t &subject) {
+    const int value = value_of(subject);
+    return value > 0 ? value : -1;
+}
 
 radio::TransverterOffset offset_in_use() {
     const auto &menu = data_of<transverter_ex056_data_t>(radio_transverter_ex056_subject);

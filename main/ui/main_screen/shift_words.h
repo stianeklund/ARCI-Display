@@ -29,6 +29,7 @@ private:
     void draw(Painter &painter) const override;
 
     float y_ = 0;
+    float split_end_ = 0, rit_end_ = 0, xit_end_ = 0;
     LampWord split_, rit_, xit_;
     Offset split_offset_, offset_;
     lv_color_t offset_color_ = color::kValue;

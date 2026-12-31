@@ -113,6 +113,53 @@ void test_what_ends_a_drag() {
     ssb_again();
 }
 
+// The radio is locked just after a drag, before its last value is sent, which forgets that value. The large filter that a
+// knob opened stays open then, and shows what the radio is asked for again at once
+void test_lock_forgets_what_was_not_sent() {
+    turn(radio_sl_filter_subject, 3);
+    run_with_messages(300);
+    check(large_filter_open() && !strip_open(), "a knob does not open the large filter");
+    ui::LargeFilterData data = large_filter_state("Filter_by_touch");
+    data.form = ui::LargeFilterData::Form::Knob;
+    const LargeFilterLayout at = LargeFilterLayout::of(data);
+    const float per_hz = (at.right - at.left) / static_cast<float>(at.ruler.to_hz - at.ruler.from_hz);
+    float x = -1;
+    for (const auto &zone : at.touch()) {
+        if (zone.handle == FilterHandle::LowCut) x = (zone.left + zone.right) / 2;
+    }
+    take_sent();
+    finger(true, {x, kRulerY}, 100);
+    slide(x, x + 100 * per_hz, 400);
+    check(take_sent().find("SL0") != std::string::npos, "the finger does not have the large filter of the knob");
+    finger(true, {x + 100 * per_hz, kRulerY}, 300);
+    take_sent();
+    // One step on: its message is at once, and the next one waits 100 ms
+    sim_touch(true, px(x + 300 * per_hz), px(kRulerY));
+    std::string sent;
+    for (int ms = 0; ms < 200 && sent.empty(); ms++) {
+        sim_run(1);
+        sent = take_sent();
+    }
+    finger(true, {x + 500 * per_hz, kRulerY}, 40);
+    finger(false, {x + 500 * per_hz, kRulerY}, 40);
+    const std::string early = take_sent();
+    check(!sent.empty() && early.empty(), "the last value is not waiting");
+    set(radio_lock_subject, 1);
+    sim_run(100);
+    check(large_filter_open(), "LOCK closes the large filter of a knob");
+    lv_obj_invalidate(s_screen);
+    sim_refresh_us();
+    const auto left = picture();
+    // The same values again fill it anew
+    lv_subject_notify(&radio_filter_subject);
+    sim_run(100);
+    lv_obj_invalidate(s_screen);
+    sim_refresh_us();
+    check(left == picture(), "locked just after a drag, the large filter keeps what was not sent");
+    set(radio_lock_subject, 0);
+    ssb_again();
+}
+
 // The finger is ahead of what was sent
 void test_what_was_not_sent_yet() {
     open_filter();
@@ -388,6 +435,7 @@ int main() {
     test_a_drag();
     test_the_last_value_of_a_fast_drag();
     test_what_ends_a_drag();
+    test_lock_forgets_what_was_not_sent();
     test_what_was_not_sent_yet();
     test_arci_takes_the_notch_of_a_finger();
     test_the_mark_stays_with_another_knob();

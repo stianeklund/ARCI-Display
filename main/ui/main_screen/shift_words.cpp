@@ -29,6 +29,9 @@ void ShiftWords::create(lv_obj_t *parent, float y, float right, Callback<BottomK
     word(split_, "SPLIT", kMargin, kSplitTouch, BottomKey::Split);
     word(rit_, "RIT", kRitX, kTouch, BottomKey::Rit);
     word(xit_, "XIT", kXitX, kTouch, BottomKey::Xit);
+    split_end_ = kMargin + text_width("SPLIT", LampWord::kSize) + kAfterWord;
+    rit_end_ = kRitX + text_width("RIT", LampWord::kSize) + kAfterWord;
+    xit_end_ = kXitX + text_width("XIT", LampWord::kSize) + kAfterWord;
 }
 
 void ShiftWords::show(const ShiftValues &values, RadioState radio, bool touch) {
@@ -40,12 +43,9 @@ void ShiftWords::show(const ShiftValues &values, RadioState radio, bool touch) {
         redraw();
     }
 
-    const float split_end = kMargin + text_width("SPLIT", LampWord::kSize) + kAfterWord;
-    show_offset(split_offset_, values.split.value_or(false) ? values.split_offset : "", split_end, kRitX - 6 - split_end);
+    show_offset(split_offset_, values.split.value_or(false) ? values.split_offset : "", split_end_, kRitX - 6 - split_end_);
     // With both on the offset belongs to both
-    const float rit_end = kRitX + text_width("RIT", LampWord::kSize) + kAfterWord;
-    const float xit_end = kXitX + text_width("XIT", LampWord::kSize) + kAfterWord;
-    show_offset(offset_, rit || xit ? values.offset : "", xit ? xit_end : rit_end, kWidth);
+    show_offset(offset_, rit || xit ? values.offset : "", xit ? xit_end_ : rit_end_, kWidth);
     xit_.move_to(kXitX + (rit && !xit ? text_width(values.offset, kOffsetSizes[0]) + 4 : 0));
 
     split_.show(looks.split);
@@ -54,9 +54,11 @@ void ShiftWords::show(const ShiftValues &values, RadioState radio, bool touch) {
 }
 
 void ShiftWords::show_offset(Offset &shown, const char *text, float x, float room) {
-    Offset next = {.x = x, .size = fitting_size(text, room, kOffsetSizes, std::size(kOffsetSizes))};
-    std::strncpy(next.text, text, sizeof next.text - 1);
-    if (std::strcmp(next.text, shown.text) == 0 && x == shown.x) return;
+    char next_text[sizeof shown.text] = "";
+    std::strncpy(next_text, text, sizeof next_text - 1);
+    if (std::strcmp(next_text, shown.text) == 0 && x == shown.x) return;
+    Offset next = {.x = x, .size = fitting_size(next_text, room, kOffsetSizes, std::size(kOffsetSizes))};
+    std::memcpy(next.text, next_text, sizeof next.text);
     for (const Offset *one : {&shown, &next}) {
         if (one->text[0] != 0) redraw({one->x - 1, y_ - 11, text_width(one->text, one->size) + 2, 23});
     }

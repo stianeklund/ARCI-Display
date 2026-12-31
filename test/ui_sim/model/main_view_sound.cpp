@@ -1009,6 +1009,26 @@ void test_nothing_grows() {
     check(heap_used() < heap + 4096, "the heap grew by " + std::to_string(heap_used() - heap) + " bytes");
 }
 
+// The picture opens in the same update that lays out the screen. LVGL draws that first, also when its turn comes later
+// than the one of the picture
+void test_opens_behind_what_lvgl_draws() {
+    lv_timer_t *const refresh = lv_display_get_refr_timer(lv_display_get_default());
+    const int drawn_into = s_drawn_into, opens = scope.opens;
+    lv_timer_set_period(refresh, 100);
+    const lv_area_t corner = {0, 0, 1, 1};
+    for (const int size : {1, 0, 2, 0}) {
+        lv_obj_invalidate_area(lv_screen_active(), &corner);  // LVGL has just drawn, so its turn is not now
+        sim_run(2);
+        set(radio_waterfall_subject, size);
+        run_with_messages(500);
+    }
+    lv_timer_set_period(refresh, LV_DEF_REFR_PERIOD);
+    check(scope.opens == opens + 2, "not opened twice");
+    check(s_drawn_into == drawn_into,
+          "LVGL drew " + std::to_string(s_drawn_into - drawn_into) + " times into a picture that was just opened");
+    s_drawn_into = drawn_into;  // Told above
+}
+
 void test_no_memory() {
     scope.has_memory = false;
     const int opens = scope.opens, pauses = scope.pauses;
@@ -1051,6 +1071,7 @@ int main() {
     test_switched_off();
     test_large();
     test_nothing_grows();
+    test_opens_behind_what_lvgl_draws();
     test_no_memory();
     check(s_drawn_into == 0, "LVGL drew " + std::to_string(s_drawn_into) + " times into the picture");
     check(scope.ticks_not_open == 0, "ticked while not open");

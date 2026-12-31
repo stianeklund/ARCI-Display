@@ -21,6 +21,7 @@ void ShapeMask::reset(const Rect &bounds) {
         capacity_ = pixels_ != nullptr ? size : 0;
     }
     if (pixels_ != nullptr) std::memset(pixels_.get(), 0, size);
+    clean_ = true;
     image_.header.magic = LV_IMAGE_HEADER_MAGIC;
     image_.header.cf = LV_COLOR_FORMAT_A8;
     image_.header.w = pixels_ != nullptr ? width : 0;
@@ -55,21 +56,39 @@ void ShapeMask::add_rows(float top, float bottom, SpanAt span_at, int sign) {
         }
         if (used == 0) continue;
         uint8_t *row = pixels_.get() + static_cast<size_t>(y - area_.y1) * width;
-        const int full_from = ceil_px(inner_left), full_to = floor_px(inner_right);
+        const int x_start = std::max(0, floor_px(outer_left));
         const int end = std::min(ceil_px(outer_right), width);
-        for (int x = std::max(0, floor_px(outer_left)); x < end; x++) {
-            float covered = used;
-            if (x < full_from || x >= full_to) {
-                covered = 0;
+        const int mid_from = std::clamp(ceil_px(inner_left), x_start, end);
+        const int mid_to = std::clamp(floor_px(inner_right), mid_from, end);
+        const auto blend_edge = [&](int from, int to) {
+            for (int x = from; x < to; x++) {
+                float covered = 0;
                 for (int i = 0; i < used; i++) {
                     covered += std::clamp(std::min<float>(lines[i].right, x + 1) - std::max<float>(lines[i].left, x), 0.0f, 1.0f);
                 }
+                const int part = static_cast<int>(covered * 255 / kLinesPerRow + 0.5f);
+                // Added shapes cover what is still free, like shapes painted over each other
+                row[x] = static_cast<uint8_t>(sign > 0 ? row[x] + part * (255 - row[x]) / 255 : std::max(0, row[x] - part));
             }
-            const int part = static_cast<int>(covered * 255 / kLinesPerRow + 0.5f);
-            // Added shapes cover what is still free, like shapes painted over each other
-            row[x] = static_cast<uint8_t>(sign > 0 ? row[x] + part * (255 - row[x]) / 255 : std::max(0, row[x] - part));
+        };
+        blend_edge(x_start, mid_from);
+        if (mid_from < mid_to) {
+            const int part = static_cast<int>(static_cast<float>(used) * 255 / kLinesPerRow + 0.5f);
+            if (clean_ && sign > 0) {
+                std::memset(row + mid_from, static_cast<uint8_t>(part), static_cast<size_t>(mid_to - mid_from));
+            } else if (sign > 0) {
+                for (int x = mid_from; x < mid_to; x++) {
+                    row[x] = static_cast<uint8_t>(row[x] + part * (255 - row[x]) / 255);
+                }
+            } else {
+                for (int x = mid_from; x < mid_to; x++) {
+                    row[x] = static_cast<uint8_t>(std::max(0, row[x] - part));
+                }
+            }
         }
+        blend_edge(mid_to, end);
     }
+    clean_ = false;
 }
 
 void ShapeMask::add_polygon(const Point *corners, size_t count) {

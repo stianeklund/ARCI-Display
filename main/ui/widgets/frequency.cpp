@@ -142,13 +142,17 @@ float Frequency::caret_x(const char *text) const {
 }
 
 void Frequency::draw(Painter &painter) const {
-    const lv_font_t *face = digit_font(font_);
     const float height = digit_height(font_);
+    const int baseline = px(top_ + height);
+    const lv_area_t &clip = painter.clip();
     int x = start(text_, typed_);
     for (const char *at = text_; *at != 0; at++) {
-        // The letter's own width as the cell puts it exactly at x
-        painter.digit(*at, x / kScale, lv_font_get_glyph_width(face, *at, 0) / kScale, top_ + height, font_, color_);
-        x += advance(*at);
+        const int adv = advance(*at);
+        if (x > clip.x2 + 8) break;
+        if (x + adv > clip.x1) {
+            painter.digit_px(*at, x, baseline, font_, color_);
+        }
+        x += adv;
     }
     if (typed_) painter.rect({caret_x(text_), top_, kCaretWidth, height}, color::kOn);
 }

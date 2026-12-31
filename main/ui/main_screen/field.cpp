@@ -220,6 +220,7 @@ void Field::show_line_message(const char *text) {
 bool Field::lock_in_mark() const { return locked_ && lock_x_ == mark_x_ + mark_width_ / 2; }
 
 void Field::show_lock(bool locked) {
+    if (!locked && !locked_) return;
     float from = mark_x_ + mark_width_;
     float to = second_shown_ ? std::min(layout_.second.x, second_.left_edge()) : layout_.second.x;
     float room = kLockSize;

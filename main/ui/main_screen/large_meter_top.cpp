@@ -49,17 +49,22 @@ void LargeMeterTop::set(const TopPanelData &data) {
 }
 
 void LargeMeterTop::set_meters(const MeterBlock::Values &meters) {
-    signal_.set({.fraction = meters.signal, .peak = meters.signal_peak, .use = use_});
-    power_.set({.fraction = meters.power, .peak = meters.power_peak});
+    if (transmitting_) {
+        power_.set({.fraction = meters.power, .peak = meters.power_peak});
+    } else {
+        signal_.set({.fraction = meters.signal, .peak = meters.signal_peak, .use = use_});
+    }
+    if (lv_obj_is_hidden(right_)) return;
     if (frequency_at_top_) {
         row_.set_meters(meters);
-    } else {
+    } else if (transmit_mode_ != TransmitMeters::Mode::Hidden) {
         transmit_.set(transmit_mode_, meters);
     }
 }
 
 void LargeMeterTop::set_left(const TopPanelData &data) {
     const bool lost = data.radio == RadioState::NoLink, transmit = data.radio == RadioState::Transmit;
+    transmitting_ = transmit;
     use_ = lost ? MeterUse::NoLink : MeterUse::Measuring;
     mark_.set(data.radio, data.remote_lost);
     lv_obj_set_hidden(clock_.obj(), lost);  // The mark needs its place
@@ -95,6 +100,7 @@ void LargeMeterTop::set_right(const TopPanelData &data) {
                      : data.turned != nullptr ? TransmitMeters::beside(data.turned->judge)
                      : data.processor         ? Mode::AlcAndCompression
                                               : Mode::Alc;
+    if (transmit_mode_ == Mode::Hidden) transmit_.set(Mode::Hidden, data.meters);
 }
 
 }  // namespace ui

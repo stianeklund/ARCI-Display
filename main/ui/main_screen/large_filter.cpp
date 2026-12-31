@@ -236,6 +236,8 @@ void LargeFilter::let_go() {
 
 void LargeFilter::draw_ruler(Painter &painter) const {
     const Layout &at = layout_;
+    if (!painter.visible(to_px({at.left - 10, Layout::kBaseY, at.right - at.left + 20, 38}))) return;
+    const bool draw_labels = painter.visible(to_px({at.left - 10, Layout::kBaseY + 14, at.right - at.left + 20, 24}));
     const LargeFilterData::Ruler &ruler = at.ruler;
     const float zero = at.place(0), end = at.place(static_cast<float>(ruler.to_hz)), y = Layout::kBaseY;
     painter.rect({std::min(zero, end), y, std::abs(end - zero), 2}, color::kIdle);
@@ -245,7 +247,7 @@ void LargeFilter::draw_ruler(Painter &painter) const {
         const bool major = hz % ruler.major_hz == 0;
         const float tick = at.mirrored ? std::max(at.left, x - 1) : std::min(at.right - 2, x - 1);
         painter.rect({tick, y, 2, major ? 12.0f : 6.0f}, major ? color::kIdle : color::kOff);
-        if (!major) continue;
+        if (!major || !draw_labels) continue;
         std::array<char, 8> text;
         std::snprintf(text.data(), text.size(), "%d", hz);
         const float half = text_width(text.data(), TextSize::k16) / 2, middle = std::clamp(x, at.left + half, at.right - half);

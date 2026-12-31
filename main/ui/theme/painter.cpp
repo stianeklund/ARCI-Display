@@ -8,14 +8,15 @@ bool Painter::visible(const lv_area_t &area) const {
            area.y2 >= clip.y1;
 }
 
-void Painter::rect(const Rect &rect, lv_color_t color) {
-    const lv_area_t area = to_px(rect);
+void Painter::rect_px(const lv_area_t &area, lv_color_t color) {
     if (!visible(area)) return;
     lv_draw_fill_dsc_t fill;
     lv_draw_fill_dsc_init(&fill);
     fill.color = color;
     lv_draw_fill(layer_, &fill, &area);
 }
+
+void Painter::rect(const Rect &rect, lv_color_t color) { rect_px(to_px(rect), color); }
 
 void Painter::frame(const Rect &r, lv_color_t color, float t) {
     rect({r.x, r.y, r.w, t}, color);
@@ -57,10 +58,8 @@ void Painter::text(const char *text, float x, float y, const TextStyle &style) {
     }
 }
 
-void Painter::digit(char digit, float cell_x, float cell_width, float bottom, DigitFont which, lv_color_t color) {
-    const lv_font_t *face = digit_font(which);
-    const float width = lv_font_get_glyph_width(face, digit, 0);
-    letter(digit, face, floor_px((cell_x + cell_width / 2) * kScale - width / 2 + 0.5f), px(bottom), color);
+void Painter::digit_px(char digit, int left_px, int baseline_px, DigitFont which, lv_color_t color) {
+    letter(digit, digit_font(which), left_px, baseline_px, color);
 }
 
 void Painter::symbol(Symbol symbol, float x, float y, SymbolSize size, lv_color_t color) {

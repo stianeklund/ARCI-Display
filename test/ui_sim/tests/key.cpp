@@ -39,6 +39,22 @@ void check_lines(const char *text, float height, const char *first, const char *
     check(shown == picture(), text);
 }
 
+// A text longer than a part keeps is cut. Set again it changes nothing and draws nothing
+void check_equal_long_text() {
+    lv_obj_t *screen = create_screen();
+    lv_screen_load(screen);
+    const TextStyle style = {.size = TextSize::k16, .color = color::kValue};
+    for (const char *text : {"A NAME OF JUST 24 BYTES.", "A NAME THAT IS FAR LONGER THAN A PART KEEPS"}) {
+        TextPart part;
+        part.create(screen, kX, kY, 400, style, text);
+        sim_refresh_us();
+        sim_reset_stats();
+        part.set(text);
+        sim_refresh_us();
+        check(sim_stats.pixels == 0, "an equal long text is drawn again");
+    }
+}
+
 void touch(bool down) {
     sim_touch(down, px(kX + kKeyWidth / 2), px(kY + 28));
     sim_run(60);
@@ -76,6 +92,8 @@ int main() {
 
     check_stops("a key repeats after its container was hidden", [](lv_obj_t *panel) { lv_obj_set_hidden(panel, true); });
     check_stops("a key repeats after another screen was opened", [](lv_obj_t *) { lv_screen_load(create_screen()); });
+
+    check_equal_long_text();
 
     std::printf("%d failures\n", s_failures);
     return s_failures == 0 ? 0 : 1;

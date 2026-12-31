@@ -62,6 +62,7 @@ void MainViewSound::create(lv_obj_t *screen) {
         display,
         [](lv_event_t *event) {
             auto &sound = *static_cast<MainViewSound *>(lv_event_get_user_data(event));
+            if (sound.drawing_) return;
             const lv_area_t *changed = static_cast<const lv_area_t *>(lv_event_get_param(event));
             lv_area_t area = pixels_of(place_in_pixels().area);
             area.y2 -= sound.covered_rows_;

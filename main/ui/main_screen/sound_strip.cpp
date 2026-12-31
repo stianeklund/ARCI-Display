@@ -57,11 +57,15 @@ void SoundStrip::create(lv_obj_t *strip, Callback<int> choose) {
 }
 
 void SoundStrip::show(const SoundStripData &data) {
+    if (!data.open && !data_.open) return;
+    if (data.open && data_.open && data == data_) return;
     lv_obj_set_hidden(obj(), !data.open);
-    if (!data.open) return;
-    if (data.gain_db != data_.gain_db || data.contrast != data_.contrast) {
-        for (int row = 0; row < 2; row++) redraw({kValueX, row_y(row), kValueWidth, kKeyHeight});
+    if (!data.open) {
+        data_.open = false;
+        return;
     }
+    if (data.gain_db != data_.gain_db) redraw({kValueX, row_y(0), kValueWidth, kKeyHeight});
+    if (data.contrast != data_.contrast) redraw({kValueX, row_y(1), kValueWidth, kKeyHeight});
     data_ = data;
 
     const bool can[] = {data.gain_db > -kSoundGainMost, data.gain_db < kSoundGainMost, data.contrast > 0,

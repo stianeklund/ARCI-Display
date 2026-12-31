@@ -75,7 +75,7 @@ constexpr Source kSources[] = {
     {&radio_solid_filter_graph_subject, kFilter},
     {&radio_meters_at_top_subject, kTop | kField | kBottom | kKeyNames},  // With Waterfall LARGE it moves the field
     {&radio_af_gain_subject, kTop},
-    {&radio_lock_subject, kField},
+    {&radio_lock_subject, kField | kFilter},  // LOCK ends a drag of the filter
     {&radio_second_vfo_shown_subject, kField},
     {&radio_vfo_consolidated_subject, kField | kBottom | kStrip},
     {&radio_if_data_subject, kField | kBottom},
@@ -145,6 +145,7 @@ private:
     ui::MainScreen screen_;
     lv_timer_t *frame_timer_ = nullptr;  // Paused while nothing changed
     Parts changed_ = 0;
+    Parts deferred_ = 0;       // Of them, those behind a strip or the filter of a knob
     bool rest_waits_ = false;  // The first half of a large change is on the screen
 
     radio::LinkMonitor::State link_ = radio::LinkMonitor::State::Unknown;
@@ -270,8 +271,8 @@ void MainView::changed(Parts parts) {
 }
 
 void MainView::update() {
-    if (changed_ == kMeters) {  // Up to 55 times a second, and nothing else follows them
-        changed_ = 0;
+    if ((changed_ & ~deferred_) == kMeters) {  // Up to 55 times a second, and nothing else follows them
+        changed_ &= ~kMeters;
         lv_timer_pause(frame_timer_);
         show_meters(screen_);
         return;
@@ -290,6 +291,7 @@ void MainView::update() {
     rest_waits_ = !rest_waits_ && (parts & kField) && (parts & kFunctions) && !strip_changed_;
     if (rest_waits_) parts &= kFirst;
     changed_ &= ~parts;
+    deferred_ = changed_ & later;
     strip_changed_ = false;
     if (!rest_waits_) lv_timer_pause(frame_timer_);
     if (parts & kTop) {
@@ -302,7 +304,7 @@ void MainView::update() {
     if (parts & kBottom) show_bottom(screen_, split());
     if (parts & kKeyNames) show_key_names(screen_);
     if (parts & kStrip) {
-        screen_.show_strip(strip_.data(choice_state(split())));
+        screen_.show_strip(strip_.key() ? strip_.data(choice_state(split())) : ui::StripData{});
         ui::LargeFilterData filter = filter_.large_filter();
         if (strip_.key() == radio::Touch::Notch) filter.marked = strip_.marked().value_or(-1);
         screen_.show_large_filter(filter);
@@ -346,7 +348,7 @@ void MainView::on_clock_tick() {
         shown_switch_ = now;
         changed(kBottom | kStrip);
     }
-    if (touched_split_) changed(kField | kBottom);
+    if (touched_split_ && lv_tick_elaps(split_touched_at_) >= kSplitAnswerMs) changed(kField | kBottom);
 }
 
 // ---- Touch
@@ -435,6 +437,7 @@ void MainView::end_strip() {
 void MainView::open_settings() {
     filter_.forget();
     radio_model().close_turned_value();
+    changed(kFilter);
     in_settings_ = true;
     tell_knob();
     ui_show_settings();
@@ -455,6 +458,10 @@ void MainView::strip_changed() {
 }
 
 void MainView::check_strip() {
+    if (!strip_.key()) {
+        strip_.note_frequency(*static_cast<const radio::VfoState *>(lv_subject_get_pointer(&radio_vfo_consolidated_subject)));
+        return;
+    }
     const radio::ChoiceState state = choice_state(split());
     strip_.note_frequency(state.vfo);
     // The strip of the sound has nothing to show without the picture

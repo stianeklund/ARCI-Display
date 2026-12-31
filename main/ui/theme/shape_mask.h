@@ -39,6 +39,7 @@ private:
     size_t capacity_ = 0;
     lv_area_t area_ = {};
     lv_image_dsc_t image_ = {};
+    bool clean_ = true;
 };
 
 }  // namespace ui

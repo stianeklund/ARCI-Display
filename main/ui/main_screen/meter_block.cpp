@@ -44,27 +44,44 @@ void MeterBlock::create(lv_obj_t *parent) {
 }
 
 void MeterBlock::set(Mode mode, const Values &v) {
-    const bool processor = mode == Mode::TransmitWithProcessor;
-    const bool transmit = mode == Mode::Transmit || processor;
-    const MeterUse signal_use = mode == Mode::NoLink ? MeterUse::NoLink : MeterUse::Measuring;
-    const MeterUse transmit_use = transmit ? MeterUse::Measuring : mode == Mode::NoLink ? MeterUse::NoLink : MeterUse::Resting;
-    lv_obj_set_hidden(signal_.obj(), transmit);
-    lv_obj_set_hidden(signal_scale_.obj(), transmit);
-    lv_obj_set_hidden(power_.obj(), !transmit);
-    lv_obj_set_hidden(power_scale_.obj(), !transmit);
-    lv_obj_set_hidden(alc_.obj(), processor);
-    lv_obj_set_hidden(short_alc_.obj(), !processor);
-    lv_obj_set_hidden(compression_.obj(), !processor);
+    if (!has_mode_ || mode != mode_) {
+        has_mode_ = true;
+        mode_ = mode;
+        const bool processor = mode == Mode::TransmitWithProcessor;
+        const bool transmit = mode == Mode::Transmit || processor;
+        const MeterUse signal_use = mode == Mode::NoLink ? MeterUse::NoLink : MeterUse::Measuring;
+        const MeterUse transmit_use = transmit ? MeterUse::Measuring : mode == Mode::NoLink ? MeterUse::NoLink : MeterUse::Resting;
+        lv_obj_set_hidden(signal_.obj(), transmit);
+        lv_obj_set_hidden(signal_scale_.obj(), transmit);
+        lv_obj_set_hidden(power_.obj(), !transmit);
+        lv_obj_set_hidden(power_scale_.obj(), !transmit);
+        lv_obj_set_hidden(alc_.obj(), processor);
+        lv_obj_set_hidden(short_alc_.obj(), !processor);
+        lv_obj_set_hidden(compression_.obj(), !processor);
+        signal_scale_.set(signal_use);
+        swr_scale_.set(transmit_use);
+    }
+    set_meters(v);
+}
 
+void MeterBlock::set_meters(const Values &v) {
+    const bool processor = mode_ == Mode::TransmitWithProcessor;
+    const bool transmit = mode_ == Mode::Transmit || processor;
+    const MeterUse signal_use = mode_ == Mode::NoLink ? MeterUse::NoLink : MeterUse::Measuring;
+    const MeterUse transmit_use = transmit ? MeterUse::Measuring : mode_ == Mode::NoLink ? MeterUse::NoLink : MeterUse::Resting;
+    if (transmit) {
+        power_.set({.fraction = v.power, .peak = v.power_peak});
+    } else {
+        signal_.set({.fraction = v.signal, .peak = v.signal_peak, .use = signal_use});
+    }
     const SegmentMeter::Values alc = {.fraction = v.alc, .use = transmit_use};
-    signal_.set({.fraction = v.signal, .peak = v.signal_peak, .use = signal_use});
-    power_.set({.fraction = v.power, .peak = v.power_peak});
-    alc_.set(alc);
-    short_alc_.set(alc);
-    compression_.set({.fraction = v.compression});
+    if (processor) {
+        short_alc_.set(alc);
+        compression_.set({.fraction = v.compression});
+    } else {
+        alc_.set(alc);
+    }
     swr_.set({.fraction = v.swr, .use = transmit_use, .warning = v.high_swr});
-    signal_scale_.set(signal_use);
-    swr_scale_.set(transmit_use);
 }
 
 }  // namespace ui

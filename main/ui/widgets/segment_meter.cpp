@@ -45,16 +45,18 @@ void SegmentMeter::set(const Values &values) {
         const int peak = lit_segments(values.peak) - 1;
         if (peak >= lit.count) lit.peak = peak;
     }
-    int first = -1, last = -1;
-    for (int i = 0; i < segments_; i++) {
-        if (lit.on(i) == lit_.on(i)) continue;
-        if (first < 0) first = i;
-        last = i;
-    }
-    lit_ = lit;
-    if (first >= 0) {
-        const lv_area_t changed = area_px(first, last);
-        lv_obj_invalidate_area(obj(), &changed);
+    if (lit.count != lit_.count || lit.peak != lit_.peak) {
+        int first = -1, last = -1;
+        for (int i = 0; i < segments_; i++) {
+            if (lit.on(i) == lit_.on(i)) continue;
+            if (first < 0) first = i;
+            last = i;
+        }
+        lit_ = lit;
+        if (first >= 0) {
+            const lv_area_t changed = area_px(first, last);
+            lv_obj_invalidate_area(obj(), &changed);
+        }
     }
     if (values.use != use_ || values.warning != warning_) {
         use_ = values.use;
@@ -68,9 +70,18 @@ void SegmentMeter::draw(Painter &painter) const {
         const lv_color_t color = use_ == MeterUse::Measuring && warning_ ? color::kTransmit : meter_text_color(use_);
         painter.text(name_.text, row_.x, row_.y + row_.h / 2, {.size = name_.size, .color = color});
     }
-    for (int i = 0; i < segments_; i++) {
-        painter.rect({left_px(i) / kScale, row_.y, (pitch_px_ - px(kGap)) / kScale, row_.h},
-                     !lit_.on(i) ? color::kUnlit : i >= first_red_ ? color::kTransmit : color::kMeasure);
+    const lv_area_t &clip = painter.clip();
+    const int top = px(row_.y), bottom = px(row_.y + row_.h) - 1;
+    if (top > clip.y2 || bottom < clip.y1 || clip.x2 < bar_px_) return;
+    const int first = clip.x1 > bar_px_ ? std::max<int>(0, (clip.x1 - bar_px_) / pitch_px_) : 0;
+    const int last = std::min<int>(segments_ - 1, (clip.x2 - bar_px_) / pitch_px_);
+    const int gap = px(kGap);
+    const int half_gap = px(kGap / 2);
+    for (int i = first; i <= last; i++) {
+        const int x1 = bar_px_ + i * pitch_px_ + half_gap;
+        const int x2 = bar_px_ + (i + 1) * pitch_px_ + half_gap - gap - 1;
+        painter.rect_px({x1, top, x2, bottom},
+                        !lit_.on(i) ? color::kUnlit : i >= first_red_ ? color::kTransmit : color::kMeasure);
     }
 }
 

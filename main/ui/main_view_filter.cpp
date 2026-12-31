@@ -119,13 +119,29 @@ void MainViewFilter::tick_listening(const radio::FilterReadings &readings) {
 bool MainViewFilter::waits() const { return (connected() && changing()) || listening_filter().working(); }
 
 void MainViewFilter::tick() {
+    const auto &lf = listening_filter();
+    const bool before_idle = editor_.idle();
+    const auto before_shown = editor_.shown();
+    const auto before_control = recent_.control();
+    const bool before_on = lf.on();
+    const bool before_working = lf.working();
+    const auto before_heard = lf.heard();
+    const auto before_view = lf.view();
+    const bool before_waits = waits();
+
     read_radio();
     const uint32_t now = lv_tick_get();
     if (connected()) editor_.tick(now, send);
     if (held_) recent_.touched(*held_, now);
     recent_.tick(now);
-    changed_();
-    if (!waits()) lv_timer_pause(timer_);
+
+    const bool after_waits = waits();
+    const bool changed = held_.has_value() || after_waits != before_waits || editor_.idle() != before_idle ||
+                         editor_.shown() != before_shown || recent_.control() != before_control ||
+                         lf.on() != before_on || lf.working() != before_working || lf.heard() != before_heard ||
+                         lf.view() != before_view;
+    if (changed) changed_();
+    if (!after_waits) lv_timer_pause(timer_);
 }
 
 Form MainViewFilter::form_for(std::optional<radio::Touch> strip) const {

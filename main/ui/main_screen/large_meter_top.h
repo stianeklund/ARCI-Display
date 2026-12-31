@@ -34,6 +34,7 @@ private:
     SegmentMeter signal_, power_;
     MeterScale signal_scale_, power_scale_;
     MeterUse use_ = MeterUse::Measuring;
+    bool transmitting_ = false;
 
     lv_obj_t *right_ = nullptr;     // Needs the link
     lv_obj_t *listening_ = nullptr;  // The filter

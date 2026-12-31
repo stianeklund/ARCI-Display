@@ -19,10 +19,13 @@ public:
 
     void create(lv_obj_t *parent);
     void set(Mode mode, const Values &values);
+    void set_meters(const Values &values);
 
 private:
     SegmentMeter signal_, power_, alc_, short_alc_, compression_, swr_;
     MeterScale signal_scale_, power_scale_, swr_scale_;
+    Mode mode_ = Mode::NoLink;
+    bool has_mode_ = false;
 };
 
 }  // namespace ui

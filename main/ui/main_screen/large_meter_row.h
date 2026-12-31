@@ -18,6 +18,7 @@ public:
     void set_taken(const FieldTakes &taken);
 
 private:
+    TransmitMeters::Mode meters_mode() const;
     void apply();
 
     FilterBox filter_;

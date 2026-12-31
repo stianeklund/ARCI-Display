@@ -318,8 +318,23 @@ void test_tuner_strip_stays_and_closes() {
     frequencies(14'195'000, 14'200'000);
     run_with_messages(300);
     check(s_redrawn_below == 0, "the row behind the strip is filled");
+    // The meters alone go on meanwhile
+    for (const int dots : {9, 25, 21}) {
+        event(Kind::MainMeter, dots);
+        run_with_messages(100);
+    }
+    check(s_redrawn_below == 0, "the meters fill the row behind the strip");
     tap(kClose.x, kClose.y);
     check(s_redrawn_below > 0, "the row is not filled when the strip closes");
+    run_with_messages(1500);
+    lv_obj_invalidate(s_screen);
+    sim_refresh_us();
+    const auto closed = picture();
+    lv_subject_notify(&radio_agc_subject);  // The same value again fills the row anew
+    run_with_messages(100);
+    lv_obj_invalidate(s_screen);
+    sim_refresh_us();
+    check(closed == picture(), "what was left for later is not all drawn when the strip closes");
     ssb_again();
     check(take_sent().empty(), "CLOSE sends something");
     check_picture("SSB_receive", "CLOSE closes the strip");

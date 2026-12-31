@@ -43,8 +43,11 @@ void BottomRow::show(const BottomValues &values) {
     const ShiftValues &shifts = values.shifts;
     mode_.show(values.mode, looks.opens, looks.data);
     band_.show(values.band, looks.opens);
-    antenna_key_.show(values.antenna, looks.opens);
-    antenna_.show(values.antenna, looks.antenna);
+    if (antenna_key) {
+        antenna_key_.show(values.antenna, looks.opens);
+    } else {
+        antenna_.show(values.antenna, looks.antenna);
+    }
     agc_.show(values.agc, looks.agc);
     split_.show(lamp_text(shifts.split, shifts.split_offset), looks.split);
     rit_.show(lamp_text(shifts.rit, shifts.offset), looks.rit);
