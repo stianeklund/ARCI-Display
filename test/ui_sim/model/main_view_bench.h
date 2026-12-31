@@ -408,11 +408,12 @@ esp_err_t uart_write_message(const char *message) {
     s_sent += message;
     return ESP_OK;
 }
-void cat_request_transverter_display_refresh(void) {}
 cat_ai_mode_t cat_polling_get_ai_mode(void) { return AI_MODE_ON; }
 void cat_polling_ask_everything(void) { s_asks++; }
 void cat_polling_stop_asking(void) {}
 bool cat_polling_is_asking(void) { return s_asking; }
+#ifndef WITH_CAT_PARSER  // The real parser has these itself
+void cat_request_transverter_display_refresh(void) {}
 bool cat_check_and_reset_activity_flag(void) { return std::exchange(s_message, false); }
 CatPowerReport cat_take_power_report() { return std::exchange(s_power, CatPowerReport::None); }
 radio::ConsoleMessage cat_take_console_message() { return std::exchange(s_console, {}); }
@@ -422,6 +423,7 @@ radio::KnobEvent cat_take_knob_event() {
     s_knob.erase(s_knob.begin());
     return event;
 }
+#endif
 bool radio_subject_set_pointer_async(lv_subject_t *subject, const void *data, size_t size) {
     std::memcpy(const_cast<void *>(lv_subject_get_pointer(subject)), data, size);
     lv_subject_notify(subject);

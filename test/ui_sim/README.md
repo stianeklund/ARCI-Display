@@ -15,6 +15,10 @@ The other programs check what is drawn again after a change, touch, and the font
 
     ctest --test-dir <build> -j 8
 
+`stress_<size> <seed> <steps>` sends random CAT messages, also broken ones, fingers, knob clicks and choices to the main screen,
+and checks that nothing old stays on it, that LVGL does not draw into the waterfall and that no memory is lost. ctest runs a
+few short ones; a longer run with other seeds takes seconds. The same seed gives the same run, as long as the code is the same.
+
 `<build>/pictures/<state>_<size>_compare.png` shows ours, the design and the differences below each other:
 red is wrong, yellow is a difference inside a word.
 

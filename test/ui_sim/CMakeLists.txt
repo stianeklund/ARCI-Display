@@ -117,6 +117,20 @@ foreach(size 800x480 1280x720)
   endforeach()
 endforeach()
 
+# Random messages, fingers and choices on the main screen, through the real parser. Another run: stress_<size> <seed> <steps>
+foreach(size 800x480 1280x720)
+  set(test stress_${size})
+  add_executable(${test} model/stress.cpp model/made_up_sound_scope.cpp ${MAIN_VIEW} ${UI}/radio_model.cpp
+    ${MAIN}/screensaver.cpp ${MAIN}/cat_parser.cpp ${MAIN}/cat_state.cpp ${RADIO_UNITS})
+  target_compile_definitions(${test} PRIVATE CONFIG_RRC_CLIENT=1 WITH_CAT_PARSER)
+  target_include_directories(${test} PRIVATE . model/esp tests ${MAIN})
+  target_link_libraries(${test} PRIVATE ui_${size})
+  target_compile_options(${test} PRIVATE -w)
+  foreach(seed 1 2 3)
+    add_test(NAME ${test}_${seed} COMMAND ${test} ${seed} 20000)
+  endforeach()
+endforeach()
+
 # The large filter on top of its rules: what it draws, and fingers on it
 foreach(size 800x480 1280x720)
   foreach(name large_filter large_filter_touch)
