@@ -63,6 +63,9 @@ bool options_fit(std::span<const char *const> options, float control_width) {
     return true;
 }
 
+// -1 is a value of its own where the range holds it, as in the gain of the waterfall
+bool not_known(const RowSpec &spec, int value) { return value == kNotKnown && spec.range.min >= 0; }
+
 }  // namespace
 
 void value_text(const RowSpec &spec, const RowValue &value, char *out, size_t size) {
@@ -71,7 +74,7 @@ void value_text(const RowSpec &spec, const RowValue &value, char *out, size_t si
         std::snprintf(out, size, "%s", spec.options[0]);
     } else if (spec.type == RowType::Info) {
         std::snprintf(out, size, "%s", value.text);
-    } else if (value.value == kNotKnown) {
+    } else if (not_known(spec, value.value)) {
         std::snprintf(out, size, "\u2013");
     } else if (named) {
         std::snprintf(out, size, "%s", value.text);
@@ -212,12 +215,12 @@ Reason SettingRow::turn(int clicks, int speed) {
     switch (spec_->type) {
         case RowType::Keys:
         case RowType::List:
-            if (wanted == kNotKnown) return value_.reason;
+            if (not_known(*spec_, wanted)) return value_.reason;
             wanted = wrapped(wanted + clicks, static_cast<int>(spec_->options.size()));
             break;
         case RowType::Step:
         case RowType::Slide: {
-            if (wanted == kNotKnown) return value_.reason;
+            if (not_known(*spec_, wanted)) return value_.reason;
             const int direction = clicks > 0 ? 1 : -1;
             const int more = std::abs(clicks) * (spec_->type == RowType::Slide ? speed : 1) - 1;
             const auto &[min, max, step] = spec_->range;
@@ -240,7 +243,7 @@ void SettingRow::report(int value) {
 }
 
 bool SettingRow::can_step(int direction) const {
-    if (value_.dead || value_.value == kNotKnown) return false;
+    if (value_.dead || not_known(*spec_, value_.value)) return false;
     const bool list = spec_->type == RowType::List;
     const int first = list ? 0 : spec_->range.min;
     const int last = list ? static_cast<int>(spec_->options.size()) - 1 : spec_->range.max;

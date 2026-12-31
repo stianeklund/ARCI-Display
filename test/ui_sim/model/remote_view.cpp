@@ -822,6 +822,24 @@ void test_waterfall_tuning_rows() {
     tap(minus(gain));
     run(420);
     CHECK(values()[0] == 1 && device.saved.sound_gain_db == 1, "gain down: %d", values()[0]);
+    // -1 dB is a value like another, not one that is not known
+    const auto gain_is = [&](int db, const char *shown) {
+        run(420);
+        CHECK(values()[0] == db && device.saved.sound_gain_db == db && shows(shown), "gain not %d: %d, %s", db, values()[0],
+              letters().c_str());
+    };
+    tap(minus(gain));
+    gain_is(0, "0 dB");
+    tap(minus(gain));
+    gain_is(-1, "-1 dB");
+    tap(minus(gain));
+    gain_is(-2, "-2 dB");
+    tap(plus(gain));
+    gain_is(-1, "-1 dB");
+    tap(plus(gain));
+    gain_is(0, "0 dB");
+    tap(plus(gain));
+    gain_is(1, "+1 dB");
     tap(plus(contrast));
     run(420);
     CHECK(values()[1] == 6 && device.saved.sound_contrast == 6, "contrast: %d", values()[1]);
@@ -876,10 +894,18 @@ void test_waterfall_tuning_rows() {
         if (values() == before) knob(Kind::Shift, -1);  // It was at the end
         CHECK(values() != before, "row %d: SHIFT changes nothing", row);
     }
+    // And through -1 dB and back
+    choose(gain);
+    for (int i = 0; i < 30 && values()[0] > 0; i++) knob(Kind::Shift, -1);
+    for (const int clicks : {-1, -1, 1, 1}) {
+        const int before = values()[0];
+        knob(Kind::Shift, clicks);
+        CHECK(values()[0] == before + clicks, "SHIFT %d from %d dB gives %d dB", clicks, before, values()[0]);
+    }
     leave_page();
 
     tap(minus(gain));
-    while (values()[0] != 0) tap(values()[0] > 0 ? minus(gain) : plus(gain));
+    for (int i = 0; i < 30 && values()[0] != 0; i++) tap(values()[0] > 0 ? minus(gain) : plus(gain));
     while (values()[1] != 5) tap(values()[1] > 5 ? minus(contrast) : plus(contrast));
     tap(averaging_key(averaging, 0));
     tap(third(flatten, 1));
