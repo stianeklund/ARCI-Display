@@ -33,29 +33,6 @@
 #define CAT_PARSER_DEBUG 0
 #endif
 
-// Frequency update performance instrumentation
-// Set to 1 to enable stats logging every 10 seconds
-#define FREQ_UPDATE_STATS_ENABLED 0
-
-#if FREQ_UPDATE_STATS_ENABLED
-static struct {
-    uint32_t if_cmd_count;           // IF commands received
-    uint32_t fa_cmd_count;           // FA commands received
-    uint32_t fb_cmd_count;           // FB commands received
-    uint32_t freq_change_count;      // Actual frequency changes detected
-    uint32_t ui_queue_count;         // Updates sent to UI queue
-    uint32_t throttled_count;        // Updates throttled (dedup or rate limit)
-    uint32_t last_freq_hz;           // Last frequency for change detection
-    int64_t last_stats_time_us;      // Last stats report time
-    int64_t min_interval_us;         // Min interval between freq changes
-    int64_t max_interval_us;         // Max interval between freq changes
-    int64_t last_freq_change_time_us; // Time of last frequency change
-    int64_t total_interval_us;       // Sum of intervals for averaging
-} g_freq_stats = {0};
-
-static const char *STATS_TAG = "FREQ_STATS";
-#endif
-
 static const char *TAG = "CAT_PARSER";
 
 // Taken by the LVGL task about once a second
@@ -111,73 +88,6 @@ static void set_lowcut_index(uint8_t idx) {
     ESP_LOGD(TAG, "Set low-cut index to: %u", idx);
     radio_subject_set_int_async(&radio_sl_filter_subject, idx);
 }
-
-#if FREQ_UPDATE_STATS_ENABLED
-// Log frequency update stats every 10 seconds and reset counters
-static void freq_stats_log_if_needed(void) {
-    int64_t now_us = esp_timer_get_time();
-
-    // Initialize on first call
-    if (g_freq_stats.last_stats_time_us == 0) {
-        g_freq_stats.last_stats_time_us = now_us;
-        g_freq_stats.min_interval_us = INT64_MAX;
-        return;
-    }
-
-    int64_t elapsed_us = now_us - g_freq_stats.last_stats_time_us;
-    if (elapsed_us >= 10000000) { // 10 seconds
-        float elapsed_sec = elapsed_us / 1000000.0f;
-        float if_rate = g_freq_stats.if_cmd_count / elapsed_sec;
-        float fa_rate = g_freq_stats.fa_cmd_count / elapsed_sec;
-        float fb_rate = g_freq_stats.fb_cmd_count / elapsed_sec;
-        float change_rate = g_freq_stats.freq_change_count / elapsed_sec;
-        float queue_rate = g_freq_stats.ui_queue_count / elapsed_sec;
-
-        float avg_interval_ms = 0;
-        if (g_freq_stats.freq_change_count > 1) {
-            avg_interval_ms = (g_freq_stats.total_interval_us / (g_freq_stats.freq_change_count - 1)) / 1000.0f;
-        }
-
-        float min_ms = (g_freq_stats.min_interval_us == INT64_MAX) ? 0 : g_freq_stats.min_interval_us / 1000.0f;
-        float max_ms = g_freq_stats.max_interval_us / 1000.0f;
-
-        ESP_LOGI(STATS_TAG, "CAT Cmds: IF:%.1f/s FA:%.1f/s FB:%.1f/s | UI: Queue:%.1f/s Throttled:%lu",
-                 if_rate, fa_rate, fb_rate, queue_rate, g_freq_stats.throttled_count);
-        ESP_LOGI(STATS_TAG, "Freq Changes: %.1f/s | Interval: avg:%.0fms min:%.0fms max:%.0fms",
-                 change_rate, avg_interval_ms, min_ms, max_ms);
-
-        // Reset counters
-        g_freq_stats.if_cmd_count = 0;
-        g_freq_stats.fa_cmd_count = 0;
-        g_freq_stats.fb_cmd_count = 0;
-        g_freq_stats.freq_change_count = 0;
-        g_freq_stats.ui_queue_count = 0;
-        g_freq_stats.throttled_count = 0;
-        g_freq_stats.min_interval_us = INT64_MAX;
-        g_freq_stats.max_interval_us = 0;
-        g_freq_stats.total_interval_us = 0;
-        g_freq_stats.last_stats_time_us = now_us;
-    }
-}
-
-// Track a frequency change event
-static void freq_stats_track_change(uint32_t freq_hz) {
-    int64_t now_us = esp_timer_get_time();
-
-    if (freq_hz != g_freq_stats.last_freq_hz) {
-        g_freq_stats.freq_change_count++;
-
-        if (g_freq_stats.last_freq_change_time_us != 0) {
-            int64_t interval = now_us - g_freq_stats.last_freq_change_time_us;
-            g_freq_stats.total_interval_us += interval;
-            if (interval < g_freq_stats.min_interval_us) g_freq_stats.min_interval_us = interval;
-            if (interval > g_freq_stats.max_interval_us) g_freq_stats.max_interval_us = interval;
-        }
-        g_freq_stats.last_freq_change_time_us = now_us;
-        g_freq_stats.last_freq_hz = freq_hz;
-    }
-}
-#endif
 
 // Initialize CAT parser subsystem
 esp_err_t cat_parser_init(void) {
@@ -235,10 +145,6 @@ uint32_t parse_fa_frequency(const char *response) {
         return 0;
     }
 
-#if FREQ_UPDATE_STATS_ENABLED
-    g_freq_stats.fa_cmd_count++;
-#endif
-
     // Cache the last raw VFO-A frequency
     g_last_raw_vfo_a_hz = vfo_frequency;
 
@@ -273,10 +179,6 @@ uint32_t parse_fb_frequency(const char *response) {
 
     // Cache last raw VFO-B
     g_last_raw_vfo_b_hz = freq;
-
-#if FREQ_UPDATE_STATS_ENABLED
-    g_freq_stats.fb_cmd_count++;
-#endif
 
     ESP_LOGV(TAG, "Parsed FB frequency: %lu", freq);
 
@@ -653,16 +555,6 @@ static void update_frequency_displays(int rx_vfo_function, int tx_vfo_function, 
         s_posted = state;
     }
 
-#if FREQ_UPDATE_STATS_ENABLED
-    if (changed) {
-        g_freq_stats.ui_queue_count++;
-        freq_stats_track_change(rx_vfo_function == 1 ? state.b_hz : state.a_hz);
-        freq_stats_log_if_needed();
-    } else {
-        g_freq_stats.throttled_count++;
-    }
-#endif
-
     // After the state, because the screen drops the answer for a channel it does not know yet
     ask_for_memory_name(state);
 }
@@ -710,10 +602,6 @@ void parse_if_command(const char *response) {
         return;
     }
 
-#if FREQ_UPDATE_STATS_ENABLED
-    g_freq_stats.if_cmd_count++;
-#endif
-
     const char *payload_ptr = if_start + 2; // Pointer to the start of the 35-char payload
 
     // Initialize all fields to safe defaults
@@ -721,23 +609,16 @@ void parse_if_command(const char *response) {
     if_data_payload.mode = -1; // Invalid mode by default
 
     // P1: VFO Frequency (11 digits) - positions 0-10
-    uint64_t raw_vfo_frequency = 0;
-    char freq_str[12];
-    memcpy(freq_str, payload_ptr, 11);
-    freq_str[11] = '\0';
-    
-    // Validate frequency string contains only digits
     bool freq_valid = true;
     for (int i = 0; i < 11; i++) {
-        if (freq_str[i] < '0' || freq_str[i] > '9') {
+        if (payload_ptr[i] < '0' || payload_ptr[i] > '9') {
             freq_valid = false;
             break;
         }
     }
     
     if (freq_valid) {
-        raw_vfo_frequency = strtoull(freq_str, NULL, 10);
-        if_data_payload.vfo_frequency = raw_vfo_frequency;
+        if_data_payload.vfo_frequency = static_cast<uint64_t>(parse_long(payload_ptr, 11));
     } else {
         ESP_LOGW(IF_TAG, "IF P1: Invalid frequency format: %.11s", payload_ptr);
         if_data_payload.vfo_frequency = 0;
@@ -751,25 +632,14 @@ void parse_if_command(const char *response) {
     }
 
     // P3: RIT/XIT Frequency Offset (5 chars, signed) - positions 16-20
-    char offset_str[6];
-    memcpy(offset_str, payload_ptr + 16, 5);
-    offset_str[5] = '\0';
-    
     // Parse signed offset: " 1234" (positive) or "-1234" (negative)
-    if (offset_str[0] == ' ') {
-        // Positive offset
-        char pos_str[5];
-        memcpy(pos_str, offset_str + 1, 4);
-        pos_str[4] = '\0';
-        if_data_payload.rit_xit_frequency = atoi(pos_str);
-    } else if (offset_str[0] == '-') {
-        // Negative offset
-        char neg_str[5];
-        memcpy(neg_str, offset_str + 1, 4);
-        neg_str[4] = '\0';
-        if_data_payload.rit_xit_frequency = -atoi(neg_str);
+    const char offset_sign = payload_ptr[16];
+    if (offset_sign == ' ') {
+        if_data_payload.rit_xit_frequency = parse_int(payload_ptr + 17, 4);
+    } else if (offset_sign == '-') {
+        if_data_payload.rit_xit_frequency = -parse_int(payload_ptr + 17, 4);
     } else {
-        ESP_LOGW(IF_TAG, "IF P3: Invalid RIT/XIT offset format: %.5s", offset_str);
+        ESP_LOGW(IF_TAG, "IF P3: Invalid RIT/XIT offset format: %.5s", payload_ptr + 16);
         if_data_payload.rit_xit_frequency = 0;
     }
     
@@ -798,15 +668,14 @@ void parse_if_command(const char *response) {
     }
 
     // P6 + P7: Memory Channel (P6=hundreds, P7=tens+ones) - positions 23, 24-25
-    char hundreds = payload_ptr[23];
-    char tens_ones[3];
-    memcpy(tens_ones, payload_ptr + 24, 2);
-    tens_ones[2] = '\0';
+    const char hundreds = payload_ptr[23];
+    const char tens = payload_ptr[24];
+    const char ones = payload_ptr[25];
     
     if (hundreds >= '0' && hundreds <= '9' && 
-        tens_ones[0] >= '0' && tens_ones[0] <= '9' &&
-        tens_ones[1] >= '0' && tens_ones[1] <= '9') {
-        if_data_payload.memory_channel = (hundreds - '0') * 100 + atoi(tens_ones);
+        tens >= '0' && tens <= '9' &&
+        ones >= '0' && ones <= '9') {
+        if_data_payload.memory_channel = (hundreds - '0') * 100 + (tens - '0') * 10 + (ones - '0');
         // Validate memory channel range (0-999)
         if (if_data_payload.memory_channel > 999) {
             ESP_LOGW(IF_TAG, "IF P6P7: Memory channel out of range: %d", if_data_payload.memory_channel);
@@ -814,7 +683,7 @@ void parse_if_command(const char *response) {
         }
         s_memory_channel = if_data_payload.memory_channel;
     } else {
-        ESP_LOGW(IF_TAG, "IF P6P7: Invalid memory channel format: %c%.2s", hundreds, tens_ones);
+        ESP_LOGW(IF_TAG, "IF P6P7: Invalid memory channel format: %c%c%c", hundreds, tens, ones);
         if_data_payload.memory_channel = 0;
     }
 
@@ -881,20 +750,19 @@ void parse_if_command(const char *response) {
     }
 
     // P14: Tone Frequency Index (2 digits: 00-42) - positions 32-33
-    char tone_freq_str[3];
-    memcpy(tone_freq_str, payload_ptr + 32, 2);
-    tone_freq_str[2] = '\0';
+    const char tone_d0 = payload_ptr[32];
+    const char tone_d1 = payload_ptr[33];
     
-    if (tone_freq_str[0] >= '0' && tone_freq_str[0] <= '9' &&
-        tone_freq_str[1] >= '0' && tone_freq_str[1] <= '9') {
-        if_data_payload.tone_number = atoi(tone_freq_str);
+    if (tone_d0 >= '0' && tone_d0 <= '9' &&
+        tone_d1 >= '0' && tone_d1 <= '9') {
+        if_data_payload.tone_number = (tone_d0 - '0') * 10 + (tone_d1 - '0');
         // Validate tone frequency index range (0-42)
         if (if_data_payload.tone_number > 42) {
             ESP_LOGW(IF_TAG, "IF P14: Tone frequency index out of range: %d", if_data_payload.tone_number);
             if_data_payload.tone_number = 0;
         }
     } else {
-        ESP_LOGW(IF_TAG, "IF P14: Invalid tone frequency index: %.2s", tone_freq_str);
+        ESP_LOGW(IF_TAG, "IF P14: Invalid tone frequency index: %c%c", tone_d0, tone_d1);
         if_data_payload.tone_number = 0;
     }
 

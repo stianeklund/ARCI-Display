@@ -215,7 +215,7 @@ void uart_tx_task(void *pvParameters) {
         }
         
         // The timeout only bounds the watchdog feed interval; a queued message wakes the task at once
-        if (xQueueReceive(uart_tx_queue, &tx_item, pdMS_TO_TICKS(100))) {
+        if (xQueueReceive(uart_tx_queue, &tx_item, pdMS_TO_TICKS(1000))) {
             record_dequeue_age(s_tx_metrics, tx_item.queued_at_us);
             
             // Feed watchdog before potentially blocking UART write
@@ -296,9 +296,8 @@ void cat_parser_task(void *pvParameters) {
         
         // Removed heap integrity check for performance - was causing delays during high-frequency processing
         
-        // Stack monitoring removed for performance
-        // OPTIMIZED: Reduced timeout and batch processing for better responsiveness
-        if (xQueueReceive(cat_cmd_queue, &cmd_item, pdMS_TO_TICKS(25))) {  // Further reduced to 25ms for batch processing
+        // The timeout only bounds the watchdog feed interval; a queued command wakes the task at once
+        if (xQueueReceive(cat_cmd_queue, &cmd_item, pdMS_TO_TICKS(1000))) {
             record_dequeue_age(s_parser_metrics, cmd_item.queued_at_us);
             // Process the command with minimal overhead
             parse_cat_command(cmd_item.data);
@@ -444,13 +443,14 @@ void read_uart(void *pvParameters) {
         size_t uart_buffered_len = 0;
         
         // Add timestamp-based timeout detection for uart_get_buffered_data_len()
-        uint32_t buffered_call_start = esp_timer_get_time() / 1000;
+        const int64_t buffered_call_start_us = esp_timer_get_time();
         esp_err_t buffered_result = uart_get_buffered_data_len(s_uart_port, &uart_buffered_len);
-        uint32_t buffered_call_duration = (esp_timer_get_time() / 1000) - buffered_call_start;
+        const int64_t buffered_call_us = esp_timer_get_time() - buffered_call_start_us;
         
         // Detect if uart_get_buffered_data_len took too long (indicating hardware lockup)
-        if (buffered_call_duration > 100) { // 100ms is far too long for this call
-            ESP_LOGE(TAG, "CRITICAL: uart_get_buffered_data_len() took %lums - hardware lockup detected", buffered_call_duration);
+        if (buffered_call_us > 100000) { // 100ms is far too long for this call
+            ESP_LOGE(TAG, "CRITICAL: uart_get_buffered_data_len() took %lldms - hardware lockup detected",
+                     (long long)(buffered_call_us / 1000));
             consecutive_errors += 2; // Count slow calls as double errors
         }
         
@@ -488,7 +488,7 @@ void read_uart(void *pvParameters) {
         // With nothing there, wait for the first byte. The timeout only bounds the watchdog feed interval
         const bool waiting = uart_buffered_len == 0;
         const size_t read_len = waiting ? 1 : std::min<size_t>(uart_buffered_len, READ_BUFFER_SIZE - 1);
-        int len = uart_read_bytes(s_uart_port, data, read_len, waiting ? pdMS_TO_TICKS(100) : 0);
+        int len = uart_read_bytes(s_uart_port, data, read_len, waiting ? pdMS_TO_TICKS(1000) : 0);
         if (waiting && len == 0) {
             continue;
         }

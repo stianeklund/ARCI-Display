@@ -131,11 +131,12 @@ bool radio_subject_set_int_async(lv_subject_t* subject, int32_t value)
         return false;
     }
 
-    subject_update_item_t item = {0};
+    subject_update_item_t item;
     item.subject = subject;
     item.type = SUBJECT_UPDATE_INT;
     item.flags = 0;
     item.payload.int_value = value;
+    item.payload_len = 0;
     item.queued_at_us = esp_timer_get_time();
 
     if (xQueueSendToBack(s_update_queue, &item, 0) != pdPASS) {
@@ -163,7 +164,7 @@ bool radio_subject_set_pointer_async_wait(lv_subject_t* subject, const void* dat
         return radio_subject_notify_async(subject);
     }
 
-    subject_update_item_t item = {0};
+    subject_update_item_t item;
     item.subject = subject;
     item.type = SUBJECT_UPDATE_POINTER;
     item.payload_len = (uint16_t)len;
@@ -208,10 +209,11 @@ bool radio_subject_notify_async(lv_subject_t* subject)
         return false;
     }
 
-    subject_update_item_t item = {0};
+    subject_update_item_t item;
     item.subject = subject;
     item.type = SUBJECT_UPDATE_NOTIFY;
     item.flags = 0;
+    item.payload_len = 0;
     item.queued_at_us = esp_timer_get_time();
 
     if (xQueueSendToBack(s_update_queue, &item, 0) != pdPASS) {
@@ -236,12 +238,15 @@ int radio_subject_drain_updates(void)
     subject_update_item_t item;
     int processed = 0;
     const int MAX_PER_DRAIN = 32;  // Limit to prevent blocking LVGL
-    const int64_t apply_start_us = esp_timer_get_time();
+    int64_t apply_start_us = 0;
     int64_t oldest_queued_us = 0;
 
     while (processed < MAX_PER_DRAIN &&
            xQueueReceive(s_update_queue, &item, 0) == pdTRUE) {
 
+        if (processed == 0) {
+            apply_start_us = esp_timer_get_time();
+        }
         record_item_age(item.queued_at_us);
         if (item.queued_at_us > 0 &&
             (oldest_queued_us == 0 || item.queued_at_us < oldest_queued_us)) {

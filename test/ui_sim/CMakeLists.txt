@@ -60,7 +60,9 @@ add_executable(screensaver model/screensaver.cpp ${MAIN}/screensaver.cpp ${MAIN}
 add_executable(antenna_control model/antenna_control.cpp ${MAIN}/antenna_control.cpp ${MAIN}/radio/radio_subjects.cpp)
 add_executable(antenna_link model/antenna_link.cpp ${MAIN}/antenna_link.cpp ${MAIN}/radio/antenna_request.cpp)
 target_compile_definitions(antenna_link PRIVATE CONFIG_ANTENNA_APP_HEARTBEAT_ENABLE CONFIG_ANTENNA_APP_HEARTBEAT_INTERVAL=30)
-foreach(name radio_model radio_settings settings_storage screensaver antenna_control antenna_link)
+add_executable(cat_parser model/cat_parser.cpp ${MAIN}/cat_parser.cpp ${MAIN}/cat_state.cpp ${MAIN}/screensaver.cpp
+  ${RADIO_UNITS} sim/sim.c)
+foreach(name radio_model radio_settings settings_storage screensaver antenna_control antenna_link cat_parser)
   target_include_directories(${name} PRIVATE model/esp sim ${MAIN} ${UI})
   target_link_libraries(${name} PRIVATE lvgl)
   # As the firmware, which also uses the older functions for subjects
@@ -68,6 +70,8 @@ foreach(name radio_model radio_settings settings_storage screensaver antenna_con
     -Wno-deprecated-declarations -Wno-missing-field-initializers -Wno-missing-braces>)
   add_test(NAME ${name} COMMAND ${name})
 endforeach()
+# The log of the parser is left out, and with it what only the log reads
+target_compile_options(cat_parser PRIVATE -Wno-unused-variable -Wno-unused-parameter -Wno-return-type-c-linkage)
 
 # The main screen on top of that state
 set(MAIN_VIEW ${UI}/main_view.cpp ${UI}/main_view_parts.cpp ${UI}/main_view_values.cpp ${UI}/main_view_strip.cpp
