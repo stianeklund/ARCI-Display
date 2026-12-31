@@ -1,0 +1,5 @@
+# The client of a radio unit with all that a user can switch on, for tools/check_builds.ps1. No secrets in this file:
+# the radio unit's address and its password go into the build folder's own sdkconfig, with menuconfig.
+CONFIG_RRC_CLIENT=y
+CONFIG_RRC_TRANSMIT=y
+CONFIG_RRC_USB_AUDIO=y
