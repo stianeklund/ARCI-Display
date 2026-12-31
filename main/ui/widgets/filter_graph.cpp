@@ -75,6 +75,7 @@ void FilterGraph::set(const Values &values) {
     if (notch_moved) make_notch();
 
     if (values.solid != old_values.solid || known(values) != known(old_values) ||
+        values.full_scale_hz != old_values.full_scale_hz ||
         values.radio_low_hz != old_values.radio_low_hz || values.radio_high_hz != old_values.radio_high_hz) {
         redraw();
         return;
