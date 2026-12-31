@@ -86,16 +86,6 @@ if(IDF_TARGET STREQUAL "esp32p4")
     )
 endif()
 
-# Add the project's 'test' directory to the include paths for the main component
-# when compiling its sources (including the test sources).
-list(APPEND INCLUDE_DIRS
-    "${CMAKE_PROJECT_DIR}../test"
-)
-# Add 'unity' as a requirement for the main component because it now includes unit tests.
-list(APPEND COMPONENT_REQUIRES
-    "unity"
-)
-
 # Register the main component with the ESP-IDF build system.
 idf_component_register(SRCS ${SOURCES}
                     INCLUDE_DIRS ${INCLUDE_DIRS}

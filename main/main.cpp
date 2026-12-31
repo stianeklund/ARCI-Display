@@ -9,7 +9,6 @@
 #include "gfx/lvgl_init.h"
 #include "gfx/touch_init.h"
 #include "memory_monitor.h"
-#include "ntp_client.h"
 #include "nvs_flash.h"
 #include "screensaver.h"
 #include "settings_storage.h"
@@ -18,7 +17,6 @@
 #include "wifi_init.h"
 #include "antenna_control.h"
 #include "antenna_link.h"
-// #include "ntp_client.h" // Redundant include, already included above.
 #include <stdio.h>
 #include <algorithm>
 #include <array>
@@ -121,8 +119,6 @@ static void log_core_load() {
         ESP_LOGI(TAG, "Core %d: %.1f%% busy", static_cast<int>(core), 100.0f * std::max(0.0f, 1.0f - idle_share));
     }
 }
-
-void time_sync_task(void *pvParameters);
 
 void stack_monitoring_task(void *pvParameters);
 
@@ -319,32 +315,6 @@ extern "C" void app_main(void) {
         ESP_LOGI(TAG, "Screensaver initialized");
     }
 
-    // Create time_sync task with stack in PSRAM (runs once/minute, not timing-critical)
-    #define TIME_SYNC_TASK_STACK_SIZE 3584  // In PSRAM - no internal SRAM cost, safe margin
-    StackType_t *time_sync_stack = static_cast<StackType_t*>(
-        heap_caps_malloc(TIME_SYNC_TASK_STACK_SIZE * sizeof(StackType_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
-    if (time_sync_stack == NULL) {
-        ESP_LOGE(TAG, "Failed to allocate time_sync task stack in PSRAM");
-    } else {
-        static StaticTask_t time_sync_task_buffer;  // Keep TCB in INTERNAL RAM
-        TaskHandle_t time_sync_handle = xTaskCreateStaticPinnedToCore(
-            time_sync_task,
-            "time_sync",
-            TIME_SYNC_TASK_STACK_SIZE,
-            NULL,
-            5,
-            time_sync_stack,
-            &time_sync_task_buffer,
-            0  // Pin to core 0
-        );
-        if (time_sync_handle == NULL) {
-            ESP_LOGE(TAG, "Failed to create time_sync task");
-            heap_caps_free(time_sync_stack);
-        } else {
-            ESP_LOGI(TAG, "time_sync task created with %dKB stack in PSRAM", TIME_SYNC_TASK_STACK_SIZE / 1024);
-        }
-    }
-    
     // Create read_uart task with stack in internal SRAM (UART ISR timing-critical)
     // Stack monitoring shows only 428 bytes unused, indicating near-overflow condition
     #define READ_UART_TASK_STACK_SIZE 4096
@@ -406,27 +376,6 @@ extern "C" void app_main(void) {
 
     log_heap_status("After task creation");
     // Returning ends the main task and frees its 3.5 KB stack in internal RAM
-}
-
-void time_sync_task(void *pvParameters) {
-    // Don't add to watchdog - this task sleeps for 60s which exceeds timeout
-    
-    struct tm timeinfo;
-    char strftime_buf[64];
-
-    while (1) {
-        // No watchdog reset needed - task not monitored due to long sleep period
-        
-        if (ntp_get_time(&timeinfo) == ESP_OK) {
-            // Time is already set by NTP (or system time is available)
-            strftime(strftime_buf, sizeof(strftime_buf), "%c", &timeinfo);
-            ESP_LOGI(TAG, "System time is: %s", strftime_buf);
-        } else {
-            ESP_LOGW(TAG, "Failed to get system time (it may not be set yet).");
-        }
-
-        vTaskDelay(pdMS_TO_TICKS(60000)); // This task runs every minute to check/log time
-    }
 }
 
 void stack_monitoring_task(void *pvParameters) {
