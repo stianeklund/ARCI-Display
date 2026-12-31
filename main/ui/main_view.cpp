@@ -1,11 +1,13 @@
 #include "main_view.h"
 
 #include <ctime>
+#include <new>
 #include <optional>
 #include <utility>
 
 #include "antenna_link.h"
 #include "cat_parser.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "link_fault.h"
 #include "macro_library.h"
@@ -170,10 +172,9 @@ private:
     uint32_t split_touched_at_ = 0;
 };
 
-MainView &main_view() {
-    static MainView view;
-    return view;
-}
+MainView *s_view = nullptr;  // In PSRAM: 15 KB. Never deleted
+
+MainView &main_view() { return *s_view; }
 
 lv_obj_t *MainView::create() {
     lv_obj_t *screen = screen_.create(actions());
@@ -583,6 +584,14 @@ void MainView::end_touched_split() {
 }
 }  // namespace
 
-lv_obj_t *main_view_create() { return main_view().create(); }
+lv_obj_t *main_view_create() {
+    void *memory = heap_caps_aligned_alloc(alignof(MainView), sizeof(MainView), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (memory == nullptr) {
+        ESP_LOGE(kTag, "No memory for the main screen");
+        return nullptr;
+    }
+    s_view = new (memory) MainView();
+    return s_view->create();
+}
 
 void main_view_settings_closed() { main_view().settings_closed(); }

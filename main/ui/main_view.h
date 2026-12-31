@@ -3,7 +3,7 @@
 
 #include "lvgl.h"
 
-// Creates the screen. Call once: it is never deleted. LVGL task only
+// Creates the screen. Call once, before all else here: it is never deleted. Null: no memory. LVGL task only
 lv_obj_t *main_view_create();
 
 // The settings are left: tells ARCI what its SHIFT/WIDTH knob is for now

@@ -33,6 +33,7 @@ void ui_init(void)
 
     log_heap_status("Before main screen");
     s_main_screen = main_view_create();
+    ESP_ERROR_CHECK(s_main_screen != nullptr ? ESP_OK : ESP_ERR_NO_MEM);
     log_heap_status("After main screen");
     ui_show_main();
 
