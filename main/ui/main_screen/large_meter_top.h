@@ -19,6 +19,7 @@ class LargeMeterTop {
 public:
     void create(lv_obj_t *parent, const Action &open_filter, const Action &open_macros, bool frequency_at_top);
     void set(const TopPanelData &data);  // Not for a radio that is off
+    void set_meters(const MeterBlock::Values &meters);
     void set_taken(const FieldTakes &taken) {
         if (frequency_at_top_) row_.set_taken(taken);
     }
@@ -32,12 +33,14 @@ private:
     MacrosKey macros_;
     SegmentMeter signal_, power_;
     MeterScale signal_scale_, power_scale_;
+    MeterUse use_ = MeterUse::Measuring;
 
     lv_obj_t *right_ = nullptr;     // Needs the link
     lv_obj_t *listening_ = nullptr;  // The filter
     FilterBox filter_;
     TurnedHalf turned_;
     TransmitMeters transmit_;
+    TransmitMeters::Mode transmit_mode_ = TransmitMeters::Mode::Hidden;
 
     bool frequency_at_top_ = false;
     LargeMeterRow row_;  // In place of all of the right half above

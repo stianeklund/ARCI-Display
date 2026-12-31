@@ -35,11 +35,12 @@ constexpr uint32_t kSplitAnswerMs = 1000;  // The radio answers within a tenth o
 constexpr uint32_t kKnobRestMs = 150;      // As the menu of the settings: what the knob only passes is not sent
 
 using Parts = uint8_t;
-constexpr Parts kTop = 1, kField = 2, kFunctions = 4, kBottom = 8, kKeyNames = 16, kStrip = 32;
+constexpr Parts kTop = 1, kField = 2, kFunctions = 4, kBottom = 8, kKeyNames = 16, kStrip = 32,
+                kMeters = 64;  // Those of the top panel, which kTop fills too
 constexpr Parts kAllParts = kTop | kField | kFunctions | kBottom | kKeyNames | kStrip;
 constexpr Parts kBehindStrip = kBottom | kKeyNames;
 constexpr Parts kFilter = kTop | kStrip;  // The small one, and the large one in the strip
-constexpr Parts kFirst = kTop | kField | kStrip;
+constexpr Parts kFirst = kTop | kMeters | kField | kStrip;
 
 // Which parts of the screen show a value
 struct Source {
@@ -214,7 +215,7 @@ void MainView::observe(lv_obj_t *screen) {
     // The next touch could be meant to wake the display, so TUNE must not wait for it
     lv_subject_add_observer_obj(
         &radio_backlight_subject, [](lv_observer_t *, lv_subject_t *) { main_view().close_strip(); }, screen, nullptr);
-    observe<kTop>(Part::Meters, screen);
+    observe<kMeters>(Part::Meters, screen);
     radio_model().observe(
         Part::TurnedValue,
         [](lv_observer_t *, lv_subject_t *) {
@@ -268,6 +269,12 @@ void MainView::changed(Parts parts) {
 }
 
 void MainView::update() {
+    if (changed_ == kMeters) {  // Up to 55 times a second, and nothing else follows them
+        changed_ = 0;
+        lv_timer_pause(frame_timer_);
+        show_meters(screen_);
+        return;
+    }
     screen_.arrange(key_names_shown(), waterfall_shown(), meters_at_top(), deck_size());
     end_touched_split();
     check_strip();
@@ -284,7 +291,11 @@ void MainView::update() {
     changed_ &= ~parts;
     strip_changed_ = false;
     if (!rest_waits_) lv_timer_pause(frame_timer_);
-    if (parts & kTop) show_top(screen_, filter_, strip_open);
+    if (parts & kTop) {
+        show_top(screen_, filter_, strip_open);
+    } else if (parts & kMeters) {
+        show_meters(screen_);
+    }
     if (parts & kField) show_field(screen_, split(), strip_.typed(), strip_open);
     if (parts & kFunctions) show_functions(screen_, strip_open);
     if (parts & kBottom) show_bottom(screen_, split());

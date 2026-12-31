@@ -14,6 +14,7 @@ class LargeMeterRow {
 public:
     void create(lv_obj_t *parent, const Action &open_filter);
     void set(const TopPanelData &data);  // Not without a link
+    void set_meters(const MeterBlock::Values &meters);
     void set_taken(const FieldTakes &taken);
 
 private:

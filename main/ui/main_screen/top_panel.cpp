@@ -67,6 +67,11 @@ void TopPanel::set(const TopPanelData &data) {
     if (auto *three = std::get_if<ThreeMetersTop>(&arrangement_)) three->set(data);
 }
 
+void TopPanel::set_meters(const MeterBlock::Values &meters) {
+    if (auto *large = std::get_if<LargeMeterTop>(&arrangement_)) large->set_meters(meters);
+    if (auto *three = std::get_if<ThreeMetersTop>(&arrangement_)) three->set_meters(meters);
+}
+
 void TopPanel::set_taken(const FieldTakes &taken) {
     taken_ = taken;
     if (auto *large = std::get_if<LargeMeterTop>(&arrangement_)) large->set_taken(taken);

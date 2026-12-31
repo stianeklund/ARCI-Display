@@ -15,6 +15,7 @@ ui::DeckSize deck_size();
 
 // strip_open: with a choice in the strip
 void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_open);
+void show_meters(ui::MainScreen &screen);  // Only these of the top panel
 // split: as it was set by touch, until the radio reports it. Empty when it is not known
 // typed: a frequency that is being typed. Null: none
 void show_field(ui::MainScreen &screen, std::optional<bool> split, const char *typed, bool strip_open);

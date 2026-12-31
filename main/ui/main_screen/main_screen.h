@@ -50,6 +50,7 @@ public:
 
     // Texts are copied. Equal data redraws nothing. Every part needs the same RadioState
     void show_top(const TopPanelData &data);
+    void show_meters(const MeterBlock::Values &meters) { top_.set_meters(meters); }
     void show_field(const FieldData &data);
     void show_functions(const FunctionRowValues &values) { functions_.show(values); }
     void show_bottom(const BottomValues &values);

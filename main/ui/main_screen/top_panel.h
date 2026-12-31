@@ -23,6 +23,7 @@ public:
     void create(lv_obj_t *parent, const Actions &actions);
     // Texts are copied. Equal data redraws nothing
     void set(const TopPanelData &data);
+    void set_meters(const MeterBlock::Values &meters);  // All else stays as it was set
     // The field draws the frequency at the top of the panel. From the next set()
     void set_frequency_at_top(bool at_top) { frequency_at_top_ = at_top; }
     void set_taken(const FieldTakes &taken);

@@ -43,7 +43,8 @@ void ThreeMetersTop::create(lv_obj_t *parent, const Action &open_filter, bool fr
 void ThreeMetersTop::set(const TopPanelData &data) {
     const bool lost = data.radio == RadioState::NoLink;
     lv_obj_set_hidden(connected_, lost);
-    meters_.set(meter_mode(data), data.meters);
+    mode_ = meter_mode(data);
+    set_meters(data.meters);
     mark_.set(data.radio, data.remote_lost);
     clock_.set(data.clock);
     lv_obj_set_hidden(mute_.obj(), !data.muted);

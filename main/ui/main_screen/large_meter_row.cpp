@@ -25,11 +25,15 @@ void LargeMeterRow::set(const TopPanelData &data) {
     turned_ = data.turned != nullptr;
     tracked_ = turned_ && data.turned->track != TurnedValue::Track::None;
     judge_ = turned_ ? data.turned->judge : TurnedValue::Judge::Swr;
-    values_ = data.meters;
     lv_obj_set_clickable(filter_.obj(), !data.strip_open);
     filter_.set(data.filter);
     if (turned_ && transmit_) transmit_line_.set(*data.turned);
     if (turned_ && !transmit_) (tracked_ ? full_line_ : part_line_).set(*data.turned);
+    set_meters(data.meters);
+}
+
+void LargeMeterRow::set_meters(const MeterBlock::Values &meters) {
+    values_ = meters;
     apply();
 }
 

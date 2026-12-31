@@ -45,11 +45,22 @@ void LargeMeterTop::set(const TopPanelData &data) {
     const bool lost = data.radio == RadioState::NoLink;
     lv_obj_set_hidden(right_, lost);
     if (!lost) set_right(data);
+    set_meters(data.meters);
+}
+
+void LargeMeterTop::set_meters(const MeterBlock::Values &meters) {
+    signal_.set({.fraction = meters.signal, .peak = meters.signal_peak, .use = use_});
+    power_.set({.fraction = meters.power, .peak = meters.power_peak});
+    if (frequency_at_top_) {
+        row_.set_meters(meters);
+    } else {
+        transmit_.set(transmit_mode_, meters);
+    }
 }
 
 void LargeMeterTop::set_left(const TopPanelData &data) {
     const bool lost = data.radio == RadioState::NoLink, transmit = data.radio == RadioState::Transmit;
-    const MeterUse use = lost ? MeterUse::NoLink : MeterUse::Measuring;
+    use_ = lost ? MeterUse::NoLink : MeterUse::Measuring;
     mark_.set(data.radio, data.remote_lost);
     lv_obj_set_hidden(clock_.obj(), lost);  // The mark needs its place
     clock_.set(data.clock);
@@ -63,9 +74,7 @@ void LargeMeterTop::set_left(const TopPanelData &data) {
     lv_obj_set_hidden(signal_scale_.obj(), transmit);
     lv_obj_set_hidden(power_.obj(), !transmit);
     lv_obj_set_hidden(power_scale_.obj(), !transmit);
-    signal_.set({.fraction = data.meters.signal, .peak = data.meters.signal_peak, .use = use});
-    signal_scale_.set(use);
-    power_.set({.fraction = data.meters.power, .peak = data.meters.power_peak});
+    signal_scale_.set(use_);
 }
 
 void LargeMeterTop::set_right(const TopPanelData &data) {
@@ -82,11 +91,10 @@ void LargeMeterTop::set_right(const TopPanelData &data) {
     turned_.set(data.turned, transmit);
 
     using Mode = TransmitMeters::Mode;
-    transmit_.set(!transmit                ? Mode::Hidden
-                  : data.turned != nullptr ? TransmitMeters::beside(data.turned->judge)
-                  : data.processor         ? Mode::AlcAndCompression
-                                           : Mode::Alc,
-                  data.meters);
+    transmit_mode_ = !transmit                ? Mode::Hidden
+                     : data.turned != nullptr ? TransmitMeters::beside(data.turned->judge)
+                     : data.processor         ? Mode::AlcAndCompression
+                                              : Mode::Alc;
 }
 
 }  // namespace ui

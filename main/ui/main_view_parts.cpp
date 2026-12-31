@@ -279,6 +279,8 @@ void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_o
     });
 }
 
+void show_meters(ui::MainScreen &screen) { screen.show_meters(meters()); }
+
 void show_field(ui::MainScreen &screen, std::optional<bool> split, const char *typed, bool strip_open) {
     const radio::VfoView::Shown &shown = radio_model().vfo();
     const Shifts shifts(split);

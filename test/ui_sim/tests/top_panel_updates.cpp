@@ -213,7 +213,8 @@ void check_nothing_old_stays() {
                         data.filter.graph.notch_marked = random(2) != 0; break;
                 case 9: data.filter.graph.solid = random(3) != 0; data.filter.graph.full_scale_hz = random(2) != 0 ? 3600 : 1800; break;
                 case 10: data.muted = random(2) != 0; data.macros_key = random(2) != 0; break;
-                case 12: data.meters_at_top = random(2) != 0 ? ui::MetersAtTop::OneLarge : ui::MetersAtTop::Three; break;
+                case 12: data.meters_at_top = random(2) != 0 ? ui::MetersAtTop::OneLarge : ui::MetersAtTop::Three;
+                         s_panel.set_frequency_at_top(random(2) != 0); break;
                 case 11: data.turned = random(2) != 0 ? &kTurned[random(5)] : nullptr; data.large_filter_open = random(2) != 0; break;
             }
         }
@@ -226,7 +227,17 @@ void check_nothing_old_stays() {
             std::printf("  step %d\n", step);
             check(false, "something old stays on the screen");
         }
+        // The meters alone, which must be the same as all of it with them
+        const auto part = [&] { return random(101) / 100.0f; };
+        data.meters = {part(), part(), part(), part(), part(), part(), part(), random(2) != 0};
+        s_panel.set_meters(data.meters);
+        sim_refresh_us();
+        sim_reset_stats();
+        s_panel.set(data);
+        sim_refresh_us();
+        check(sim_stats.pixels == 0, "the meters alone are not the same as with all else");
     }
+    s_panel.set_frequency_at_top(false);
 }
 
 // Both figures of the narrowest filters, wherever they are: inside the graph and with room between them

@@ -17,6 +17,7 @@ class ThreeMetersTop {
 public:
     void create(lv_obj_t *parent, const Action &open_filter, bool frequency_at_top);
     void set(const TopPanelData &data);  // Not for a radio that is off
+    void set_meters(const MeterBlock::Values &meters) { meters_.set(mode_, meters); }
     void set_taken(const FieldTakes &taken);
 
 private:
@@ -24,6 +25,7 @@ private:
 
     lv_obj_t *connected_ = nullptr;  // What needs the link
     MeterBlock meters_;
+    MeterBlock::Mode mode_ = MeterBlock::Mode::Receive;
     FilterBox filter_;
     LevelBox levels_;
     RadioMark mark_;
