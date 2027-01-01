@@ -112,6 +112,30 @@ void ShapeMask::add_polygon(const Point *corners, size_t count) {
     }, 1);
 }
 
+// A pixel is covered by how far its middle is inside the stroke
+void ShapeMask::add_stroke(Point from, Point to, float width) {
+    if (empty()) return;
+    const float ax = from.x * kScale - area_.x1, ay = from.y * kScale - area_.y1;
+    const float dx = to.x * kScale - area_.x1 - ax, dy = to.y * kScale - area_.y1 - ay;
+    const float length = dx * dx + dy * dy, reach = width * kScale / 2 + 0.5f;
+    const int stride = image_.header.w;
+    const int x_start = std::max(0, floor_px(ax + std::min(0.0f, dx) - reach));
+    const int x_end = std::min(stride, ceil_px(ax + std::max(0.0f, dx) + reach));
+    const int y_start = std::max(0, floor_px(ay + std::min(0.0f, dy) - reach));
+    const int y_end = std::min<int>(image_.header.h, ceil_px(ay + std::max(0.0f, dy) + reach));
+    for (int y = y_start; y < y_end; y++) {
+        uint8_t *row = pixels_.get() + static_cast<size_t>(y) * stride;
+        for (int x = x_start; x < x_end; x++) {
+            const float at_x = x + 0.5f - ax, at_y = y + 0.5f - ay;
+            const float t = length > 0 ? std::clamp((at_x * dx + at_y * dy) / length, 0.0f, 1.0f) : 0;
+            const float away_x = at_x - t * dx, away_y = at_y - t * dy;
+            const float covered = std::clamp(reach - std::sqrt(away_x * away_x + away_y * away_y), 0.0f, 1.0f);
+            row[x] = std::max(row[x], static_cast<uint8_t>(covered * 255 + 0.5f));
+        }
+    }
+    clean_ = false;
+}
+
 void ShapeMask::add_circle(Point center, float radius, int sign) {
     const float cx = center.x * kScale, cy = center.y * kScale, r = radius * kScale;
     add_rows(cy - r, cy + r, [&](float y) {

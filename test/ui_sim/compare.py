@@ -25,7 +25,7 @@ from PIL import Image
 
 HERE = pathlib.Path(__file__).parent
 # The colors in main/ui/theme/palette.h
-PALETTE = (0x000000, 0x111317, 0x23272E, 0x2E333A, 0x363B43, 0x1A86E8, 0xD46AD0, 0xF2A93B, 0xFF4232, 0x55D884, 0xFFFFFF,
+PALETTE = (0x000000, 0x111317, 0x23272E, 0x2E333A, 0x363B43, 0x1A86E8, 0xD46AD0, 0x4A2C4C, 0xF2A93B, 0xFF4232, 0x55D884, 0xFFFFFF,
            0x969CA5, 0x5F656E)
 SIZES = {"800x480": 1.0, "1280x720": 1.5}
 EDGE_LIMIT = 48         # of 255: smooth edges may differ this much. Everywhere else the color must be the same

@@ -18,7 +18,6 @@ inline constexpr Weight kClockWeight = Weight::Medium;  // The digits of the fre
 inline constexpr float kClockWidth = 152;
 inline constexpr float kClockStart = 52;  // From the left side of the receive mark, which is 44 wide
 inline constexpr float kFilterWidth = kWide ? 200 : 160;
-inline constexpr float kFilterHeight = kWide ? 38 : 34;  // In proportion to its width, as in the mockup
 
 // Meters: a segment for each dot the radio reports. The pitch is a whole number of pixels, so that all are equal
 inline constexpr int kSegments = 30;
@@ -27,9 +26,10 @@ inline constexpr float kMeterNameWidth = 48;
 // The three meters. One large meter is as high
 inline constexpr float kSegmentPitch = kWide ? 28 / 3.0f : 9;
 inline constexpr float kMeterBarWidth = kSegmentPitch * kSegments;
-inline constexpr float kMeterBarHeight = 22;
+inline constexpr float kMeterBarHeight = 22;  // Of the filter's curve too
 inline constexpr float kMeterPitch = kWide ? 82 / 3.0f : 27;
 inline constexpr float kFirstMeterY = kWide ? 76 / 3.0f : 25;
+inline constexpr float kLastMeterY = kFirstMeterY + 2 * kMeterPitch;  // SWR, and the filter beside it
 inline constexpr float kMeterBarX = kMargin + kMeterNameWidth;
 inline constexpr float kMetersWidth = kMeterNameWidth + kMeterBarWidth;
 inline constexpr float kUpperFiguresY = 12.5f;              // Center of the figures of S and PWR
@@ -67,8 +67,6 @@ inline constexpr float kClockX = kMargin + kClockStart;
 inline constexpr SymbolSize kGearSize = SymbolSize::k32;
 inline constexpr float kGearX = kMargin + kLeftWidth - static_cast<float>(kGearSize);
 inline constexpr float kMacrosRight = kGearX - 26;  // The end of F-KEYS
-inline constexpr float kFilterHeight = 38;  // The filter is as wide as the half
-inline constexpr float kFilterY = kFootY - 20 - kFilterHeight;  // Its figures end at the foot of the meter
 // With the frequency at the top of this half, the rest has one row at its foot
 inline constexpr float kRowY = kMeterY + kMeterBarHeight / 2;
 inline constexpr float kRowFilterWidth = kWide ? 160 : 150;  // Of the name and the width of the filter, without a picture

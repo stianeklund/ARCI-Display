@@ -199,7 +199,7 @@ void check_nothing_old_stays() {
     TopPanelData data = receive();
     for (int step = 0; step < 400; step++) {
         for (int changes = 1 + random(3); changes > 0; changes--) {
-            switch (random(13)) {
+            switch (random(14)) {
                 case 0: data.radio = static_cast<Radio>(random(4)); data.remote_lost = random(2) != 0; break;
                 case 1: data.radio = random(2) != 0 ? Radio::Transmit : Radio::Receive; break;
                 case 2: data.processor = random(2) != 0; break;
@@ -212,6 +212,9 @@ void check_nothing_old_stays() {
                 case 8: data.filter.graph.notch_hz = random(3) * random(1500); data.filter.graph.notch_wide = random(2) != 0;
                         data.filter.graph.notch_marked = random(2) != 0; break;
                 case 9: data.filter.graph.solid = random(3) != 0; data.filter.graph.full_scale_hz = random(2) != 0 ? 3600 : 1800; break;
+                case 13: data.filter.listening = random(2) != 0;
+                         data.filter.graph.radio_low_hz = data.filter.listening ? random(10) * 100 - 200 : 0;
+                         data.filter.graph.radio_high_hz = data.filter.listening ? 2000 + random(20) * 100 : -1; break;
                 case 10: data.muted = random(2) != 0; data.macros_key = random(2) != 0; break;
                 case 12: data.meters_at_top = random(2) != 0 ? ui::MetersAtTop::OneLarge : ui::MetersAtTop::Three;
                          s_panel.set_frequency_at_top(random(2) != 0); break;
@@ -238,6 +241,93 @@ void check_nothing_old_stays() {
         check(sim_stats.pixels == 0, "the meters alone are not the same as with all else");
     }
     s_panel.set_frequency_at_top(false);
+}
+
+// The same data on a panel that is made now, on another screen. This catches pictures of the filter that were not made anew
+std::vector<uint16_t> drawn_from_nothing(const TopPanelData &data) {
+    lv_obj_t *shown = lv_screen_active(), *other = ui::create_screen();
+    std::vector<uint16_t> result;
+    {
+        ui::TopPanel fresh;
+        fresh.create(other, {});
+        fresh.set(data);
+        lv_screen_load(other);
+        sim_refresh_us();
+        result = picture();
+        lv_screen_load(shown);
+    }
+    lv_obj_delete(other);
+    sim_refresh_us();
+    return result;
+}
+
+// Shows data on the panel that is there and checks the picture against a new one
+std::vector<uint16_t> show_and_check(const TopPanelData &data, const char *what) {
+    s_panel.set(data);
+    sim_refresh_us();
+    const auto changed = picture();
+    check(changed == drawn_from_nothing(data), what);
+    return changed;
+}
+
+// Filled and outline differ, and a change between them is the same as a new drawing
+void check_filter_styles() {
+    struct Case {
+        const char *name;
+        ui::FilterGraph::Values graph;
+        bool transmit = false;  // Dimmed. Beside one large meter the filter is not there then
+    };
+    static constexpr Case kCases[] = {
+        {"plain", {.low_hz = 200, .high_hz = 2800}},
+        {"narrow", {.low_hz = 700, .high_hz = 750, .full_scale_hz = 1800}},
+        {"notch", {.low_hz = 200, .high_hz = 2800, .notch_hz = 1150, .notch_marked = true}},
+        {"wide notch at an edge", {.low_hz = 200, .high_hz = 2800, .notch_hz = 2750, .notch_wide = true}},
+        {"notch in a narrow filter", {.low_hz = 750, .high_hz = 850, .full_scale_hz = 1800, .notch_hz = 800}},
+        {"listening", {.low_hz = 500, .high_hz = 2000, .radio_low_hz = 100, .radio_high_hz = 3400}},
+        {"listening with notch", {.low_hz = 300, .high_hz = 2700, .notch_hz = 1150, .radio_low_hz = 200, .radio_high_hz = 2800}},
+        {"dimmed", {.low_hz = 200, .high_hz = 2800, .notch_hz = 1150}, true},
+    };
+    for (const auto meters : {ui::MetersAtTop::Three, ui::MetersAtTop::OneLarge}) {
+        for (const Case &one : kCases) {
+            if (one.transmit && meters == ui::MetersAtTop::OneLarge) continue;
+            TopPanelData data = one.transmit ? transmit() : receive();
+            data.meters_at_top = meters;
+            data.filter.graph = one.graph;
+            data.filter.listening = one.graph.radio_high_hz >= 0;
+            s_panel.set(data);
+            sim_refresh_us();
+            const int before = s_failures;
+            data.filter.graph.solid = false;
+            const auto outline = show_and_check(data, "a change to the outline is not as a new drawing");
+            data.filter.graph.solid = true;
+            const auto solid = show_and_check(data, "a change to the filled filter is not as a new drawing");
+            check(solid != outline, "the two filter styles look the same");
+            if (s_failures > before) std::printf("  filter %s\n", one.name);
+        }
+    }
+}
+
+// The knobs of the filter, step by step in both styles: the notch across it, then the high cut down past the low cut
+void check_filter_turns() {
+    for (const auto meters : {ui::MetersAtTop::Three, ui::MetersAtTop::OneLarge}) {
+        for (const bool solid : {true, false}) {
+            TopPanelData data = receive();
+            data.meters_at_top = meters;
+            data.filter.graph = {.low_hz = 200, .high_hz = 2800, .notch_marked = true, .solid = solid};
+            const int before = s_failures;
+            for (int notch = 50; notch <= 3100; notch += 50) {
+                data.filter.graph.notch_hz = notch;
+                show_and_check(data, "a step of the notch is not as a new drawing");
+                if (s_failures > before) break;
+            }
+            data.filter.graph.notch_hz = 250;
+            for (int high = 2800; high >= 200; high -= 50) {
+                data.filter.graph.high_hz = high;
+                show_and_check(data, "a step of the high cut is not as a new drawing");
+                if (s_failures > before) break;
+            }
+        }
+    }
 }
 
 // Both figures of the narrowest filters, wherever they are: inside the graph and with room between them
@@ -275,6 +365,19 @@ void check_filter_figures(ui::MetersAtTop meters, float x, float width, float y)
     check(least >= 8, "the figures of a narrow filter are too close");
 }
 
+// Without known edges only the base line is there, and it ends with the scale
+void check_base_line_of_unknown_filter(ui::MetersAtTop meters, float x, float width, float y) {
+    TopPanelData data = receive();
+    data.meters_at_top = meters;
+    data.filter.graph = {};
+    s_panel.set(data);
+    sim_refresh_us();
+    const uint16_t *row = sim_pixels() + (ui::px(y + ui::top_layout::kMeterBarHeight) - 1) * ui::kScreenWidthPx;
+    const auto drawn = [&](float at) { return row[ui::px(at)] != lv_color_to_u16(ui::color::kPanel); };
+    check(drawn(x + 2) && drawn(x + width - 3), "the base line is missing");
+    check(!drawn(x - 4) && !drawn(x + width + 3), "the base line goes past the scale");
+}
+
 // A narrow filter must be seen on both sides of a notch in its middle
 void check_notch_in_narrow_filter(ui::MetersAtTop meters, float x, float width, float y, float height) {
     const uint16_t *pixels = sim_pixels();
@@ -284,7 +387,8 @@ void check_notch_in_narrow_filter(ui::MetersAtTop meters, float x, float width, 
     };
     const auto shape = [&](float middle) {
         Sides sides;
-        for (int row = ui::px(y); row < ui::px(y + height); row++) {
+        // Without the base line, which is there with and without a filter
+        for (int row = ui::px(y); row < ui::px(y + height - ui::FilterGraph::kBaseLine); row++) {
             for (int column = ui::px(x); column < ui::px(x + width); column++) {
                 if (pixels[row * ui::kScreenWidthPx + column] == lv_color_to_u16(ui::color::kPanel)) continue;
                 (column < ui::px(middle) ? sides.left : sides.right)++;
@@ -467,12 +571,14 @@ int main() {
     measure_updates();
     measure_large_meter();
     check_nothing_old_stays();
-    check_filter_figures(ui::MetersAtTop::Three, kFilterX, kFilterWidth, kLowerFiguresY);
-    check_filter_figures(ui::MetersAtTop::OneLarge, half::kRightX, half::kWidth,
-                         half::kFilterY + half::kFilterHeight + ui::FilterGraph::kFigureY);
-    check_notch_in_narrow_filter(ui::MetersAtTop::Three, kFilterX, kFilterWidth, kLowerFiguresY - ui::FilterGraph::kFigureY - kFilterHeight,
-                                 kFilterHeight);
-    check_notch_in_narrow_filter(ui::MetersAtTop::OneLarge, half::kRightX, half::kWidth, half::kFilterY, half::kFilterHeight);
+    check_filter_styles();
+    check_filter_turns();
+    check_filter_figures(ui::MetersAtTop::Three, kFilterX, kFilterWidth, kLastMeterY - ui::FilterGraph::kFigureRise);
+    check_filter_figures(ui::MetersAtTop::OneLarge, half::kRightX, half::kWidth, half::kScaleY);
+    check_base_line_of_unknown_filter(ui::MetersAtTop::Three, kFilterX, kFilterWidth, kLastMeterY);
+    check_base_line_of_unknown_filter(ui::MetersAtTop::OneLarge, half::kRightX, half::kWidth, half::kMeterY);
+    check_notch_in_narrow_filter(ui::MetersAtTop::Three, kFilterX, kFilterWidth, kLastMeterY, kMeterBarHeight);
+    check_notch_in_narrow_filter(ui::MetersAtTop::OneLarge, half::kRightX, half::kWidth, half::kMeterY, kMeterBarHeight);
     check_room_before_value();
     check_touch();
     check_touch_with_large_meter();

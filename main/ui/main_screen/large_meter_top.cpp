@@ -13,6 +13,8 @@ using namespace meter_marks;
 
 constexpr Rect kRow = {kMargin, half::kMeterY, half::kLeftWidth, kMeterBarHeight};  // The name is on the line of the figures
 constexpr Rect kMiddleLine = {half::kMiddleX, half::kTopY, 1, half::kFootY - half::kTopY};
+// The filter is beside the S meter, with its figures on the line of those of the meter
+static_assert(half::kMeterY - half::kScaleY == FilterGraph::kFigureRise);
 }  // namespace
 
 void LargeMeterTop::create(lv_obj_t *parent, const Action &open_filter, const Action &open_macros, bool frequency_at_top) {
@@ -34,7 +36,7 @@ void LargeMeterTop::create(lv_obj_t *parent, const Action &open_filter, const Ac
         return;
     }
     listening_ = create_panel(right_, half::kArea, color::kPanel);
-    filter_.create(listening_, {.x = half::kRightX, .width = half::kWidth, .shape_y = half::kFilterY, .shape_height = half::kFilterHeight});
+    filter_.create(listening_, {.x = half::kRightX, .width = half::kWidth, .shape_y = half::kMeterY, .shape_height = kMeterBarHeight});
     filter_.set_action(Trigger::Press, open_filter);
     turned_.create(right_);
     transmit_.create(right_);

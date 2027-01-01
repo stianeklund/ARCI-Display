@@ -1,4 +1,4 @@
-// A small one-color picture with smooth edges, made from simple shapes. Used for slopes, triangles and rings.
+// A small one-color picture with smooth edges, made from simple shapes. Used for curves, triangles and rings.
 // Making it costs time; drawing it is one image. Keep it as a member of the widget that shows it.
 #pragma once
 
@@ -22,6 +22,7 @@ public:
 
     void add_polygon(const Point *corners, size_t count);  // One piece in every row. Any direction
     void add_ring(Point center, float radius, float width);
+    void add_stroke(Point from, Point to, float width);  // Round ends. Strokes that meet do not add up
 
     const lv_area_t &area() const { return area_; }
     const lv_image_dsc_t *image() const { return empty() ? nullptr : &image_; }

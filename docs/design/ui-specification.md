@@ -40,7 +40,8 @@ One layout in logical units, always **480 high**.
 | Line | `#2e333a` | Thin dividing lines |
 | Unlit | `#363b43` | Empty lamps, meter segments and tracks |
 | Measure | `#1a86e8` | Measured values, and the square of the VFO in use |
-| Filter | `#d46ad0` | The body of the receive filter |
+| Filter | `#d46ad0` | The receive filter: its body, or the line of its outline |
+| Filter shade | `#4a2c4c` | Inside the outline of the small filter |
 | On | `#f2a93b` | Switched on or chosen, names that can be touched, the line of an open strip |
 | Transmit | `#ff4232` | Transmit, past a limit, link lost |
 | Receive | `#55d884` | Receive, and levels the operator sets |
@@ -132,7 +133,7 @@ Peak hold, when it is on, leaves one lit segment at the highest S or power. It f
 | Segment pitch | 9 / 9.33 |
 | Figures | size 22; S and PWR centered at y 12.5, SWR at 113 / 114 |
 | With speech processor on transmit | ALC and COMP share the second row, 15 segments each, COMP in size 20 |
-| Filter | x 360 / 370, width 160 / 200, height 34 / 38, foot y 100 / 100.67 |
+| Filter | x 360 / 370, width 160 / 200. Its curve is as high as a bar and level with the third one (SWR), y 79-101 / 80-102; the figures of its edges are centered at y 66 / 67 |
 | Right column | from x 546 / 596 to the margin |
 | Receive mark, clock, gear | center y 20; the clock size 40, 52 from the left side of the mark; the gear 28. There is at least 9 between them |
 | MUTE, only while the AF gain is 0 | amber, size 20, ends at width - 16, center y 48 |
@@ -155,7 +156,7 @@ The panel has two halves with a thin line between them, at x 391 / 432.67.
 | ALC, SWR (transmit only) | tops y 9 and 92, height 22, pitch 11 / 11.33 |
 | ALC beside COMP | 15 segments each, pitch 8 / 8.67 |
 | Receive mark, clock, gear | x 16, x 68, and a gear of 32 at x 344 / 384 |
-| Filter (receive) | the whole right half, height 38, foot y 94; the bandwidth ends at width - 16 |
+| Filter (receive) | the whole right half. Its curve is level with the S bar, y 92-114, and the figures of its edges are on the line of that meter's, y 79; the bandwidth ends at width - 16 |
 | MUTE, only while the AF gain is 0 | ends 14 before the gear, on its line. With `F-KEYS` beside the gear, below that word, center y 48 |
 
 The bar is as high as each of the three meters. Higher bars were tried (38 and 24) and took over the screen.
@@ -165,11 +166,14 @@ With Waterfall LARGE the frequency stands at the top of the right half, and the 
 ### 5.4 The small filter
 
 - The title is `FILTER A` or `FILTER B` with a triangle at the left, and the bandwidth at the right: `500`, or `2.6k` from 1000 Hz.
-- The shape has the real edges on a scale from 0 to 3600 Hz (CW 1800, AM and FM 5000), with both edges in figures below it.
-- It is solid or an outline, as the operator chose.
-- A manual notch is cut out of the shape. It takes at most a third of the filter, so that a narrow filter stays visible.
-- On transmit it is dimmed, because it has no effect.
-- While the listening filter is heard, all of it is of that filter: the title is `LISTEN A` or `LISTEN B`, and the radio's filter is a thin gray bracket behind the shape, with a leg where an end of it is on the scale. A listening filter above the scale makes it 3600 or 5000. See 6.3.
+- The picture is a curve on a base line, together as high as a meter bar, **22**. The base line is inside this height, 1.5 high in Unlit, so its lower side is level with that of the bar.
+- The edges are on a scale from 0 to 3600 Hz (CW 1800, AM and FM 5000). Each flank is half a cosine wave, 15.4 across (0.7 of the height), with its **middle at the edge**: half way up, the curve is as wide as the bandwidth. A flank at an end of the scale reaches past it, and the base line with it.
+- The flanks of a filter narrower than 15.4 are as narrow as the filter and just meet, so it keeps its full height. Below 5 it is drawn 5 wide, so that 50 Hz is still seen.
+- Both edges stand in figures **above** the curve, size 20 in Idle, centered 13 above its top. They are kept at least 10 apart and inside the ends of the scale.
+- It is filled or an outline, as the operator chose (Filter style). Filled: all of it in Filter. Outline: a line of 2 along the curve in Filter, with Filter shade inside.
+- A manual notch is a soft narrow cut down to the base line, which in an outline the line follows. It is wider with the wide notch, and at its top takes at most a third of the filter, so that a narrow filter stays visible. While it is turned, an amber line of 2 stands in it, from 3 above the curve.
+- On transmit it is dimmed, because it has no effect: Off, and in an outline the line in Off with Key inside.
+- While the listening filter is heard, all of it is of that filter: the title is `LISTEN A` or `LISTEN B`, and the radio's filter is a thin gray bracket behind the shape, 3 above it, with a leg where an end of it is on the scale. A listening filter above the scale makes it 3600 or 5000. See 6.3.
 
 ### 5.5 AF and RF gain, and the value being turned
 
@@ -415,7 +419,7 @@ With SMALL TALL it ends above y 368, so a strip never covers it. Where the one l
 - A strip closes by itself when its choice is no longer allowed: on air, locked, or the link is lost.
 - WATERFALL holds settings of the display, so it stays open after a key, and the picture above it shows the change at once. It stays on air. It also closes with Waterfall off and with the radio off.
 
-**The SHIFT/WIDTH knob of the console** works in every strip but FILTER, where it is the filter, or the listening filter while that is heard (6.3).
+**The FILTER / MULTI knob of the console** (SHIFT/WIDTH on older fronts) works in every strip but FILTER, where it is the filter, or the listening filter while that is heard (6.3).
 
 - WIDTH goes to the next option, from the last to the first and back. It passes options that are not available and keys without a macro. The first click counts from the chosen option.
 - In NR, NB, NOTCH and AGC the option is chosen when the knob rests for 150 ms. The strip stays open, also with OFF. SHIFT turns the level of the option. A push closes the strip.
@@ -485,7 +489,7 @@ Only with the client of a radio unit. The radio's own filter stands wide, so tha
 - **The radio is opened only when the listening filter is switched on, when a place is entered and when the SSB view is changed.** A filter that is changed at the radio or the console while on is left as it is. So nothing can loop.
 - Nothing is sent and nothing changes while the console is locked, the link is lost, the radio is off or it transmits. What waited is done afterwards. At most 10 commands a second.
 
-**The knob.** While the listening filter is heard the display says `UISN3;`, every 2 s, and the console sends the SHIFT/WIDTH knob. A strip or the settings take it as usual, and it comes back at once when they close. In the strip FILTER it stays with the listening filter. The notch stays the radio's. An older console ignores `UISN3;`: the knob then changes the radio's filter, which is heard only where it cuts into the listening filter.
+**The knob.** While the listening filter is heard the display says `UISN3;`, every 2 s, and the console sends the knob. A strip or the settings take it as usual, and it comes back at once when they close. In the strip FILTER it stays with the listening filter. The notch stays the radio's. An older console ignores `UISN3;`: the knob then changes the radio's filter, which is heard only where it cuts into the listening filter.
 
 | | Voice and AM | CW and FSK, width and shift |
 |---|---|---|
@@ -564,7 +568,7 @@ Meter segments mean "this is a reading" and are never a control.
 | Macros | See section 9 | |
 | CAT & system | CAT: Radio link (state), AI mode, CAT polling, ARCI updates | SYSTEM: Transverter offset (off, added by the display, added by the console so that the PC gets it too), Restart display (dim on air; it needs neither the console nor the radio) |
 
-The SHIFT/WIDTH knob of the console: in the menu WIDTH goes through the pages, and a page opens when the knob rests for 150 ms. A push enters it at its remembered setting. WIDTH then goes through both columns, round at the ends, over all rows, also dim ones and Radio link, since only the editor tells why. SHIFT changes the setting; a refusal shows its reason. A push presses a button setting (Restart display asks first). A hold goes back to the menu, and there closes. Antennas and Macros answer `TOUCH ONLY`.
+The knob of the console: in the menu WIDTH goes through the pages, and a page opens when the knob rests for 150 ms. A push enters it at its remembered setting. WIDTH then goes through both columns, round at the ends, over all rows, also dim ones and Radio link, since only the editor tells why. SHIFT changes the setting; a refusal shows its reason. A push presses a button setting (Restart display asks first). A hold goes back to the menu, and there closes. Antennas and Macros answer `TOUCH ONLY`.
 
 ### With the client of a radio unit
 

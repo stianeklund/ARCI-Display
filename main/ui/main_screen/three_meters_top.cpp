@@ -10,7 +10,6 @@ constexpr float kConnectedX = kFilterX - 16;  // A notch at the end of the filte
 // A turned value ends with the filter: nearer to the radio mark it reads as a part of the mark. The narrow screen needs
 // the room up to the mark for the longest offset
 constexpr float kTurnedRight = kWide ? kFilterX + kFilterWidth : kRightX - 8;
-constexpr float kShapeY = kLowerFiguresY - FilterGraph::kFigureY - kFilterHeight;  // It stands on the line of the SWR bar
 
 MeterBlock::Mode meter_mode(const TopPanelData &data) {
     using Mode = MeterBlock::Mode;
@@ -24,7 +23,7 @@ void ThreeMetersTop::create(lv_obj_t *parent, const Action &open_filter, bool fr
     meters_.create(parent);
 
     connected_ = create_panel(parent, {kConnectedX, 0, kWidth - kConnectedX, kRuleY - 1}, color::kPanel);
-    FilterBox::Place filter = {.x = kFilterX, .width = kFilterWidth, .shape_y = kShapeY, .shape_height = kFilterHeight};
+    FilterBox::Place filter = {.x = kFilterX, .width = kFilterWidth, .shape_y = kLastMeterY, .shape_height = kMeterBarHeight};
     if (frequency_at_top) filter.shape_height = 0;
     filter_.create(connected_, filter);
     filter_.set_action(Trigger::Press, open_filter);

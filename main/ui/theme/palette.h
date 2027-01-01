@@ -25,6 +25,7 @@ inline constexpr lv_color_t kLine = screen_color(0x2e333a);
 inline constexpr lv_color_t kUnlit = screen_color(0x363b43);
 inline constexpr lv_color_t kMeasure = screen_color(0x1a86e8);    // "meas"
 inline constexpr lv_color_t kFilter = screen_color(0xd46ad0);     // "filt"
+inline constexpr lv_color_t kFilterShade = screen_color(0x4a2c4c);  // Inside the outline of the filter
 inline constexpr lv_color_t kOn = screen_color(0xf2a93b);
 inline constexpr lv_color_t kOnInk = screen_color(0x000000);      // Text on top of kOn
 inline constexpr lv_color_t kTransmit = screen_color(0xff4232);   // "tx"
