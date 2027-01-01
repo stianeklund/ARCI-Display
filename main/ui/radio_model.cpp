@@ -190,6 +190,11 @@ void RadioModel::on_updates() {
 void RadioModel::sample(radio::Reading reading, int dots) {
     meters_.sample(reading, dots);
     lv_timer_resume(meter_timer_);
+    if (reading != radio::Reading::Signal) {
+        last_tx_.sample(reading, dots, lv_tick_get());
+    } else if (history_.sample(dots, lv_tick_get())) {
+        notify(Part::SignalHistory);
+    }
 }
 
 void RadioModel::on_meter_tick() {
@@ -205,6 +210,7 @@ void RadioModel::on_meter_tick() {
 
 void RadioModel::transmit_changed(bool changed) {
     if (!changed) return;
+    const uint32_t now = lv_tick_get();
     if (tx_.transmitting() != transmitting_) {
         transmitting_ = tx_.transmitting();
         transmitting_since_ = state_asked_at_ = lv_tick_get();
@@ -214,7 +220,11 @@ void RadioModel::transmit_changed(bool changed) {
         vfo_.set_transmitting(transmitting_);
         show_vfo();
         lv_subject_set_int(&radio_tx_status_subject, transmitting_);
+        last_tx_.set_transmit(transmitting_, now);
+        if (history_.set_transmit(transmitting_, now)) notify(Part::SignalHistory);
     }
+    // After the end: a transmission that ends with the tuner running keeps its rule
+    last_tx_.set_tuning(tx_.tuner_active(), now);
     notify(Part::Transmit);
 }
 
@@ -298,6 +308,7 @@ void RadioModel::check_link() {
             transmit_watch_.forget();
             meters_.clear();
             lv_timer_resume(meter_timer_);
+            history_.clear();  // Link tells the screens
         }
         notify(Part::Link);
     }
@@ -349,6 +360,7 @@ void RadioModel::on_console_tick() {
     adjust_.tick(now);
     show_turned_value();
     ask_while_transmitting();
+    if (history_.tick(now)) notify(Part::SignalHistory);
 }
 
 bool RadioModel::close_turned_value() {

@@ -11,10 +11,12 @@
 #include "esp_err.h"
 #include "lvgl.h"
 #include "radio/adjust_state.h"
+#include "radio/last_transmission.h"
 #include "radio/link_monitor.h"
 #include "radio/meter_ballistics.h"
 #include "radio/mode_queries.h"
 #include "radio/radio_event.h"
+#include "radio/signal_history.h"
 #include "radio/start_questions.h"
 #include "radio/transmit_watch.h"
 #include "radio/tx_tracker.h"
@@ -23,7 +25,7 @@
 class RadioModel {
 public:
     enum class Answers : uint8_t { None, ArciOnly, All };
-    enum class Part : uint8_t { Meters, Transmit, Vfo, Link, TurnedValue, Count };
+    enum class Part : uint8_t { Meters, Transmit, Vfo, Link, TurnedValue, SignalHistory, Count };
 
     RadioModel() = default;
     RadioModel(const RadioModel &) = delete;
@@ -37,6 +39,10 @@ public:
 
     radio::MeterBallistics::Dots meter_dots() const { return meters_.dots(); }
     radio::MeterBallistics::Fractions meter_fractions() const { return meters_.fractions(); }
+    // Of the samples as they came, not of the bars. Part::SignalHistory tells when it changed
+    const radio::SignalHistory::Columns &signal_history() const { return history_.columns(); }
+    // Empty before the first one. Part::Transmit tells when it changed
+    const std::optional<radio::LastTransmission::Result> &last_transmission() const { return last_tx_.result(); }
     const radio::TxTracker &transmit() const { return tx_; }
     // False: transmit() says receive, but the radio could be transmitting. Part::Transmit tells when it changed
     bool transmit_known() const;
@@ -90,6 +96,8 @@ private:
     void notify(Part part);
 
     radio::MeterBallistics meters_;
+    radio::SignalHistory history_;
+    radio::LastTransmission last_tx_;
     radio::TxTracker tx_;
     radio::TransmitWatch transmit_watch_;
     radio::LinkMonitor link_{0};

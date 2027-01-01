@@ -4,16 +4,14 @@
 #include <array>
 #include <cstddef>
 
+#include "main_screen/meter_figures.h"
 #include "widgets/segment_meter.h"
 
 namespace ui {
 
 class MeterScale final : public Part {
 public:
-    struct Mark {
-        float at;          // Fraction of the bar
-        const char *text;  // nullptr is the infinity sign
-    };
+    using Mark = MeterMark;
     static constexpr size_t kMaxMarks = 9;
 
     // The figure at an end of the bar starts or ends with it. Figures above the fraction hot_from are red

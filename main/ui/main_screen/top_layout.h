@@ -71,6 +71,15 @@ inline constexpr float kMacrosRight = kGearX - 26;  // The end of F-KEYS
 inline constexpr float kRowY = kMeterY + kMeterBarHeight / 2;
 inline constexpr float kRowFilterWidth = kWide ? 160 : 150;  // Of the name and the width of the filter, without a picture
 inline constexpr float kRowPartX = kRightX + kRowFilterWidth + 12;  // What is left of the row beside them
+// With one large meter a block stands beside the filter, at the right edge: the S meter of the last minute, or the
+// last transmission. Each second of the minute is a bar of a whole number of pixels, so that all are equal
+inline constexpr int kHistoryColumns = 60;
+inline constexpr int kHistoryBarPx = kWide ? 5 : 3;
+inline constexpr float kBesideWidth = kHistoryColumns * kHistoryBarPx / kScale;
+inline constexpr float kBesideX = kRightEdge - kBesideWidth;
+inline constexpr float kBesideGap = 14;  // On both sides of the line between the filter and the block
+inline constexpr float kBesideLineX = kBesideX - kBesideGap - 1;
+inline constexpr float kBesideFilterWidth = kBesideLineX - kBesideGap - kRightX;
 // Short ALC or COMP at the left, short SWR at the right, both behind the longer name COMP
 inline constexpr float kCompWidth = 60;
 inline constexpr float kPairWidth = kCompWidth + kShortPitch * (kSegments / 2);

@@ -242,6 +242,12 @@ void check_picture(const char *state, const std::string &what, const char *messa
     MainScreenState data = main_screen_state(full_state.c_str());
     const auto f = radio_model().meter_fractions();
     data.top.meters = {f.signal, f.signal_peak, f.power, f.power_peak, f.alc, f.compression, f.swr, f.high_swr};
+    // As is the block beside the filter
+    const auto &sent = radio_model().last_transmission();
+    const radio::MeterWords power = sent ? radio::power_words(sent->power) : radio::MeterWords{"\xE2\x80\x93"};
+    const radio::MeterWords swr = radio::swr_words(sent ? sent->swr : radio::LastTransmission::kNone);
+    data.top.beside = {.kind = static_cast<ui::BesideFilter>(lv_subject_get_int(&radio_beside_filter_subject)),
+                       .history = radio_model().signal_history(), .power = power.data(), .swr = swr.data()};
     if (change) change(data);
     show_main_screen(expected, data);
     expected.show_message(message);

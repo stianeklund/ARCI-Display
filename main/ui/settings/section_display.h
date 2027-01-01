@@ -17,6 +17,7 @@ enum class DisplayRow : uint8_t {
     Antenna,
     KeyNames,
     MetersAtTop,  // From here the right column
+    BesideFilter,
     Smoothing,
     PeakHold,
     Pep,
@@ -35,6 +36,8 @@ struct DisplayValues {
     AntennaTouch antenna_touch = AntennaTouch::ShowOnly;
     KeyNamesShown key_names_shown = KeyNamesShown::Press;
     MetersAtTop meters_at_top = MetersAtTop::Three;
+    BesideFilter beside_filter = BesideFilter::Signal;
+    bool frequency_at_top = false;  // Waterfall LARGE, chosen on its own page: no room beside the filter
     bool smoothing = true;
     bool peak_hold = false;
     bool pep = true;

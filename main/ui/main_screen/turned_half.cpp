@@ -24,7 +24,8 @@ void TurnedHalf::create(lv_obj_t *parent) {
     short_track_.create(area_, kTrackX, kFirstLineY, kTrackWidth, kLook);
     ticks_.create(area_, half::kRightX, kTicksY, half::kWidth, kTrackX, kTrackWidth);
 
-    lone_.create(parent, half::kRowPartX, kRightEdge, kFirstLineY, TurnedLine::Form::NameByValue);
+    // Over the title of the block beside the filter, so that the filter stays in view
+    lone_.create(parent, half::kBesideLineX + 3, kRightEdge, kFirstLineY, TurnedLine::Form::NameByValue);
 }
 
 void TurnedHalf::set(const TurnedValue *turned, bool transmit) {

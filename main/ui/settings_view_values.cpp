@@ -63,6 +63,8 @@ ui::DisplayValues display_values() {
             .antenna_touch = settings_in_use().antenna_touch,
             .key_names_shown = settings_in_use().key_names_shown,
             .meters_at_top = settings_in_use().meters_at_top,
+            .beside_filter = settings_in_use().beside_filter,
+            .frequency_at_top = kRemoteBuilt && settings_in_use().waterfall == ui::Waterfall::Large,
             .smoothing = settings_in_use().smeter_averaging_enabled,
             .peak_hold = settings_in_use().peak_hold_enabled,
             .pep = settings_in_use().pep_enabled,

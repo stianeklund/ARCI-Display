@@ -85,7 +85,8 @@ void choice() {
     static const Choice kChoices[] = {
         {&radio_meters_at_top_subject, 1}, {&radio_key_names_shown_subject, 3}, {&radio_waterfall_subject, 2},
         {&radio_deck_size_subject, 1}, {&radio_second_vfo_shown_subject, 1}, {&radio_antenna_touch_subject, 1},
-        {&radio_solid_filter_graph_subject, 1}, {&radio_tx_wave_subject, 1}};
+        {&radio_solid_filter_graph_subject, 1}, {&radio_tx_wave_subject, 1},
+        {&radio_beside_filter_subject, 1}};
     const Choice &made = one_of(kChoices);
     const int value = number(0, made.highest);
     note("choice " + std::to_string(&made - kChoices) + " = " + std::to_string(value));

@@ -57,7 +57,7 @@ void check_older_settings(const user_settings_t &s) {
 
 void check_default_choices(const user_settings_t &s, const char *what) {
     check(s.second_vfo_shown == ui::SecondVfoShown::InSplit && s.meters_at_top == ui::MetersAtTop::Three &&
-              s.antenna_touch == ui::AntennaTouch::ShowOnly &&
+              s.beside_filter == ui::BesideFilter::Signal && s.antenna_touch == ui::AntennaTouch::ShowOnly &&
               s.key_names_shown == ui::KeyNamesShown::Press && s.waterfall == ui::Waterfall::Off && !s.tx_wave_enabled, what);
     check(s.deck_size == ui::DeckSize::Slim, what);
     check(s.sound_gain_db == 0 && s.sound_contrast == 5 && s.sound_averaging == ui::SoundAveraging::Off &&
@@ -105,6 +105,7 @@ void test_choices_are_kept() {
     user_settings_t settings = load();
     settings.second_vfo_shown = ui::SecondVfoShown::Always;
     settings.meters_at_top = ui::MetersAtTop::OneLarge;
+    settings.beside_filter = ui::BesideFilter::LastTx;
     settings.antenna_touch = ui::AntennaTouch::TouchKey;
     settings.waterfall = ui::Waterfall::Large;
     settings.tx_wave_enabled = true;
@@ -113,7 +114,8 @@ void test_choices_are_kept() {
         check(settings_save(&settings) == ESP_OK, "saving");
         const user_settings_t again = load();
         check(again.second_vfo_shown == ui::SecondVfoShown::Always &&
-                  again.meters_at_top == ui::MetersAtTop::OneLarge && again.antenna_touch == ui::AntennaTouch::TouchKey &&
+                  again.meters_at_top == ui::MetersAtTop::OneLarge && again.beside_filter == ui::BesideFilter::LastTx &&
+                  again.antenna_touch == ui::AntennaTouch::TouchKey &&
                   again.key_names_shown == names && again.waterfall == ui::Waterfall::Large && again.tx_wave_enabled, "the choices are kept");
         check_older_settings(again);
     }

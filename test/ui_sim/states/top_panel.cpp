@@ -48,6 +48,14 @@ constexpr Filter kUnmarkedNotch = {"2.6k", {.low_hz = 200, .high_hz = 2800, .not
 constexpr Filter kWideNotch = {"2.6k", {.low_hz = 200, .high_hz = 2800, .notch_hz = 2680, .notch_wide = true, .notch_marked = true}};
 constexpr Filter kCwNotch = {"500", {.low_hz = 450, .high_hz = 950, .full_scale_hz = 1800, .notch_hz = 810, .notch_marked = true}};
 constexpr Filter kEqualCuts = {"0", {.low_hz = 1000, .high_hz = 1000}};
+constexpr Filter kListening = {
+    "2.6k", {.low_hz = 400, .high_hz = 3000, .notch_hz = 1150, .radio_low_hz = 200, .radio_high_hz = 3400}};
+
+// The last minute: noise, a station below S9, one transmission, and its answer well above
+constexpr ui::BesideBlock::History kLastMinute = {
+    5,  6,  5,  4,  5,  7,  11, 13, 12, 14, 13, 9,  12, 13, 14, 12, 6,  5,  4,  5,
+    5,  4,  11, 14, 12, 13, 14, 12, 13, 5,  6,  -1, 5,  7,  18, 21, 22, 20, 19, 22,
+    23, 21, 17, 20, 22, 21, 8,  6,  5,  19, 20, 22, 18, 21, 23, 20, 12, 6,  5,  6};
 
 struct State {
     const char *name;
@@ -118,6 +126,7 @@ constexpr State kStates[] = {
     {"Choose_AGC_on_transmit_turn_low_cut", Radio::Transmit, kVoice, kSsb, false, false, kLowCut},
     {"PROC_level_on_transmit", Radio::Transmit, kVoice, kSsb, true, false, kProcInput},
     // Only with one large meter
+    {"Listening", Radio::Receive, signal(0.7f), kListening},
     {"Split_CW", Radio::Receive, signal(0.82f), kCw},
     {"Muted", Radio::Receive, signal(0.7f), kSsb, false, false, {}, true},
     {"Turn_NR2_speed", Radio::Receive, signal(0.7f), kSsb, false, false,
@@ -143,12 +152,15 @@ ui::TopPanelData top_panel_state(const char *name) {
     const State *state = find_state(name);
     if (state == nullptr) state = kStates;
     const bool known = std::strcmp(name, "Nothing_known") != 0;
+    const bool sent = std::strcmp(name, "Nothing_sent") != 0;
     return {.radio = state->radio,
             .remote_lost = std::strcmp(name, "Remote_lost") == 0,
             .processor = state->processor,
             .meters = state->meters,
             .clock = "11:26:34",
-            .filter = {known ? 'A' : '\0', state->filter.width, state->filter.graph},
+            .filter = {known ? 'A' : '\0', state->filter.width, state->filter.graph,
+                       std::strcmp(name, "Listening") == 0},
+            .beside = {.history = kLastMinute, .power = sent ? "95 W" : "\xE2\x80\x93", .swr = sent ? "1.2" : "\xE2\x80\x93"},
             .muted = known && state->muted,
             .turned = state->turned.label[0] != 0 ? &state->turned : nullptr,
             .large_filter_open = state->large_filter,

@@ -1,6 +1,7 @@
 // RadioModel with the real subjects, units and LVGL timers. Only the parser and the sending of commands are replaced.
 #include "radio_model.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <string>
 #include <string_view>
@@ -141,6 +142,41 @@ void test_equal_values_in_two_transmissions() {
     take_sent();
 }
 
+// The two things the main screen keeps beside the filter
+void test_history_and_last_transmission() {
+    event(Kind::MainMeter, 20);
+    take_notified(Part::SignalHistory);
+    sim_run(3000);
+    check(model().signal_history().back() == 20, "a meter that stands still stays in the history");
+    check(take_notified(Part::SignalHistory) > 0, "a new second is told");
+    run_with_messages(60);
+    take_notified(Part::SignalHistory);
+    run_with_messages(3);
+    check(take_notified(Part::SignalHistory) == 0, "a history that does not change tells nothing");
+
+    event(Kind::Tx);
+    check(model().signal_history().back() == radio::SignalHistory::kEmpty, "a transmission leaves a gap");
+    event(Kind::MainMeter, 15);
+    event(Kind::Swr, 6);
+    sim_run(1000);
+    event(Kind::Rx);
+    const auto &last = model().last_transmission();
+    check(last && last->power == 15 && last->swr == 6, "power and SWR of a transmission are kept");
+    stop_transmitting();
+
+    event(Kind::Tuner, 1);
+    event(Kind::TxTune);
+    event(Kind::MainMeter, 8);
+    event(Kind::Swr, 20);
+    sim_run(1000);
+    event(Kind::Swr, 4);
+    sim_run(1000);
+    event(Kind::Rx);
+    event(Kind::Tuner, 0);
+    check(last && last->power == 8 && last->swr == 4, "with the tuner the SWR at the end of its run is kept");
+    stop_transmitting();
+}
+
 void test_late_samples_after_the_end() {
     event(Kind::Tx);
     event(Kind::Swr, 9);
@@ -216,6 +252,8 @@ void test_link() {
     check(!s_asking, "the questions stop with the link");
     sim_run(200);
     check(model().meter_dots().signal_or_power == 0, "no old value stays on the meter");
+    check(std::ranges::all_of(model().signal_history(), [](int8_t dots) { return dots == radio::SignalHistory::kEmpty; }),
+          "no history stays without the link");
     take_sent();
     s_arci_answers = true;
     sim_run(12'000);
@@ -527,11 +565,13 @@ int main() {
     observe<Part::Vfo>(screen);
     observe<Part::Link>(screen);
     observe<Part::TurnedValue>(screen);
+    observe<Part::SignalHistory>(screen);
 
     test_first_state_reaches_a_screen();
     test_questions_at_the_start();
     test_meter_on_receive();
     test_equal_values_in_two_transmissions();
+    test_history_and_last_transmission();
     test_late_samples_after_the_end();
     test_long_transmission();
     test_lost_end();

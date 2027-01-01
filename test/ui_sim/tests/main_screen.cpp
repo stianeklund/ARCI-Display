@@ -142,8 +142,9 @@ std::vector<Hit> hits_of_design(const char *state) {
         }
         if (hit.y > main_layout::kBottomRowY) hit.action = option_named(state, name);
         if (hit.action == "frequency: bands") hit.action = "bands";
-        // Beside one large meter the filter reaches the right margin; in the design the gains stand there
-        if (hit.action == "filter" && std::strncmp(state, "Large_", 6) == 0) hit.w = top_layout::half::kWidth + 16;
+        // Beside one large meter the filter is wider than in the design, where the gains stand there, and the block
+        // beside it does not answer
+        if (hit.action == "filter" && std::strncmp(state, "Large_", 6) == 0) hit.w = top_layout::half::kBesideFilterWidth + 16;
         hits.push_back(hit);
     }
     return hits;

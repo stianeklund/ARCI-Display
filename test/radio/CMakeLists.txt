@@ -36,7 +36,7 @@ foreach(test ${TESTS})
     list(APPEND source ${MAIN}/radio/${needed}.cpp)
   endforeach()
   add_executable(${name} ${test} ${source})
-  target_include_directories(${name} PRIVATE ${MAIN}/radio)
+  target_include_directories(${name} PRIVATE ${MAIN}/radio ${MAIN}/ui)  # ui: for the figures of the meters
   target_link_libraries(${name} PRIVATE unity)
   target_compile_options(${name} PRIVATE -fno-exceptions -Wall -Wextra -Werror)
   add_test(NAME ${name} COMMAND ${name})

@@ -74,6 +74,7 @@ constexpr Source kSources[] = {
     {&radio_cw_pitch_hz_subject, kFilter},
     {&radio_solid_filter_graph_subject, kFilter},
     {&radio_meters_at_top_subject, kTop | kField | kBottom | kKeyNames},  // With Waterfall LARGE it moves the field
+    {&radio_beside_filter_subject, kTop},
     {&radio_af_gain_subject, kTop},
     {&radio_lock_subject, kField | kFilter},  // LOCK ends a drag of the filter
     {&radio_second_vfo_shown_subject, kField},
@@ -227,6 +228,7 @@ void MainView::observe(lv_obj_t *screen) {
         screen);
     observe<kField | kBottom>(Part::Vfo, screen);
     observe<kAllParts>(Part::Transmit, screen);
+    observe<kTop>(Part::SignalHistory, screen);
     radio_model().observe(Part::Transmit, [](lv_observer_t *, lv_subject_t *) { main_view().tell_antenna_link(); }, screen);
     lv_subject_add_observer_obj(
         &radio_antenna_not_switched_subject,

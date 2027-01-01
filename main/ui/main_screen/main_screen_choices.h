@@ -17,6 +17,12 @@ enum class MetersAtTop : uint8_t {
     Three = 1,     // S or power, ALC and SWR below each other, with the filter always beside them
 };
 
+// The block beside the filter, with one large meter
+enum class BesideFilter : uint8_t {
+    Signal = 0,  // The S meter of the last minute
+    LastTx = 1,  // Power and SWR of the last transmission
+};
+
 enum class AntennaTouch : uint8_t {
     ShowOnly = 0,
     TouchKey = 1,  // Opens the strip with the antennas

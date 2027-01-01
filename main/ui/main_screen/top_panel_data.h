@@ -1,6 +1,7 @@
 // Everything the top panel shows, however its meters are arranged.
 #pragma once
 
+#include "main_screen/beside_block.h"
 #include "main_screen/filter_box.h"
 #include "main_screen/meter_block.h"
 #include "main_screen/main_screen_choices.h"
@@ -17,6 +18,7 @@ struct TopPanelData {
     MeterBlock::Values meters;
     const char *clock = "";
     FilterBox::Values filter;  // graph.dimmed is decided here
+    BesideBlock::Values beside = {};  // Beside the filter, only with one large meter
     bool muted = false;       // The AF gain is 0
     const TurnedValue *turned = nullptr;  // The value for the hand, unless the large filter shows it
     bool large_filter_open = false;

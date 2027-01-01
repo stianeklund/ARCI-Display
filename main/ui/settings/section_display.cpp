@@ -13,12 +13,14 @@ constexpr const char *kFilter[] = {"OUTLINE", "SOLID"};
 constexpr const char *kAntennaKey[] = {"OFF", "ON"};
 constexpr const char *kKeyNames[] = {"OFF", "PRESS", "PRESS + HOLD", "TOUCH KEY"};
 constexpr const char *kMeters[] = {"1 LARGE", "3 SMALL"};
+constexpr const char *kBesideFilter[] = {"SIGNAL", "LAST TX"};
 
 constexpr const char *kSecondVfoNotes[] = {"Only while SPLIT is on", "Also with SPLIT off"};
 constexpr const char *kAntennaKeyNotes[] = {"ANT only shows the antenna", "Tap ANT to choose"};
 constexpr const char *kKeyNamesNotes[] = {"No names above F1-F6", "Macros above F1-F6",
                                           "Two lines: press, hold", "F-KEYS key at the top"};
 constexpr const char *kMetersNotes[] = {"ALC and SWR only on transmit", "ALC and SWR always in view"};
+constexpr const char *kBesideFilterNotes[] = {"S meter of the last minute", "Power and SWR you last sent"};
 
 void format_percent(int value, char *out, size_t size) { std::snprintf(out, size, "%d %%", value); }
 
@@ -37,6 +39,7 @@ constexpr RowSpec kRows[kDisplayRows] = {
     {.label = "ANT button", .options = kAntennaKey, .first_is_off = true},
     {.label = "F-key labels", .options = kKeyNames, .first_is_off = true},
     {.label = "Meter layout", .options = kMeters},
+    {.label = "Beside the filter", .options = kBesideFilter},
     {.label = "S-meter smoothing", .note = "Rises fast, falls slowly", .options = kOffOn, .first_is_off = true},
     {.label = "Peak hold", .note = "A mark at the highest S or power", .options = kOffOn, .first_is_off = true},
     {.label = "PEP peak", .note = "Peak mark on transmit, not the bar", .options = kOffOn, .first_is_off = true},
@@ -48,6 +51,18 @@ template <typename Choice, size_t kCount>
 RowValue with_note(Choice choice, const char *const (&notes)[kCount]) {
     const int value = static_cast<int>(choice);
     return {.value = value, .note = notes[value]};
+}
+
+RowValue beside_filter_row(const DisplayValues &values) {
+    RowValue row = with_note(values.beside_filter, kBesideFilterNotes);
+    const char *no_room = values.meters_at_top != MetersAtTop::OneLarge ? "Needs Meter layout 1 LARGE"
+                          : values.frequency_at_top                    ? "Not with Waterfall LARGE"
+                                                                       : nullptr;
+    if (no_room != nullptr) {
+        row.note = no_room;
+        row.dead = true;
+    }
+    return row;
 }
 
 }  // namespace
@@ -66,6 +81,7 @@ std::array<RowValue, kDisplayRows> display_rows(const DisplayValues &values) {
         with_note(values.antenna_touch, kAntennaKeyNotes),
         with_note(values.key_names_shown, kKeyNamesNotes),
         with_note(values.meters_at_top, kMetersNotes),
+        beside_filter_row(values),
         {.value = values.smoothing},
         {.value = values.peak_hold},
         {.value = values.pep, .note = missing, .dead = !values.peak_hold},

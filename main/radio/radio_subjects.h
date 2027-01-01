@@ -215,6 +215,9 @@ extern lv_subject_t radio_second_vfo_shown_subject;
 /** What the left half of the top panel shows (ui::MetersAtTop) */
 extern lv_subject_t radio_meters_at_top_subject;
 
+/** What stands beside the filter with one large meter (ui::BesideFilter) */
+extern lv_subject_t radio_beside_filter_subject;
+
 /** Whether the antenna on the main screen can be touched (ui::AntennaTouch) */
 extern lv_subject_t radio_antenna_touch_subject;
 

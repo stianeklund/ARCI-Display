@@ -343,6 +343,8 @@ struct Cost {
 
 void test_cost() {
     constexpr unsigned kMost = ui::kWide ? 55'000 : 20'000;
+    // These are the costs of the filter. The S meter history beside it is drawn once a second, whatever the filter does
+    set(radio_beside_filter_subject, static_cast<int>(ui::BesideFilter::LastTx));
     for (const bool large : {false, true}) for (const bool transmit : {false, true}) {
         set(radio_meters_at_top_subject, static_cast<int>(large ? ui::MetersAtTop::OneLarge : ui::MetersAtTop::Three));
         ssb_again();
@@ -403,6 +405,7 @@ void test_cost() {
         ssb_again();
     }
     set(radio_meters_at_top_subject, static_cast<int>(ui::MetersAtTop::Three));
+    set(radio_beside_filter_subject, static_cast<int>(ui::BesideFilter::Signal));
     event(Kind::Rx);
     event(Kind::MainMeter, 21);
     ssb_again();

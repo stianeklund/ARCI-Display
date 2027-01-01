@@ -156,12 +156,21 @@ The panel has two halves with a thin line between them, at x 391 / 432.67.
 | ALC, SWR (transmit only) | tops y 9 and 92, height 22, pitch 11 / 11.33 |
 | ALC beside COMP | 15 segments each, pitch 8 / 8.67 |
 | Receive mark, clock, gear | x 16, x 68, and a gear of 32 at x 344 / 384 |
-| Filter (receive) | the whole right half. Its curve is level with the S bar, y 92-114, and the figures of its edges are on the line of that meter's, y 79; the bandwidth ends at width - 16 |
+| Filter (receive) | the right half up to the line before the block, about 169 / 159 wide. Its curve is level with the S bar, y 92-114, and the figures of its edges are on the line of that meter's, y 79; the bandwidth ends at the right side of the filter |
+| Block beside the filter (receive) | x 604 / 637.33 to the margin, 180 / 200 wide, y 6-114. A thin line stands before it, with 14 on both sides |
 | MUTE, only while the AF gain is 0 | ends 14 before the gear, on its line. With `F-KEYS` beside the gear, below that word, center y 48 |
 
 The bar is as high as each of the three meters. Higher bars were tried (38 and 24) and took over the screen.
 
-With Waterfall LARGE the frequency stands at the top of the right half, and the filter, ALC and SWR in the rows below it, see 5.11.
+The block shows what the setting `Beside the filter` says. It does not answer touch. It goes whenever the filter does: on transmit, for a turned value with a track, and without a link.
+
+- **SIGNAL** (the default): the title in Idle with `1 min` at the right, and 60 bars, one for each second, the newest at the right. Each is the highest S of its second, from y 114 up to y 41 at full scale, 5 pixels wide on 1280x720 and 3 on 800x480, one of them the gap. Blue up to S9 and red above, as on the S meter, and a dashed line in Unlit at S9. A meter that stands still repeats its value. The time stops during a transmission and goes on after it, with one empty bar between. Without a link the history is cleared. It is collected also while it is not shown.
+- **LAST TX:** the title, and `POWER` and `SWR` in Idle with their values in white at the right, SWR on the line of the S bar. Before the first transmission both are a dash. The values are those of the transmission that ended last: a transmission without any power keeps the former ones.
+  - Power is the highest sample: whole watts below 10 W, else in steps of 5 W. It is read from the scale of the meter (5.1), whose end is 100 W. A radio or band with another full scale is not known to the display.
+  - SWR is the highest reading that stood for at least 150 ms, or the highest if none did, with one decimal, and `>3` above 3. While the tuner works it is the latest such reading that is not zero, and a tuner run that ends during a transmission starts the values over, because a run begins with a high SWR.
+  - ARCI sends a meter only when it changes. A transmission that gets no SWR shows the last one sent, or a dash when that was 0 or there was none.
+
+With Waterfall LARGE the frequency stands at the top of the right half, and the filter, ALC and SWR in the rows below it, see 5.11. There is no block.
 
 ### 5.4 The small filter
 
@@ -184,7 +193,7 @@ When a knob on the console turns a value, the value shows in the top panel, and 
 | Meter layout | Value with a track | Value without a track |
 |---|---|---|
 | Three meters | under the clock | under the clock |
-| One large meter, receive | covers the right half | on the line of the filter's name, where the bandwidth stands, its name right before it. The filter stays as it is, because these values change it |
+| One large meter, receive | covers the right half | on the line of the filter's name, at the right edge, over the title of the block, its name right before it. The filter stays as it is, because these values change it |
 
 The filter never changes its size while a knob is turned.
 
@@ -561,7 +570,7 @@ Meter segments mean "this is a reading" and are never a control.
 
 | Page | Left column | Right column |
 |---|---|---|
-| Display | SCREEN: Brightness (5 to 100 %), Screen off after (5, 10, 15, 30 min, Never), Wake on transmit, VFO B, Filter style, ANT button, F-key labels | METERS: Meter layout, S-meter smoothing, Peak hold, PEP peak, Peak decay (0.3 to 30 s for the whole bar) |
+| Display | SCREEN: Brightness (5 to 100 %), Screen off after (5, 10, 15, 30 min, Never), Wake on transmit, VFO B, Filter style, ANT button, F-key labels | METERS: Meter layout, Beside the filter (only with one large meter, and not with Waterfall LARGE), S-meter smoothing, Peak hold, PEP peak, Peak decay (0.3 to 30 s for the whole bar) |
 | Audio | TRANSMIT: FM mic gain (1 to 3), Radio USB TX, ACC2 TX audio (0 to 9) | RECEIVE: Radio USB RX, ACC2 RX audio (0 to 9). Radio USB is the radio's own USB jack |
 | CW | KEYING & SPLIT: Auto filter A/B (in CW split: filter A on VFO A, B on VFO B). The display keeps this choice, and gives it to the console again when the console has started again | SIDETONE: Sidetone volume (0 to 20), CW pitch (300 to 1000 Hz, steps of 50) |
 | Antennas | The antennas, Use antenna switch, on a page of its own | |
@@ -628,6 +637,7 @@ The editor of a radio unit uses the whole screen: NAME (16 characters), ADDRESS 
 | Filter style | Outline, **solid** |
 | ANT button | **Off** (the antenna is only shown), on |
 | Meter layout | 1 large, **3 small** |
+| Beside the filter | **Signal** (S meter of the last minute), last TX. Only with one large meter |
 | F-key labels | Off, **press**, press + hold, touch key |
 | Waterfall | **Off**, small, large. Only with the client of a radio unit |
 | Deck size | **Slim**, tall. Only with the client of a radio unit, and with Waterfall small |
@@ -656,6 +666,7 @@ These rules keep the smallest board fast. A full screen takes 135 to 240 ms ther
 3. A part that changes gives fewer than 10 changed areas. When the graphics library runs out of places for them, it draws the whole screen.
 4. Bars that have a long way to go share the steps: 40 segments in one step at most, or 8 while something else moves.
 5. Settings pages never scroll. They fit, or they have page keys.
+6. The signal history is drawn at most once a second, only while it is shown and only where its bars changed.
 
 The sound of 5.11 moves all over its area: the waveform about 55 times a second, at the wide screen's own rate, the curve 30 or 15 times a second, and the waterfall by 30 lines a second, or 60, or 15, or with LONG about 4. The graphics library cannot draw that fast enough. So it goes past the library, straight to the screen (`components/sound_scope`). The two never draw in the same place at once:
 
@@ -671,7 +682,6 @@ Do not bring these back without a new reason.
 | Idea | What was wrong |
 |---|---|
 | A large central meter, a tall S meter, or a thicker large meter | Took over the screen |
-| Signal history or last-transmit readings to fill space | Filler |
 | Keys along the edge of the screen | An enclosure may cover them |
 | Tiles, cards, boxes around everything, rounded accents | Looks like a web dashboard |
 | A mode or transmit mark for each VFO | Says the same thing twice |
@@ -693,6 +703,7 @@ Do not bring these back without a new reason.
 | 4 Type | `main/ui/theme/typography.h`, `tools/make_ui_fonts.py` |
 | 5.1 Meters | `main/ui/main_screen/meter_marks.h`, `main/radio/meter_ballistics.*` |
 | 5.2, 5.3 Top panel | `main/ui/main_screen/top_layout.h` and the `*_top.cpp` files beside it |
+| 5.3 The block beside the filter | `main/ui/main_screen/beside_block.*`, `main/radio/signal_history.*`, `main/radio/last_transmission.*` |
 | 5.5 Turned values | `main/radio/adjust_state.*`, `main/radio/turned_text.*` |
 | 5.7 Frequencies | `main/ui/main_screen/field*.cpp`, `main/ui/widgets/frequency.*` |
 | 5.11 The sound and the frequencies with it | `main/ui/main_screen/field*.cpp`, `main/ui/main_screen/large_meter_row.*`, `main/ui/main_screen/turned_line.*`, `main/ui/main_screen/layout.h`, `main/ui/main_view_sound.*`, `main/ui/main_screen/sound_strip.*`, `main/ui/widgets/hold_area.*`, `main/radio/sound_scale.*`, `components/sound_scope` |

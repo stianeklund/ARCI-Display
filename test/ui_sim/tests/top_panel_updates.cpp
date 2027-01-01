@@ -1,4 +1,5 @@
-// What the top panel redraws after small changes, that nothing old stays on the screen, and its touch areas.
+// What the top panel redraws after small changes, that nothing old stays on the screen, its touch areas, and the block
+// beside the filter.
 #include <algorithm>
 #include <cstdio>
 
@@ -65,6 +66,20 @@ TopPanelData transmit() {
     TopPanelData data = receive();
     data.radio = Radio::Transmit;
     return data;
+}
+
+using History = ui::BesideBlock::History;
+
+History last_minute() {
+    History history = {};
+    for (size_t i = 0; i < history.size(); i++) history[i] = static_cast<int8_t>(i * 7 % 23);
+    return history;
+}
+
+History next_second(History history, int dots) {
+    std::copy(history.begin() + 1, history.end(), history.begin());
+    history.back() = static_cast<int8_t>(dots);
+    return history;
 }
 
 void measure_updates() {
@@ -196,10 +211,11 @@ void check_nothing_old_stays() {
         seed = seed * 1664525u + 1013904223u;
         return static_cast<int>((seed >> 16) % static_cast<uint32_t>(count));
     };
+    static constexpr const char *kValues[] = {"\xE2\x80\x93", "5 W", "100 W", ">3", "1.2"};
     TopPanelData data = receive();
-    for (int step = 0; step < 400; step++) {
+    for (int step = 0; step < 600; step++) {
         for (int changes = 1 + random(3); changes > 0; changes--) {
-            switch (random(14)) {
+            switch (random(17)) {
                 case 0: data.radio = static_cast<Radio>(random(4)); data.remote_lost = random(2) != 0; break;
                 case 1: data.radio = random(2) != 0 ? Radio::Transmit : Radio::Receive; break;
                 case 2: data.processor = random(2) != 0; break;
@@ -219,6 +235,9 @@ void check_nothing_old_stays() {
                 case 12: data.meters_at_top = random(2) != 0 ? ui::MetersAtTop::OneLarge : ui::MetersAtTop::Three;
                          s_panel.set_frequency_at_top(random(2) != 0); break;
                 case 11: data.turned = random(2) != 0 ? &kTurned[random(5)] : nullptr; data.large_filter_open = random(2) != 0; break;
+                case 14: data.beside.kind = random(2) != 0 ? ui::BesideFilter::LastTx : ui::BesideFilter::Signal; break;
+                case 15: data.beside.history = next_second(data.beside.history, random(32) - 1); break;
+                case 16: data.beside.power = kValues[random(3)]; data.beside.swr = kValues[random(5)]; break;
             }
         }
         s_panel.set(data);
@@ -495,25 +514,31 @@ void check_touch_with_large_meter() {
     data.meters_at_top = ui::MetersAtTop::OneLarge;
     s_panel.set(data);
     press(kFilterLeft + 1, kRuleY - 4, true);
-    press(kFilterLeft + 180, 2, true);
+    press(kFilterLeft + half::kBesideFilterWidth + 14, 2, true);
+    check(s_filter_opened == 2, "the corners of the filter beside one large meter");
+    press(half::kBesideLineX, 60, true);
+    press(half::kBesideX + 10, 60, true);
+    press(kRightEdge - 4, 2, true);
+    data.beside.kind = ui::BesideFilter::LastTx;
+    s_panel.set(data);
     press(kRightEdge - 4, 60, true);
-    check(s_filter_opened == 3, "the filter beside one large meter reaches the right margin");
+    check(s_filter_opened == 2 && s_settings_opened == 0, "the block beside the filter takes no touch");
     press(kGearLeft + 2, 2, true);
     press(kGearLeft + 53, 52, true);
     check(s_settings_opened == 2, "the gear beside one large meter");
     press(kGearLeft - 2, 30, true);
     press(kGearLeft + 57, 30, true);
     press(kFilterX + 20, 120, true);
-    check(s_filter_opened == 3 && s_settings_opened == 2, "nothing answers at the places of the other form");
+    check(s_filter_opened == 2 && s_settings_opened == 2, "nothing answers at the places of the other form");
     ui::TurnedValue value = {"RF POWER", "PWR", "95 W", Track::Level, 90 / 95.0f};
     data.turned = &value;
     s_panel.set(data);
     press(half::kRightX + 60, 60, true);
-    check(s_filter_opened == 3, "no filter where a value turns");
+    check(s_filter_opened == 2, "no filter where a value turns");
     value.track = Track::None;
     s_panel.set(data);
     press(half::kRightX + 60, 60, true);
-    check(s_filter_opened == 4, "the filter stays beside a value that is a place in it");
+    check(s_filter_opened == 3, "the filter stays beside a value that is a place in it");
     s_filter_opened = 2;
     data.turned = nullptr;
     data.meters_at_top = ui::MetersAtTop::Three;
@@ -521,6 +546,108 @@ void check_touch_with_large_meter() {
     press(ui::kWidth - 20, 20, true);
     press(ui::top_layout::kFilterX + 20, 50, true);
     check(s_filter_opened == 3 && s_settings_opened == 3, "back with three meters the old places answer");
+}
+
+// All that the data marks to be drawn again, as one area in pixels. Empty when it marks nothing
+lv_area_t s_marked;
+bool s_marking = false;
+
+lv_area_t marked(const TopPanelData &data) {
+    sim_refresh_us();
+    s_marked = {10000, 10000, -1, -1};
+    s_marking = true;
+    s_panel.set(data);
+    s_marking = false;
+    sim_refresh_us();
+    return s_marked;
+}
+
+void add_marked(lv_event_t *event) {
+    if (!s_marking) return;
+    const auto &area = *static_cast<const lv_area_t *>(lv_event_get_param(event));
+    s_marked = {std::min(s_marked.x1, area.x1), std::min(s_marked.y1, area.y1), std::max(s_marked.x2, area.x2),
+                std::max(s_marked.y2, area.y2)};
+}
+
+bool within(const lv_area_t &area, const ui::Rect &limit) {
+    const lv_area_t most = ui::to_px(limit);
+    return area.x2 >= 0 && area.x1 >= most.x1 && area.y1 >= most.y1 && area.x2 <= most.x2 && area.y2 <= most.y2;
+}
+
+// A new second of the history draws its bars only: not the title, not the filter and not the meter
+void check_redraw_of_the_block() {
+    constexpr ui::Rect kBars = {half::kBesideX, 41, half::kBesideWidth, half::kFootY - 41};
+    constexpr ui::Rect kBlock = {half::kBesideX - 2, 0, half::kBesideWidth + 4, half::kFootY + 3};
+    TopPanelData data = receive();
+    data.meters_at_top = ui::MetersAtTop::OneLarge;
+    data.beside.history = last_minute();
+    s_panel.set(data);
+
+    data.beside.history = next_second(data.beside.history, 20);
+    check(within(marked(data), kBars), "a new second draws more than the bars");
+    data.beside.history = next_second(data.beside.history, 4);
+    measure("a new second of the history", data, (kBars.w + 1) * (kBars.h + 1));
+    data.beside.history.back() = 25;
+    constexpr float kBar = half::kBesideWidth / half::kHistoryColumns;
+    check(within(marked(data), {kRightEdge - kBar, 41, kBar, half::kFootY - 41}), "one other bar draws more than that bar");
+    History low = {};
+    data.beside.history = low;
+    s_panel.set(data);
+    low.back() = 5;
+    data.beside.history = low;
+    check(within(marked(data), {kRightEdge - kBar, half::kFootY - 13, kBar, 13}), "a low bar draws more than its height");
+    // Empty and no signal look the same
+    data.beside.history.front() = -1;
+    check(marked(data).x2 < 0, "a column that looks the same is drawn again");
+
+    data.beside.kind = ui::BesideFilter::LastTx;
+    show_and_check(data, "a change to LAST TX is not as a new drawing");
+    data.beside.history = last_minute();
+    check(marked(data).x2 < 0, "the history draws while LAST TX is shown");
+    data.beside.power = "95 W";
+    data.beside.swr = "1.2";
+    check(within(marked(data), kBlock), "new values of LAST TX draw outside the block");
+    show_and_check(data, "the values of LAST TX are not as in a new drawing");
+    data.beside.power = "5 W";
+    measure("another power of LAST TX", data, 2000);
+    data.beside.kind = ui::BesideFilter::Signal;
+    show_and_check(data, "a change back to SIGNAL is not as a new drawing");
+}
+
+// On transmit, beside a value with a track and without the link, nothing of the block is left, and then it is back
+void check_block_gone_and_back() {
+    const uint16_t *pixels = sim_pixels();
+    const auto line_shown = [&] {
+        return pixels[ui::px(60) * ui::kScreenWidthPx + ui::px(half::kBesideLineX)] == lv_color_to_u16(ui::color::kLine);
+    };
+    static constexpr ui::TurnedValue kTracked = {"RF POWER", "PWR", "95 W", Track::Level, 90 / 95.0f};
+    static constexpr ui::TurnedValue kLone = {"LOW CUT", "LO CUT", "200 Hz", Track::None};
+    for (const auto kind : {ui::BesideFilter::Signal, ui::BesideFilter::LastTx}) {
+        TopPanelData data = receive();
+        data.meters_at_top = ui::MetersAtTop::OneLarge;
+        data.beside = {.kind = kind, .history = last_minute(), .power = "95 W", .swr = "1.2"};
+        const auto before = show_and_check(data, "the block is not as in a new drawing");
+        check(line_shown(), "no line beside the filter");
+        for (int away = 0; away < 3; away++) {
+            TopPanelData other = data;
+            if (away == 0) other.radio = Radio::Transmit;
+            if (away == 1) other.turned = &kTracked;
+            if (away == 2) other.radio = Radio::NoLink;
+            const auto without = show_and_check(other, "without the block is not as a new drawing");
+            check(!line_shown(), "the line stays without the block");
+            other.beside = {.kind = kind == ui::BesideFilter::Signal ? ui::BesideFilter::LastTx : ui::BesideFilter::Signal,
+                            .history = {}, .power = "5 W", .swr = ">3"};
+            check(marked(other).x2 < 0, "the hidden block draws");
+            check(picture() == without, "something of the block stays");
+            check(show_and_check(data, "the block does not come back as a new drawing") == before, "the block is another one");
+        }
+        // A place in the filter is shown above the block, which stays
+        TopPanelData lone = data;
+        lone.turned = &kLone;
+        show_and_check(lone, "a value above the block is not as a new drawing");
+        check(line_shown(), "the block is gone beside a value without a track");
+        check(show_and_check(data, "a value above the block does not leave") == before, "the title does not come back");
+    }
 }
 
 // The word F-KEYS stands between the clock and the gear
@@ -561,24 +688,28 @@ void check_touch_of_the_macros() {
 }  // namespace
 
 int main() {
-    start_display();
+    lv_display_t *display = start_display();
     lv_obj_t *screen = ui::create_screen();
     lv_screen_load(screen);
     s_panel.create(screen, {.open_filter = {[](void *) { s_filter_opened++; }, nullptr},
                             .open_settings = {[](void *) { s_settings_opened++; }, nullptr},
                             .open_macros = {[](void *) { s_macros_opened++; }, nullptr}});
+    lv_display_add_event_cb(display, add_marked, LV_EVENT_INVALIDATE_AREA, nullptr);
     sim_refresh_us();
     measure_updates();
     measure_large_meter();
+    check_redraw_of_the_block();
+    check_block_gone_and_back();
     check_nothing_old_stays();
     check_filter_styles();
     check_filter_turns();
     check_filter_figures(ui::MetersAtTop::Three, kFilterX, kFilterWidth, kLastMeterY - ui::FilterGraph::kFigureRise);
-    check_filter_figures(ui::MetersAtTop::OneLarge, half::kRightX, half::kWidth, half::kScaleY);
+    check_filter_figures(ui::MetersAtTop::OneLarge, half::kRightX, half::kBesideFilterWidth, half::kScaleY);
     check_base_line_of_unknown_filter(ui::MetersAtTop::Three, kFilterX, kFilterWidth, kLastMeterY);
-    check_base_line_of_unknown_filter(ui::MetersAtTop::OneLarge, half::kRightX, half::kWidth, half::kMeterY);
+    check_base_line_of_unknown_filter(ui::MetersAtTop::OneLarge, half::kRightX, half::kBesideFilterWidth, half::kMeterY);
     check_notch_in_narrow_filter(ui::MetersAtTop::Three, kFilterX, kFilterWidth, kLastMeterY, kMeterBarHeight);
-    check_notch_in_narrow_filter(ui::MetersAtTop::OneLarge, half::kRightX, half::kWidth, half::kMeterY, kMeterBarHeight);
+    check_notch_in_narrow_filter(ui::MetersAtTop::OneLarge, half::kRightX, half::kBesideFilterWidth, half::kMeterY,
+                                 kMeterBarHeight);
     check_room_before_value();
     check_touch();
     check_touch_with_large_meter();

@@ -25,6 +25,7 @@ extern "C" {
 #define KEY_SOLID_FILTER_GRAPH "solid_filter"
 #define KEY_SECOND_VFO_SHOWN "second_vfo"
 #define KEY_METERS_AT_TOP "meters_at_top"
+#define KEY_BESIDE_FILTER "beside_filter"
 #define KEY_ANTENNA_TOUCH "antenna_touch"
 #define KEY_KEY_NAMES_SHOWN "key_names"
 #define KEY_WATERFALL "waterfall"
@@ -59,6 +60,7 @@ typedef struct {
     bool solid_filter_graph_enabled;
     ui::SecondVfoShown second_vfo_shown;
     ui::MetersAtTop meters_at_top;
+    ui::BesideFilter beside_filter;
     ui::AntennaTouch antenna_touch;
     ui::KeyNamesShown key_names_shown;
     ui::DeckSize deck_size;   // Only counts with Waterfall SMALL, so only in a build with the client
@@ -93,6 +95,7 @@ typedef struct {
 #define DEFAULT_SOLID_FILTER_GRAPH true
 #define DEFAULT_SECOND_VFO_SHOWN ui::SecondVfoShown::InSplit
 #define DEFAULT_METERS_AT_TOP ui::MetersAtTop::Three
+#define DEFAULT_BESIDE_FILTER ui::BesideFilter::Signal
 #define DEFAULT_ANTENNA_TOUCH ui::AntennaTouch::ShowOnly
 #define DEFAULT_KEY_NAMES_SHOWN ui::KeyNamesShown::Press
 #define DEFAULT_WATERFALL ui::Waterfall::Off

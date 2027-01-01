@@ -82,6 +82,10 @@ void change_display(ui::DisplayRow row, int value) {
             settings.meters_at_top = static_cast<ui::MetersAtTop>(value);
             lv_subject_set_int(&radio_meters_at_top_subject, value);
             break;
+        case ui::DisplayRow::BesideFilter:
+            settings.beside_filter = static_cast<ui::BesideFilter>(value);
+            lv_subject_set_int(&radio_beside_filter_subject, value);
+            break;
         case ui::DisplayRow::Smoothing:
             settings.smeter_averaging_enabled = value != 0;
             lv_subject_set_int(&radio_smeter_averaging_subject, value);

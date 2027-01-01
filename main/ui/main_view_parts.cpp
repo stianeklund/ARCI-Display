@@ -259,6 +259,10 @@ void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_o
     const radio::FilterView view = filter.view();
     const auto width = radio::filter_width_text(width_of(view));
     const Turned turned(filter);
+    static_assert(std::tuple_size_v<ui::BesideBlock::History> == radio::SignalHistory::kColumns);
+    const auto &sent = radio_model().last_transmission();
+    const radio::MeterWords power = sent ? radio::power_words(sent->power) : radio::MeterWords{"\xE2\x80\x93"};
+    const radio::MeterWords swr = radio::swr_words(sent ? sent->swr : radio::LastTransmission::kNone);
 
     screen.show_top({
         .radio = radio_state(),
@@ -271,6 +275,10 @@ void show_top(ui::MainScreen &screen, const MainViewFilter &filter, bool strip_o
                    .width_text = width.data(),
                    .graph = small_filter(filter, view),
                    .listening = filter.listening()},
+        .beside = {.kind = static_cast<ui::BesideFilter>(value_of(radio_beside_filter_subject)),
+                   .history = radio_model().signal_history(),
+                   .power = power.data(),
+                   .swr = swr.data()},
         .muted = value_of(radio_af_gain_subject) == 0,
         .turned = turned.text ? &turned.value : nullptr,
         .large_filter_open = filter.large(),

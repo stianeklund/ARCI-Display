@@ -1,5 +1,6 @@
 // The value being turned, in the right half of the top panel beside the large meter. On receive it has the whole half:
-// a track with figures. A value without a track takes only the place of the bandwidth, so that the filter stays in view. A
+// a track with figures. A value without a track takes only the line above the block beside the filter, so that the filter
+// stays in view. A
 // place in the filter is shown here only while a strip covers the place of the large filter, or when a knob must not open it.
 // On transmit the value has the upper line.
 #pragma once

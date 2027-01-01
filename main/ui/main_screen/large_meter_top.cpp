@@ -13,6 +13,7 @@ using namespace meter_marks;
 
 constexpr Rect kRow = {kMargin, half::kMeterY, half::kLeftWidth, kMeterBarHeight};  // The name is on the line of the figures
 constexpr Rect kMiddleLine = {half::kMiddleX, half::kTopY, 1, half::kFootY - half::kTopY};
+constexpr Rect kBesideLine = {half::kBesideLineX, half::kTopY, 1, half::kFootY - half::kTopY};
 // The filter is beside the S meter, with its figures on the line of those of the meter
 static_assert(half::kMeterY - half::kScaleY == FilterGraph::kFigureRise);
 }  // namespace
@@ -36,8 +37,11 @@ void LargeMeterTop::create(lv_obj_t *parent, const Action &open_filter, const Ac
         return;
     }
     listening_ = create_panel(right_, half::kArea, color::kPanel);
-    filter_.create(listening_, {.x = half::kRightX, .width = half::kWidth, .shape_y = half::kMeterY, .shape_height = kMeterBarHeight});
+    filter_.create(listening_, {.x = half::kRightX, .width = half::kBesideFilterWidth, .shape_y = half::kMeterY,
+                                .shape_height = kMeterBarHeight});
     filter_.set_action(Trigger::Press, open_filter);
+    create_panel(listening_, kBesideLine, color::kLine);
+    beside_.create(listening_);
     turned_.create(right_);
     transmit_.create(right_);
 }
@@ -95,6 +99,7 @@ void LargeMeterTop::set_right(const TopPanelData &data) {
     lv_obj_set_hidden(listening_, !listening);
     lv_obj_set_clickable(filter_.obj(), !data.strip_open);
     if (listening) filter_.set(data.filter);
+    beside_.set(data.beside);  // Also while it is hidden: nothing is drawn then
     turned_.set(data.turned, transmit);
 
     using Mode = TransmitMeters::Mode;

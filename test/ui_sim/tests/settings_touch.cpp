@@ -139,6 +139,7 @@ struct Owner {
                 case DisplayRow::Antenna: values.antenna_touch = static_cast<AntennaTouch>(value); break;
                 case DisplayRow::KeyNames: values.key_names_shown = static_cast<KeyNamesShown>(value); break;
                 case DisplayRow::MetersAtTop: values.meters_at_top = static_cast<MetersAtTop>(value); break;
+                case DisplayRow::BesideFilter: values.beside_filter = static_cast<BesideFilter>(value); break;
                 case DisplayRow::Smoothing: values.smoothing = value != 0; break;
                 case DisplayRow::PeakHold: values.peak_hold = value != 0; break;
                 case DisplayRow::Pep: values.pep = value != 0; break;
@@ -343,6 +344,10 @@ static void check_option_keys() {
         display(DisplayRow::Filter, [&] { owner.display.solid_filter = !on; });
         display(DisplayRow::Antenna, [&] { owner.display.antenna_touch = static_cast<AntennaTouch>(!on); });
         display(DisplayRow::MetersAtTop, [&] { owner.display.meters_at_top = static_cast<MetersAtTop>(!on); });
+        display(DisplayRow::BesideFilter, [&] {
+            owner.display.meters_at_top = MetersAtTop::OneLarge;
+            owner.display.beside_filter = static_cast<BesideFilter>(!on);
+        });
         display(DisplayRow::Smoothing, [&] { owner.display.smoothing = !on; });
         display(DisplayRow::PeakHold, [&] { owner.display.peak_hold = !on; });
         display(DisplayRow::Pep, [&] {

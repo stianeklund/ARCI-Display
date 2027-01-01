@@ -123,7 +123,7 @@ void test_page_labels() {
     };
     constexpr const char *kDisplay =
         "SCREEN: Brightness, Screen off after, Wake on transmit, VFO B, Filter style, ANT button, F-key labels | "
-        "METERS: Meter layout, S-meter smoothing, Peak hold, PEP peak, Peak decay";
+        "METERS: Meter layout, Beside the filter, S-meter smoothing, Peak hold, PEP peak, Peak decay";
     constexpr const char *kCat =
         "CAT: Radio link, AI mode, CAT polling, ARCI updates | SYSTEM: Transverter offset, Restart display";
     constexpr Page kWithout[] = {
@@ -207,6 +207,15 @@ void check_display_and_waterfall() {
     }
     for (const ScreenOff time : {ScreenOff::After5, ScreenOff::Never}) {
         check_rows(display_page(), display_rows({.screen_off = time}));
+    }
+    // Beside the filter, and why there is no room for it
+    for (const BesideFilter beside : {BesideFilter::Signal, BesideFilter::LastTx}) {
+        for (const MetersAtTop meters : {MetersAtTop::OneLarge, MetersAtTop::Three}) {
+            for (const bool at_top : {false, true}) {
+                check_rows(display_page(), display_rows({.meters_at_top = meters, .beside_filter = beside,
+                                                         .frequency_at_top = at_top}));
+            }
+        }
     }
     // The deck size has a note of its own without the small waterfall
     for (const Waterfall waterfall : {Waterfall::Off, Waterfall::Small, Waterfall::Large}) {

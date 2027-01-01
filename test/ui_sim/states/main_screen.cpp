@@ -28,6 +28,9 @@ constexpr const char *kStates[] = {
     "Large_Choose_tuner", "Large_Choose_tuner_while_tuning", "Large_Choose_tuner_refused_when_locked",
     "Large_Choose_tuner_refused_on_air", "Large_Choose_tuner_turn_AF_gain", "Large_Choose_tuner_split_pile_up",
     "Large_Choose_tuner_split_transmit", "Large_Choose_AGC_turn_low_cut", "Large_Choose_AGC_on_transmit_turn_low_cut",
+    // The block beside the filter, and the filters with the least room for it
+    "Large_Signal_history", "Large_Outline_filter_with_notch", "Large_Listening", "Large_Equal_cuts",
+    "Large_Last_tx_SSB_receive", "Large_Last_tx_Nothing_sent",
 
     "Antenna_key_SSB_receive", "Antenna_key_SSB_transmit", "Antenna_key_CW_with_RIT", "Antenna_key_Largest_offsets",
     "Antenna_key_Link_lost", "Antenna_key_Choose_antenna",
@@ -130,6 +133,7 @@ constexpr ChoiceName kChoices[] = {
      }},
     {"Waterfall_", [](MainScreenChoices &c) { c.waterfall = ui::Waterfall::Small; }},
     {"Large_", [](MainScreenChoices &c) { c.meters_at_top = ui::MetersAtTop::OneLarge; }},
+    {"Last_tx_", [](MainScreenChoices &c) { c.beside_filter = ui::BesideFilter::LastTx; }},
     {"Antenna_key_", [](MainScreenChoices &c) { c.antenna_touch = ui::AntennaTouch::TouchKey; }},
     {"Second_always_", [](MainScreenChoices &c) { c.second_vfo_shown = ui::SecondVfoShown::Always; }},
     {"Names_off_", [](MainScreenChoices &c) { c.key_names_shown = ui::KeyNamesShown::Off; }},
@@ -177,6 +181,7 @@ MainScreenState main_screen_state(const char *state) {
                               .large_filter = large_filter_state(state),
                               .sound = sound_strip_state(state)};
     result.top.meters_at_top = choices.meters_at_top;
+    result.top.beside.kind = choices.beside_filter;
     result.top.macros_key = choices.key_names_shown == ui::KeyNamesShown::TouchKey;
     result.bottom.antenna_touch = choices.antenna_touch;
     result.field.shifts = result.bottom.shifts;

@@ -1,8 +1,9 @@
 // The top panel with one large meter in the left half: S on receive, power on transmit.
-// The right half shows the filter, the other meters on transmit, or the value being turned. With the frequency at the
-// top of that half, it has one row for all of this.
+// The right half shows the filter with a block beside it, the other meters on transmit, or the value being turned. With
+// the frequency at the top of that half, it has one row for all of this.
 #pragma once
 
+#include "main_screen/beside_block.h"
 #include "main_screen/field_takes.h"
 #include "main_screen/filter_box.h"
 #include "main_screen/large_meter_row.h"
@@ -37,8 +38,9 @@ private:
     bool transmitting_ = false;
 
     lv_obj_t *right_ = nullptr;     // Needs the link
-    lv_obj_t *listening_ = nullptr;  // The filter
+    lv_obj_t *listening_ = nullptr;  // The filter and the block beside it
     FilterBox filter_;
+    BesideBlock beside_;
     TurnedHalf turned_;
     TransmitMeters transmit_;
     TransmitMeters::Mode transmit_mode_ = TransmitMeters::Mode::Hidden;

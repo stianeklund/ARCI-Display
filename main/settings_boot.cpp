@@ -29,6 +29,7 @@ static user_settings_t s_settings = {
     .solid_filter_graph_enabled = DEFAULT_SOLID_FILTER_GRAPH,
     .second_vfo_shown = DEFAULT_SECOND_VFO_SHOWN,
     .meters_at_top = DEFAULT_METERS_AT_TOP,
+    .beside_filter = DEFAULT_BESIDE_FILTER,
     .antenna_touch = DEFAULT_ANTENNA_TOUCH,
     .key_names_shown = DEFAULT_KEY_NAMES_SHOWN,
     .deck_size = DEFAULT_DECK_SIZE,
@@ -78,6 +79,7 @@ void settings_boot(void)
     lv_subject_set_int(&radio_solid_filter_graph_subject, s_settings.solid_filter_graph_enabled ? 1 : 0);
     lv_subject_set_int(&radio_second_vfo_shown_subject, static_cast<int32_t>(s_settings.second_vfo_shown));
     lv_subject_set_int(&radio_meters_at_top_subject, static_cast<int32_t>(s_settings.meters_at_top));
+    lv_subject_set_int(&radio_beside_filter_subject, static_cast<int32_t>(s_settings.beside_filter));
     lv_subject_set_int(&radio_antenna_touch_subject, static_cast<int32_t>(s_settings.antenna_touch));
     lv_subject_set_int(&radio_key_names_shown_subject, static_cast<int32_t>(s_settings.key_names_shown));
     lv_subject_set_int(&radio_waterfall_subject, static_cast<int>(s_settings.waterfall));

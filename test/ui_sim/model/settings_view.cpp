@@ -234,7 +234,15 @@ void test_layout_and_meters() {
         tap(row_option(ui::DisplayRow::MetersAtTop, meters));
         CHECK(saved.meters_at_top == meters && lv_subject_get_int(&radio_meters_at_top_subject) == static_cast<int>(meters),
               "meters %d", static_cast<int>(meters));
+        if (meters != ui::MetersAtTop::OneLarge) continue;
+        for (const auto beside : {ui::BesideFilter::LastTx, ui::BesideFilter::Signal, ui::BesideFilter::LastTx}) {
+            tap(row_option(ui::DisplayRow::BesideFilter, beside));
+            CHECK(saved.beside_filter == beside && lv_subject_get_int(&radio_beside_filter_subject) == static_cast<int>(beside),
+                  "beside the filter %d", static_cast<int>(beside));
+        }
     }
+    tap(row_option(ui::DisplayRow::BesideFilter, ui::BesideFilter::Signal));
+    CHECK(saved.beside_filter == ui::BesideFilter::LastTx, "with three meters there is nothing beside the filter");
     for (const bool on : {false, true}) {
         tap(option(kSmoothingRow, on));
         CHECK(saved.smeter_averaging_enabled == on && lv_subject_get_int(&radio_smeter_averaging_subject) == on, "smoothing %d", on);
