@@ -19,6 +19,11 @@ The other programs check what is drawn again after a change, touch, and the font
 and checks that nothing old stays on it, that LVGL does not draw into the waterfall and that no memory is lost. ctest runs a
 few short ones; a longer run with other seeds takes seconds. The same seed gives the same run, as long as the code is the same.
 
+`feature_demo <scene> ...` plays a scene of the video of the features, on the UI of a build with the client of a radio unit
+and with the real waterfall code. The tests do not build it. Build the target `feature_demo`, then
+`python test/ui_sim/demo/make_feature_video.py <build>/feature_demo.exe <sound folder> <out folder>` makes the video. It
+fails when the screen did not do what a caption says. The recordings it plays are not in the repository.
+
 `<build>/pictures/<state>_<size>_compare.png` shows ours, the design and the differences below each other:
 red is wrong, yellow is a difference inside a word.
 

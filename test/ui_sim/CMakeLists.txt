@@ -131,6 +131,26 @@ foreach(size 800x480 1280x720)
   endforeach()
 endforeach()
 
+# A video of the features, played on the real UI: see demo/make_feature_video.py. sound_scope.cpp is built as it is,
+# with stand-ins for the board in demo/esp
+set(SOUND ${CMAKE_SOURCE_DIR}/../../components/sound_scope)
+set(CLIENT ${CMAKE_SOURCE_DIR}/../../components/rrc_client)
+set(BOARD_AUDIO ${CMAKE_SOURCE_DIR}/../../components/board_audio/include)
+add_library(feature_board OBJECT EXCLUDE_FROM_ALL demo/waterfall_board.cpp ${SOUND}/sound_scope.cpp
+  ${SOUND}/scope_view.cpp ${SOUND}/spectrum.cpp)
+target_include_directories(feature_board PRIVATE demo demo/esp model/esp config ${SOUND} ${SOUND}/include ${CLIENT}
+  ${CLIENT}/include ${BOARD_AUDIO} ${CMAKE_SOURCE_DIR}/../sound_scope)
+target_compile_options(feature_board PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra)
+add_executable(feature_demo EXCLUDE_FROM_ALL demo/feature_demo.cpp
+  ${MAIN}/remote/remote_view.cpp ${MAIN}/remote/remote_cw.cpp)
+# The settings with all that they change. That list is set further down: a deferred call reads it then
+cmake_language(DEFER CALL target_sources feature_demo PRIVATE ${SETTINGS_VIEW})
+target_compile_definitions(feature_demo PRIVATE CONFIG_RRC_CLIENT=1)
+target_include_directories(feature_demo PRIVATE . demo model model/esp tests ${MAIN} ${CLIENT} ${BOARD_AUDIO})
+target_link_libraries(feature_demo PRIVATE feature_board ui_1280x720)
+target_compile_options(feature_demo PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra
+  -Wno-deprecated-declarations -Wno-missing-field-initializers -Wno-missing-braces -Wno-return-type-c-linkage)
+
 # The large filter on top of its rules: what it draws, and fingers on it
 foreach(size 800x480 1280x720)
   foreach(name large_filter large_filter_touch)
