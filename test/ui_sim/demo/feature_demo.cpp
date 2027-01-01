@@ -4,7 +4,7 @@
 //     feature_demo <scene> <radio.s16> <mic.s16> <start s> <clock>
 //
 // The display is the firmware, the received sound goes through the real sound scope, and the meters
-// follow its level. ARCI is played here by its own rules (MultiMenu, PanelUiController and MultiEncoderHandler in the
+// follow its level, the S meter with a made-up fading. ARCI is played here by its own rules (MultiMenu, PanelUiController and MultiEncoderHandler in the
 // ARCI repository): what a click of the FILTER / MULTI knob does, and how long a value stays open.
 //
 // The sound files are 48 kHz mono 16 bit without a header. The first filmed picture is at <start> seconds of the radio's
@@ -123,10 +123,12 @@ uint32_t main_frequency() {
     return static_cast<const radio::VfoState *>(lv_subject_get_pointer(&radio_vfo_consolidated_subject))->a_hz;
 }
 
-// Whether the screen has this text, spaces left out
+// Whether the settings, or the top panel of the main screen, have this text, spaces left out. All of the main screen
+// would be drawn over the waterfall
 bool shows(std::string text) {
     sim_letter_count = 0;
-    lv_obj_invalidate(lv_screen_active());
+    lv_area_t area = ui::to_px({0, 0, ui::kWidth, settings_open() ? ui::kHeight : ui::main_layout::kTopPanelHeight});
+    lv_obj_invalidate_area(lv_screen_active(), &area);
     sim_refresh_us();
     std::vector<sim_letter_t> all(sim_letters, sim_letters + sim_letter_count);
     std::ranges::sort(all, {}, [](const sim_letter_t &letter) { return std::pair(letter.at.y, letter.at.x); });
@@ -247,7 +249,10 @@ void meters() {
     const auto dots = [](float value) { return std::clamp(static_cast<int>(std::lround(value)), 0, 27); };
     using Kind = radio::RadioEvent::Kind;
     if (!s_sending) {
-        device.event(Kind::MainMeter, dots(12 + (s_level_db - 52) * 1.1f));
+        // The recordings have an even level. A station fades
+        const float seconds = static_cast<float>(s_at) / board_audio::kSampleRateHz;
+        const float fading = 4.5f * std::sin(seconds / 4.1f) + 2.5f * std::sin(seconds / 1.3f);
+        device.event(Kind::MainMeter, dots(12 + (s_level_db - 52) * 1.1f + fading));
         return;
     }
     const int power = dots((s_level_db - 52) * 1.1f);
@@ -455,6 +460,13 @@ void play(double start_s, uint32_t preroll_ms) {
     s_filming = true;
 }
 
+// The minute before, for the history of the S meter
+void hear_a_minute() {
+    s_at = 0;
+    s_playing = true;
+    wait(58'000);
+}
+
 // ---- The scenes
 
 user_settings_t as_new() {
@@ -562,6 +574,7 @@ void settings_scene(double start_s) {
     // As the scene before leaves the radio
     set(radio_nr_subject, 2);
     frequencies(21'295'000, 21'300'000);
+    hear_a_minute();
     play(start_s, 2000);
 
     say("Settings, by the knob", "After a tap on the gear, WIDTH goes through the menu.");
@@ -646,6 +659,65 @@ void settings_scene(double start_s) {
     wait(2300);
 }
 
+// What stands beside the filter: the signal of the last minute, or the last transmission
+void beside_scene(double start_s) {
+    user_settings_t saved = as_new();
+    saved.meters_at_top = ui::MetersAtTop::OneLarge;
+    saved.waterfall = ui::Waterfall::Small;
+    start(saved);
+    set(radio_nr_subject, 2);
+    frequencies(21'295'000, 21'300'000);
+    hear_a_minute();
+    play(start_s, 12'000);
+    const auto beside = [] { return static_cast<ui::BesideFilter>(get(radio_beside_filter_subject)); };
+
+    say("SIGNAL: the last minute", "With one large meter, beside the filter: the S meter, one bar for each second.");
+    wait(3200);
+    expect(beside() == ui::BesideFilter::Signal && shows("1 min"), "the history of the signal");
+    still();
+    wait(1000);
+
+    say("It waits while you transmit", "ALC and SWR take its place. Then the signal from before is still there.");
+    wait(500);
+    s_sending = true;
+    s_mic_from = s_at;
+    s_level_db = 0;
+    device.event(radio::RadioEvent::Kind::Tx);
+    wait(3000);
+    expect(radio_model().transmit().transmitting() && !shows("1 min"), "transmitting");
+    s_sending = false;
+    s_level_db = 0;
+    device.event(radio::RadioEvent::Kind::Rx);
+    wait(2200);
+    expect(!radio_model().transmit().transmitting() && shows("1 min"), "the history is back");
+    still();
+    wait(800);
+
+    say("Or LAST TX", "In the settings, Display: Beside the filter.");
+    tap_gear();
+    wait(600);
+    expect(settings_open() && shows("Beside the filter"), "the page Display");
+    push();
+    wait(400);
+    width(8, 220);
+    wait(300);
+    shift(1, 300);
+    wait(900);
+    expect(device.saved.beside_filter == ui::BesideFilter::LastTx, "LAST TX is chosen");
+    still();
+    wait(300);
+    hold();
+    wait(300);
+    hold();
+    wait(200);
+
+    say("LAST TX: power and SWR", "Those of your last transmission stay readable while you listen.");
+    wait(2500);
+    expect(!settings_open() && shows("LAST TX") && radio_model().last_transmission().has_value(), "the last transmission");
+    still();
+    wait(1500);
+}
+
 void ft8_scene(double start_s) {
     user_settings_t saved = as_new();
     saved.meters_at_top = ui::MetersAtTop::OneLarge;
@@ -662,6 +734,7 @@ void ft8_scene(double start_s) {
     wait(300);
     hold();
     expect(!settings_open(), "the settings are closed");
+    hear_a_minute();
     play(start_s, 12'000);
 
     say("FT8 on 40 m", "The received audio: each signal stands at its pitch.");
@@ -813,6 +886,7 @@ int main(int argc, char **argv) {
 
     constexpr std::pair<const char *, void (*)(double)> kScenes[] = {{"knob", knob_scene},
                                                                      {"settings", settings_scene},
+                                                                     {"beside", beside_scene},
                                                                      {"ft8", ft8_scene},
                                                                      {"cw", cw_scene},
                                                                      {"transmit", transmit_scene}};

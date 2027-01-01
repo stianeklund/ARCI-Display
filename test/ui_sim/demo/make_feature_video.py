@@ -28,9 +28,10 @@ Scene = namedtuple("Scene", "name sound start clock")
 SCENES = [
     Scene("knob", "ssb.wav", 18, 0),
     Scene("settings", "ssb.wav", 30, 31),
-    Scene("ft8", "ft8_40m.wav", 40, 58),
-    Scene("cw", "cw.wav", 20, 74),
-    Scene("transmit", "ssb.wav", 30, 88),  # Sends the microphone
+    Scene("beside", "ssb.wav", 20, 58),  # Sends the microphone
+    Scene("ft8", "ft8_40m.wav", 40, 82),
+    Scene("cw", "cw.wav", 20, 98),
+    Scene("transmit", "ssb.wav", 30, 112),  # Sends the microphone
 ]
 MICROPHONE = "placeholder_mic.wav"
 END_TITLE = "ARCI-Display"
