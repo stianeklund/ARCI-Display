@@ -62,7 +62,7 @@ esp_err_t lvgl_init(esp_lcd_panel_handle_t panel_handle, esp_lcd_touch_handle_t 
         .io_handle = NULL,  // Not needed for RGB panels
         .panel_handle = panel_handle,
         .control_handle = NULL,
-        .buffer_size = H_RES * 20,  // 32 KB, plus the same again for rotation
+        .buffer_size = H_RES * 20,  // 32 KB
         .double_buffer = false,
         .trans_size = 0,
         .hres = H_RES,
@@ -78,7 +78,7 @@ esp_err_t lvgl_init(esp_lcd_panel_handle_t panel_handle, esp_lcd_touch_handle_t 
             // With neither of these set, both buffers end up in PSRAM: ESP-IDF looks there first
             .buff_dma = false,
             .buff_spiram = false,
-            .sw_rotate = true,
+            .sw_rotate = false,  // The driver turns the picture as it copies it
             .swap_bytes = false,
             .full_refresh = false,
             .direct_mode = false,

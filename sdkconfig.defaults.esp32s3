@@ -15,6 +15,8 @@ CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=8192
 
 # CPU and Cache
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+# The code runs from PSRAM, as slow as the frame buffer there. With 16 KB more for it a drawing takes 13 % less time
+CONFIG_ESP32S3_INSTRUCTION_CACHE_32KB=y
 CONFIG_ESP32S3_DATA_CACHE_64KB=y
 
 # WiFi memory optimizations (reduced for SRAM conservation on S3)
