@@ -87,8 +87,8 @@ esp_err_t lvgl_init(esp_lcd_panel_handle_t panel_handle, esp_lcd_touch_handle_t 
 
     const lvgl_port_display_rgb_cfg_t rgb_cfg = {
         .flags = {
-            .bb_mode = (LCD_RGB_BOUNCE_BUFFER_HEIGHT > 0),
-            .avoid_tearing = LCD_RGB_AVOID_TEARING,
+            .bb_mode = false,
+            .avoid_tearing = false,
         },
     };
 

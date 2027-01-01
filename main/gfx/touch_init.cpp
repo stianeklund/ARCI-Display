@@ -71,16 +71,6 @@ esp_err_t touch_init(esp_lcd_touch_handle_t *tp) {
         },
     };
 
-    if (HW_ROTATE_180) {
-        tp_cfg.flags.mirror_x = 1;
-        tp_cfg.flags.mirror_y = 1;
-    }
-
-    if (SW_ROTATE_180) {
-        tp_cfg.flags.mirror_x = 1;
-        tp_cfg.flags.mirror_y = 1;
-    }
-
     ret = esp_lcd_touch_new_i2c_gt911(tp_io_handle, &tp_cfg, tp);
 
     if (ret != ESP_OK) {

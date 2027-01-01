@@ -161,11 +161,7 @@ extern "C" void app_main(void) {
     ESP_LOGI(TAG, "Config: LVGL_PORT_ENABLE_PPA=%d", CONFIG_LVGL_PORT_ENABLE_PPA);
 #endif
 #if CONFIG_IDF_TARGET_ESP32S3
-    ESP_LOGI(TAG, "LCD: pclk=%u, avoid_tearing=%d, direct_mode=%d, bb_height=%d",
-             (unsigned)PIXEL_CLOCK_HZ,
-             (int)LCD_RGB_AVOID_TEARING,
-             (int)LCD_RGB_DIRECT_MODE,
-             (int)LCD_RGB_BOUNCE_BUFFER_HEIGHT);
+    ESP_LOGI(TAG, "LCD: pclk=%u", (unsigned)PIXEL_CLOCK_HZ);
 #elif CONFIG_IDF_TARGET_ESP32P4
     ESP_LOGI(TAG, "LCD: DSI %dx%d (landscape %dx%d)", DSI_LCD_H_RES, DSI_LCD_V_RES, H_RES, V_RES);
 #endif

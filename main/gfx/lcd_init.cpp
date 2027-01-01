@@ -96,11 +96,7 @@ esp_err_t lcd_init(esp_lcd_panel_handle_t *panel_handle)
     panel_config.out_color_format = LCD_COLOR_FMT_RGB565;
     panel_config.dma_burst_size = DMA_BURST_BYTES;
     panel_config.num_fbs = 1;
-#if LCD_RGB_BOUNCE_BUFFER_HEIGHT > 0
-    panel_config.bounce_buffer_size_px = H_RES * LCD_RGB_BOUNCE_BUFFER_HEIGHT;
-#else
     panel_config.bounce_buffer_size_px = 0;
-#endif
     panel_config.hsync_gpio_num = static_cast<gpio_num_t>(HSYNC_PIN_NUM);
     panel_config.vsync_gpio_num = static_cast<gpio_num_t>(VSYNC_PIN_NUM);
     panel_config.de_gpio_num = static_cast<gpio_num_t>(DE_PIN_NUM);
@@ -169,14 +165,6 @@ esp_err_t lcd_init(esp_lcd_panel_handle_t *panel_handle)
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "Failed to initialize LCD panel: %s", esp_err_to_name(ret));
         return ret;
-    }
-
-    if (HW_ROTATE_180) {
-        ret = esp_lcd_panel_mirror(*panel_handle, true, true);
-        if (ret != ESP_OK) {
-            ESP_LOGE(TAG, "Failed to mirror xy coords: %s", esp_err_to_name(ret));
-            return ret;
-        }
     }
 
     ESP_LOGI(TAG, "Turn on LCD backlight");

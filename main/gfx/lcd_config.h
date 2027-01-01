@@ -5,10 +5,6 @@
 #include "driver/gpio.h"
 #include "sdkconfig.h"
 
-// Whether or not to apply rotation in `lcd_init` and `lvgl_init`
-#define SW_ROTATE_180 false
-#define HW_ROTATE_180 false
-
 // LVGL task timing (shared across targets)
 #define LVGL_TICK_PERIOD_MS 60000  // Of the port's timer, which LVGL does not ask: see lvgl_init()
 #define LVGL_TASK_MAX_DELAY_MS 500
@@ -35,12 +31,8 @@
 #define H_RES 800
 #define V_RES 480
 #define PIXEL_CLOCK_HZ (16 * 1000 * 1000)
-#define LCD_RGB_BOUNCE_BUFFER_HEIGHT 0   // No bounce buffers
-#define LCD_RGB_AVOID_TEARING false      // No VSYNC sync
-#define LCD_RGB_DIRECT_MODE false        // Normal mode
 #define BK_LIGHT_PIN_NUM 2
 #define BK_LIGHT_ON_LEVEL 1
-#define BK_LIGHT_OFF_LEVEL !BK_LIGHT_ON_LEVEL
 
 // RGB timing pins
 #define HSYNC_PIN_NUM 39
